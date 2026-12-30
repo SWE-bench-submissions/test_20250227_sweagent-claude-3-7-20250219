@@ -1,0 +1,14 @@
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index 48512ce59c..560918f4dc 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -76,6 +76,9 @@ class JSONField(CheckFieldDefaultMixin, Field):
+         if value is None:
+             return value
+         try:
++            # Handle case where SQLite returns a non-string value for JSON path lookups
++            if not isinstance(value, (str, bytes, bytearray)):
++                return value
+             return json.loads(value, cls=self.decoder)
+         except json.JSONDecodeError:
+             return value

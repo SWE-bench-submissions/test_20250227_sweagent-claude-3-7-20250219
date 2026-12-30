@@ -1,0 +1,39 @@
+diff --git a/django/core/management/templates.py b/django/core/management/templates.py
+index 976442021e..7a2b91b3a4 100644
+--- a/django/core/management/templates.py
++++ b/django/core/management/templates.py
+@@ -181,7 +181,11 @@ class TemplateCommand(BaseCommand):
+                 if self.verbosity >= 2:
+                     self.stdout.write('Creating %s' % new_path)
+                 try:
+-                    shutil.copymode(old_path, new_path)
++                    # Make the file executable for the owner if the source is executable
++                    # but respect the umask for file permissions
++                    st = os.stat(old_path)
++                    if st.st_mode & stat.S_IXUSR:
++                        self.make_executable(new_path)
+                     self.make_writeable(new_path)
+                 except OSError:
+                     self.stderr.write(
+@@ -354,3 +358,21 @@ class TemplateCommand(BaseCommand):
+             st = os.stat(filename)
+             new_permissions = stat.S_IMODE(st.st_mode) | stat.S_IWUSR
+             os.chmod(filename, new_permissions)
++            
++    def make_executable(self, filename):
++        """
++        Make sure that the file is executable.
++        Respects the current umask for file permissions.
++        """
++        st = os.stat(filename)
++        current_mode = stat.S_IMODE(st.st_mode)
++        # Add execute permission for owner
++        new_permissions = current_mode | stat.S_IXUSR
++        # If read permission exists for group or others, add execute permission for them too
++        # This respects the umask because if the umask blocks read permission for group/others,
++        # it will also block execute permission
++        if current_mode & stat.S_IRGRP:
++            new_permissions |= stat.S_IXGRP
++        if current_mode & stat.S_IROTH:
++            new_permissions |= stat.S_IXOTH
++        os.chmod(filename, new_permissions)

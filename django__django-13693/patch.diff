@@ -1,0 +1,34 @@
+diff --git a/django/utils/autoreload.py b/django/utils/autoreload.py
+index bb5bdf107e..42dd0367fe 100644
+--- a/django/utils/autoreload.py
++++ b/django/utils/autoreload.py
+@@ -211,7 +211,7 @@ def sys_path_directories():
+             yield resolved_path
+ 
+ 
+-def get_child_arguments():
++def _get_child_arguments():
+     """
+     Return the executable. This contains a workaround for Windows if the
+     executable is reported to not have the .exe extension which can cause bugs
+@@ -243,6 +243,20 @@ def get_child_arguments():
+     return args
+ 
+ 
++def get_child_arguments():
++    """
++    Return the executable. Ensure all Path objects are converted to strings
++    to avoid issues with subprocess.run on Windows with Python < 3.8.
++    """
++    args = _get_child_arguments()
++    # Convert any Path objects to strings to avoid issues with subprocess.run
++    # on Windows with Python < 3.8
++    for i, arg in enumerate(args):
++        if isinstance(arg, Path):
++            args[i] = str(arg)
++    return args
++
++
+ def trigger_reload(filename):
+     logger.info('%s changed, reloading.', filename)
+     sys.exit(3)

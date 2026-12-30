@@ -1,0 +1,554 @@
+diff --git a/django/contrib/admindocs/utils.py b/django/contrib/admindocs/utils.py
+index d918153146..577a665e51 100644
+--- a/django/contrib/admindocs/utils.py
++++ b/django/contrib/admindocs/utils.py
+@@ -139,7 +139,7 @@ if docutils_is_available:
+ 
+ # Match the beginning of a named or unnamed group.
+ named_group_matcher = _lazy_re_compile(r'\(\?P(<\w+>)')
+-unnamed_group_matcher = _lazy_re_compile(r'\(')
++unnamed_group_matcher = _lazy_re_compile(r'\((?!\?:)(?!\?P<)')  # Match capturing groups, but not non-capturing or named groups
+ 
+ 
+ def replace_metacharacters(pattern):
+@@ -195,6 +195,23 @@ def replace_named_groups(pattern):
+     return pattern
+ 
+ 
++def replace_non_capturing_groups(pattern):
++    """
++    Find non-capturing groups (?:...) in `pattern` and replace them with their contents.
++    This helps simplify the regex by removing non-capturing group markers.
++    """
++    import re
++    # Keep replacing until no more replacements are made
++    prev_pattern = None
++    current_pattern = pattern
++    
++    while prev_pattern != current_pattern:
++        prev_pattern = current_pattern
++        # Replace (?:X) with X, handling nested parentheses
++        current_pattern = re.sub(r'\(\?:((?:[^()]|\([^()]*\))*)\)', r'\1', current_pattern)
++    
++    return current_pattern
++
+ def replace_unnamed_groups(pattern):
+     r"""
+     Find unnamed groups in `pattern` and replace them with '<var>'. E.g.,
+diff --git a/django/contrib/admindocs/views.py b/django/contrib/admindocs/views.py
+index ffe4e13fa4..f34105c9ef 100644
+--- a/django/contrib/admindocs/views.py
++++ b/django/contrib/admindocs/views.py
+@@ -9,6 +9,7 @@ from django.contrib.admin.views.decorators import staff_member_required
+ from django.contrib.admindocs import utils
+ from django.contrib.admindocs.utils import (
+     replace_metacharacters, replace_named_groups, replace_unnamed_groups,
++    replace_non_capturing_groups,
+ )
+ from django.core.exceptions import ImproperlyConfigured, ViewDoesNotExist
+ from django.db import models
+@@ -410,8 +411,13 @@ def simplify_regex(pattern):
+     example, turn "^(?P<sport_slug>\w+)/athletes/(?P<athlete_slug>\w+)/$"
+     into "/<sport_slug>/athletes/<athlete_slug>/".
+     """
++    # First, handle non-capturing groups by replacing them with their contents
++    pattern = replace_non_capturing_groups(pattern)
++    # Then handle named groups
+     pattern = replace_named_groups(pattern)
++    # Then handle unnamed capturing groups
+     pattern = replace_unnamed_groups(pattern)
++    # Finally clean up metacharacters
+     pattern = replace_metacharacters(pattern)
+     if not pattern.startswith('/'):
+         pattern = '/' + pattern
+diff --git a/django_fix.py b/django_fix.py
+new file mode 100644
+index 0000000000..f1e050e068
+--- /dev/null
++++ b/django_fix.py
+@@ -0,0 +1,36 @@
++import re
++from django.contrib.admindocs.utils import _lazy_re_compile
++
++# Define a new matcher for non-capturing groups
++non_capturing_group_matcher = _lazy_re_compile(r'\(\?:')
++
++def replace_non_capturing_groups(pattern):
++    """
++    Find non-capturing groups in `pattern` and replace them with their contents.
++    """
++    # Keep replacing until no more replacements are made
++    prev_pattern = None
++    current_pattern = pattern
++    
++    while prev_pattern != current_pattern:
++        prev_pattern = current_pattern
++        # Replace (?:X) with X, handling nested parentheses
++        current_pattern = re.sub(r'\(\?:((?:[^()]|\([^()]*\))*)\)', r'\1', current_pattern)
++    
++    return current_pattern
++
++# Test the function
++patterns = [
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++]
++
++print("Testing replace_non_capturing_groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Processed: {replace_non_capturing_groups(pattern)}")
++    print()
+\ No newline at end of file
+diff --git a/final_fix.py b/final_fix.py
+new file mode 100644
+index 0000000000..e4597b0ba9
+--- /dev/null
++++ b/final_fix.py
+@@ -0,0 +1,93 @@
++import re
++from django.contrib.admindocs.utils import replace_metacharacters
++
++def simplify_regex(pattern):
++    """
++    Clean up urlpattern regexes into something more readable by humans. For
++    example, turn "^(?P<sport_slug>\w+)/athletes/(?P<athlete_slug>\w+)/$"
++    into "/<sport_slug>/athletes/<athlete_slug>/".
++    """
++    # Step 1: Replace named groups with their name
++    pattern = re.sub(r'\(\?P<([^>]+)>[^)]*\)', r'<\1>', pattern)
++    
++    # Step 2: Process the pattern to handle non-capturing groups and regular capturing groups
++    processed_pattern = ""
++    i = 0
++    while i < len(pattern):
++        # Check for the start of a group
++        if pattern[i] == '(' and i + 1 < len(pattern):
++            # Check if it's a non-capturing group
++            if i + 2 < len(pattern) and pattern[i:i+3] == '(?:':
++                # Skip the opening '(?:'
++                i += 3
++                # Find the matching closing parenthesis
++                level = 1
++                start = i
++                while i < len(pattern) and level > 0:
++                    if pattern[i] == '(' and (i == 0 or pattern[i-1] != '\\'):
++                        level += 1
++                    elif pattern[i] == ')' and (i == 0 or pattern[i-1] != '\\'):
++                        level -= 1
++                    i += 1
++                
++                # Include the content of the non-capturing group without the parentheses
++                if level == 0:
++                    processed_pattern += pattern[start:i-1]
++                else:
++                    # Unbalanced parentheses, just append as is
++                    processed_pattern += pattern[start-3:i]
++            
++            # Check if it's a regular capturing group (not a named group which was already processed)
++            elif not (i + 2 < len(pattern) and pattern[i:i+2] == '(?'):
++                # Replace with <var>
++                processed_pattern += '<var>'
++                
++                # Skip the group content
++                level = 1
++                i += 1  # Skip the opening '('
++                while i < len(pattern) and level > 0:
++                    if pattern[i] == '(' and (i == 0 or pattern[i-1] != '\\'):
++                        level += 1
++                    elif pattern[i] == ')' and (i == 0 or pattern[i-1] != '\\'):
++                        level -= 1
++                    i += 1
++            else:
++                # It's some other type of group or already processed, just append the character
++                processed_pattern += pattern[i]
++                i += 1
++        else:
++            # Not a group, just append the character
++            processed_pattern += pattern[i]
++            i += 1
++    
++    # Step 3: Clean up metacharacters
++    processed_pattern = replace_metacharacters(processed_pattern)
++    
++    # Step 4: Ensure it starts with a slash
++    if not processed_pattern.startswith('/'):
++        processed_pattern = '/' + processed_pattern
++    
++    return processed_pattern
++
++# Test with non-capturing groups
++patterns = [
++    # Non-capturing group
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    # More complex non-capturing groups
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    # Nested non-capturing groups
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++    # Original test cases
++    r'^(?P<a>\w+)/b/(?P<c>\w+)/$',
++    r'^(?P<a>\w+)/b/(\w+)$',
++    r'^(?P<a>(x|y))/b/(?P<c>\w+)$',
++]
++
++print("Testing fixed simplify_regex with non-capturing groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Simplified: {simplify_regex(pattern)}")
++    print()
+\ No newline at end of file
+diff --git a/fix_simplify_regex.py b/fix_simplify_regex.py
+new file mode 100644
+index 0000000000..8160004bc4
+--- /dev/null
++++ b/fix_simplify_regex.py
+@@ -0,0 +1,78 @@
++from django.contrib.admindocs.utils import _lazy_re_compile, replace_named_groups, replace_metacharacters
++
++# Define a new matcher for non-capturing groups
++non_capturing_group_matcher = _lazy_re_compile(r'\(\?:')
++
++# Define a matcher for regular capturing groups (but not non-capturing groups)
++capturing_group_matcher = _lazy_re_compile(r'\((?!\?:)')
++
++def _get_group_start_end(start, end, pattern):
++    # Handle nested parentheses, e.g. '^(?P<a>(x|y))/b' or '^b/((x|y)\w+)$'.
++    unmatched_open_brackets, prev_char = 1, None
++    for idx, val in enumerate(pattern[end:]):
++        # Check for unescaped `(` and `)`. They mark the start and end of a
++        # nested group.
++        if val == '(' and prev_char != '\\':
++            unmatched_open_brackets += 1
++        elif val == ')' and prev_char != '\\':
++            unmatched_open_brackets -= 1
++        prev_char = val
++        # If brackets are balanced, the end of the string for the current named
++        # capture group pattern has been reached.
++        if unmatched_open_brackets == 0:
++            return start, end + idx + 1
++
++def _find_groups(pattern, group_matcher):
++    prev_end = None
++    for match in group_matcher.finditer(pattern):
++        if indices := _get_group_start_end(match.start(0), match.end(0), pattern):
++            start, end = indices
++            if prev_end and start > prev_end or not prev_end:
++                yield start, end, match
++            prev_end = end
++
++def replace_capturing_groups(pattern):
++    """
++    Find capturing groups (but not non-capturing groups) in `pattern` and replace them with '<var>'.
++    """
++    final_pattern, prev_end = '', None
++    for start, end, _ in _find_groups(pattern, capturing_group_matcher):
++        if prev_end:
++            final_pattern += pattern[prev_end:start]
++        else:
++            final_pattern += pattern[:start]
++        final_pattern += '<var>'
++        prev_end = end
++    return final_pattern + (pattern[prev_end:] if prev_end else pattern)
++
++def simplify_regex(pattern):
++    """
++    Clean up urlpattern regexes into something more readable by humans. For
++    example, turn "^(?P<sport_slug>\w+)/athletes/(?P<athlete_slug>\w+)/$"
++    into "/<sport_slug>/athletes/<athlete_slug>/".
++    """
++    pattern = replace_named_groups(pattern)
++    pattern = replace_capturing_groups(pattern)
++    pattern = replace_metacharacters(pattern)
++    if not pattern.startswith('/'):
++        pattern = '/' + pattern
++    return pattern
++
++# Test with non-capturing groups
++patterns = [
++    # Non-capturing group
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    # More complex non-capturing groups
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    # Nested non-capturing groups
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++]
++
++print("Testing fixed simplify_regex with non-capturing groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Simplified: {simplify_regex(pattern)}")
++    print()
+\ No newline at end of file
+diff --git a/fix_simplify_regex2.py b/fix_simplify_regex2.py
+new file mode 100644
+index 0000000000..3dc1ab406e
+--- /dev/null
++++ b/fix_simplify_regex2.py
+@@ -0,0 +1,115 @@
++import re
++from django.contrib.admindocs.utils import replace_metacharacters
++
++def replace_groups(pattern):
++    """
++    Replace both named and unnamed capturing groups, while ignoring non-capturing groups.
++    Named groups like (?P<name>...) become <name>
++    Unnamed groups like (...) become <var>
++    Non-capturing groups like (?:...) are processed for their content but not replaced directly
++    """
++    # First, handle named groups
++    named_group_pattern = r'\(\?P<([^>]+)>([^)]*)\)'
++    
++    def replace_named(match):
++        group_name = match.group(1)
++        return f'<{group_name}>'
++    
++    pattern = re.sub(named_group_pattern, replace_named, pattern)
++    
++    # Then handle unnamed capturing groups, but not non-capturing groups
++    # We need to be careful to not match (?:...) patterns
++    
++    # This is a complex task due to nested groups, so we'll use a recursive approach
++    def process_pattern(p):
++        # Find the first occurrence of an opening parenthesis
++        open_idx = p.find('(')
++        if open_idx == -1:
++            return p
++        
++        # Check if it's a non-capturing group
++        if open_idx + 2 < len(p) and p[open_idx:open_idx+3] == '(?:':
++            # Find the matching closing parenthesis
++            level = 1
++            close_idx = open_idx + 3
++            while close_idx < len(p) and level > 0:
++                if p[close_idx] == '(' and p[close_idx-1] != '\\':
++                    level += 1
++                elif p[close_idx] == ')' and p[close_idx-1] != '\\':
++                    level -= 1
++                close_idx += 1
++            
++            if level == 0:
++                # Process the content of the non-capturing group
++                inner_content = p[open_idx+3:close_idx-1]
++                processed_inner = process_pattern(inner_content)
++                # Keep the non-capturing group structure but with processed content
++                return p[:open_idx] + processed_inner + process_pattern(p[close_idx:])
++            else:
++                # Unbalanced parentheses, just return as is
++                return p
++        
++        # Check if it's a named group (already processed)
++        if open_idx + 2 < len(p) and p[open_idx:open_idx+2] == '(?':
++            # Skip this group as it's either already processed or a special construct
++            next_idx = open_idx + 2
++            while next_idx < len(p) and p[next_idx] != '(':
++                next_idx += 1
++            if next_idx == len(p):
++                return p
++            return p[:next_idx] + process_pattern(p[next_idx:])
++        
++        # It's a regular capturing group
++        # Find the matching closing parenthesis
++        level = 1
++        close_idx = open_idx + 1
++        while close_idx < len(p) and level > 0:
++            if p[close_idx] == '(' and p[close_idx-1] != '\\':
++                level += 1
++            elif p[close_idx] == ')' and p[close_idx-1] != '\\':
++                level -= 1
++            close_idx += 1
++        
++        if level == 0:
++            # Replace the capturing group with <var>
++            return p[:open_idx] + '<var>' + process_pattern(p[close_idx:])
++        else:
++            # Unbalanced parentheses, just return as is
++            return p
++    
++    return process_pattern(pattern)
++
++def simplify_regex(pattern):
++    """
++    Clean up urlpattern regexes into something more readable by humans. For
++    example, turn "^(?P<sport_slug>\w+)/athletes/(?P<athlete_slug>\w+)/$"
++    into "/<sport_slug>/athletes/<athlete_slug>/".
++    """
++    pattern = replace_groups(pattern)
++    pattern = replace_metacharacters(pattern)
++    if not pattern.startswith('/'):
++        pattern = '/' + pattern
++    return pattern
++
++# Test with non-capturing groups
++patterns = [
++    # Non-capturing group
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    # More complex non-capturing groups
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    # Nested non-capturing groups
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++    # Original test cases
++    r'^(?P<a>\w+)/b/(?P<c>\w+)/$',
++    r'^(?P<a>\w+)/b/(\w+)$',
++    r'^(?P<a>(x|y))/b/(?P<c>\w+)$',
++]
++
++print("Testing fixed simplify_regex with non-capturing groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Simplified: {simplify_regex(pattern)}")
++    print()
+\ No newline at end of file
+diff --git a/fix_simplify_regex3.py b/fix_simplify_regex3.py
+new file mode 100644
+index 0000000000..a7b5c27d11
+--- /dev/null
++++ b/fix_simplify_regex3.py
+@@ -0,0 +1,76 @@
++import re
++from django.contrib.admindocs.utils import replace_metacharacters
++
++def replace_named_groups(pattern):
++    """
++    Find named groups in `pattern` and replace them with the group name.
++    """
++    return re.sub(r'\(\?P<([^>]+)>[^)]*\)', r'<\1>', pattern)
++
++def replace_non_capturing_groups(pattern):
++    """
++    Find non-capturing groups (?:...) and replace them with their contents.
++    This is a simplified approach that may not handle all nested cases perfectly.
++    """
++    # Keep replacing until no more replacements are made
++    prev_pattern = None
++    current_pattern = pattern
++    
++    while prev_pattern != current_pattern:
++        prev_pattern = current_pattern
++        # Replace (?:X) with X
++        current_pattern = re.sub(r'\(\?:(.*?)\)', r'\1', current_pattern)
++    
++    return current_pattern
++
++def replace_capturing_groups(pattern):
++    """
++    Find capturing groups (not named, not non-capturing) and replace with <var>.
++    """
++    # Replace capturing groups that are not named groups or non-capturing groups
++    # This regex looks for opening parenthesis not followed by ?P< or ?:
++    return re.sub(r'\((?!\?P<)(?!\?:)(.*?)\)', r'<var>', pattern)
++
++def simplify_regex(pattern):
++    """
++    Clean up urlpattern regexes into something more readable by humans.
++    """
++    # First replace named groups
++    pattern = replace_named_groups(pattern)
++    
++    # Then replace non-capturing groups with their contents
++    pattern = replace_non_capturing_groups(pattern)
++    
++    # Then replace remaining capturing groups with <var>
++    pattern = replace_capturing_groups(pattern)
++    
++    # Finally clean up metacharacters
++    pattern = replace_metacharacters(pattern)
++    
++    if not pattern.startswith('/'):
++        pattern = '/' + pattern
++    
++    return pattern
++
++# Test with non-capturing groups
++patterns = [
++    # Non-capturing group
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    # More complex non-capturing groups
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    # Nested non-capturing groups
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++    # Original test cases
++    r'^(?P<a>\w+)/b/(?P<c>\w+)/$',
++    r'^(?P<a>\w+)/b/(\w+)$',
++    r'^(?P<a>(x|y))/b/(?P<c>\w+)$',
++]
++
++print("Testing fixed simplify_regex with non-capturing groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Simplified: {simplify_regex(pattern)}")
++    print()
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..7c539431f2
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,20 @@
++from django.contrib.admindocs.views import simplify_regex
++
++# Test with non-capturing groups
++patterns = [
++    # Non-capturing group
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    # More complex non-capturing groups
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    # Nested non-capturing groups
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++]
++
++print("Testing simplify_regex with non-capturing groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Simplified: {simplify_regex(pattern)}")
++    print()
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..f389539585
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,24 @@
++from django.contrib.admindocs.views import simplify_regex
++
++# Test with non-capturing groups
++patterns = [
++    # Non-capturing group
++    r'^(?:\w+)/b/(\w+)$',
++    r'^(?:\w+)/b/(?P<c>\w+)$',
++    r'^(?P<a>\w+)/b/(?:\w+)$',
++    # More complex non-capturing groups
++    r'^(?:foo|bar)/(?P<slug>\w+)/$',
++    r'^(?P<slug>\w+)/(?:foo|bar)/$',
++    # Nested non-capturing groups
++    r'^(?:(?:foo|bar))/(?P<slug>\w+)/$',
++    # Original test cases
++    r'^(?P<a>\w+)/b/(?P<c>\w+)/$',
++    r'^(?P<a>\w+)/b/(\w+)$',
++    r'^(?P<a>(x|y))/b/(?P<c>\w+)$',
++]
++
++print("Testing fixed simplify_regex with non-capturing groups:")
++for pattern in patterns:
++    print(f"Original: {pattern}")
++    print(f"Simplified: {simplify_regex(pattern)}")
++    print()
+\ No newline at end of file

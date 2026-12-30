@@ -1,0 +1,27 @@
+diff --git a/django/core/checks/caches.py b/django/core/checks/caches.py
+index 4baa23aeb6..8100941b1e 100644
+--- a/django/core/checks/caches.py
++++ b/django/core/checks/caches.py
+@@ -27,10 +27,18 @@ def check_cache_location_not_exposed(app_configs, **kwargs):
+         if not setting:
+             continue
+         if name == 'STATICFILES_DIRS':
+-            paths = {
+-                pathlib.Path(staticfiles_dir).resolve()
+-                for staticfiles_dir in setting
+-            }
++            paths = set()
++            for staticfiles_dir in setting:
++                if isinstance(staticfiles_dir, tuple):
++                    # Handle tuple format - according to docs, it should be (prefix, path)
++                    # but we'll be defensive and check the length
++                    if len(staticfiles_dir) >= 2:
++                        # Use the second element as the path
++                        path = staticfiles_dir[1]
++                        paths.add(pathlib.Path(path).resolve())
++                else:
++                    # Handle string format
++                    paths.add(pathlib.Path(staticfiles_dir).resolve())
+         else:
+             paths = {pathlib.Path(setting).resolve()}
+         for alias in settings.CACHES:

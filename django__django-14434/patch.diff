@@ -1,0 +1,31 @@
+diff --git a/django/db/backends/ddl_references.py b/django/db/backends/ddl_references.py
+index c06386a2fa..321e295aa8 100644
+--- a/django/db/backends/ddl_references.py
++++ b/django/db/backends/ddl_references.py
+@@ -65,10 +65,24 @@ class TableColumns(Table):
+         self.columns = columns
+ 
+     def references_column(self, table, column):
+-        return self.table == table and column in self.columns
++        if isinstance(self.table, Table):
++            return self.table.table == table and column in self.columns
++        else:
++            return self.table == table and column in self.columns
++
++    def rename_table_references(self, old_table, new_table):
++        if isinstance(self.table, Table):
++            if self.table.table == old_table:
++                self.table.table = new_table
++        elif self.table == old_table:
++            self.table = new_table
+ 
+     def rename_column_references(self, table, old_column, new_column):
+-        if self.table == table:
++        table_match = (
++            (isinstance(self.table, Table) and self.table.table == table) or
++            self.table == table
++        )
++        if table_match:
+             for index, column in enumerate(self.columns):
+                 if column == old_column:
+                     self.columns[index] = new_column

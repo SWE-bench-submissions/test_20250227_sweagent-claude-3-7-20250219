@@ -1,0 +1,107 @@
+diff --git a/django/db/backends/postgresql/client.py b/django/db/backends/postgresql/client.py
+index 873af8cc14..c0952cbebf 100644
+--- a/django/db/backends/postgresql/client.py
++++ b/django/db/backends/postgresql/client.py
+@@ -1,6 +1,8 @@
++import os
+ import signal
+ 
+ from django.db.backends.base.client import BaseDatabaseClient
++from django.db.backends.utils import temporary_password_file
+ 
+ 
+ class DatabaseClient(BaseDatabaseClient):
+@@ -21,6 +23,7 @@ class DatabaseClient(BaseDatabaseClient):
+         sslrootcert = options.get('sslrootcert')
+         sslcert = options.get('sslcert')
+         sslkey = options.get('sslkey')
++        passfile = options.get('passfile')
+ 
+         if not dbname and not service:
+             # Connect to the default 'postgres' db.
+@@ -36,8 +39,20 @@ class DatabaseClient(BaseDatabaseClient):
+         args.extend(parameters)
+ 
+         env = {}
+-        if passwd:
+-            env['PGPASSWORD'] = str(passwd)
++        if passfile:
++            env['PGPASSFILE'] = str(passfile)
++        elif passwd:
++            # If a password file wasn't explicitly specified, we'll create a temporary
++            # .pgpass file to avoid exposing the password in the process environment.
++            # See: https://www.postgresql.org/docs/current/libpq-pgpass.html
++            # Format: hostname:port:database:username:password
++            # We use * for hostname, port, and database to match any value.
++            pgpass_content = '*:*:*:{}:{}'.format(
++                user or '*',  # If no user is specified, use wildcard
++                passwd
++            )
++            # We'll set a special marker to indicate we need to create a temporary password file
++            env['_PGPASS_CONTENT'] = pgpass_content
+         if service:
+             env['PGSERVICE'] = str(service)
+         if sslmode:
+@@ -55,7 +70,27 @@ class DatabaseClient(BaseDatabaseClient):
+         try:
+             # Allow SIGINT to pass to psql to abort queries.
+             signal.signal(signal.SIGINT, signal.SIG_IGN)
+-            super().runshell(parameters)
++            
++            # Get the args and env
++            args, env = self.settings_to_cmd_args_env(self.connection.settings_dict, parameters)
++            
++            # Check if we need to use a temporary password file
++            if env and '_PGPASS_CONTENT' in env:
++                pgpass_content = env.pop('_PGPASS_CONTENT')
++                
++                # Create a temporary password file
++                with temporary_password_file(pgpass_content) as temp_pgpass_file:
++                    # Set the PGPASSFILE environment variable to point to our temporary file
++                    env['PGPASSFILE'] = temp_pgpass_file
++                    
++                    # Run the command with the temporary password file
++                    if env:
++                        env = {**os.environ, **env}
++                    import subprocess
++                    subprocess.run(args, env=env, check=True)
++            else:
++                # No temporary password file needed, use the standard method
++                super().runshell(parameters)
+         finally:
+             # Restore the original SIGINT handler.
+             signal.signal(signal.SIGINT, sigint_handler)
+diff --git a/django/db/backends/utils.py b/django/db/backends/utils.py
+index 45c03ba3e9..88819148a6 100644
+--- a/django/db/backends/utils.py
++++ b/django/db/backends/utils.py
+@@ -3,6 +3,8 @@ import decimal
+ import functools
+ import hashlib
+ import logging
++import os
++import tempfile
+ import time
+ from contextlib import contextmanager
+ 
+@@ -247,3 +249,20 @@ def strip_quotes(table_name):
+     """
+     has_quotes = table_name.startswith('"') and table_name.endswith('"')
+     return table_name[1:-1] if has_quotes else table_name
++
++
++@contextmanager
++def temporary_password_file(contents):
++    """
++    Context manager to create a temporary file with the given contents
++    and ensure it's removed when done.
++    """
++    temp_file = tempfile.NamedTemporaryFile(mode='w+', delete=False)
++    try:
++        temp_file.write(contents)
++        temp_file.close()
++        # Ensure the file has appropriate permissions (readable only by the user)
++        os.chmod(temp_file.name, 0o600)
++        yield temp_file.name
++    finally:
++        os.unlink(temp_file.name)

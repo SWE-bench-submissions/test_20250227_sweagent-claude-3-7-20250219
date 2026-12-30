@@ -1,0 +1,439 @@
+diff --git a/db.sqlite3 b/db.sqlite3
+new file mode 100644
+index 0000000000..96dfa20147
+Binary files /dev/null and b/db.sqlite3 differ
+diff --git a/django/db/backends/sqlite3/schema.py b/django/db/backends/sqlite3/schema.py
+index f0c81c123b..4b4002298f 100644
+--- a/django/db/backends/sqlite3/schema.py
++++ b/django/db/backends/sqlite3/schema.py
+@@ -7,6 +7,7 @@ from django.db.backends.base.schema import BaseDatabaseSchemaEditor
+ from django.db.backends.ddl_references import Statement
+ from django.db.backends.utils import strip_quotes
+ from django.db.models import UniqueConstraint
++from django.db.models.expressions import F
+ from django.db.transaction import atomic
+ 
+ 
+@@ -154,7 +155,33 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+           3. Drop the "app_model" table
+           4. Rename the "new__app_model" table to "app_model"
+           5. Restore any index of the previous "app_model" table.
++          
++        SQLite doesn't support expressions in unique constraints when remaking tables,
++        so we need to convert any F() expressions to field names.
+         """
++        # Save original constraints
++        original_constraints = list(model._meta.constraints)
++        
++        # Replace constraints that use F() expressions with ones that use field names
++        new_constraints = []
++        for constraint in original_constraints:
++            if isinstance(constraint, UniqueConstraint) and constraint.contains_expressions:
++                # Create a new constraint that uses field names instead of expressions
++                fields = []
++                for expr in constraint.expressions:
++                    if isinstance(expr, F):
++                        fields.append(expr.name)
++                
++                if fields:
++                    # Replace the constraint with one that uses field names
++                    new_constraints.append(UniqueConstraint(*fields, name=constraint.name))
++                else:
++                    new_constraints.append(constraint)
++            else:
++                new_constraints.append(constraint)
++        
++        # Temporarily replace the constraints
++        model._meta.constraints = new_constraints
+         # Self-referential fields must be recreated rather than copied from
+         # the old model to ensure their remote_field.field_name doesn't refer
+         # to an altered field.
+@@ -237,6 +264,26 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+             ]
+ 
+         constraints = list(model._meta.constraints)
++        
++        # SQLite doesn't support expressions in unique constraints when remaking tables
++        # Convert any UniqueConstraint with expressions to use field names directly
++        for i, constraint in enumerate(constraints):
++            if isinstance(constraint, UniqueConstraint) and constraint.contains_expressions:
++                # Create a new constraint that uses field names instead of expressions
++                fields = []
++                
++                # Get the list of expressions
++                if hasattr(constraint.expressions, 'get_source_expressions'):
++                    expr_list = constraint.expressions.get_source_expressions()
++                else:
++                    expr_list = constraint.expressions
++                
++                for expr in expr_list:
++                    if isinstance(expr, F):
++                        fields.append(expr.name)
++                
++                if fields:
++                    constraints[i] = UniqueConstraint(*fields, name=constraint.name)
+ 
+         # Provide isolated instances of the fields to the new model body so
+         # that the existing model's internals aren't interfered with when
+@@ -305,6 +352,9 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         # Fix any PK-removed field
+         if restore_pk_field:
+             restore_pk_field.primary_key = True
++            
++        # Restore original constraints
++        model._meta.constraints = original_constraints
+ 
+     def delete_model(self, model, handle_autom2m=True):
+         if handle_autom2m:
+@@ -419,6 +469,18 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         self.delete_model(old_field.remote_field.through)
+ 
+     def add_constraint(self, model, constraint):
++        # Handle F expressions in UniqueConstraint
++        if isinstance(constraint, UniqueConstraint) and constraint.contains_expressions:
++            # Create a new constraint that uses field names instead of expressions
++            fields = []
++            for expr in constraint.expressions:
++                if isinstance(expr, F):
++                    fields.append(expr.name)
++            
++            if fields:
++                # Replace the constraint with one that uses field names
++                constraint = UniqueConstraint(*fields, name=constraint.name)
++        
+         if isinstance(constraint, UniqueConstraint) and (
+             constraint.condition or
+             constraint.contains_expressions or
+@@ -442,3 +504,107 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+ 
+     def _collate_sql(self, collation):
+         return 'COLLATE ' + collation
++        
++    def _model_indexes_sql(self, model):
++        """
++        Return a list of all index SQL statements for the specified model.
++        For SQLite, we need to handle F() expressions in unique constraints.
++        """
++        if not model._meta.managed or model._meta.proxy or model._meta.swapped:
++            return []
++        
++        output = []
++        
++        # Add field indexes
++        for field in model._meta.local_fields:
++            output.extend(self._field_indexes_sql(model, field))
++        
++        # Add index_together
++        for field_names in model._meta.index_together:
++            fields = [model._meta.get_field(field) for field in field_names]
++            output.append(self._create_index_sql(model, fields=fields, suffix='_idx'))
++        
++        # Add indexes from Meta.indexes
++        for index in model._meta.indexes:
++            if (
++                not index.contains_expressions or
++                self.connection.features.supports_expression_indexes
++            ):
++                output.append(index.create_sql(model, self))
++        
++        # Handle constraints with F() expressions
++        for constraint in model._meta.constraints:
++            if isinstance(constraint, UniqueConstraint) and constraint.contains_expressions:
++                # Check if all expressions are F() expressions
++                all_f_expressions = True
++                field_names = []
++                
++                # Get the list of expressions
++                if hasattr(constraint.expressions, 'get_source_expressions'):
++                    expr_list = constraint.expressions.get_source_expressions()
++                else:
++                    expr_list = constraint.expressions
++                
++                for expr in expr_list:
++                    if isinstance(expr, F):
++                        field_names.append(expr.name)
++                    else:
++                        all_f_expressions = False
++                        break
++                
++                # If all expressions are F() expressions, create a regular unique constraint
++                if all_f_expressions and field_names:
++                    fields = [model._meta.get_field(name) for name in field_names]
++                    output.append(self._create_unique_sql(
++                        model, fields, constraint.name,
++                        condition=None, deferrable=None, include=None, opclasses=None
++                    ))
++        
++        return output
++        
++    def create_model(self, model):
++        """
++        Create a table and any accompanying indexes or unique constraints for
++        the given `model`.
++        """
++        # Call the parent method
++        super().create_model(model)
++        
++    def _create_unique_sql(
++        self, model, fields, name=None, condition=None, deferrable=None,
++        include=None, opclasses=None, expressions=None,
++    ):
++        """
++        SQLite doesn't support expressions in unique constraints when remaking tables.
++        Convert any F() expressions to field references.
++        """
++        # If we have expressions, convert F() expressions to field names
++        if expressions:
++            # Get the list of expressions
++            if hasattr(expressions, 'get_source_expressions'):
++                expr_list = expressions.get_source_expressions()
++            else:
++                expr_list = expressions
++            
++            # Check if all expressions are F() expressions
++            all_f_expressions = True
++            field_names = []
++            
++            for expr in expr_list:
++                if isinstance(expr, F):
++                    field_names.append(expr.name)
++                else:
++                    all_f_expressions = False
++                    break
++            
++            # If all expressions are F() expressions, use field names instead
++            if all_f_expressions and field_names:
++                fields = [model._meta.get_field(name) for name in field_names]
++                expressions = None
++        
++        # Call the parent implementation with the possibly modified fields and expressions
++        return super()._create_unique_sql(
++            model, fields, name=name, condition=condition,
++            deferrable=deferrable, include=include, opclasses=opclasses,
++            expressions=expressions,
++        )
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..aa356c2b69
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,117 @@
++import os
++import sys
++import django
++from django.db import models, connection
++from django.db.migrations.executor import MigrationExecutor
++
++# Set up Django
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++
++# Create a simple settings module
++with open('/testbed/settings.py', 'w') as f:
++    f.write('''
++import os
++
++BASE_DIR = os.path.dirname(os.path.abspath(__file__))
++SECRET_KEY = 'dummy'
++INSTALLED_APPS = [
++    'testapp',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
++    }
++}
++''')
++
++# Create a test app
++os.makedirs('/testbed/testapp/migrations', exist_ok=True)
++with open('/testbed/testapp/__init__.py', 'w') as f:
++    f.write('')
++with open('/testbed/testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial migration
++with open('/testbed/testapp/migrations/0001_initial.py', 'w') as f:
++    f.write('''
++from django.db import migrations, models
++import django.db.models.expressions
++
++class Migration(migrations.Migration):
++    initial = True
++    dependencies = []
++    operations = [
++        migrations.CreateModel(
++            name='Tag',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.SlugField(help_text='The tag key.')),
++                ('value', models.CharField(help_text='The tag value.', max_length=200)),
++            ],
++            options={
++                'ordering': ['name', 'value'],
++            },
++        ),
++        migrations.AddConstraint(
++            model_name='tag',
++            constraint=models.UniqueConstraint(django.db.models.expressions.F('name'), django.db.models.expressions.F('value'), name='unique_name_value'),
++        ),
++    ]
++''')
++
++# Create second migration
++with open('/testbed/testapp/migrations/0002_alter_tag_value.py', 'w') as f:
++    f.write('''
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++    operations = [
++        migrations.AlterField(
++            model_name='tag',
++            name='value',
++            field=models.CharField(help_text='The tag value.', max_length=150),
++        ),
++    ]
++''')
++
++# Create models.py
++with open('/testbed/testapp/models.py', 'w') as f:
++    f.write('''
++from django.db import models
++
++class Tag(models.Model):
++    name = models.SlugField(help_text="The tag key.")
++    value = models.CharField(max_length=150, help_text="The tag value.")
++    
++    class Meta:
++        ordering = ["name", "value"]
++        constraints = [
++            models.UniqueConstraint(
++                "name",
++                "value",
++                name="unique_name_value",
++            )
++        ]
++    
++    def __str__(self):
++        return f"{self.name}={self.value}"
++''')
++
++# Initialize Django
++django.setup()
++
++# Run migrations
++from django.core.management import call_command
++
++try:
++    # Apply migrations
++    call_command('migrate', 'testapp')
++    print("Migrations applied successfully!")
++except Exception as e:
++    print(f"Error applying migrations: {e}")
++    import traceback
++    traceback.print_exc()
+\ No newline at end of file
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..e8dd0987a5
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,14 @@
++
++import os
++
++BASE_DIR = os.path.dirname(os.path.abspath(__file__))
++SECRET_KEY = 'dummy'
++INSTALLED_APPS = [
++    'testapp',
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
++    }
++}
+diff --git a/testapp/__init__.py b/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/migrations/0001_initial.py b/testapp/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..eb37f698e7
+--- /dev/null
++++ b/testapp/migrations/0001_initial.py
+@@ -0,0 +1,24 @@
++
++from django.db import migrations, models
++import django.db.models.expressions
++
++class Migration(migrations.Migration):
++    initial = True
++    dependencies = []
++    operations = [
++        migrations.CreateModel(
++            name='Tag',
++            fields=[
++                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.SlugField(help_text='The tag key.')),
++                ('value', models.CharField(help_text='The tag value.', max_length=200)),
++            ],
++            options={
++                'ordering': ['name', 'value'],
++            },
++        ),
++        migrations.AddConstraint(
++            model_name='tag',
++            constraint=models.UniqueConstraint(django.db.models.expressions.F('name'), django.db.models.expressions.F('value'), name='unique_name_value'),
++        ),
++    ]
+diff --git a/testapp/migrations/0002_alter_tag_value.py b/testapp/migrations/0002_alter_tag_value.py
+new file mode 100644
+index 0000000000..a550e9ae8d
+--- /dev/null
++++ b/testapp/migrations/0002_alter_tag_value.py
+@@ -0,0 +1,14 @@
++
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++    operations = [
++        migrations.AlterField(
++            model_name='tag',
++            name='value',
++            field=models.CharField(help_text='The tag value.', max_length=150),
++        ),
++    ]
+diff --git a/testapp/migrations/__init__.py b/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/models.py b/testapp/models.py
+new file mode 100644
+index 0000000000..578701689f
+--- /dev/null
++++ b/testapp/models.py
+@@ -0,0 +1,19 @@
++
++from django.db import models
++
++class Tag(models.Model):
++    name = models.SlugField(help_text="The tag key.")
++    value = models.CharField(max_length=150, help_text="The tag value.")
++    
++    class Meta:
++        ordering = ["name", "value"]
++        constraints = [
++            models.UniqueConstraint(
++                "name",
++                "value",
++                name="unique_name_value",
++            )
++        ]
++    
++    def __str__(self):
++        return f"{self.name}={self.value}"

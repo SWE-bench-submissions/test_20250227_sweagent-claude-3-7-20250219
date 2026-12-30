@@ -1,0 +1,100 @@
+diff --git a/docs/howto/deployment/asgi/hypercorn.txt b/docs/howto/deployment/asgi/hypercorn.txt
+index 28b5d06b6e..30a75712a9 100644
+--- a/docs/howto/deployment/asgi/hypercorn.txt
++++ b/docs/howto/deployment/asgi/hypercorn.txt
+@@ -33,4 +33,55 @@ this command from the same directory as your ``manage.py`` file.
+ For more advanced usage, please read the `Hypercorn documentation
+ <Hypercorn_>`_.
+ 
++Serving static files with Hypercorn
++===================================
++
++Unlike Django's development server, Hypercorn doesn't serve static files by default.
++There are several approaches to serve static files in a production environment:
++
++Using WhiteNoise
++---------------
++
++WhiteNoise_ is a popular package that allows your web application to serve its
++own static files, making it self-contained and suitable for platforms like Heroku.
++To use WhiteNoise with Django and Hypercorn:
++
++1. Install WhiteNoise::
++
++    python -m pip install whitenoise
++
++2. Add WhiteNoise to your middleware in ``settings.py``::
++
++    MIDDLEWARE = [
++        'django.middleware.security.SecurityMiddleware',
++        'whitenoise.middleware.WhiteNoiseMiddleware',  # Add this line right after the security middleware
++        # ... other middleware
++    ]
++
++3. Optionally, enable compression and caching support::
++
++    STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
++
++4. Make sure you've run ``collectstatic``::
++
++    python manage.py collectstatic
++
++5. Run your application with Hypercorn as usual::
++
++    hypercorn myproject.asgi:application
++
++Using a separate web server
++--------------------------
++
++For high-traffic sites, it's often more efficient to use a separate web server
++like Nginx or Apache to serve static files. See :doc:`/howto/static-files/deployment`
++for more information on this approach.
++
++Using a cloud storage service
++---------------------------
++
++Another option is to serve your static files from a cloud storage service or CDN.
++See :ref:`staticfiles-from-cdn` for more details.
++
+ .. _Hypercorn: https://pgjones.gitlab.io/hypercorn/
++.. _WhiteNoise: https://whitenoise.evans.io/
+diff --git a/example_whitenoise_asgi.py b/example_whitenoise_asgi.py
+new file mode 100644
+index 0000000000..cadb817d25
+--- /dev/null
++++ b/example_whitenoise_asgi.py
+@@ -0,0 +1,33 @@
++"""
++Example ASGI application with WhiteNoise integration for serving static files.
++
++This is a sample implementation that shows how to integrate WhiteNoise with
++Django's ASGI application to serve static files when using ASGI servers like
++Hypercorn, Uvicorn, or Daphne.
++
++To use this example:
++1. Install WhiteNoise: pip install whitenoise
++2. Configure your settings.py as shown in the documentation
++3. Use this pattern in your asgi.py file
++"""
++
++import os
++from django.core.asgi import get_asgi_application
++from whitenoise import WhiteNoise
++from django.conf import settings
++
++# Set the Django settings module
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'myproject.settings')
++
++# Get the Django ASGI application
++django_application = get_asgi_application()
++
++# Wrap the Django application with WhiteNoise
++application = WhiteNoise(
++    django_application,
++    root=settings.STATIC_ROOT,  # Use the STATIC_ROOT from your settings
++    prefix=settings.STATIC_URL,  # Use the STATIC_URL from your settings
++)
++
++# Optionally add additional directories (like media files)
++# application.add_files('/path/to/media', prefix='media/')
+\ No newline at end of file

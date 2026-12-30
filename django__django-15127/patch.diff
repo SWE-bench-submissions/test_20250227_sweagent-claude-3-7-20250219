@@ -1,0 +1,31 @@
+diff --git a/django/test/utils.py b/django/test/utils.py
+index 81005d4f8f..09a268a33a 100644
+--- a/django/test/utils.py
++++ b/django/test/utils.py
+@@ -481,6 +481,13 @@ class override_settings(TestContextDecorator):
+             except Exception as exc:
+                 self.enable_exception = exc
+                 self.disable()
++        
++        # Update LEVEL_TAGS in django.contrib.messages.storage.base if MESSAGE_TAGS is overridden
++        if 'MESSAGE_TAGS' in self.options:
++            from django.contrib.messages import utils
++            import django.contrib.messages.storage.base as base_module
++            self.old_level_tags = base_module.LEVEL_TAGS.copy()
++            base_module.LEVEL_TAGS = utils.get_level_tags()
+ 
+     def disable(self):
+         if 'INSTALLED_APPS' in self.options:
+@@ -495,6 +502,12 @@ class override_settings(TestContextDecorator):
+                 setting=key, value=new_value, enter=False,
+             )
+             responses.extend(responses_for_setting)
++        
++        # Restore original LEVEL_TAGS if MESSAGE_TAGS was overridden
++        if 'MESSAGE_TAGS' in self.options and hasattr(self, 'old_level_tags'):
++            import django.contrib.messages.storage.base as base_module
++            base_module.LEVEL_TAGS = self.old_level_tags
++        
+         if self.enable_exception is not None:
+             exc = self.enable_exception
+             self.enable_exception = None

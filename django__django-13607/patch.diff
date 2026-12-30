@@ -1,0 +1,70 @@
+diff --git a/django/forms/formsets.py b/django/forms/formsets.py
+index c921da72f5..1b6ce86293 100644
+--- a/django/forms/formsets.py
++++ b/django/forms/formsets.py
+@@ -116,7 +116,12 @@ class BaseFormSet:
+             # count in the data; this is DoS protection to prevent clients
+             # from forcing the server to instantiate arbitrary numbers of
+             # forms
+-            return min(self.management_form.cleaned_data[TOTAL_FORM_COUNT], self.absolute_max)
++            try:
++                # Get the management form and check if it's valid
++                return min(self.management_form.cleaned_data[TOTAL_FORM_COUNT], self.absolute_max)
++            except (ValidationError, KeyError):
++                # If management form is invalid or missing, return default value
++                return 0
+         else:
+             initial_forms = self.initial_form_count()
+             total_forms = max(initial_forms, self.min_num) + self.extra
+@@ -131,7 +136,11 @@ class BaseFormSet:
+     def initial_form_count(self):
+         """Return the number of forms that are required in this FormSet."""
+         if self.is_bound:
+-            return self.management_form.cleaned_data[INITIAL_FORM_COUNT]
++            try:
++                return self.management_form.cleaned_data[INITIAL_FORM_COUNT]
++            except (ValidationError, KeyError):
++                # If management form is invalid or missing, return default value
++                return 0
+         else:
+             # Use the length of the initial data if it's there, 0 otherwise.
+             initial_forms = len(self.initial) if self.initial else 0
+@@ -306,6 +315,14 @@ class BaseFormSet:
+         """Return True if every form in self.forms is valid."""
+         if not self.is_bound:
+             return False
++        
++        # Check if management form is valid first
++        try:
++            # This will raise ValidationError if management form is invalid or missing
++            self.management_form
++        except ValidationError:
++            return False
++            
+         # Accessing errors triggers a full clean the first time only.
+         self.errors
+         # List comprehension ensures is_valid() is called for all forms.
+@@ -327,6 +344,14 @@ class BaseFormSet:
+ 
+         if not self.is_bound:  # Stop further processing.
+             return
++            
++        # Check if management form is valid
++        try:
++            management_form = self.management_form
++        except ValidationError as e:
++            self._non_form_errors = self.error_class(e.error_list)
++            return
++            
+         for i, form in enumerate(self.forms):
+             # Empty forms are unchanged forms beyond those with initial data.
+             if not form.has_changed() and i >= self.initial_form_count():
+@@ -340,7 +365,7 @@ class BaseFormSet:
+         try:
+             if (self.validate_max and
+                     self.total_form_count() - len(self.deleted_forms) > self.max_num) or \
+-                    self.management_form.cleaned_data[TOTAL_FORM_COUNT] > self.absolute_max:
++                    management_form.cleaned_data[TOTAL_FORM_COUNT] > self.absolute_max:
+                 raise ValidationError(ngettext(
+                     "Please submit at most %d form.",
+                     "Please submit at most %d forms.", self.max_num) % self.max_num,

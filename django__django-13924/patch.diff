@@ -1,0 +1,20 @@
+diff --git a/django/db/migrations/executor.py b/django/db/migrations/executor.py
+index 83d624e08a..cc3037f11b 100644
+--- a/django/db/migrations/executor.py
++++ b/django/db/migrations/executor.py
+@@ -225,9 +225,13 @@ class MigrationExecutor:
+                 # Alright, do it normally
+                 with self.connection.schema_editor(atomic=migration.atomic) as schema_editor:
+                     state = migration.apply(state, schema_editor)
+-                    self.record_migration(migration)
++                    # Record the migration after the schema editor's __exit__ method
++                    # has been called to ensure deferred SQL statements are executed
+                     migration_recorded = True
+-        if not migration_recorded:
++                # Record the migration outside the schema editor context to ensure
++                # it's only recorded if the deferred SQL statements succeed
++                self.record_migration(migration)
++        if not migration_recorded and fake:
+             self.record_migration(migration)
+         # Report progress
+         if self.progress_callback:

@@ -1,0 +1,39 @@
+diff --git a/django/core/checks/security/base.py b/django/core/checks/security/base.py
+index 0de9532def..481d63a97b 100644
+--- a/django/core/checks/security/base.py
++++ b/django/core/checks/security/base.py
+@@ -119,6 +119,14 @@ E023 = Error(
+     id='security.E023',
+ )
+ 
++E024 = Error(
++    'ALLOWED_HOSTS must be a list or tuple.',
++    hint='Django will iterate through ALLOWED_HOSTS to validate the request host. '
++         'If ALLOWED_HOSTS is a string, each character will be considered a separate pattern, '
++         'which is likely not what you want.',
++    id='security.E024',
++)
++
+ 
+ def _security_middleware():
+     return 'django.middleware.security.SecurityMiddleware' in settings.MIDDLEWARE
+@@ -216,7 +224,18 @@ def check_xframe_deny(app_configs, **kwargs):
+ 
+ @register(Tags.security, deploy=True)
+ def check_allowed_hosts(app_configs, **kwargs):
+-    return [] if settings.ALLOWED_HOSTS else [W020]
++    if not settings.ALLOWED_HOSTS:
++        return [W020]
++    return []
++
++@register(Tags.security)
++def check_allowed_hosts_type(app_configs, **kwargs):
++    if isinstance(settings.ALLOWED_HOSTS, str):
++        return [E024]
++    # We don't need to check for other iterable types because Django's code
++    # will iterate through ALLOWED_HOSTS, and any iterable (list, tuple, set)
++    # will work correctly except for strings.
++    return []
+ 
+ 
+ @register(Tags.security, deploy=True)

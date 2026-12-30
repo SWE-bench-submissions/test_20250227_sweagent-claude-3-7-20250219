@@ -1,0 +1,42 @@
+diff --git a/django/core/files/uploadedfile.py b/django/core/files/uploadedfile.py
+index f452bcd9a4..095c49d8b8 100644
+--- a/django/core/files/uploadedfile.py
++++ b/django/core/files/uploadedfile.py
+@@ -61,7 +61,15 @@ class TemporaryUploadedFile(UploadedFile):
+     """
+     def __init__(self, name, content_type, size, charset, content_type_extra=None):
+         _, ext = os.path.splitext(name)
+-        file = tempfile.NamedTemporaryFile(suffix='.upload' + ext, dir=settings.FILE_UPLOAD_TEMP_DIR)
++        try:
++            file = tempfile.NamedTemporaryFile(suffix='.upload' + ext, dir=settings.FILE_UPLOAD_TEMP_DIR)
++        except FileNotFoundError as e:
++            # The upload directory doesn't exist
++            from django.core.exceptions import SuspiciousOperation
++            raise SuspiciousOperation(
++                f"Could not create temporary file in upload directory. "
++                f"Please ensure the directory '{settings.FILE_UPLOAD_TEMP_DIR}' exists and is writable."
++            ) from e
+         super().__init__(file, name, content_type, size, charset, content_type_extra)
+ 
+     def temporary_file_path(self):
+diff --git a/django/http/request.py b/django/http/request.py
+index c7922e59e9..0f3202d800 100644
+--- a/django/http/request.py
++++ b/django/http/request.py
+@@ -333,6 +333,16 @@ class HttpRequest:
+                 # attempts to parse POST data again.
+                 self._mark_post_parse_error()
+                 raise
++            except FileNotFoundError as e:
++                # This typically happens when the upload directory doesn't exist
++                self._mark_post_parse_error()
++                from django.core.exceptions import SuspiciousOperation
++                raise SuspiciousOperation(f"File upload failed: {e}") from e
++            except OSError as e:
++                # Handle other OS-level errors during file upload
++                self._mark_post_parse_error()
++                from django.core.exceptions import SuspiciousOperation
++                raise SuspiciousOperation(f"File upload error: {e}") from e
+         elif self.content_type == 'application/x-www-form-urlencoded':
+             self._post, self._files = QueryDict(self.body, encoding=self._encoding), MultiValueDict()
+         else:

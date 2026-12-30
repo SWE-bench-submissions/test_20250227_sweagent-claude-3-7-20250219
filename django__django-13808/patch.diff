@@ -1,0 +1,119 @@
+diff --git a/django/db/backends/postgresql/base.py b/django/db/backends/postgresql/base.py
+index 9eac005dd1..2db05e1e3e 100644
+--- a/django/db/backends/postgresql/base.py
++++ b/django/db/backends/postgresql/base.py
+@@ -151,34 +151,55 @@ class DatabaseWrapper(BaseDatabaseWrapper):
+ 
+     def get_connection_params(self):
+         settings_dict = self.settings_dict
+-        # None may be used to connect to the default 'postgres' db
+-        if settings_dict['NAME'] == '':
+-            raise ImproperlyConfigured(
+-                "settings.DATABASES is improperly configured. "
+-                "Please supply the NAME value.")
+-        if len(settings_dict['NAME'] or '') > self.ops.max_name_length():
+-            raise ImproperlyConfigured(
+-                "The database name '%s' (%d characters) is longer than "
+-                "PostgreSQL's limit of %d characters. Supply a shorter NAME "
+-                "in settings.DATABASES." % (
+-                    settings_dict['NAME'],
+-                    len(settings_dict['NAME']),
+-                    self.ops.max_name_length(),
++        options = settings_dict['OPTIONS']
++        
++        # Check if service is specified either in OPTIONS or at the top level
++        # OPTIONS.service takes precedence over SERVICE
++        service = options.get('service') or settings_dict.get('SERVICE')
++        
++        # If service is specified, we don't need to validate NAME
++        if not service:
++            # None may be used to connect to the default 'postgres' db
++            if settings_dict['NAME'] == '':
++                raise ImproperlyConfigured(
++                    "settings.DATABASES is improperly configured. "
++                    "Please supply the NAME value, or specify a service using either "
++                    "OPTIONS['service'] or SERVICE.")
++            if len(settings_dict['NAME'] or '') > self.ops.max_name_length():
++                raise ImproperlyConfigured(
++                    "The database name '%s' (%d characters) is longer than "
++                    "PostgreSQL's limit of %d characters. Supply a shorter NAME "
++                    "in settings.DATABASES." % (
++                        settings_dict['NAME'],
++                        len(settings_dict['NAME']),
++                        self.ops.max_name_length(),
++                    )
+                 )
+-            )
++        
+         conn_params = {
+-            'database': settings_dict['NAME'] or 'postgres',
+-            **settings_dict['OPTIONS'],
++            **options,
+         }
++        
++        # If service is specified at the top level and not in OPTIONS, add it to conn_params
++        if settings_dict.get('SERVICE') and not options.get('service'):
++            conn_params['service'] = settings_dict['SERVICE']
++            
++        # Only add database name if service is not specified or NAME is explicitly set
++        if not service or settings_dict.get('NAME'):
++            conn_params['database'] = settings_dict.get('NAME') or 'postgres'
++            
+         conn_params.pop('isolation_level', None)
+-        if settings_dict['USER']:
++        
++        # Only add these connection parameters if they are explicitly set
++        if settings_dict.get('USER'):
+             conn_params['user'] = settings_dict['USER']
+-        if settings_dict['PASSWORD']:
++        if settings_dict.get('PASSWORD'):
+             conn_params['password'] = settings_dict['PASSWORD']
+-        if settings_dict['HOST']:
++        if settings_dict.get('HOST'):
+             conn_params['host'] = settings_dict['HOST']
+-        if settings_dict['PORT']:
++        if settings_dict.get('PORT'):
+             conn_params['port'] = settings_dict['PORT']
++            
+         return conn_params
+ 
+     @async_unsafe
+diff --git a/django/db/backends/postgresql/client.py b/django/db/backends/postgresql/client.py
+index 7965401163..f4503b6f87 100644
+--- a/django/db/backends/postgresql/client.py
++++ b/django/db/backends/postgresql/client.py
+@@ -11,6 +11,9 @@ class DatabaseClient(BaseDatabaseClient):
+         args = [cls.executable_name]
+         options = settings_dict.get('OPTIONS', {})
+ 
++        # Check if service is specified either in OPTIONS or at the top level
++        service = options.get('service') or settings_dict.get('SERVICE')
++        
+         host = settings_dict.get('HOST')
+         port = settings_dict.get('PORT')
+         dbname = settings_dict.get('NAME') or 'postgres'
+@@ -21,13 +24,17 @@ class DatabaseClient(BaseDatabaseClient):
+         sslcert = options.get('sslcert')
+         sslkey = options.get('sslkey')
+ 
+-        if user:
+-            args += ['-U', user]
+-        if host:
+-            args += ['-h', host]
+-        if port:
+-            args += ['-p', str(port)]
+-        args += [dbname]
++        if service:
++            args += [f"service={service}"]
++        else:
++            if user:
++                args += ['-U', user]
++            if host:
++                args += ['-h', host]
++            if port:
++                args += ['-p', str(port)]
++            args += [dbname]
++        
+         args.extend(parameters)
+ 
+         env = {}

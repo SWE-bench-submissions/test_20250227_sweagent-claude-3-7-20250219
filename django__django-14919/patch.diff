@@ -1,0 +1,96 @@
+diff --git a/django/db/backends/base/base.py b/django/db/backends/base/base.py
+index b6800e5519..a14c1390ed 100644
+--- a/django/db/backends/base/base.py
++++ b/django/db/backends/base/base.py
+@@ -85,6 +85,8 @@ class BaseDatabaseWrapper:
+         # Tracks if the transaction should be rolled back to the next
+         # available savepoint because of an exception in an inner block.
+         self.needs_rollback = False
++        # Stack of transaction markers to track TestCase transactions
++        self.transaction_stack = []
+ 
+         # Connection termination related attributes.
+         self.close_at = None
+@@ -201,6 +203,7 @@ class BaseDatabaseWrapper:
+         self.in_atomic_block = False
+         self.savepoint_ids = []
+         self.needs_rollback = False
++        self.transaction_stack = []
+         # Reset parameters defining when to close the connection
+         max_age = self.settings_dict['CONN_MAX_AGE']
+         self.close_at = None if max_age is None else time.monotonic() + max_age
+diff --git a/django/db/transaction.py b/django/db/transaction.py
+index 6d39e4a573..936e971e3a 100644
+--- a/django/db/transaction.py
++++ b/django/db/transaction.py
+@@ -168,6 +168,8 @@ class Atomic(ContextDecorator):
+     # This private flag is provided only to disable the durability checks in
+     # TestCase.
+     _ensure_durability = True
++    # This private flag is used to mark transactions created by TestCase
++    _test_case_transaction = False
+ 
+     def __init__(self, using, savepoint, durable):
+         self.using = using
+@@ -177,11 +179,19 @@ class Atomic(ContextDecorator):
+     def __enter__(self):
+         connection = get_connection(self.using)
+ 
++        # Initialize transaction_stack if it doesn't exist
++        if not hasattr(connection, 'transaction_stack'):
++            connection.transaction_stack = []
++
+         if self.durable and self._ensure_durability and connection.in_atomic_block:
+-            raise RuntimeError(
+-                'A durable atomic block cannot be nested within another '
+-                'atomic block.'
+-            )
++            # Check if we're within a TestCase transaction
++            # If the transaction stack has any TestCase transaction, we can skip the durability check
++            if not (hasattr(connection, 'transaction_stack') and True in connection.transaction_stack):
++                raise RuntimeError(
++                    'A durable atomic block cannot be nested within another '
++                    'atomic block.'
++                )
++                
+         if not connection.in_atomic_block:
+             # Reset state when entering an outermost atomic block.
+             connection.commit_on_exit = True
+@@ -193,6 +203,9 @@ class Atomic(ContextDecorator):
+                 connection.in_atomic_block = True
+                 connection.commit_on_exit = False
+ 
++        # Add current transaction to the stack, marking if it's a TestCase transaction
++        connection.transaction_stack.append(self._test_case_transaction)
++
+         if connection.in_atomic_block:
+             # We're already in a transaction; create a savepoint, unless we
+             # were told not to or we're already waiting for a rollback. The
+@@ -210,6 +223,10 @@ class Atomic(ContextDecorator):
+     def __exit__(self, exc_type, exc_value, traceback):
+         connection = get_connection(self.using)
+ 
++        # Remove the current transaction from the stack
++        if hasattr(connection, 'transaction_stack') and connection.transaction_stack:
++            connection.transaction_stack.pop()
++
+         if connection.savepoint_ids:
+             sid = connection.savepoint_ids.pop()
+         else:
+diff --git a/django/test/testcases.py b/django/test/testcases.py
+index e65a466ebd..ed16ee9d59 100644
+--- a/django/test/testcases.py
++++ b/django/test/testcases.py
+@@ -1146,7 +1146,11 @@ class TestCase(TransactionTestCase):
+         """Open atomic blocks for multiple databases."""
+         atomics = {}
+         for db_name in cls._databases_names():
+-            atomics[db_name] = transaction.atomic(using=db_name)
++            # Create an atomic block and mark it as a TestCase transaction
++            atomic_block = transaction.atomic(using=db_name)
++            # Mark this transaction as coming from TestCase
++            atomic_block._test_case_transaction = True
++            atomics[db_name] = atomic_block
+             atomics[db_name].__enter__()
+         return atomics
+ 

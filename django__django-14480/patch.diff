@@ -1,0 +1,141 @@
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index 6ea82b6520..28cef5da06 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -32,12 +32,13 @@ def subclasses(cls):
+ class Q(tree.Node):
+     """
+     Encapsulate filters as objects that can then be combined logically (using
+-    `&` and `|`).
++    `&`, `|`, and `^`).
+     """
+ 
+     # Connection types
+     AND = "AND"
+     OR = "OR"
++    XOR = "XOR"
+     default = AND
+     conditional = True
+ 
+@@ -53,10 +54,25 @@ class Q(tree.Node):
+             raise TypeError(other)
+ 
+         if not self:
+-            return other.copy() if hasattr(other, "copy") else copy.copy(other)
++            if not other:
++                # Both operands are empty, return an empty Q with the correct connector
++                obj = type(self)()
++                obj.connector = conn
++                return obj
++            # Empty self, non-empty other
++            result = other.copy() if hasattr(other, "copy") else copy.copy(other)
++            # Ensure the connector is set correctly for XOR
++            if conn == self.XOR:
++                result.connector = conn
++            return result
+         elif isinstance(other, Q) and not other:
++            # Non-empty self, empty other
+             _, args, kwargs = self.deconstruct()
+-            return type(self)(*args, **kwargs)
++            result = type(self)(*args, **kwargs)
++            # Ensure the connector is set correctly for XOR
++            if conn == self.XOR:
++                result.connector = conn
++            return result
+ 
+         obj = type(self)()
+         obj.connector = conn
+@@ -69,6 +85,9 @@ class Q(tree.Node):
+ 
+     def __and__(self, other):
+         return self._combine(other, self.AND)
++        
++    def __xor__(self, other):
++        return self._combine(other, self.XOR)
+ 
+     def __invert__(self):
+         obj = type(self)()
+diff --git a/django/db/models/sql/where.py b/django/db/models/sql/where.py
+index 532780fd98..8a1c1daa01 100644
+--- a/django/db/models/sql/where.py
++++ b/django/db/models/sql/where.py
+@@ -9,6 +9,7 @@ from django.utils.functional import cached_property
+ # Connection types
+ AND = "AND"
+ OR = "OR"
++XOR = "XOR"
+ 
+ 
+ class WhereNode(tree.Node):
+@@ -82,6 +83,9 @@ class WhereNode(tree.Node):
+         result_params = []
+         if self.connector == AND:
+             full_needed, empty_needed = len(self.children), 1
++        elif self.connector == XOR:
++            # XOR requires special handling in SQL
++            return self._as_xor_sql(compiler, connection)
+         else:
+             full_needed, empty_needed = 1, len(self.children)
+ 
+@@ -235,6 +239,61 @@ class WhereNode(tree.Node):
+ 
+     def get_lookup(self, lookup):
+         return self.output_field.get_lookup(lookup)
++        
++    def _as_xor_sql(self, compiler, connection):
++        """
++        Return the SQL for an XOR operation.
++        XOR is implemented as: (A OR B) AND NOT (A AND B)
++        """
++        if not self.children:
++            return "", []
++            
++        if len(self.children) == 1:
++            # Only one child, no need for XOR logic
++            sql, params = compiler.compile(self.children[0])
++            if self.negated:
++                sql = "NOT (%s)" % sql
++            return sql, params
++            
++        # For multiple children, we need to implement XOR logic
++        # For XOR of multiple expressions: (A XOR B XOR C) can be written as:
++        # (A OR B OR C) AND NOT ((A AND B) OR (A AND C) OR (B AND C))
++        # or more generally: (any are true) AND NOT (any two or more are true)
++        
++        # First part: (A OR B OR C ...)
++        or_node = WhereNode(connector=OR, negated=False)
++        for child in self.children:
++            or_node.children.append(child)
++        or_sql, or_params = compiler.compile(or_node)
++        
++        # Second part: NOT ((A AND B) OR (A AND C) OR ...)
++        and_combinations = []
++        for i, child1 in enumerate(self.children):
++            for child2 in self.children[i+1:]:
++                and_node = WhereNode(connector=AND, negated=False)
++                and_node.children.append(child1)
++                and_node.children.append(child2)
++                and_combinations.append(and_node)
++        
++        if and_combinations:
++            or_combinations = WhereNode(connector=OR, negated=False)
++            for and_node in and_combinations:
++                or_combinations.children.append(and_node)
++            not_combinations = WhereNode(connector=AND, negated=True)
++            not_combinations.children.append(or_combinations)
++            not_sql, not_params = compiler.compile(not_combinations)
++            
++            # Combine the two parts
++            sql = "(%s) AND (%s)" % (or_sql, not_sql)
++            params = or_params + not_params
++        else:
++            sql = or_sql
++            params = or_params
++            
++        if self.negated:
++            sql = "NOT (%s)" % sql
++            
++        return sql, params
+ 
+ 
+ class NothingNode:

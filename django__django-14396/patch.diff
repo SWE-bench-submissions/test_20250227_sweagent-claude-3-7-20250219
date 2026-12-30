@@ -1,0 +1,42 @@
+diff --git a/django/contrib/sitemaps/__init__.py b/django/contrib/sitemaps/__init__.py
+index 46a54ec8f2..18e49dd961 100644
+--- a/django/contrib/sitemaps/__init__.py
++++ b/django/contrib/sitemaps/__init__.py
+@@ -7,6 +7,7 @@ from django.core import paginator
+ from django.core.exceptions import ImproperlyConfigured
+ from django.urls import NoReverseMatch, reverse
+ from django.utils import translation
++from django.utils.deprecation import RemovedInDjango41Warning
+ 
+ PING_URL = "https://www.google.com/webmasters/tools/ping"
+ 
+@@ -122,7 +123,14 @@ class Sitemap:
+ 
+     def get_protocol(self, protocol=None):
+         # Determine protocol
+-        return self.protocol or protocol or 'http'
++        if self.protocol is None and protocol is None:
++            import warnings
++            warnings.warn(
++                "The default sitemap protocol will be changed from 'http' to 'https' in Django 4.1.",
++                category=RemovedInDjango41Warning, stacklevel=2
++            )
++            return 'http'
++        return self.protocol or protocol or 'https'
+ 
+     def get_domain(self, site=None):
+         # Determine domain
+diff --git a/docs/ref/contrib/sitemaps.txt b/docs/ref/contrib/sitemaps.txt
+index 43ad1212d9..50c0c9f980 100644
+--- a/docs/ref/contrib/sitemaps.txt
++++ b/docs/ref/contrib/sitemaps.txt
+@@ -233,7 +233,8 @@ Note:
+         This attribute defines the protocol (``'http'`` or ``'https'``) of the
+         URLs in the sitemap. If it isn't set, the protocol with which the
+         sitemap was requested is used. If the sitemap is built outside the
+-        context of a request, the default is ``'http'``.
++        context of a request, the default is ``'http'``. In Django 4.1, the
++        default will be changed to ``'https'``.
+ 
+     .. attribute:: Sitemap.limit
+ 

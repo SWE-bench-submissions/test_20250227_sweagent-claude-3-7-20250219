@@ -1,0 +1,14 @@
+diff --git a/django/contrib/admin/checks.py b/django/contrib/admin/checks.py
+index fea5e24b7c..0e669c63e5 100644
+--- a/django/contrib/admin/checks.py
++++ b/django/contrib/admin/checks.py
+@@ -236,6 +236,9 @@ class BaseModelAdminChecks:
+ 
+         try:
+             field = obj.model._meta.get_field(field_name)
++            # Check if the field name matches the actual field name (not the attname)
++            if field.name != field_name:
++                return refer_to_missing_field(field=field_name, option=label, obj=obj, id='admin.E002')
+         except FieldDoesNotExist:
+             return refer_to_missing_field(field=field_name, option=label, obj=obj, id='admin.E002')
+         else:

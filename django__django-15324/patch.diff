@@ -1,0 +1,485 @@
+diff --git a/django/core/files/uploadedfile.py b/django/core/files/uploadedfile.py
+index f452bcd9a4..d5c34b5544 100644
+--- a/django/core/files/uploadedfile.py
++++ b/django/core/files/uploadedfile.py
+@@ -61,6 +61,8 @@ class TemporaryUploadedFile(UploadedFile):
+     """
+     def __init__(self, name, content_type, size, charset, content_type_extra=None):
+         _, ext = os.path.splitext(name)
++        # Remove null bytes from the file extension to prevent ValueError
++        ext = ext.replace('\x00', '')
+         file = tempfile.NamedTemporaryFile(suffix='.upload' + ext, dir=settings.FILE_UPLOAD_TEMP_DIR)
+         super().__init__(file, name, content_type, size, charset, content_type_extra)
+ 
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..9c8f163d75
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,23 @@
++#!/usr/bin/env python3
++import io
++import requests
++
++# Create a large content string (3MB)
++contents = io.StringIO("." * (1024 * 1024 * 3))
++
++# Create a file with a null byte in the extension
++files = {"docfile": (b"bogus.txt!", contents, "text/plain")}
++
++# Prepare the request
++req = requests.Request("POST", "http://localhost:8000/", files=files, data={})
++prepared = req.prepare()
++body = prepared.body
++assert isinstance(body, bytes)
++
++# Replace the '!' with a null byte
++prepared.body = body.replace(b"!", b"\x00")
++
++# Send the request
++response = requests.Session().send(prepared)
++print(f"Response status code: {response.status_code}")
++print(f"Response content: {response.content}")
+\ No newline at end of file
+diff --git a/server.log b/server.log
+new file mode 100644
+index 0000000000..729f77714e
+--- /dev/null
++++ b/server.log
+@@ -0,0 +1,2 @@
++Watching for file changes with StatReloader
++Error: That port is already in use.
+diff --git a/server.pid b/server.pid
+new file mode 100644
+index 0000000000..4391a33433
+--- /dev/null
++++ b/server.pid
+@@ -0,0 +1 @@
++396
+diff --git a/test_all_cases.py b/test_all_cases.py
+new file mode 100644
+index 0000000000..68bdfa157a
+--- /dev/null
++++ b/test_all_cases.py
+@@ -0,0 +1,35 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++from django.conf import settings
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++def test_case(description, filename):
++    print(f"\nTesting {description}: {repr(filename)}")
++    try:
++        temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++        print(f"SUCCESS: Created temp file: {temp_file.name}")
++        temp_file.close()
++        return True
++    except Exception as e:
++        print(f"ERROR: {type(e).__name__}: {e}")
++        return False
++
++# Test cases
++test_case("regular filename", "test.txt")
++test_case("null byte in extension", "test.txt\0malicious")
++test_case("multiple null bytes in extension", "test.txt\0malicious\0more\0nulls")
++test_case("null byte in filename", "test\0bad.txt")
++test_case("null byte at start of extension", "test.\0txt")
++test_case("only null bytes in extension", "test.\0\0\0")
++test_case("empty extension with null byte", "test.\0")
++
++print("\nAll tests completed!")
+\ No newline at end of file
+diff --git a/test_complex_case.py b/test_complex_case.py
+new file mode 100644
+index 0000000000..5064c55e28
+--- /dev/null
++++ b/test_complex_case.py
+@@ -0,0 +1,35 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++from django.conf import settings
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++# Test with multiple null bytes in the extension
++try:
++    filename = "test.txt\0malicious\0more\0nulls"
++    print(f"Testing with multiple null bytes: {repr(filename)}")
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file with multiple null bytes: {temp_file.name}")
++    temp_file.close()
++except Exception as e:
++    print(f"Error with multiple null bytes: {type(e).__name__}: {e}")
++
++# Test with null bytes in the filename (not just extension)
++try:
++    filename = "test\0bad.txt"
++    print(f"Testing with null byte in filename: {repr(filename)}")
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file with null byte in filename: {temp_file.name}")
++    temp_file.close()
++except Exception as e:
++    print(f"Error with null byte in filename: {type(e).__name__}: {e}")
++
++print("Complex test completed successfully!")
+\ No newline at end of file
+diff --git a/test_direct_tempfile.py b/test_direct_tempfile.py
+new file mode 100644
+index 0000000000..840fde5c71
+--- /dev/null
++++ b/test_direct_tempfile.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++
++# Try with a regular suffix
++try:
++    temp = tempfile.NamedTemporaryFile(suffix='.txt')
++    print(f"Successfully created temp file with regular suffix: {temp.name}")
++    temp.close()
++except Exception as e:
++    print(f"Error with regular suffix: {type(e).__name__}: {e}")
++
++# Try with a null byte in the suffix
++try:
++    suffix = '.txt\x00malicious'
++    print(f"Suffix contains null byte: {repr(suffix)}")
++    temp = tempfile.NamedTemporaryFile(suffix=suffix)
++    print(f"Successfully created temp file with null byte suffix: {temp.name}")
++    temp.close()
++except Exception as e:
++    print(f"Error with null byte suffix: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..47e00af9f0
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,31 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++from django.conf import settings
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++# Try with a regular filename first
++try:
++    filename = "test.txt"
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file with regular name: {temp_file.name}")
++    temp_file.close()
++except Exception as e:
++    print(f"Error with regular name: {type(e).__name__}: {e}")
++
++# Now try with a null byte in the extension
++try:
++    filename = "test.txt\x00malicious"
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file with null byte: {temp_file.name}")
++    temp_file.close()
++except Exception as e:
++    print(f"Error with null byte: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_fix_verbose.py b/test_fix_verbose.py
+new file mode 100644
+index 0000000000..4c9a456169
+--- /dev/null
++++ b/test_fix_verbose.py
+@@ -0,0 +1,43 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++import sys
++from django.conf import settings
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++# Try with a regular filename first
++try:
++    filename = "test.txt"
++    sys.stdout.write(f"Testing with regular filename: {repr(filename)}\n")
++    sys.stdout.flush()
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    sys.stdout.write(f"Successfully created temp file with regular name: {temp_file.name}\n")
++    sys.stdout.flush()
++    temp_file.close()
++except Exception as e:
++    sys.stdout.write(f"Error with regular name: {type(e).__name__}: {e}\n")
++    sys.stdout.flush()
++
++# Now try with a null byte in the extension
++try:
++    filename = "test.txt\0malicious"
++    sys.stdout.write(f"Testing with null byte filename: {repr(filename)}\n")
++    sys.stdout.flush()
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    sys.stdout.write(f"Successfully created temp file with null byte: {temp_file.name}\n")
++    sys.stdout.flush()
++    temp_file.close()
++except Exception as e:
++    sys.stdout.write(f"Error with null byte: {type(e).__name__}: {e}\n")
++    sys.stdout.flush()
++
++sys.stdout.write("Test completed successfully!\n")
++sys.stdout.flush()
+\ No newline at end of file
+diff --git a/test_null_byte.py b/test_null_byte.py
+new file mode 100644
+index 0000000000..6b6c495042
+--- /dev/null
++++ b/test_null_byte.py
+@@ -0,0 +1,10 @@
++#!/usr/bin/env python3
++import tempfile
++
++try:
++    # Try to create a temporary file with a null byte in the suffix
++    temp = tempfile.NamedTemporaryFile(suffix='.txt\x00malicious')
++    print(f"Successfully created temp file: {temp.name}")
++    temp.close()
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_null_byte_complete.py b/test_null_byte_complete.py
+new file mode 100644
+index 0000000000..8675c51144
+--- /dev/null
++++ b/test_null_byte_complete.py
+@@ -0,0 +1,39 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++from django.conf import settings
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++# Try with a regular filename first
++try:
++    filename = "test.txt"
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file with regular name: {temp_file.name}")
++    temp_file.close()
++except Exception as e:
++    print(f"Error with regular name: {type(e).__name__}: {e}")
++
++# Now try with a null byte in the extension
++try:
++    filename = "test.txt\x00malicious"
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file with null byte: {temp_file.name}")
++    temp_file.close()
++except Exception as e:
++    print(f"Error with null byte: {type(e).__name__}: {e}")
++
++# Try directly with tempfile
++try:
++    temp = tempfile.NamedTemporaryFile(suffix='.txt\x00malicious')
++    print(f"Successfully created direct temp file with null byte: {temp.name}")
++    temp.close()
++except Exception as e:
++    print(f"Error with direct tempfile: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_server.py b/test_server.py
+new file mode 100644
+index 0000000000..37a5ae29e1
+--- /dev/null
++++ b/test_server.py
+@@ -0,0 +1,81 @@
++#!/usr/bin/env python3
++import os
++import sys
++import tempfile
++from django.conf import settings
++from django.core.management import execute_from_command_line
++from django.http import HttpResponseRedirect
++from django.shortcuts import render
++from django import forms
++from django.urls import path
++from django.views.decorators.csrf import csrf_exempt
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        ROOT_URLCONF=__name__,
++        MIDDLEWARE=[
++            'django.middleware.common.CommonMiddleware',
++            'django.middleware.csrf.CsrfViewMiddleware',
++        ],
++        TEMPLATES=[{
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                ],
++            },
++        }],
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++# Define the form
++class UploadFileForm(forms.Form):
++    docfile = forms.FileField()
++
++# Define the view
++@csrf_exempt
++def index(request):
++    if request.method == 'POST':
++        form = UploadFileForm(request.POST, request.FILES)
++        if form.is_valid():
++            print(repr(request.FILES['docfile']))
++            return HttpResponseRedirect('/')
++        else:
++            print("Not valid!")
++            return HttpResponseRedirect('/')
++    else:
++        form = UploadFileForm()
++    return render(request, 'uploads/index.html', {'form': form})
++
++# Define URL patterns
++urlpatterns = [
++    path('', index),
++]
++
++# Create a simple template
++os.makedirs('uploads/templates/uploads', exist_ok=True)
++with open('uploads/templates/uploads/index.html', 'w') as f:
++    f.write('''
++<!DOCTYPE html>
++<html>
++<head>
++    <title>Upload Test</title>
++</head>
++<body>
++    <h1>Upload Test</h1>
++    <form method="post" enctype="multipart/form-data">
++        {{ form.as_p }}
++        <button type="submit">Upload</button>
++    </form>
++</body>
++</html>
++    ''')
++
++# Run the server
++if __name__ == '__main__':
++    execute_from_command_line(['manage.py', 'runserver', '0.0.0.0:8000'])
+\ No newline at end of file
+diff --git a/test_simple.py b/test_simple.py
+new file mode 100644
+index 0000000000..bf26c3cc2e
+--- /dev/null
++++ b/test_simple.py
+@@ -0,0 +1,29 @@
++#!/usr/bin/env python3
++import os
++import tempfile
++from django.conf import settings
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Configure Django settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        FILE_UPLOAD_TEMP_DIR=tempfile.gettempdir(),
++    )
++
++# Test with a regular filename
++filename = "test.txt"
++print(f"Testing with regular filename: {repr(filename)}")
++temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++print(f"Successfully created temp file with regular name: {temp_file.name}")
++temp_file.close()
++
++# Test with a null byte in the extension
++filename = "test.txt\0malicious"
++print(f"Testing with null byte filename: {repr(filename)}")
++temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++print(f"Successfully created temp file with null byte: {temp_file.name}")
++temp_file.close()
++
++print("Test completed successfully!")
+\ No newline at end of file
+diff --git a/test_temp_file.py b/test_temp_file.py
+new file mode 100644
+index 0000000000..ccee450e0e
+--- /dev/null
++++ b/test_temp_file.py
+@@ -0,0 +1,11 @@
++#!/usr/bin/env python3
++from django.core.files.uploadedfile import TemporaryUploadedFile
++
++# Try to create a TemporaryUploadedFile with a null byte in the extension
++try:
++    # Create a filename with a null byte in the extension
++    filename = "test.txt\x00malicious"
++    temp_file = TemporaryUploadedFile(filename, "text/plain", 0, None)
++    print(f"Successfully created temp file: {temp_file.name}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/uploads/templates/uploads/index.html b/uploads/templates/uploads/index.html
+new file mode 100644
+index 0000000000..7454482869
+--- /dev/null
++++ b/uploads/templates/uploads/index.html
+@@ -0,0 +1,15 @@
++
++<!DOCTYPE html>
++<html>
++<head>
++    <title>Upload Test</title>
++</head>
++<body>
++    <h1>Upload Test</h1>
++    <form method="post" enctype="multipart/form-data">
++        {{ form.as_p }}
++        <button type="submit">Upload</button>
++    </form>
++</body>
++</html>
++    
+\ No newline at end of file

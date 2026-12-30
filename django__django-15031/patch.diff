@@ -1,0 +1,34 @@
+diff --git a/django/contrib/admin/utils.py b/django/contrib/admin/utils.py
+index baaaa9e43f..632e9be919 100644
+--- a/django/contrib/admin/utils.py
++++ b/django/contrib/admin/utils.py
+@@ -57,7 +57,28 @@ def prepare_lookup_value(key, value):
+     """
+     # if key ends with __in, split parameter into separate values
+     if key.endswith('__in'):
+-        value = value.split(',')
++        # Handle empty string case
++        if value == '':
++            return ['']
++            
++        # Split by commas, but handle escaped commas (_%2C)
++        processed_value = []
++        current_part = ''
++        i = 0
++        while i < len(value):
++            if i + 4 <= len(value) and value[i:i+4] == '_%2C':  # This is the hex code for comma in QUOTE_MAP
++                current_part += ','
++                i += 4
++            elif value[i] == ',':
++                processed_value.append(current_part)
++                current_part = ''
++                i += 1
++            else:
++                current_part += value[i]
++                i += 1
++        # Don't forget the last part
++        processed_value.append(current_part)
++        value = processed_value
+     # if key ends with __isnull, special case '' and the string literals 'false' and '0'
+     elif key.endswith('__isnull'):
+         value = value.lower() not in ('', 'false', '0')

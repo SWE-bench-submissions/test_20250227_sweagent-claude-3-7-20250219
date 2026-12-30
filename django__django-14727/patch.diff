@@ -1,0 +1,27 @@
+diff --git a/django/db/migrations/loader.py b/django/db/migrations/loader.py
+index eb370164f3..f0388da6db 100644
+--- a/django/db/migrations/loader.py
++++ b/django/db/migrations/loader.py
+@@ -1,5 +1,6 @@
+ import pkgutil
+ import sys
++import warnings
+ from importlib import import_module, reload
+ 
+ from django.apps import apps
+@@ -254,6 +255,15 @@ class MigrationLoader:
+                     # partially applied. Remove it from the graph and remap
+                     # dependencies to it (#25945).
+                     self.graph.remove_replacement_node(key, migration.replaces)
++                    # Warn the user that the squashed migration can't be applied
++                    # because not all of its replaced migrations are applied.
++                    warnings.warn(
++                        f"Migration {key[0]}.{key[1]} cannot be applied because some of "
++                        f"the migrations it replaces have been applied and some have not. "
++                        f"This can happen if you have applied migrations and then "
++                        f"introduced a squashed migration that replaces them.",
++                        RuntimeWarning
++                    )
+         # Ensure the graph is consistent.
+         try:
+             self.graph.validate_consistency()

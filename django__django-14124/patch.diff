@@ -1,0 +1,50 @@
+diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py
+index 0912a82f14..b9f010c510 100644
+--- a/django/urls/resolvers.py
++++ b/django/urls/resolvers.py
+@@ -435,20 +435,31 @@ class URLResolver:
+                 ).format(status_code=status_code, path=path)
+                 messages.append(Error(msg, hint=str(e), id='urls.E008'))
+                 continue
+-            signature = inspect.signature(handler)
+-            args = [None] * num_parameters
+-            try:
+-                signature.bind(*args)
+-            except TypeError:
+-                msg = (
+-                    "The custom handler{status_code} view '{path}' does not "
+-                    "take the correct number of arguments ({args})."
+-                ).format(
+-                    status_code=status_code,
+-                    path=handler.__module__ + '.' + handler.__qualname__,
+-                    args='request, exception' if num_parameters == 2 else 'request',
+-                )
+-                messages.append(Error(msg, id='urls.E007'))
++                
++            # Check if the handler is a class-based view
++            is_class_based_view = hasattr(handler, 'view_class')
++            
++            if is_class_based_view:
++                # For class-based views, we skip the check as they always receive 
++                # (self, request, *args, **kwargs) and can handle the appropriate 
++                # arguments via *args and **kwargs
++                continue
++            else:
++                # For function-based views, check the signature as before
++                signature = inspect.signature(handler)
++                args = [None] * num_parameters
++                try:
++                    signature.bind(*args)
++                except TypeError:
++                    msg = (
++                        "The custom handler{status_code} view '{path}' does not "
++                        "take the correct number of arguments ({args})."
++                    ).format(
++                        status_code=status_code,
++                        path=handler.__module__ + '.' + handler.__qualname__,
++                        args='request, exception' if num_parameters == 2 else 'request',
++                    )
++                    messages.append(Error(msg, id='urls.E007'))
+         return messages
+ 
+     def _populate(self):

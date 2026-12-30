@@ -1,0 +1,70 @@
+diff --git a/django/utils/version.py b/django/utils/version.py
+index 4b26586b36..68708df7aa 100644
+--- a/django/utils/version.py
++++ b/django/utils/version.py
+@@ -9,8 +9,6 @@ from distutils.version import LooseVersion
+ # or later". So that third-party apps can use these values, each constant
+ # should remain as long as the oldest supported Django version supports that
+ # Python version.
+-PY36 = sys.version_info >= (3, 6)
+-PY37 = sys.version_info >= (3, 7)
+ PY38 = sys.version_info >= (3, 8)
+ PY39 = sys.version_info >= (3, 9)
+ 
+diff --git a/docs/intro/tutorial01.txt b/docs/intro/tutorial01.txt
+index 05f99b6f76..c2bfcd80c4 100644
+--- a/docs/intro/tutorial01.txt
++++ b/docs/intro/tutorial01.txt
+@@ -23,7 +23,7 @@ in a shell prompt (indicated by the $ prefix):
+ If Django is installed, you should see the version of your installation. If it
+ isn't, you'll get an error telling "No module named django".
+ 
+-This tutorial is written for Django |version|, which supports Python 3.6 and
++This tutorial is written for Django |version|, which supports Python 3.8 and
+ later. If the Django version doesn't match, you can refer to the tutorial for
+ your version of Django by using the version switcher at the bottom right corner
+ of this page, or update Django to the newest version. If you're using an older
+diff --git a/setup.cfg b/setup.cfg
+index cb4c73e7cb..33a5d9947a 100644
+--- a/setup.cfg
++++ b/setup.cfg
+@@ -17,8 +17,6 @@ classifiers =
+     Programming Language :: Python
+     Programming Language :: Python :: 3
+     Programming Language :: Python :: 3 :: Only
+-    Programming Language :: Python :: 3.6
+-    Programming Language :: Python :: 3.7
+     Programming Language :: Python :: 3.8
+     Programming Language :: Python :: 3.9
+     Topic :: Internet :: WWW/HTTP
+@@ -34,7 +32,7 @@ project_urls =
+     Tracker = https://code.djangoproject.com/
+ 
+ [options]
+-python_requires = >=3.6
++python_requires = >=3.8
+ packages = find:
+ include_package_data = true
+ zip_safe = false
+diff --git a/setup.py b/setup.py
+index 4afdf8a79a..8cb7be5a1e 100644
+--- a/setup.py
++++ b/setup.py
+@@ -5,7 +5,7 @@ from distutils.sysconfig import get_python_lib
+ from setuptools import setup
+ 
+ CURRENT_PYTHON = sys.version_info[:2]
+-REQUIRED_PYTHON = (3, 6)
++REQUIRED_PYTHON = (3, 8)
+ 
+ # This check and everything above must remain compatible with Python 2.7.
+ if CURRENT_PYTHON < REQUIRED_PYTHON:
+@@ -28,7 +28,7 @@ This will install the latest version of Django which works on your
+ version of Python. If you can't upgrade your pip (or Python), request
+ an older version of Django:
+ 
+-    $ python -m pip install "django<2"
++    $ python -m pip install "django<4"
+ """.format(*(REQUIRED_PYTHON + CURRENT_PYTHON)))
+     sys.exit(1)
+ 

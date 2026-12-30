@@ -1,0 +1,36 @@
+diff --git a/django/db/backends/sqlite3/operations.py b/django/db/backends/sqlite3/operations.py
+index 90a4241803..ca0ac4d857 100644
+--- a/django/db/backends/sqlite3/operations.py
++++ b/django/db/backends/sqlite3/operations.py
+@@ -320,11 +320,29 @@ class DatabaseOperations(BaseDatabaseOperations):
+ 
+             def converter(value, expression, connection):
+                 if value is not None:
+-                    return create_decimal(value).quantize(quantize_value, context=expression.output_field.context)
++                    try:
++                        # Handle NaN values
++                        if isinstance(value, str) and value.lower() == 'nan':
++                            return decimal.Decimal('NaN')
++                        return create_decimal(value).quantize(quantize_value, context=expression.output_field.context)
++                    except (TypeError, decimal.InvalidOperation):
++                        # If we can't convert to a decimal, try to handle NaN values
++                        if isinstance(value, str) and value.lower() == 'nan':
++                            return decimal.Decimal('NaN')
++                        raise
+         else:
+             def converter(value, expression, connection):
+                 if value is not None:
+-                    return create_decimal(value)
++                    try:
++                        # Handle NaN values
++                        if isinstance(value, str) and value.lower() == 'nan':
++                            return decimal.Decimal('NaN')
++                        return create_decimal(value)
++                    except (TypeError, decimal.InvalidOperation):
++                        # If we can't convert to a decimal, try to handle NaN values
++                        if isinstance(value, str) and value.lower() == 'nan':
++                            return decimal.Decimal('NaN')
++                        raise
+         return converter
+ 
+     def convert_uuidfield_value(self, value, expression, connection):

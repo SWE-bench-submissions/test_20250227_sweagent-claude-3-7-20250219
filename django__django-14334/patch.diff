@@ -1,0 +1,20 @@
+diff --git a/django/utils/translation/trans_real.py b/django/utils/translation/trans_real.py
+index 8042f6fdc4..fedf5e075d 100644
+--- a/django/utils/translation/trans_real.py
++++ b/django/utils/translation/trans_real.py
+@@ -480,6 +480,15 @@ def get_supported_language_variant(lang_code, strict=False):
+             possible_lang_codes.extend(LANG_INFO[lang_code]['fallback'])
+         except KeyError:
+             pass
++        
++        # Handle script variants like zh-Hant-HK -> zh-hant
++        parts = lang_code.split('-')
++        if len(parts) > 1 and len(parts[1]) == 4:
++            # Check if the second part looks like a script code (4 letters with first one uppercase)
++            if parts[1][0].isupper() and parts[1][1:].islower():
++                script_variant = f"{parts[0].lower()}-{parts[1].lower()}"
++                possible_lang_codes.append(script_variant)
++        
+         generic_lang_code = lang_code.split('-')[0]
+         possible_lang_codes.append(generic_lang_code)
+         supported_lang_codes = get_languages()

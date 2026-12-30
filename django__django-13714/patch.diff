@@ -1,0 +1,19 @@
+diff --git a/django/db/backends/sqlite3/features.py b/django/db/backends/sqlite3/features.py
+index 59b8d6862f..fe082a0ebe 100644
+--- a/django/db/backends/sqlite3/features.py
++++ b/django/db/backends/sqlite3/features.py
+@@ -73,7 +73,13 @@ class DatabaseFeatures(BaseDatabaseFeatures):
+         try:
+             with self.connection.cursor() as cursor, transaction.atomic():
+                 cursor.execute('SELECT JSON(\'{"a": "b"}\')')
+-        except OperationalError:
++        except OperationalError as e:
++            # Check if the error is about the database file not being found
++            # rather than JSON support being unavailable
++            error_message = str(e)
++            if "unable to open database file" in error_message:
++                # Re-raise the exception to avoid misleading error about JSON support
++                raise
+             return False
+         return True
+ 

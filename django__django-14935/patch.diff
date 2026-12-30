@@ -1,0 +1,75 @@
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index 594658ce99..506031abe6 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -1,9 +1,11 @@
++import warnings
+ import functools
+ import re
+ from itertools import chain
+ 
+ from django.conf import settings
+ from django.db import models
++from django.db.models import NOT_PROVIDED
+ from django.db.migrations import operations
+ from django.db.migrations.migration import Migration
+ from django.db.migrations.operations.models import AlterModelOptions
+@@ -16,6 +18,16 @@ from django.utils.topological_sort import stable_topological_sort
+ 
+ 
+ class MigrationAutodetector:
++    def _check_unique_with_callable_default(self, field, app_label, model_name, field_name):
++        # Check if a field has a unique constraint and a callable default.
++        if field.unique and callable(field.default) and field.default is not NOT_PROVIDED:
++            field_repr = f"{app_label}.{model_name}.{field_name}"
++            warnings.warn(
++                f"Field '{field_repr}' has a unique constraint and a callable default. "
++                f"The migration will call the default once, which might not be what you want. "
++                f"Consider making the field non-unique or using a non-callable default.",
++                RuntimeWarning,
++            )
+     """
+     Take a pair of ProjectStates and compare them to see what the first would
+     need doing to make it match the second (the second usually being the
+@@ -577,6 +589,11 @@ class MigrationAutodetector:
+                         primary_key_rel, app_label, model_name,
+                     ) + (None, True)
+                 )
++            # Check for unique fields with callable defaults
++            for field_name, field in model_state.fields.items():
++                if field_name not in related_fields:
++                    self._check_unique_with_callable_default(field, app_label, model_state.name, field_name)
++            
+             # Generate creation operation
+             self.add_operation(
+                 app_label,
+@@ -702,6 +719,11 @@ class MigrationAutodetector:
+                 if isinstance(base, str) and "." in base:
+                     base_app_label, base_name = base.split(".", 1)
+                     dependencies.append((base_app_label, base_name, None, True))
++            # Check for unique fields with callable defaults
++            for field_name, field in model_state.fields.items():
++                if field_name not in related_fields:
++                    self._check_unique_with_callable_default(field, app_label, model_state.name, field_name)
++            
+             # Generate creation operation
+             self.add_operation(
+                 app_label,
+@@ -860,6 +882,17 @@ class MigrationAutodetector:
+ 
+     def _generate_added_field(self, app_label, model_name, field_name):
+         field = self.to_state.models[app_label, model_name].get_field(field_name)
++        # Check for unique fields with callable defaults
++        self._check_unique_with_callable_default(field, app_label, model_name, field_name)
++        # Check for unique fields with callable defaults
++        if field.unique and callable(field.default) and field.default is not NOT_PROVIDED:
++            field_repr = f"{app_label}.{model_name}.{field_name}"
++            warnings.warn(
++                f"Field '{field_repr}' has a unique constraint and a callable default. "
++                f"The migration will call the default once, which might not be what you want. "
++                f"Consider making the field non-unique or using a non-callable default.",
++                RuntimeWarning,
++            )
+         # Fields that are foreignkeys/m2ms depend on stuff
+         dependencies = []
+         if field.remote_field and field.remote_field.model:

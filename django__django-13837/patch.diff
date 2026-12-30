@@ -1,0 +1,32 @@
+diff --git a/django/utils/autoreload.py b/django/utils/autoreload.py
+index b8efb9f881..5b497ba2f8 100644
+--- a/django/utils/autoreload.py
++++ b/django/utils/autoreload.py
+@@ -216,11 +216,24 @@ def get_child_arguments():
+     executable is reported to not have the .exe extension which can cause bugs
+     on reloading.
+     """
+-    import django.__main__
+-    django_main_path = Path(django.__main__.__file__)
+     py_script = Path(sys.argv[0])
+-
+     args = [sys.executable] + ['-W%s' % o for o in sys.warnoptions]
++
++    # Check if Python was launched with -m
++    import __main__
++    if hasattr(__main__, '__spec__') and __main__.__spec__ is not None:
++        # Python was launched with -m or with the name of a directory/zipfile
++        if hasattr(__main__.__spec__, 'parent'):
++            if __main__.__spec__.parent:
++                # Python was launched with -m package_name
++                args += ['-m', __main__.__spec__.parent]
++                args += sys.argv[1:]
++                return args
++            # For directory/zipfile case, continue with normal processing
++    
++    # Check for django.__main__ for backward compatibility
++    import django.__main__
++    django_main_path = Path(django.__main__.__file__)
+     if py_script == django_main_path:
+         # The server was started with `python -m django runserver`.
+         args += ['-m', 'django']

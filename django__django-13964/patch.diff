@@ -1,0 +1,30 @@
+diff --git a/django/db/models/fields/related_descriptors.py b/django/db/models/fields/related_descriptors.py
+index 872a4c98dc..7bb9d2fa9c 100644
+--- a/django/db/models/fields/related_descriptors.py
++++ b/django/db/models/fields/related_descriptors.py
+@@ -255,6 +255,25 @@ class ForwardManyToOneDescriptor:
+         else:
+             for lh_field, rh_field in self.field.related_fields:
+                 setattr(instance, lh_field.attname, getattr(value, rh_field.attname))
++                
++            # Always wrap the save method to ensure the foreign key is updated
++            # when the primary key changes, whether it was initially empty or not
++            original_save = value.save
++            field = self.field  # Store reference to the field
++            
++            # Define a new save method that updates the foreign key
++            def save_and_update_fk(self=value, original_save=original_save):
++                # Call the original save method
++                result = original_save()
++                
++                # Update the foreign key fields with the new values
++                for lh_field, rh_field in field.related_fields:
++                    setattr(instance, lh_field.attname, getattr(self, rh_field.attname))
++                
++                return result
++            
++            # Replace the save method
++            value.save = save_and_update_fk
+ 
+         # Set the related instance cache used by __get__ to avoid an SQL query
+         # when accessing the attribute we just set.

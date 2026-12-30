@@ -1,0 +1,30 @@
+diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py
+index 6b0982eab8..3146a9146e 100644
+--- a/django/contrib/admin/options.py
++++ b/django/contrib/admin/options.py
+@@ -1970,6 +1970,10 @@ class ModelAdmin(BaseModelAdmin):
+                     'files': request.FILES,
+                     'save_as_new': '_saveasnew' in request.POST
+                 })
++            else:
++                formset_params.update({
++                    'initial': inline.get_formset_initial_data(request, obj),
++                })
+             formset = FormSet(**formset_params)
+ 
+             def user_deleted_form(request, obj, formset, index):
+@@ -2013,6 +2017,14 @@ class InlineModelAdmin(BaseModelAdmin):
+     show_change_link = False
+     checks_class = InlineModelAdminChecks
+     classes = None
++    
++    def get_formset_initial_data(self, request, obj=None):
++        """
++        Hook for providing initial data for inline formset.
++        
++        By default, returns an empty list.
++        """
++        return []
+ 
+     def __init__(self, parent_model, admin_site):
+         self.admin_site = admin_site

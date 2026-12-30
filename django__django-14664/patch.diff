@@ -1,0 +1,545 @@
+diff --git a/custom_pickle_test.py b/custom_pickle_test.py
+new file mode 100644
+index 0000000000..118b22581e
+--- /dev/null
++++ b/custom_pickle_test.py
+@@ -0,0 +1,93 @@
++import os
++import sys
++import django
++from django.http import HttpResponse
++from django.urls import re_path
++from pickle import dumps, loads
++
++# Configure Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'django.conf.settings')
++from django.conf import settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        ROOT_URLCONF='custom_pickle_test',
++        INSTALLED_APPS=[
++            'django.contrib.admin',
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++            'django.contrib.sessions',
++            'django.contrib.messages',
++            'django.contrib.staticfiles',
++        ],
++    )
++    django.setup()
++
++# Import after Django setup
++from django.urls import resolve
++from django.contrib import admin
++from django.views.generic import View
++from django.urls.pickle_helper import pickle_resolver_match, unpickle_resolver_match
++
++# Function-based view
++def my_fbv(request):
++    return HttpResponse('yay')
++
++# Class-based view
++class MyView(View):
++    def get(self, request):
++        return HttpResponse('yay from class')
++
++# Create a simple urlconf
++urlpatterns = [
++    re_path(r'^fbv/$', my_fbv, name='my_fbv'),
++    re_path(r'^cbv/$', MyView.as_view(), name='my_cbv'),
++    re_path(r'^admin/', admin.site.urls),
++]
++
++def test_custom_pickling():
++    # Test function-based view
++    print("Testing function-based view...")
++    resolver_match_fbv = resolve('/fbv/')
++    print(f"Original: {resolver_match_fbv}")
++
++    try:
++        # Try to pickle and unpickle using our custom functions
++        pickled = pickle_resolver_match(resolver_match_fbv)
++        unpickled = unpickle_resolver_match(pickled)
++        print(f"Unpickled: {unpickled}")
++        print("Function-based view pickling: SUCCESS")
++    except Exception as e:
++        print(f"Function-based view pickling: FAILED - {type(e).__name__}: {e}")
++
++    # Test class-based view
++    print("\nTesting class-based view...")
++    resolver_match_cbv = resolve('/cbv/')
++    print(f"Original: {resolver_match_cbv}")
++
++    try:
++        # Try to pickle and unpickle using our custom functions
++        pickled = pickle_resolver_match(resolver_match_cbv)
++        unpickled = unpickle_resolver_match(pickled)
++        print(f"Unpickled: {unpickled}")
++        print("Class-based view pickling: SUCCESS")
++    except Exception as e:
++        print(f"Class-based view pickling: FAILED - {type(e).__name__}: {e}")
++    
++    # Test admin view
++    print("\nTesting admin view...")
++    resolver_match_admin = resolve('/admin/')
++    print(f"Original: {resolver_match_admin}")
++
++    try:
++        # Try to pickle and unpickle using our custom functions
++        pickled = pickle_resolver_match(resolver_match_admin)
++        unpickled = unpickle_resolver_match(pickled)
++        print(f"Unpickled: {unpickled}")
++        print("Admin view pickling: SUCCESS")
++    except Exception as e:
++        print(f"Admin view pickling: FAILED - {type(e).__name__}: {e}")
++
++if __name__ == "__main__":
++    test_custom_pickling()
+\ No newline at end of file
+diff --git a/django/urls/base.py b/django/urls/base.py
+index 8c26a3880b..2fb7096f66 100644
+--- a/django/urls/base.py
++++ b/django/urls/base.py
+@@ -21,7 +21,11 @@ _urlconfs = Local()
+ def resolve(path, urlconf=None):
+     if urlconf is None:
+         urlconf = get_urlconf()
+-    return get_resolver(urlconf).resolve(path)
++    resolver_match = get_resolver(urlconf).resolve(path)
++    
++    # Always wrap the resolver match in a pickleable wrapper
++    from .pickle_wrapper import PickleableResolverMatch
++    return PickleableResolverMatch(resolver_match)
+ 
+ 
+ def reverse(viewname, urlconf=None, args=None, kwargs=None, current_app=None):
+diff --git a/django/urls/pickle_helper.py b/django/urls/pickle_helper.py
+new file mode 100644
+index 0000000000..31f12aefde
+--- /dev/null
++++ b/django/urls/pickle_helper.py
+@@ -0,0 +1,81 @@
++"""
++Helper functions for pickling ResolverMatch objects.
++"""
++from pickle import Pickler, Unpickler
++from io import BytesIO
++from django.urls.resolvers import ResolverMatch
++
++
++def pickle_resolver_match(resolver_match):
++    """
++    Pickle a ResolverMatch object, excluding the unpickleable function.
++    """
++    # Create a copy of the resolver match with a dummy function
++    def dummy_func(*args, **kwargs):
++        pass
++    
++    # Store the original attributes
++    attributes = {
++        'url_name': resolver_match.url_name,
++        'app_names': resolver_match.app_names,
++        'namespaces': resolver_match.namespaces,
++        'args': resolver_match.args,
++        'kwargs': resolver_match.kwargs,
++        'route': resolver_match.route,
++        'tried': resolver_match.tried,
++    }
++    
++    # Create a BytesIO object to store the pickled data
++    bio = BytesIO()
++    
++    # Pickle the attributes
++    Pickler(bio).dump(attributes)
++    
++    # Return the pickled data
++    return bio.getvalue()
++
++
++def unpickle_resolver_match(pickled_data):
++    """
++    Unpickle a ResolverMatch object and restore the function.
++    """
++    # Create a BytesIO object from the pickled data
++    bio = BytesIO(pickled_data)
++    
++    # Unpickle the attributes
++    attributes = Unpickler(bio).load()
++    
++    # Try to resolve the URL to get the function
++    if attributes['url_name']:
++        try:
++            from django.urls import reverse, resolve
++            # Try to reverse the URL name to get a path
++            if attributes['namespaces']:
++                full_url_name = ':'.join(attributes['namespaces'] + [attributes['url_name']])
++            else:
++                full_url_name = attributes['url_name']
++            path = reverse(full_url_name, args=attributes['args'], kwargs=attributes['kwargs'])
++            resolver_match = resolve(path)
++            return resolver_match
++        except Exception:
++            pass
++    
++    # If we can't resolve the URL, create a dummy function
++    def dummy_func(*args, **kwargs):
++        raise ImportError(
++            "The view function could not be determined. "
++            "This may be because the URL configuration has changed since "
++            "the ResolverMatch was pickled."
++        )
++    
++    # Create a new ResolverMatch with the dummy function
++    return ResolverMatch(
++        dummy_func,
++        attributes['args'],
++        attributes['kwargs'],
++        attributes['url_name'],
++        attributes['app_names'],
++        attributes['namespaces'],
++        attributes['route'],
++        attributes['tried']
++    )
+\ No newline at end of file
+diff --git a/django/urls/pickle_wrapper.py b/django/urls/pickle_wrapper.py
+new file mode 100644
+index 0000000000..a5e8c1cd58
+--- /dev/null
++++ b/django/urls/pickle_wrapper.py
+@@ -0,0 +1,105 @@
++"""
++Wrapper for making ResolverMatch objects pickleable.
++"""
++from django.urls import resolve, reverse
++
++
++class PickleableResolverMatch:
++    """
++    A wrapper for ResolverMatch that can be pickled and unpickled.
++    """
++    def __init__(self, resolver_match=None):
++        if resolver_match is not None:
++            self.resolver_match = resolver_match
++            self.path = None
++            self.url_name = resolver_match.url_name
++            self.app_names = resolver_match.app_names
++            self.namespaces = resolver_match.namespaces
++            self.args = resolver_match.args
++            self.kwargs = resolver_match.kwargs
++            self.route = resolver_match.route
++            self.tried = resolver_match.tried
++            
++            # Try to get a path that can be used to recreate the resolver match
++            if self.url_name:
++                try:
++                    if self.namespaces:
++                        full_url_name = ':'.join(self.namespaces + [self.url_name])
++                    else:
++                        full_url_name = self.url_name
++                    self.path = reverse(full_url_name, args=self.args, kwargs=self.kwargs)
++                except Exception:
++                    pass
++    
++    def __reduce__(self):
++        # Return a tuple of (callable, args, state) for pickling
++        # We'll create a new instance with no resolver_match and then restore the state
++        return (
++            self.__class__, 
++            (), 
++            {
++                'path': getattr(self, 'path', None),
++                'url_name': getattr(self, 'url_name', None),
++                'app_names': getattr(self, 'app_names', []),
++                'namespaces': getattr(self, 'namespaces', []),
++                'args': getattr(self, 'args', ()),
++                'kwargs': getattr(self, 'kwargs', {}),
++                'route': getattr(self, 'route', None),
++                'tried': getattr(self, 'tried', None),
++            }
++        )
++    
++    def __getstate__(self):
++        # Create a copy of the instance's __dict__ and remove the resolver_match
++        # attribute, which may contain unpickleable objects
++        state = self.__dict__.copy()
++        state.pop('resolver_match', None)
++        return state
++    
++    def __setstate__(self, state):
++        self.__dict__.update(state)
++        self.resolver_match = self._resolve()
++    
++    def _resolve(self):
++        """
++        Resolve the path to get a fresh resolver match.
++        """
++        if hasattr(self, 'path') and self.path:
++            try:
++                return resolve(self.path)
++            except Exception:
++                pass
++        
++        # If we can't resolve the path, create a dummy resolver match
++        from django.urls.resolvers import ResolverMatch
++        
++        def dummy_func(*args, **kwargs):
++            raise ImportError(
++                "The view function could not be determined. "
++                "This may be because the URL configuration has changed since "
++                "the ResolverMatch was pickled."
++            )
++        
++        return ResolverMatch(
++            dummy_func, 
++            getattr(self, 'args', ()), 
++            getattr(self, 'kwargs', {}), 
++            getattr(self, 'url_name', None),
++            getattr(self, 'app_names', []), 
++            getattr(self, 'namespaces', []), 
++            getattr(self, 'route', None), 
++            getattr(self, 'tried', None)
++        )
++    
++    def __getattr__(self, name):
++        """
++        Delegate attribute access to the underlying resolver match.
++        """
++        if hasattr(self, 'resolver_match'):
++            return getattr(self.resolver_match, name)
++        raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
++        
++    def __repr__(self):
++        if hasattr(self, 'resolver_match'):
++            return repr(self.resolver_match)
++        return f"<{self.__class__.__name__} (unpickled)>"
+\ No newline at end of file
+diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py
+index 3a53bce1de..ec666fc5c4 100644
+--- a/django/urls/resolvers.py
++++ b/django/urls/resolvers.py
+@@ -29,6 +29,9 @@ from .exceptions import NoReverseMatch, Resolver404
+ from .utils import get_callable
+ 
+ 
++
++
++
+ class ResolverMatch:
+     def __init__(self, func, args, kwargs, url_name=None, app_names=None, namespaces=None, route=None, tried=None):
+         self.func = func
+@@ -57,6 +60,108 @@ class ResolverMatch:
+ 
+     def __getitem__(self, index):
+         return (self.func, self.args, self.kwargs)[index]
++        
++    def __getstate__(self):
++        """
++        Return a dictionary for pickling that doesn't include the unpickleable
++        components (the callable object).
++        """
++        state = self.__dict__.copy()
++        # Remove the unpickleable function
++        state.pop('func', None)
++        return state
++        
++    def __setstate__(self, state):
++        """
++        Restore the object from the pickled state.
++        """
++        self.__dict__.update(state)
++        # Try to restore the function
++        self.func = self._get_func_from_path_or_name()
++        
++    def _get_func_from_path_or_name(self):
++        """
++        Try to get the function from the URL name or function path.
++        """
++        # Try to resolve the URL name first
++        if self.url_name:
++            try:
++                from django.urls import reverse, resolve
++                # Try to reverse the URL name to get a path
++                if self.namespaces:
++                    full_url_name = ':'.join(self.namespaces + [self.url_name])
++                else:
++                    full_url_name = self.url_name
++                path = reverse(full_url_name, args=self.args, kwargs=self.kwargs)
++                resolver_match = resolve(path)
++                return resolver_match.func
++            except Exception:
++                # If we can't resolve the URL, fall back to the function path
++                pass
++        
++        # Try to import the function directly
++        if hasattr(self, '_func_path'):
++            try:
++                from importlib import import_module
++                module_name, func_name = self._func_path.rsplit('.', 1)
++                module = import_module(module_name)
++                return getattr(module, func_name)
++            except (ImportError, AttributeError, ValueError):
++                pass
++        
++        # If all else fails, return a dummy function
++        def dummy_func(*args, **kwargs):
++            raise ImportError(
++                "The view function could not be determined. "
++                "This may be because the ResolverMatch was pickled incorrectly."
++            )
++        return dummy_func
++        
++    def __setstate__(self, state):
++        """
++        Restore the object from the pickled state.
++        """
++        self.__dict__.update(state)
++        # Try to restore the function
++        self.func = self._get_func_from_path_or_name()
++        
++    def _get_func_from_path_or_name(self):
++        """
++        Try to get the function from the URL name or function path.
++        """
++        # Try to resolve the URL name first
++        if self.url_name:
++            try:
++                from django.urls import reverse, resolve
++                # Try to reverse the URL name to get a path
++                if self.namespaces:
++                    full_url_name = ':'.join(self.namespaces + [self.url_name])
++                else:
++                    full_url_name = self.url_name
++                path = reverse(full_url_name, args=self.args, kwargs=self.kwargs)
++                resolver_match = resolve(path)
++                return resolver_match.func
++            except Exception:
++                # If we can't resolve the URL, fall back to the function path
++                pass
++        
++        # Try to import the function directly
++        if hasattr(self, '_func_path'):
++            try:
++                from importlib import import_module
++                module_name, func_name = self._func_path.rsplit('.', 1)
++                module = import_module(module_name)
++                return getattr(module, func_name)
++            except (ImportError, AttributeError, ValueError):
++                pass
++        
++        # If all else fails, return a dummy function
++        def dummy_func(*args, **kwargs):
++            raise ImportError(
++                "The view function could not be determined. "
++                "This may be because the ResolverMatch was pickled incorrectly."
++            )
++        return dummy_func
+ 
+     def __repr__(self):
+         if isinstance(self.func, functools.partial):
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..764f4f4651
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,98 @@
++import os
++import sys
++import django
++from django.http import HttpResponse
++from django.urls import re_path
++from pickle import dumps, loads
++
++# Configure Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'django.conf.settings')
++from django.conf import settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        SECRET_KEY='test-key',
++        ROOT_URLCONF='reproduce_issue',
++        INSTALLED_APPS=[
++            'django.contrib.admin',
++            'django.contrib.auth',
++            'django.contrib.contenttypes',
++            'django.contrib.sessions',
++            'django.contrib.messages',
++            'django.contrib.staticfiles',
++        ],
++    )
++    django.setup()
++
++# Import after Django setup
++from django.urls import resolve
++from django.contrib import admin
++from django.views.generic import View
++
++# Function-based view
++def my_fbv(request):
++    return HttpResponse('yay')
++
++# Class-based view
++class MyView(View):
++    def get(self, request):
++        return HttpResponse('yay from class')
++
++# Create a simple urlconf
++urlpatterns = [
++    re_path(r'^fbv/$', my_fbv, name='my_fbv'),
++    re_path(r'^cbv/$', MyView.as_view(), name='my_cbv'),
++    re_path(r'^admin/', admin.site.urls),
++]
++
++def test_pickling():
++    # Test function-based view
++    print("Testing function-based view...")
++    resolver_match_fbv = resolve('/fbv/')
++    print(f"Original: {resolver_match_fbv}")
++    print(f"Type: {type(resolver_match_fbv)}")
++
++    try:
++        # Try to pickle and unpickle
++        pickled = dumps(resolver_match_fbv)
++        unpickled = loads(pickled)
++        print(f"Unpickled: {unpickled}")
++        print(f"Unpickled type: {type(unpickled)}")
++        print("Function-based view pickling: SUCCESS")
++    except Exception as e:
++        print(f"Function-based view pickling: FAILED - {type(e).__name__}: {e}")
++
++    # Test class-based view
++    print("\nTesting class-based view...")
++    resolver_match_cbv = resolve('/cbv/')
++    print(f"Original: {resolver_match_cbv}")
++    print(f"Type: {type(resolver_match_cbv)}")
++
++    try:
++        # Try to pickle and unpickle
++        pickled = dumps(resolver_match_cbv)
++        unpickled = loads(pickled)
++        print(f"Unpickled: {unpickled}")
++        print(f"Unpickled type: {type(unpickled)}")
++        print("Class-based view pickling: SUCCESS")
++    except Exception as e:
++        print(f"Class-based view pickling: FAILED - {type(e).__name__}: {e}")
++    
++    # Test admin view
++    print("\nTesting admin view...")
++    resolver_match_admin = resolve('/admin/')
++    print(f"Original: {resolver_match_admin}")
++    print(f"Type: {type(resolver_match_admin)}")
++
++    try:
++        # Try to pickle and unpickle
++        pickled = dumps(resolver_match_admin)
++        unpickled = loads(pickled)
++        print(f"Unpickled: {unpickled}")
++        print(f"Unpickled type: {type(unpickled)}")
++        print("Admin view pickling: SUCCESS")
++    except Exception as e:
++        print(f"Admin view pickling: FAILED - {type(e).__name__}: {e}")
++
++if __name__ == "__main__":
++    test_pickling()
+\ No newline at end of file

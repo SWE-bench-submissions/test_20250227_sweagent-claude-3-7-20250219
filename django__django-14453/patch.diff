@@ -1,0 +1,33 @@
+diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py
+index 674fd0c58e..ba0fa4118a 100644
+--- a/django/urls/resolvers.py
++++ b/django/urls/resolvers.py
+@@ -625,6 +625,28 @@ class URLResolver:
+         try:
+             iter(patterns)
+         except TypeError as e:
++            # Check for common misspellings of urlpatterns
++            common_misspellings = [
++                'urlpattern',  # missing 's'
++                'urlspattern', # extra 's'
++                'urlspatterns', # extra 's'
++                'url_patterns', # with underscore
++                'URLpatterns', # capital URL
++                'Urlpatterns', # capital U
++            ]
++            
++            for misspelling in common_misspellings:
++                if hasattr(self.urlconf_module, misspelling):
++                    msg = (
++                        "The included URLconf '{name}' does not appear to have any "
++                        "patterns in it. If you see valid patterns in the file then "
++                        "the issue is probably caused by a circular import.\n"
++                        "Did you mean '{misspelling}' instead of 'urlpatterns'?"
++                    )
++                    raise ImproperlyConfigured(
++                        msg.format(name=self.urlconf_name, misspelling=misspelling)
++                    ) from e
++            
+             msg = (
+                 "The included URLconf '{name}' does not appear to have any "
+                 "patterns in it. If you see valid patterns in the file then "

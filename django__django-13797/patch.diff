@@ -1,0 +1,814 @@
+diff --git a/django/core/management/commands/dumpdata.py b/django/core/management/commands/dumpdata.py
+index 194c169f67..a55d6f9ccf 100644
+--- a/django/core/management/commands/dumpdata.py
++++ b/django/core/management/commands/dumpdata.py
+@@ -1,4 +1,7 @@
++import gzip
++import os
+ import warnings
++import zipfile
+ 
+ from django.apps import apps
+ from django.core import serializers
+@@ -6,11 +9,56 @@ from django.core.management.base import BaseCommand, CommandError
+ from django.core.management.utils import parse_apps_and_model_labels
+ from django.db import DEFAULT_DB_ALIAS, router
+ 
++try:
++    import bz2
++    has_bz2 = True
++except ImportError:
++    has_bz2 = False
++
++try:
++    import lzma
++    has_lzma = True
++except ImportError:
++    has_lzma = False
++
+ 
+ class ProxyModelWarning(Warning):
+     pass
+ 
+ 
++class SingleZipWriter(zipfile.ZipFile):
++    """
++    Wrapper for zipfile.ZipFile that allows a single file to be written to a zip archive.
++    """
++    def __init__(self, filename, mode="w"):
++        super().__init__(filename, mode=mode)
++        self.filename = filename
++        self.basename = os.path.basename(filename)
++        self.entry_name = self.basename.rsplit('.', 1)[0]  # Remove .zip extension
++        self._file = None
++        self._is_binary = False
++
++    def write(self, data):
++        if self._file is None:
++            self._file = []
++            # Determine if we're dealing with binary or text data
++            self._is_binary = isinstance(data, bytes)
++        
++        # Convert to bytes if needed
++        if not self._is_binary and isinstance(data, str):
++            data = data.encode('utf-8')
++        elif self._is_binary and isinstance(data, str):
++            raise TypeError("Cannot write str data to a binary file")
++        
++        self._file.append(data)
++
++    def close(self):
++        if self._file is not None and not self.fp is None:
++            self.writestr(self.entry_name, b''.join(self._file))
++            self._file = None
++        super().close()
++
++
+ class Command(BaseCommand):
+     help = (
+         "Output the contents of the database as a fixture of the given format "
+@@ -64,6 +112,33 @@ class Command(BaseCommand):
+             help='Specifies file to which the output is written.'
+         )
+ 
++    def get_compression_mode_and_open_method(self, output):
++        """
++        Return the compression mode and open method based on the file extension.
++        """
++        if not output:
++            return None, None
++        
++        # Get the file extension
++        _, ext = os.path.splitext(output)
++        if not ext:
++            return None, open
++        
++        # Remove the leading dot
++        ext = ext[1:]
++        
++        # Check for compression formats
++        if ext == 'gz':
++            return 'wb', gzip.open
++        elif ext == 'zip':
++            return 'w', SingleZipWriter
++        elif ext == 'bz2' and has_bz2:
++            return 'wb', bz2.open
++        elif ext in ('lzma', 'xz') and has_lzma:
++            return 'wb', lzma.open
++        
++        return None, open
++
+     def handle(self, *app_labels, **options):
+         format = options['format']
+         indent = options['indent']
+@@ -184,7 +259,20 @@ class Command(BaseCommand):
+             if output and self.stdout.isatty() and options['verbosity'] > 0:
+                 progress_output = self.stdout
+                 object_count = sum(get_objects(count_only=True))
+-            stream = open(output, 'w') if output else None
++            
++            # Determine if we need to use compression
++            mode, open_method = self.get_compression_mode_and_open_method(output)
++            
++            if output:
++                if mode:
++                    # Binary mode for compressed files
++                    stream = open_method(output, mode)
++                else:
++                    # Text mode for uncompressed files
++                    stream = open(output, 'w')
++            else:
++                stream = None
++                
+             try:
+                 serializers.serialize(
+                     format, get_objects(), indent=indent,
+diff --git a/test_app/__init__.py b/test_app/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/test_app/apps.py b/test_app/apps.py
+new file mode 100644
+index 0000000000..1f9220ea1f
+--- /dev/null
++++ b/test_app/apps.py
+@@ -0,0 +1,5 @@
++from django.apps import AppConfig
++
++class TestAppConfig(AppConfig):
++    name = 'test_app'
++    verbose_name = 'Test App'
+\ No newline at end of file
+diff --git a/test_app/migrations/0001_initial.py b/test_app/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..dc32ab25b8
+--- /dev/null
++++ b/test_app/migrations/0001_initial.py
+@@ -0,0 +1,16 @@
++from django.db import migrations, models
++
++class Migration(migrations.Migration):
++    initial = True
++    
++    dependencies = []
++    
++    operations = [
++        migrations.CreateModel(
++            name='TestModel',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=100)),
++            ],
++        ),
++    ]
+\ No newline at end of file
+diff --git a/test_app/migrations/__init__.py b/test_app/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/test_app/models.py b/test_app/models.py
+new file mode 100644
+index 0000000000..589759ea11
+--- /dev/null
++++ b/test_app/models.py
+@@ -0,0 +1,7 @@
++from django.db import models
++
++class TestModel(models.Model):
++    name = models.CharField(max_length=100)
++    
++    def __str__(self):
++        return self.name
+\ No newline at end of file
+diff --git a/test_compression.py b/test_compression.py
+new file mode 100644
+index 0000000000..de81f19d10
+--- /dev/null
++++ b/test_compression.py
+@@ -0,0 +1,58 @@
++#!/usr/bin/env python
++import os
++import sys
++import tempfile
++import gzip
++import bz2
++import zipfile
++
++try:
++    import lzma
++    has_lzma = True
++except ImportError:
++    has_lzma = False
++
++def main():
++    # Create a temporary directory for our test files
++    with tempfile.TemporaryDirectory() as temp_dir:
++        # Test uncompressed output (baseline)
++        uncompressed_file = os.path.join(temp_dir, "dump.json")
++        with open(uncompressed_file, 'w') as f:
++            f.write('{"test": "data"}')
++        print(f"Created uncompressed file: {uncompressed_file}")
++        
++        # Test if we can create compressed files
++        # GZip
++        gz_file = os.path.join(temp_dir, "dump.json.gz")
++        with gzip.open(gz_file, 'wt') as f:
++            f.write('{"test": "data"}')
++        print(f"Created .gz file: {gz_file}")
++        
++        # BZip2
++        bz2_file = os.path.join(temp_dir, "dump.json.bz2")
++        with bz2.open(bz2_file, 'wt') as f:
++            f.write('{"test": "data"}')
++        print(f"Created .bz2 file: {bz2_file}")
++        
++        # Zip
++        zip_file = os.path.join(temp_dir, "dump.json.zip")
++        with zipfile.ZipFile(zip_file, 'w') as f:
++            f.writestr('dump.json', '{"test": "data"}')
++        print(f"Created .zip file: {zip_file}")
++        
++        # LZMA and XZ
++        if has_lzma:
++            lzma_file = os.path.join(temp_dir, "dump.json.lzma")
++            with lzma.open(lzma_file, 'wt') as f:
++                f.write('{"test": "data"}')
++            print(f"Created .lzma file: {lzma_file}")
++            
++            xz_file = os.path.join(temp_dir, "dump.json.xz")
++            with lzma.open(xz_file, 'wt') as f:
++                f.write('{"test": "data"}')
++            print(f"Created .xz file: {xz_file}")
++        
++        print("\nThis confirms we can create compressed files. Now we need to modify dumpdata.py to support writing to these formats.")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/test_compression_direct.py b/test_compression_direct.py
+new file mode 100644
+index 0000000000..c9cca3bc6b
+--- /dev/null
++++ b/test_compression_direct.py
+@@ -0,0 +1,154 @@
++#!/usr/bin/env python
++import os
++import sys
++import tempfile
++import gzip
++import zipfile
++import json
++
++try:
++    import bz2
++    has_bz2 = True
++except ImportError:
++    has_bz2 = False
++
++try:
++    import lzma
++    has_lzma = True
++except ImportError:
++    has_lzma = False
++
++# Import the function we want to test
++from django.core.management.commands.dumpdata import Command
++
++def test_compression():
++    """Test the compression functionality directly."""
++    command = Command()
++    
++    # Create a temporary directory for our test files
++    with tempfile.TemporaryDirectory() as temp_dir:
++        # Test each compression format
++        test_data = '{"test": "data"}'
++        
++        # Test uncompressed
++        uncompressed_file = os.path.join(temp_dir, "test.json")
++        mode, open_method = command.get_compression_mode_and_open_method(uncompressed_file)
++        print(f"Uncompressed: mode={mode}, open_method={open_method.__name__}")
++        
++        # Test gzip
++        gz_file = os.path.join(temp_dir, "test.json.gz")
++        mode, open_method = command.get_compression_mode_and_open_method(gz_file)
++        print(f"GZip: mode={mode}, open_method={open_method.__name__}")
++        
++        # Test bzip2
++        bz2_file = os.path.join(temp_dir, "test.json.bz2")
++        mode, open_method = command.get_compression_mode_and_open_method(bz2_file)
++        print(f"BZip2: mode={mode}, open_method={open_method.__name__ if open_method else None}")
++        
++        # Test zip
++        zip_file = os.path.join(temp_dir, "test.json.zip")
++        mode, open_method = command.get_compression_mode_and_open_method(zip_file)
++        print(f"Zip: mode={mode}, open_method={open_method.__name__}")
++        
++        # Test lzma and xz if available
++        if has_lzma:
++            lzma_file = os.path.join(temp_dir, "test.json.lzma")
++            mode, open_method = command.get_compression_mode_and_open_method(lzma_file)
++            print(f"LZMA: mode={mode}, open_method={open_method.__name__ if open_method else None}")
++            
++            xz_file = os.path.join(temp_dir, "test.json.xz")
++            mode, open_method = command.get_compression_mode_and_open_method(xz_file)
++            print(f"XZ: mode={mode}, open_method={open_method.__name__ if open_method else None}")
++        
++        # Now try to actually write to these files
++        print("\nTesting writing to files:")
++        
++        # Uncompressed
++        mode, open_method = command.get_compression_mode_and_open_method(uncompressed_file)
++        with open_method(uncompressed_file, 'w' if mode is None else mode) as f:
++            f.write(test_data)
++        print(f"Wrote to uncompressed file: {os.path.exists(uncompressed_file)}")
++        
++        # GZip
++        mode, open_method = command.get_compression_mode_and_open_method(gz_file)
++        with open_method(gz_file, mode) as f:
++            if mode == 'wb':
++                f.write(test_data.encode('utf-8'))
++            else:
++                f.write(test_data)
++        print(f"Wrote to GZip file: {os.path.exists(gz_file)}")
++        
++        # BZip2
++        if bz2_file and open_method:
++            mode, open_method = command.get_compression_mode_and_open_method(bz2_file)
++            with open_method(bz2_file, mode) as f:
++                if mode == 'wb':
++                    f.write(test_data.encode('utf-8'))
++                else:
++                    f.write(test_data)
++            print(f"Wrote to BZip2 file: {os.path.exists(bz2_file)}")
++        
++        # Zip
++        mode, open_method = command.get_compression_mode_and_open_method(zip_file)
++        with open_method(zip_file, mode) as f:
++            f.write(test_data)
++        print(f"Wrote to Zip file: {os.path.exists(zip_file)}")
++        
++        # LZMA and XZ
++        if has_lzma:
++            mode, open_method = command.get_compression_mode_and_open_method(lzma_file)
++            with open_method(lzma_file, mode) as f:
++                if mode == 'wb':
++                    f.write(test_data.encode('utf-8'))
++                else:
++                    f.write(test_data)
++            print(f"Wrote to LZMA file: {os.path.exists(lzma_file)}")
++            
++            mode, open_method = command.get_compression_mode_and_open_method(xz_file)
++            with open_method(xz_file, mode) as f:
++                if mode == 'wb':
++                    f.write(test_data.encode('utf-8'))
++                else:
++                    f.write(test_data)
++            print(f"Wrote to XZ file: {os.path.exists(xz_file)}")
++        
++        # Now try to read from these files
++        print("\nTesting reading from files:")
++        
++        # Uncompressed
++        with open(uncompressed_file, 'r') as f:
++            content = f.read()
++        print(f"Read from uncompressed file: {content == test_data}")
++        
++        # GZip
++        with gzip.open(gz_file, 'rt') as f:
++            content = f.read()
++        print(f"Read from GZip file: {content == test_data}")
++        
++        # BZip2
++        if has_bz2:
++            with bz2.open(bz2_file, 'rt') as f:
++                content = f.read()
++            print(f"Read from BZip2 file: {content == test_data}")
++        
++        # Zip
++        with zipfile.ZipFile(zip_file, 'r') as zf:
++            content = zf.read(zf.namelist()[0]).decode('utf-8')
++        print(f"Read from Zip file: {content == test_data}")
++        
++        # LZMA and XZ
++        if has_lzma:
++            with lzma.open(lzma_file, 'rt') as f:
++                content = f.read()
++            print(f"Read from LZMA file: {content == test_data}")
++            
++            with lzma.open(xz_file, 'rt') as f:
++                content = f.read()
++            print(f"Read from XZ file: {content == test_data}")
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "test_settings")
++    import django
++    django.setup()
++    
++    test_compression()
+\ No newline at end of file
+diff --git a/test_dumpdata_compression.py b/test_dumpdata_compression.py
+new file mode 100644
+index 0000000000..eed91bd573
+--- /dev/null
++++ b/test_dumpdata_compression.py
+@@ -0,0 +1,119 @@
++#!/usr/bin/env python
++import os
++import sys
++import subprocess
++import tempfile
++import gzip
++import bz2
++import zipfile
++
++try:
++    import lzma
++    has_lzma = True
++except ImportError:
++    has_lzma = False
++
++def run_command(command):
++    print(f"Running: {command}")
++    result = subprocess.run(command, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
++    if result.returncode != 0:
++        print(f"Error: {result.stderr}")
++        return False
++    print(f"Success: {result.stdout}")
++    return True
++
++def test_compression_formats():
++    # Create a temporary directory for our test files
++    with tempfile.TemporaryDirectory() as temp_dir:
++        # Test uncompressed output (baseline)
++        uncompressed_file = os.path.join(temp_dir, "dump.json")
++        cmd = f"python -m django dumpdata --output={uncompressed_file}"
++        if not run_command(cmd):
++            return False
++        
++        # Try to dump with .gz extension
++        gz_file = os.path.join(temp_dir, "dump.json.gz")
++        cmd = f"python -m django dumpdata --output={gz_file}"
++        gz_result = run_command(cmd)
++        
++        # Try to dump with .bz2 extension
++        bz2_file = os.path.join(temp_dir, "dump.json.bz2")
++        cmd = f"python -m django dumpdata --output={bz2_file}"
++        bz2_result = run_command(cmd)
++        
++        # Try to dump with .zip extension
++        zip_file = os.path.join(temp_dir, "dump.json.zip")
++        cmd = f"python -m django dumpdata --output={zip_file}"
++        zip_result = run_command(cmd)
++        
++        # Try to dump with .lzma extension if supported
++        lzma_result = None
++        if has_lzma:
++            lzma_file = os.path.join(temp_dir, "dump.json.lzma")
++            cmd = f"python -m django dumpdata --output={lzma_file}"
++            lzma_result = run_command(cmd)
++            
++            # Try to dump with .xz extension
++            xz_file = os.path.join(temp_dir, "dump.json.xz")
++            cmd = f"python -m django dumpdata --output={xz_file}"
++            xz_result = run_command(cmd)
++        
++        # Check if files are actually compressed
++        if gz_result:
++            try:
++                with gzip.open(gz_file, 'rt') as f:
++                    gz_content = f.read()
++                print(f"Successfully read .gz file, it's properly compressed")
++            except Exception as e:
++                print(f"Error reading .gz file: {e}")
++                gz_result = False
++        
++        if bz2_result:
++            try:
++                with bz2.open(bz2_file, 'rt') as f:
++                    bz2_content = f.read()
++                print(f"Successfully read .bz2 file, it's properly compressed")
++            except Exception as e:
++                print(f"Error reading .bz2 file: {e}")
++                bz2_result = False
++        
++        if zip_result:
++            try:
++                with zipfile.ZipFile(zip_file, 'r') as f:
++                    zip_content = f.read(f.namelist()[0])
++                print(f"Successfully read .zip file, it's properly compressed")
++            except Exception as e:
++                print(f"Error reading .zip file: {e}")
++                zip_result = False
++        
++        if has_lzma and lzma_result:
++            try:
++                with lzma.open(lzma_file, 'rt') as f:
++                    lzma_content = f.read()
++                print(f"Successfully read .lzma file, it's properly compressed")
++            except Exception as e:
++                print(f"Error reading .lzma file: {e}")
++                lzma_result = False
++        
++        # Print summary
++        print("\nSummary:")
++        print(f"Uncompressed: Success")
++        print(f"GZip (.gz): {'Success' if gz_result else 'Failed'}")
++        print(f"BZip2 (.bz2): {'Success' if bz2_result else 'Failed'}")
++        print(f"Zip (.zip): {'Success' if zip_result else 'Failed'}")
++        if has_lzma:
++            print(f"LZMA (.lzma): {'Success' if lzma_result else 'Failed'}")
++            print(f"XZ (.xz): {'Success' if xz_result else 'Failed'}")
++        
++        return all([gz_result, bz2_result, zip_result]) and (not has_lzma or all([lzma_result, xz_result]))
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "test_settings")
++    import django
++    django.setup()
++    
++    print("Testing dumpdata compression support...")
++    if test_compression_formats():
++        print("All compression formats are supported!")
++    else:
++        print("Some compression formats are not supported.")
+\ No newline at end of file
+diff --git a/test_dumpdata_compression_implementation.py b/test_dumpdata_compression_implementation.py
+new file mode 100644
+index 0000000000..43b1f668ad
+--- /dev/null
++++ b/test_dumpdata_compression_implementation.py
+@@ -0,0 +1,162 @@
++#!/usr/bin/env python
++import os
++import sys
++import tempfile
++import gzip
++import bz2
++import zipfile
++import json
++
++try:
++    import lzma
++    has_lzma = True
++except ImportError:
++    has_lzma = False
++
++def test_compression_format(format_name, file_path, read_func):
++    """Test if a file is properly compressed in the specified format."""
++    try:
++        content = read_func(file_path)
++        # Try to parse the JSON to verify it's valid
++        if isinstance(content, bytes):
++            content = content.decode('utf-8')
++        data = json.loads(content)
++        print(f"✅ {format_name} compression works! File contains valid JSON.")
++        return True
++    except Exception as e:
++        print(f"❌ {format_name} compression failed: {e}")
++        return False
++
++def main():
++    # Create a temporary directory for our test files
++    with tempfile.TemporaryDirectory() as temp_dir:
++        # Test uncompressed output (baseline)
++        uncompressed_file = os.path.join(temp_dir, "dump.json")
++        cmd = f"python -m django dumpdata test_app --output={uncompressed_file}"
++        print(f"Running: {cmd}")
++        os.system(cmd)
++        
++        if not os.path.exists(uncompressed_file):
++            print("❌ Failed to create uncompressed file")
++            return False
++        
++        # Test reading uncompressed file
++        with open(uncompressed_file, 'r') as f:
++            uncompressed_content = f.read()
++        print(f"✅ Uncompressed file created successfully")
++        
++        # Test GZip compression
++        gz_file = os.path.join(temp_dir, "dump.json.gz")
++        cmd = f"python -m django dumpdata test_app --output={gz_file}"
++        print(f"\nRunning: {cmd}")
++        os.system(cmd)
++        
++        if not os.path.exists(gz_file):
++            print("❌ Failed to create .gz file")
++            return False
++        
++        # Test reading GZip file
++        gz_success = test_compression_format("GZip", gz_file, lambda path: gzip.open(path, 'rt').read())
++        
++        # Test BZip2 compression
++        bz2_file = os.path.join(temp_dir, "dump.json.bz2")
++        cmd = f"python -m django dumpdata test_app --output={bz2_file}"
++        print(f"\nRunning: {cmd}")
++        os.system(cmd)
++        
++        if not os.path.exists(bz2_file):
++            print("❌ Failed to create .bz2 file")
++            return False
++        
++        # Test reading BZip2 file
++        bz2_success = test_compression_format("BZip2", bz2_file, lambda path: bz2.open(path, 'rt').read())
++        
++        # Test Zip compression
++        zip_file = os.path.join(temp_dir, "dump.json.zip")
++        cmd = f"python -m django dumpdata test_app --output={zip_file}"
++        print(f"\nRunning: {cmd}")
++        os.system(cmd)
++        
++        if not os.path.exists(zip_file):
++            print("❌ Failed to create .zip file")
++            return False
++        
++        # Test reading Zip file
++        def read_zip(path):
++            with zipfile.ZipFile(path, 'r') as zf:
++                if len(zf.namelist()) != 1:
++                    raise ValueError(f"Expected 1 file in zip archive, found {len(zf.namelist())}")
++                return zf.read(zf.namelist()[0])
++        
++        zip_success = test_compression_format("Zip", zip_file, read_zip)
++        
++        # Test LZMA and XZ compression if available
++        lzma_success = xz_success = True
++        if has_lzma:
++            # Test LZMA compression
++            lzma_file = os.path.join(temp_dir, "dump.json.lzma")
++            cmd = f"python -m django dumpdata test_app --output={lzma_file}"
++            print(f"\nRunning: {cmd}")
++            os.system(cmd)
++            
++            if not os.path.exists(lzma_file):
++                print("❌ Failed to create .lzma file")
++                lzma_success = False
++            else:
++                # Test reading LZMA file
++                lzma_success = test_compression_format("LZMA", lzma_file, lambda path: lzma.open(path, 'rt').read())
++            
++            # Test XZ compression
++            xz_file = os.path.join(temp_dir, "dump.json.xz")
++            cmd = f"python -m django dumpdata test_app --output={xz_file}"
++            print(f"\nRunning: {cmd}")
++            os.system(cmd)
++            
++            if not os.path.exists(xz_file):
++                print("❌ Failed to create .xz file")
++                xz_success = False
++            else:
++                # Test reading XZ file
++                xz_success = test_compression_format("XZ", xz_file, lambda path: lzma.open(path, 'rt').read())
++        
++        # Print summary
++        print("\n=== Summary ===")
++        print(f"Uncompressed: ✅")
++        print(f"GZip (.gz): {'✅' if gz_success else '❌'}")
++        print(f"BZip2 (.bz2): {'✅' if bz2_success else '❌'}")
++        print(f"Zip (.zip): {'✅' if zip_success else '❌'}")
++        if has_lzma:
++            print(f"LZMA (.lzma): {'✅' if lzma_success else '❌'}")
++            print(f"XZ (.xz): {'✅' if xz_success else '❌'}")
++        
++        # Check if all tests passed
++        all_passed = all([gz_success, bz2_success, zip_success])
++        if has_lzma:
++            all_passed = all_passed and all([lzma_success, xz_success])
++        
++        if all_passed:
++            print("\n🎉 All compression formats are working correctly!")
++        else:
++            print("\n❌ Some compression formats failed.")
++        
++        return all_passed
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "test_settings")
++    import django
++    django.setup()
++    
++    # Create database tables
++    from django.core.management import call_command
++    from django.db import connection
++    print("Creating database tables...")
++    call_command('migrate', verbosity=0)
++    
++    # Create a test model instance
++    from test_app.models import TestModel
++    print("Creating test data...")
++    TestModel.objects.create(name="Test 1")
++    TestModel.objects.create(name="Test 2")
++    
++    print("Testing dumpdata compression implementation...")
++    main()
+\ No newline at end of file
+diff --git a/test_dumpdata_compression_simple.py b/test_dumpdata_compression_simple.py
+new file mode 100644
+index 0000000000..fe2f608867
+--- /dev/null
++++ b/test_dumpdata_compression_simple.py
+@@ -0,0 +1,62 @@
++#!/usr/bin/env python
++import os
++import sys
++import tempfile
++
++def main():
++    # Create a temporary directory for our test files
++    with tempfile.TemporaryDirectory() as temp_dir:
++        # Create a simple JSON fixture
++        fixture_content = '[{"model": "test.model", "pk": 1, "fields": {"name": "Test"}}]'
++        fixture_path = os.path.join(temp_dir, "fixture.json")
++        with open(fixture_path, 'w') as f:
++            f.write(fixture_content)
++        
++        # Test if we can load the fixture
++        print("Testing loaddata with uncompressed fixture...")
++        os.system(f"python -m django loaddata {fixture_path}")
++        
++        # Test if we can dump to various compressed formats
++        print("\nTesting dumpdata with various compression formats...")
++        
++        # Test .gz
++        gz_path = os.path.join(temp_dir, "dump.json.gz")
++        print(f"\nTesting .gz compression...")
++        result = os.system(f"python -m django dumpdata --output={gz_path}")
++        print(f"Command returned: {result}")
++        print(f"File exists: {os.path.exists(gz_path)}")
++        
++        # Test .bz2
++        bz2_path = os.path.join(temp_dir, "dump.json.bz2")
++        print(f"\nTesting .bz2 compression...")
++        result = os.system(f"python -m django dumpdata --output={bz2_path}")
++        print(f"Command returned: {result}")
++        print(f"File exists: {os.path.exists(bz2_path)}")
++        
++        # Test .zip
++        zip_path = os.path.join(temp_dir, "dump.json.zip")
++        print(f"\nTesting .zip compression...")
++        result = os.system(f"python -m django dumpdata --output={zip_path}")
++        print(f"Command returned: {result}")
++        print(f"File exists: {os.path.exists(zip_path)}")
++        
++        # Test .lzma
++        lzma_path = os.path.join(temp_dir, "dump.json.lzma")
++        print(f"\nTesting .lzma compression...")
++        result = os.system(f"python -m django dumpdata --output={lzma_path}")
++        print(f"Command returned: {result}")
++        print(f"File exists: {os.path.exists(lzma_path)}")
++        
++        # Test .xz
++        xz_path = os.path.join(temp_dir, "dump.json.xz")
++        print(f"\nTesting .xz compression...")
++        result = os.system(f"python -m django dumpdata --output={xz_path}")
++        print(f"Command returned: {result}")
++        print(f"File exists: {os.path.exists(xz_path)}")
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "test_settings")
++    import django
++    django.setup()
++    
++    main()
+\ No newline at end of file
+diff --git a/test_settings.py b/test_settings.py
+new file mode 100644
+index 0000000000..71847e7f65
+--- /dev/null
++++ b/test_settings.py
+@@ -0,0 +1,37 @@
++SECRET_KEY = 'test'
++INSTALLED_APPS = [
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++    'django.contrib.admin',
++    'test_app',
++]
++MIDDLEWARE = [
++    'django.contrib.sessions.middleware.SessionMiddleware',
++    'django.middleware.common.CommonMiddleware',
++    'django.middleware.csrf.CsrfViewMiddleware',
++    'django.contrib.auth.middleware.AuthenticationMiddleware',
++    'django.contrib.messages.middleware.MessageMiddleware',
++]
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'DIRS': [],
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [
++                'django.template.context_processors.debug',
++                'django.template.context_processors.request',
++                'django.contrib.auth.context_processors.auth',
++                'django.contrib.messages.context_processors.messages',
++            ],
++        },
++    },
++]
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
+\ No newline at end of file

@@ -1,0 +1,70 @@
+diff --git a/django/http/cookie.py b/django/http/cookie.py
+index 5c418d7e35..b3e9820a81 100644
+--- a/django/http/cookie.py
++++ b/django/http/cookie.py
+@@ -1,12 +1,62 @@
+ from http import cookies
+-
+-# For backwards compatibility in Django 2.1.
+-SimpleCookie = cookies.SimpleCookie
++import re
+ 
+ # Add support for the SameSite attribute (obsolete when PY37 is unsupported).
+ cookies.Morsel._reserved.setdefault('samesite', 'SameSite')
+ 
+ 
++class SimpleCookie(cookies.SimpleCookie):
++    """
++    Custom SimpleCookie that creates RFC 6265-compliant cookie values.
++    
++    Python's SimpleCookie escapes quotation marks with backslash, which
++    is not compliant with RFC 6265. This class overrides the value_encode
++    method to handle this case in a compliant way.
++    """
++    def value_encode(self, val):
++        """
++        Create an RFC 6265-compliant cookie value.
++        
++        RFC 6265 disallows backslashes in cookie values. This method ensures
++        that no backslashes are used in the encoded value.
++        """
++        # Return the original string and a properly quoted string for cookie value
++        strval = str(val)
++        
++        # Check if the value needs quoting
++        if not _is_legal_cookie_value(strval):
++            # If the value contains characters that need quoting, we need to
++            # quote it, but without using backslash escapes
++            # Instead, we'll use double quotes around the value
++            return strval, '"%s"' % _cookie_quote(strval)
++        
++        return strval, strval
++
++
++def _is_legal_cookie_value(value):
++    """
++    Check if a cookie value can be used without quoting.
++    
++    According to RFC 6265, a cookie-octet is:
++    %x21 / %x23-2B / %x2D-3A / %x3C-5B / %x5D-7E
++    This excludes CTLs, whitespace, DQUOTE, comma, semicolon, and backslash.
++    """
++    # This pattern matches any character that is NOT allowed in an unquoted cookie value
++    return not re.search(r'[\x00-\x20\x22\x2C\x3B\x5C\x7F-\xFF]', value)
++
++
++def _cookie_quote(value):
++    """
++    Quote a string for use in a cookie value, without using backslash escapes.
++    
++    This replaces double quotes and backslashes with spaces, as these characters
++    cannot be escaped in an RFC 6265-compliant way.
++    """
++    # Replace double quotes and backslashes with spaces (or another allowed character)
++    # since we can't escape them in an RFC 6265-compliant way
++    return value.replace('"', ' ').replace('\\', ' ')
++
++
+ def parse_cookie(cookie):
+     """
+     Return a dictionary parsed from a `Cookie:` header string.

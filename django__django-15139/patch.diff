@@ -1,0 +1,168 @@
+diff --git a/django/contrib/sessions/serializers/__init__.py b/django/contrib/sessions/serializers/__init__.py
+new file mode 100644
+index 0000000000..9c7e41c228
+--- /dev/null
++++ b/django/contrib/sessions/serializers/__init__.py
+@@ -0,0 +1,20 @@
++from django.core.signing import JSONSerializer as BaseJSONSerializer
++import warnings
++
++JSONSerializer = BaseJSONSerializer
++
++# Import PickleSerializer from the new location if available, otherwise use a deprecated version
++try:
++    from django_pickle_serializer import PickleSerializer
++except ImportError:
++    from django.core.serializers.base import PickleSerializer as BasePickleSerializer
++    
++    class PickleSerializer(BasePickleSerializer):
++        def __init__(self, *args, **kwargs):
++            warnings.warn(
++                "PickleSerializer is deprecated due to security concerns. "
++                "Please install the 'django-pickle-serializer' package or use JSONSerializer instead.",
++                DeprecationWarning,
++                stacklevel=2,
++            )
++            super().__init__(*args, **kwargs)
+\ No newline at end of file
+diff --git a/django/core/cache/backends/redis.py b/django/core/cache/backends/redis.py
+index ec2fb06102..077d514fd5 100644
+--- a/django/core/cache/backends/redis.py
++++ b/django/core/cache/backends/redis.py
+@@ -4,7 +4,10 @@ import random
+ import re
+ 
+ from django.core.cache.backends.base import DEFAULT_TIMEOUT, BaseCache
+-from django.core.serializers.base import PickleSerializer
++try:
++    from django_pickle_serializer import PickleSerializer
++except ImportError:
++    from django.core.serializers.base import PickleSerializer  # Deprecated
+ from django.utils.functional import cached_property
+ from django.utils.module_loading import import_string
+ 
+diff --git a/django/core/serializers/base.py b/django/core/serializers/base.py
+index 3bd492ec09..3964b34a88 100644
+--- a/django/core/serializers/base.py
++++ b/django/core/serializers/base.py
+@@ -14,8 +14,19 @@ class PickleSerializer:
+     """
+     Simple wrapper around pickle to be used in signing.dumps()/loads() and
+     cache backends.
++    
++    .. deprecated:: 4.0
++        This class is deprecated due to security concerns with pickle.
++        Use JSONSerializer instead, or install the 'django-pickle-serializer' package.
+     """
+     def __init__(self, protocol=None):
++        import warnings
++        warnings.warn(
++            "PickleSerializer is deprecated due to security concerns. "
++            "Please install the 'django-pickle-serializer' package or use JSONSerializer instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
+         self.protocol = pickle.HIGHEST_PROTOCOL if protocol is None else protocol
+ 
+     def dumps(self, obj):
+diff --git a/django_pickle_serializer/README.md b/django_pickle_serializer/README.md
+new file mode 100644
+index 0000000000..41b2f16f7d
+--- /dev/null
++++ b/django_pickle_serializer/README.md
+@@ -0,0 +1,33 @@
++# Django Pickle Serializer
++
++This package provides the PickleSerializer that was previously included in Django core.
++
++## Security Warning
++
++**CAUTION**: Using pickle for serialization is not secure and can lead to remote code execution if an attacker can control the serialized data. Use Django's JSONSerializer whenever possible.
++
++## Installation
++
++```
++pip install django-pickle-serializer
++```
++
++## Usage
++
++```python
++from django_pickle_serializer import PickleSerializer
++
++serializer = PickleSerializer()
++data = serializer.dumps(my_object)
++my_object = serializer.loads(data)
++```
++
++## Configuration
++
++To use this with Django sessions, set:
++
++```python
++SESSION_SERIALIZER = 'django_pickle_serializer.PickleSerializer'
++```
++
++in your settings.py file.
+\ No newline at end of file
+diff --git a/django_pickle_serializer/__init__.py b/django_pickle_serializer/__init__.py
+new file mode 100644
+index 0000000000..799c996f87
+--- /dev/null
++++ b/django_pickle_serializer/__init__.py
+@@ -0,0 +1,29 @@
++import pickle
++import warnings
++
++__all__ = ['PickleSerializer']
++
++
++class PickleSerializer:
++    """
++    Simple wrapper around pickle to be used in signing.dumps()/loads() and
++    cache backends.
++    
++    WARNING: Using pickle for serialization is not secure and can lead to remote code
++    execution if an attacker can control the serialized data. Use JSONSerializer
++    whenever possible.
++    """
++    def __init__(self, protocol=None):
++        warnings.warn(
++            "Using PickleSerializer is not secure and can lead to remote code execution "
++            "if an attacker can control the serialized data. Use JSONSerializer whenever possible.",
++            UserWarning,
++            stacklevel=2,
++        )
++        self.protocol = pickle.HIGHEST_PROTOCOL if protocol is None else protocol
++
++    def dumps(self, obj):
++        return pickle.dumps(obj, self.protocol)
++
++    def loads(self, data):
++        return pickle.loads(data)
+\ No newline at end of file
+diff --git a/django_pickle_serializer/setup.py b/django_pickle_serializer/setup.py
+new file mode 100644
+index 0000000000..4ec4d73a3b
+--- /dev/null
++++ b/django_pickle_serializer/setup.py
+@@ -0,0 +1,18 @@
++from setuptools import setup
++
++setup(
++    name="django-pickle-serializer",
++    version="0.1.0",
++    description="Pickle serializer for Django (use with caution)",
++    author="Django Team",
++    author_email="django@example.com",
++    packages=["django_pickle_serializer"],
++    classifiers=[
++        "Development Status :: 3 - Alpha",
++        "Framework :: Django",
++        "Intended Audience :: Developers",
++        "License :: OSI Approved :: BSD License",
++        "Programming Language :: Python",
++        "Programming Language :: Python :: 3",
++    ],
++)
+\ No newline at end of file

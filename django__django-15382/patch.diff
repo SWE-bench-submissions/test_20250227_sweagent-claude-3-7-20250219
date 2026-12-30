@@ -1,0 +1,61 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 81f8f79c71..8f607da03f 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1199,6 +1199,7 @@ class Subquery(BaseExpression, Combinable):
+ class Exists(Subquery):
+     template = 'EXISTS(%(subquery)s)'
+     output_field = fields.BooleanField()
++    empty_result_set_value = False
+ 
+     def __init__(self, queryset, negated=False, **kwargs):
+         self.negated = negated
+@@ -1210,17 +1211,23 @@ class Exists(Subquery):
+         return clone
+ 
+     def as_sql(self, compiler, connection, template=None, **extra_context):
+-        query = self.query.exists(using=connection.alias)
+-        sql, params = super().as_sql(
+-            compiler,
+-            connection,
+-            template=template,
+-            query=query,
+-            **extra_context,
+-        )
+-        if self.negated:
+-            sql = 'NOT {}'.format(sql)
+-        return sql, params
++        try:
++            query = self.query.exists(using=connection.alias)
++            sql, params = super().as_sql(
++                compiler,
++                connection,
++                template=template,
++                query=query,
++                **extra_context,
++            )
++            if self.negated:
++                sql = 'NOT {}'.format(sql)
++            return sql, params
++        except EmptyResultSet:
++            if self.negated:
++                return '1 = 1', []
++            else:
++                return '0 = 1', []
+ 
+     def select_format(self, compiler, sql, params):
+         # Wrap EXISTS() with a CASE WHEN expression if a database backend
+diff --git a/django/db/models/sql/where.py b/django/db/models/sql/where.py
+index 50ff13be75..d63b40754c 100644
+--- a/django/db/models/sql/where.py
++++ b/django/db/models/sql/where.py
+@@ -94,7 +94,8 @@ class WhereNode(tree.Node):
+             # counts.
+             if empty_needed == 0:
+                 if self.negated:
+-                    return '', []
++                    if not result:
++                        return '', []
+                 else:
+                     raise EmptyResultSet
+             if full_needed == 0:

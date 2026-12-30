@@ -1,0 +1,20 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 32fee78e9f..7fa372bd64 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -727,6 +727,15 @@ class QuerySet:
+         if self._fields is not None:
+             raise TypeError("Cannot call delete() after .values() or .values_list()")
+ 
++        # Check if the query has a distinct clause
++        if self.query.distinct:
++            if self.query.distinct_fields:
++                raise TypeError(
++                    "Cannot call delete() after .distinct(*fields). "
++                    "Use .distinct() without arguments instead."
++                )
++            # If distinct() was called without arguments, we can proceed safely
++
+         del_query = self._chain()
+ 
+         # The delete is actually 2 queries - one to find related objects,

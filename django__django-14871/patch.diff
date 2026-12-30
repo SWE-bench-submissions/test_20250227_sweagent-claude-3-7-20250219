@@ -1,0 +1,42 @@
+diff --git a/django/contrib/admin/widgets.py b/django/contrib/admin/widgets.py
+index aeb74773ac..5414a52996 100644
+--- a/django/contrib/admin/widgets.py
++++ b/django/contrib/admin/widgets.py
+@@ -360,16 +360,22 @@ class AdminUUIDInputWidget(forms.TextInput):
+         super().__init__(attrs={'class': 'vUUIDField', **(attrs or {})})
+ 
+ 
+-# Mapping of lowercase language codes [returned by Django's get_language()] to
++# Mapping of language codes [returned by Django's get_language()] to
+ # language codes supported by select2.
+ # See django/contrib/admin/static/admin/js/vendor/select2/i18n/*
+-SELECT2_TRANSLATIONS = {x.lower(): x for x in [
++SELECT2_LANGUAGE_CODES = [
+     'ar', 'az', 'bg', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'et',
+     'eu', 'fa', 'fi', 'fr', 'gl', 'he', 'hi', 'hr', 'hu', 'id', 'is',
+     'it', 'ja', 'km', 'ko', 'lt', 'lv', 'mk', 'ms', 'nb', 'nl', 'pl',
+     'pt-BR', 'pt', 'ro', 'ru', 'sk', 'sr-Cyrl', 'sr', 'sv', 'th',
+     'tr', 'uk', 'vi',
+-]}
++]
++# Create a mapping from normalized language code to actual language code
++SELECT2_TRANSLATIONS = {}
++for lang_code in SELECT2_LANGUAGE_CODES:
++    normalized_code = lang_code.lower()
++    SELECT2_TRANSLATIONS[normalized_code] = lang_code
++# Add special cases
+ SELECT2_TRANSLATIONS.update({'zh-hans': 'zh-CN', 'zh-hant': 'zh-TW'})
+ 
+ 
+@@ -449,7 +455,10 @@ class AutocompleteMixin:
+     @property
+     def media(self):
+         extra = '' if settings.DEBUG else '.min'
+-        i18n_name = SELECT2_TRANSLATIONS.get(get_language())
++        lang_code = get_language()
++        if lang_code:
++            lang_code = lang_code.lower()  # Normalize the language code
++        i18n_name = SELECT2_TRANSLATIONS.get(lang_code)
+         i18n_file = ('admin/js/vendor/select2/i18n/%s.js' % i18n_name,) if i18n_name else ()
+         return forms.Media(
+             js=(

@@ -1,0 +1,33 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 9381257bb2..bd24d32eb4 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1146,6 +1146,28 @@ class Subquery(BaseExpression, Combinable):
+         connection.ops.check_expression_support(self)
+         template_params = {**self.extra, **extra_context}
+         query = query or self.query
++        
++        # Check if the query is empty (has a filter with an empty __in list)
++        has_empty_in = False
++        if hasattr(query, 'where') and query.where:
++            def check_node(node):
++                if hasattr(node, 'children'):
++                    for child in node.children:
++                        if check_node(child):
++                            return True
++                elif hasattr(node, 'lookup_name') and hasattr(node, 'rhs'):
++                    # Check if this is an __in lookup with an empty list
++                    if node.lookup_name == 'in' and isinstance(node.rhs, (list, tuple)) and len(node.rhs) == 0:
++                        return True
++                return False
++            
++            has_empty_in = check_node(query.where)
++        
++        if has_empty_in:
++            # For empty IN clauses, return NULL instead of 0
++            # This allows Coalesce to work properly
++            return 'NULL', []
++        
+         subquery_sql, sql_params = query.as_sql(compiler, connection)
+         template_params['subquery'] = subquery_sql[1:-1]
+ 

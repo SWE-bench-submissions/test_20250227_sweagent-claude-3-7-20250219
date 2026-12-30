@@ -1,0 +1,39 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 1874416928..1cb9309ee8 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -3,6 +3,7 @@ The main QuerySet implementation. This provides the public API for the ORM.
+ """
+ 
+ import copy
++import itertools
+ import operator
+ import warnings
+ from itertools import chain
+@@ -366,7 +367,25 @@ class QuerySet:
+         if chunk_size <= 0:
+             raise ValueError('Chunk size must be strictly positive.')
+         use_chunked_fetch = not connections[self.db].settings_dict.get('DISABLE_SERVER_SIDE_CURSORS')
+-        return self._iterator(use_chunked_fetch, chunk_size)
++        
++        # If prefetch_related is used, we need to handle it
++        if self._prefetch_related_lookups:
++            # Get results in chunks and apply prefetch_related to each chunk
++            result_iter = self._iterator(use_chunked_fetch, chunk_size)
++            while True:
++                # Get a chunk of results
++                chunk = list(itertools.islice(result_iter, chunk_size))
++                if not chunk:
++                    break
++                
++                # Apply prefetch_related to the chunk
++                prefetch_related_objects(chunk, *self._prefetch_related_lookups)
++                
++                # Yield from the chunk
++                yield from chunk
++        else:
++            # No prefetch_related, use the normal iterator
++            yield from self._iterator(use_chunked_fetch, chunk_size)
+ 
+     def aggregate(self, *args, **kwargs):
+         """

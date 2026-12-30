@@ -1,0 +1,182 @@
+diff --git a/django/contrib/messages/__init__.py b/django/contrib/messages/__init__.py
+index 40ba6ea6c7..d9034d95bc 100644
+--- a/django/contrib/messages/__init__.py
++++ b/django/contrib/messages/__init__.py
+@@ -1,2 +1,3 @@
+ from django.contrib.messages.api import *  # NOQA
+ from django.contrib.messages.constants import *  # NOQA
++from django.contrib.messages.views import SuccessMessageMixin, DeleteMessageMixin  # NOQA
+diff --git a/django/contrib/messages/tests/__init__.py b/django/contrib/messages/tests/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/django/contrib/messages/tests/test_mixins.py b/django/contrib/messages/tests/test_mixins.py
+new file mode 100644
+index 0000000000..dda93166eb
+--- /dev/null
++++ b/django/contrib/messages/tests/test_mixins.py
+@@ -0,0 +1,37 @@
++from django.contrib.auth.models import User
++from django.contrib.messages.views import DeleteMessageMixin
++from django.test import TestCase, RequestFactory
++from django.urls import reverse
++from django.views.generic import DeleteView
++
++
++class UserDeleteView(DeleteMessageMixin, DeleteView):
++    model = User
++    success_url = '/success/'
++    success_message = "The user %(username)s was deleted successfully."
++
++    def get_success_message(self):
++        return self.success_message % {'username': self.object.username}
++
++
++class DeleteMessageMixinTest(TestCase):
++    urls = 'django.contrib.messages.tests.urls'
++
++    def setUp(self):
++        self.user = User.objects.create_user(
++            username='testuser',
++            email='test@example.com',
++            password='testpassword'
++        )
++
++    def test_delete_message(self):
++        """
++        DeleteMessageMixin adds a success message after successful deletion.
++        """
++        self.client.force_login(self.user)
++        response = self.client.post(reverse('delete_user', args=[self.user.pk]))
++        
++        # Check if the message was added
++        messages = list(response.wsgi_request._messages)
++        self.assertEqual(len(messages), 1)
++        self.assertEqual(str(messages[0]), "The user testuser was deleted successfully.")
+\ No newline at end of file
+diff --git a/django/contrib/messages/tests/urls.py b/django/contrib/messages/tests/urls.py
+new file mode 100644
+index 0000000000..f3449a5dd8
+--- /dev/null
++++ b/django/contrib/messages/tests/urls.py
+@@ -0,0 +1,6 @@
++from django.urls import path
++from django.contrib.messages.tests.test_mixins import UserDeleteView
++
++urlpatterns = [
++    path('user/<int:pk>/delete/', UserDeleteView.as_view(), name='delete_user'),
++]
+\ No newline at end of file
+diff --git a/django/contrib/messages/views.py b/django/contrib/messages/views.py
+index eaa1bee9d5..b4182f6b98 100644
+--- a/django/contrib/messages/views.py
++++ b/django/contrib/messages/views.py
+@@ -16,3 +16,24 @@ class SuccessMessageMixin:
+ 
+     def get_success_message(self, cleaned_data):
+         return self.success_message % cleaned_data
++
++
++class DeleteMessageMixin:
++    """
++    Add a success message on successful object deletion.
++    """
++    success_message = ''
++
++    def delete(self, request, *args, **kwargs):
++        # Get the object before it's deleted
++        self.object = self.get_object()
++        # Call the parent's delete method
++        response = super().delete(request, *args, **kwargs)
++        # Add the success message
++        success_message = self.get_success_message()
++        if success_message:
++            messages.success(self.request, success_message)
++        return response
++
++    def get_success_message(self):
++        return self.success_message
+diff --git a/tests/messages_tests/test_mixins.py b/tests/messages_tests/test_mixins.py
+index 051ed82b6b..4ac37ba46f 100644
+--- a/tests/messages_tests/test_mixins.py
++++ b/tests/messages_tests/test_mixins.py
+@@ -1,8 +1,9 @@
++from django.contrib.auth.models import User
+ from django.core.signing import b64_decode
+-from django.test import SimpleTestCase, override_settings
++from django.test import SimpleTestCase, TestCase, override_settings
+ from django.urls import reverse
+ 
+-from .urls import ContactFormViewWithMsg
++from .urls import ContactFormViewWithMsg, UserDeleteView
+ 
+ 
+ @override_settings(ROOT_URLCONF='messages_tests.urls')
+@@ -17,3 +18,26 @@ class SuccessMessageMixinTests(SimpleTestCase):
+             req.cookies['messages'].value.split(":")[0].encode(),
+         ).decode()
+         self.assertIn(ContactFormViewWithMsg.success_message % author, value)
++
++
++@override_settings(ROOT_URLCONF='messages_tests.urls')
++class DeleteMessageMixinTests(TestCase):
++    
++    def setUp(self):
++        self.user = User.objects.create_user(
++            username='testuser',
++            email='test@example.com',
++            password='testpassword'
++        )
++
++    def test_delete_message(self):
++        """
++        DeleteMessageMixin adds a success message after successful deletion.
++        """
++        self.client.force_login(self.user)
++        response = self.client.post(reverse('delete_user', args=[self.user.pk]))
++        
++        # Check if the message was added
++        messages = list(response.wsgi_request._messages)
++        self.assertEqual(len(messages), 1)
++        self.assertEqual(str(messages[0]), "The user testuser was deleted successfully.")
+diff --git a/tests/messages_tests/urls.py b/tests/messages_tests/urls.py
+index 433a249bb8..ed0087c02b 100644
+--- a/tests/messages_tests/urls.py
++++ b/tests/messages_tests/urls.py
+@@ -1,12 +1,13 @@
+ from django import forms
+ from django.contrib import messages
+-from django.contrib.messages.views import SuccessMessageMixin
++from django.contrib.auth.models import User
++from django.contrib.messages.views import SuccessMessageMixin, DeleteMessageMixin
+ from django.http import HttpResponse, HttpResponseRedirect
+ from django.template import engines
+ from django.template.response import TemplateResponse
+ from django.urls import path, re_path, reverse
+ from django.views.decorators.cache import never_cache
+-from django.views.generic.edit import FormView
++from django.views.generic.edit import FormView, DeleteView
+ 
+ TEMPLATE = """{% if messages %}
+ <ul class="messages">
+@@ -63,6 +64,15 @@ class ContactFormViewWithMsg(SuccessMessageMixin, FormView):
+     success_message = "%(name)s was created successfully"
+ 
+ 
++class UserDeleteView(DeleteMessageMixin, DeleteView):
++    model = User
++    success_url = '/success/'
++    success_message = "The user %(username)s was deleted successfully."
++
++    def get_success_message(self):
++        return self.success_message % {'username': self.object.username}
++
++
+ urlpatterns = [
+     re_path('^add/(debug|info|success|warning|error)/$', add, name='add_message'),
+     path('add/msg/', ContactFormViewWithMsg.as_view(), name='add_success_msg'),
+@@ -72,4 +82,5 @@ urlpatterns = [
+         add_template_response, name='add_template_response',
+     ),
+     path('template_response/show/', show_template_response, name='show_template_response'),
++    path('user/<int:pk>/delete/', UserDeleteView.as_view(), name='delete_user'),
+ ]

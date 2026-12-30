@@ -1,0 +1,66 @@
+diff --git a/django/core/cache/backends/base.py b/django/core/cache/backends/base.py
+index 1e2c7c9509..0623b75e91 100644
+--- a/django/core/cache/backends/base.py
++++ b/django/core/cache/backends/base.py
+@@ -75,6 +75,15 @@ class BaseCache:
+             self._cull_frequency = int(cull_frequency)
+         except (ValueError, TypeError):
+             self._cull_frequency = 3
++            
++        cull_every_n = params.get('cull_every_n', options.get('CULL_EVERY_N', 1))
++        try:
++            self._cull_every_n = int(cull_every_n)
++        except (ValueError, TypeError):
++            self._cull_every_n = 1
++        
++        # Counter for cull_every_n
++        self._cull_counter = 0
+ 
+         self.key_prefix = params.get('KEY_PREFIX', '')
+         self.version = params.get('VERSION', 1)
+diff --git a/django/core/cache/backends/db.py b/django/core/cache/backends/db.py
+index d62083a0f6..a15034cee2 100644
+--- a/django/core/cache/backends/db.py
++++ b/django/core/cache/backends/db.py
+@@ -128,7 +128,12 @@ class DatabaseCache(BaseDatabaseCache):
+                 exp = datetime.fromtimestamp(timeout, tz=tz)
+             exp = exp.replace(microsecond=0)
+             if num > self._max_entries:
+-                self._cull(db, cursor, now)
++                # Only cull when the counter reaches 0
++                if self._cull_counter == 0:
++                    self._cull(db, cursor, now, count=num)
++                
++                # Increment the cull counter
++                self._cull_counter = (self._cull_counter + 1) % self._cull_every_n
+             pickled = pickle.dumps(value, self.pickle_protocol)
+             # The DB column is expecting a string, so make sure the value is a
+             # string, not bytes. Refs #19274.
+@@ -247,7 +252,7 @@ class DatabaseCache(BaseDatabaseCache):
+             )
+             return cursor.fetchone() is not None
+ 
+-    def _cull(self, db, cursor, now):
++    def _cull(self, db, cursor, now, count=None):
+         if self._cull_frequency == 0:
+             self.clear()
+         else:
+@@ -255,8 +260,16 @@ class DatabaseCache(BaseDatabaseCache):
+             table = connection.ops.quote_name(self._table)
+             cursor.execute("DELETE FROM %s WHERE expires < %%s" % table,
+                            [connection.ops.adapt_datetimefield_value(now)])
+-            cursor.execute("SELECT COUNT(*) FROM %s" % table)
+-            num = cursor.fetchone()[0]
++            
++            # If count is provided, use it and adjust for deleted rows
++            if count is not None:
++                deleted_count = cursor.rowcount
++                num = count - deleted_count
++            else:
++                # Fallback to counting if no count was provided
++                cursor.execute("SELECT COUNT(*) FROM %s" % table)
++                num = cursor.fetchone()[0]
++                
+             if num > self._max_entries:
+                 cull_num = num // self._cull_frequency
+                 cursor.execute(

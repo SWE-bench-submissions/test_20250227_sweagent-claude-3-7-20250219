@@ -1,0 +1,19 @@
+diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py
+index 1e5fab917e..3734a01be2 100644
+--- a/django/contrib/admin/options.py
++++ b/django/contrib/admin/options.py
+@@ -1590,7 +1590,13 @@ class ModelAdmin(BaseModelAdmin):
+                 new_object = self.save_form(request, form, change=not add)
+             else:
+                 new_object = form.instance
+-            formsets, inline_instances = self._create_formsets(request, new_object, change=not add)
++            # Use the original object for formsets to ensure we validate against the same
++            # set of inlines that were displayed in the form
++            formsets, inline_instances = self._create_formsets(request, obj, change=not add)
++            # After validation, update the formsets with the new object
++            if form_validated:
++                for formset in formsets:
++                    formset.instance = new_object
+             if all_valid(formsets) and form_validated:
+                 self.save_model(request, new_object, form, not add)
+                 self.save_related(request, form, formsets, not add)

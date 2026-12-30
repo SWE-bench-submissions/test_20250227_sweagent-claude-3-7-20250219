@@ -1,0 +1,20 @@
+diff --git a/django/urls/conf.py b/django/urls/conf.py
+index 119e95df41..38166fa443 100644
+--- a/django/urls/conf.py
++++ b/django/urls/conf.py
+@@ -67,6 +67,15 @@ def _path(route, view, kwargs=None, name=None, Pattern=None):
+             namespace=namespace,
+         )
+     elif callable(view):
++        # Check if view is a class (not an instance) that has as_view() method
++        if (isinstance(view, type) and 
++            hasattr(view, 'as_view') and 
++            callable(view.as_view) and 
++            getattr(view.as_view, '__self__', None) is view):
++            raise TypeError(
++                f"URL route '{route}' should pass in '{view.__name__}.as_view()' "
++                f"instead of '{view.__name__}'"
++            )
+         pattern = Pattern(route, name=name, is_endpoint=True)
+         return URLPattern(pattern, view, kwargs, name)
+     else:

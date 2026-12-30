@@ -1,0 +1,26 @@
+diff --git a/django/utils/formats.py b/django/utils/formats.py
+index cffbb34398..9c382fdfd6 100644
+--- a/django/utils/formats.py
++++ b/django/utils/formats.py
+@@ -168,6 +168,21 @@ def number_format(value, decimal_pos=None, use_l10n=None, force_grouping=False):
+     If use_l10n is provided and is not None, it forces the value to
+     be localized (or not), overriding the value of settings.USE_L10N.
+     """
++    # Try to get the use_l10n value from the template context if it's not provided
++    if use_l10n is None:
++        # Check if we're in a template rendering context
++        try:
++            from django.template.base import Node
++            import inspect
++            frame = inspect.currentframe()
++            while frame:
++                if 'context' in frame.f_locals and hasattr(frame.f_locals['context'], 'use_l10n'):
++                    use_l10n = frame.f_locals['context'].use_l10n
++                    break
++                frame = frame.f_back
++        except (ImportError, AttributeError):
++            pass
++    
+     use_l10n = use_l10n or (use_l10n is None and settings.USE_L10N)
+     lang = get_language() if use_l10n else None
+     return numberformat.format(

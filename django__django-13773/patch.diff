@@ -1,0 +1,16 @@
+diff --git a/django/db/migrations/operations/fields.py b/django/db/migrations/operations/fields.py
+index 8e494fd595..f9414732c4 100644
+--- a/django/db/migrations/operations/fields.py
++++ b/django/db/migrations/operations/fields.py
+@@ -391,6 +391,11 @@ class RenameField(FieldOperation):
+                     operation.new_name,
+                 ),
+             ]
++        # Don't allow optimization through other RenameField operations to avoid
++        # field name conflicts when multiple fields are renamed in a swapping pattern
++        # (a->c, b->a, c->b).
++        if isinstance(operation, RenameField) and self.is_same_model_operation(operation):
++            return False
+         # Skip `FieldOperation.reduce` as we want to run `references_field`
+         # against self.new_name.
+         return (

@@ -1,0 +1,141 @@
+diff --git a/django/core/management/commands/cleanmigrations.py b/django/core/management/commands/cleanmigrations.py
+new file mode 100644
+index 0000000000..f7fdf77162
+--- /dev/null
++++ b/django/core/management/commands/cleanmigrations.py
+@@ -0,0 +1,69 @@
++from django.core.management.base import BaseCommand
++from django.db import connections, DEFAULT_DB_ALIAS
++from django.db.migrations.loader import MigrationLoader
++from django.db.migrations.recorder import MigrationRecorder
++
++
++class Command(BaseCommand):
++    help = (
++        "Removes migration records from the django_migrations table for migrations "
++        "that no longer exist in the project."
++    )
++
++    def add_arguments(self, parser):
++        parser.add_argument(
++            '--database', action='store', dest='database', default=DEFAULT_DB_ALIAS,
++            help='Nominates a database to clean migrations for. Defaults to the "default" database.',
++        )
++        parser.add_argument(
++            '--dry-run', action='store_true', dest='dry_run', default=False,
++            help='Just show what migrations would be removed without actually removing them.',
++        )
++
++    def handle(self, *args, **options):
++        database = options['database']
++        dry_run = options['dry_run']
++        
++        connection = connections[database]
++        loader = MigrationLoader(connection)
++        recorder = MigrationRecorder(connection)
++        
++        # Get all migrations that exist on disk
++        existing_migrations = set()
++        for app_label, migration_name in loader.disk_migrations:
++            existing_migrations.add((app_label, migration_name))
++            
++        # Also include migrations that are mentioned in 'replaces' lists
++        # even if their files have been removed
++        replaced_migrations = set()
++        for migration in loader.disk_migrations.values():
++            if migration.replaces:
++                for app_label, name in migration.replaces:
++                    replaced_migrations.add((app_label, name))
++                    
++        # Get all migrations from the database
++        applied_migrations = recorder.applied_migrations()
++        
++        # Find migrations in the database that don't exist on disk and aren't in any replaces list
++        obsolete_migrations = []
++        for app_label, migration_name in applied_migrations:
++            if (app_label, migration_name) not in existing_migrations and (app_label, migration_name) not in replaced_migrations:
++                obsolete_migrations.append((app_label, migration_name))
++        
++        if not obsolete_migrations:
++            self.stdout.write("No obsolete migrations found.")
++            return
++            
++        self.stdout.write("Found %d obsolete migration(s):" % len(obsolete_migrations))
++        for app_label, migration_name in sorted(obsolete_migrations):
++            self.stdout.write("  %s.%s" % (app_label, migration_name))
++            
++        if dry_run:
++            self.stdout.write("\nDry run - no migrations were removed.")
++            return
++            
++        # Remove the obsolete migrations
++        for app_label, migration_name in obsolete_migrations:
++            recorder.migration_qs.filter(app=app_label, name=migration_name).delete()
++            
++        self.stdout.write(self.style.SUCCESS("\nSuccessfully removed %d obsolete migration(s)." % len(obsolete_migrations)))
+\ No newline at end of file
+diff --git a/django/db/migrations/executor.py b/django/db/migrations/executor.py
+index 89e9344a68..ad559a9e24 100644
+--- a/django/db/migrations/executor.py
++++ b/django/db/migrations/executor.py
+@@ -103,6 +103,11 @@ class MigrationExecutor:
+         else:
+             self.recorder.ensure_schema()
+ 
++        # Clean up obsolete migrations from the django_migrations table
++        # This prevents issues when a migration is squashed and the original migrations
++        # are removed, but a new migration is later created with the same name
++        self.recorder.clean_obsolete_migrations(self.loader)
++
+         if plan is None:
+             plan = self.migration_plan(targets)
+         # Create the forwards plan Django would follow on an empty database
+diff --git a/django/db/migrations/recorder.py b/django/db/migrations/recorder.py
+index 1a37c6b7d0..1074953fd6 100644
+--- a/django/db/migrations/recorder.py
++++ b/django/db/migrations/recorder.py
+@@ -94,3 +94,44 @@ class MigrationRecorder:
+     def flush(self):
+         """Delete all migration records. Useful for testing migrations."""
+         self.migration_qs.all().delete()
++        
++    def clean_obsolete_migrations(self, loader):
++        """
++        Remove migration records for migrations that no longer exist in the project.
++        
++        This helps prevent issues when a migration is squashed and the original migrations
++        are removed, but a new migration is later created with the same name as one of
++        the removed migrations.
++        
++        Note: This method is careful to preserve records for migrations that are mentioned
++        in the 'replaces' attribute of any existing migration, even if the migration files
++        themselves have been removed.
++        """
++        if not self.has_table():
++            return
++            
++        # Get all migrations that exist on disk
++        existing_migrations = set()
++        for app_label, migration_name in loader.disk_migrations:
++            existing_migrations.add((app_label, migration_name))
++            
++        # Also include migrations that are mentioned in 'replaces' lists
++        # even if their files have been removed
++        replaced_migrations = set()
++        for migration in loader.disk_migrations.values():
++            if migration.replaces:
++                for app_label, name in migration.replaces:
++                    replaced_migrations.add((app_label, name))
++                    
++        # Get all migrations from the database
++        applied_migrations = self.applied_migrations()
++        
++        # Find migrations in the database that don't exist on disk and aren't in any replaces list
++        obsolete_migrations = []
++        for app_label, migration_name in applied_migrations:
++            if (app_label, migration_name) not in existing_migrations and (app_label, migration_name) not in replaced_migrations:
++                obsolete_migrations.append((app_label, migration_name))
++                
++        # Remove the obsolete migrations
++        for app_label, migration_name in obsolete_migrations:
++            self.migration_qs.filter(app=app_label, name=migration_name).delete()

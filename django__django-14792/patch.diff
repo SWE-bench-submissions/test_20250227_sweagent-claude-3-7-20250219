@@ -1,0 +1,21 @@
+diff --git a/django/utils/timezone.py b/django/utils/timezone.py
+index bb2b6b9594..d1276b7c95 100644
+--- a/django/utils/timezone.py
++++ b/django/utils/timezone.py
+@@ -73,7 +73,15 @@ def get_current_timezone_name():
+ 
+ def _get_timezone_name(timezone):
+     """Return the name of ``timezone``."""
+-    return str(timezone)
++    tzname = str(timezone)
++    # Special handling for Etc/GMT timezones to maintain backward compatibility
++    if tzname.startswith('Etc/GMT'):
++        # Extract the offset sign and value
++        if '-' in tzname:
++            return '+' + tzname.split('-', 1)[1]
++        elif '+' in tzname:
++            return '-' + tzname.split('+', 1)[1]
++    return tzname
+ 
+ # Timezone selection functions.
+ 

@@ -1,0 +1,238 @@
+diff --git a/django/core/management/commands/migrate_to_replaced.py b/django/core/management/commands/migrate_to_replaced.py
+new file mode 100644
+index 0000000000..d2daf9970f
+--- /dev/null
++++ b/django/core/management/commands/migrate_to_replaced.py
+@@ -0,0 +1,156 @@
++import sys
++import os
++import tempfile
++import shutil
++from django.core.management.base import BaseCommand, CommandError
++from django.db.migrations.loader import MigrationLoader
++from django.db.migrations.executor import MigrationExecutor
++from django.db import connections, DEFAULT_DB_ALIAS
++
++class Command(BaseCommand):
++    help = "Migrate to a specific migration, even if it's been replaced by a squashed migration."
++
++    def add_arguments(self, parser):
++        parser.add_argument('app_label', help='App label of the app to migrate.')
++        parser.add_argument('migration_name', help='Migration name to migrate to.')
++        parser.add_argument('--database', default=DEFAULT_DB_ALIAS,
++            help='Nominates a database to synchronize. Defaults to the "default" database.')
++        parser.add_argument('--fake', action='store_true', dest='fake', default=False,
++            help='Mark migrations as run without actually running them.')
++        parser.add_argument('--plan', action='store_true', dest='plan', default=False,
++            help='Shows a list of the migration actions that will be performed.')
++
++    def handle(self, *args, **options):
++        app_label = options['app_label']
++        migration_name = options['migration_name']
++        database = options['database']
++        fake = options['fake']
++        plan = options['plan']
++
++        # Get the database we're operating from
++        connection = connections[database]
++        
++        # Load migrations
++        loader = MigrationLoader(connection)
++        
++        # Check if the migration exists
++        try:
++            migration = loader.get_migration_by_prefix(app_label, migration_name)
++        except KeyError:
++            raise CommandError(f"Cannot find a migration matching '{migration_name}' from app '{app_label}'.")
++        
++        # Check if this is a replaced migration
++        target = (app_label, migration.name)
++        replacement_found = False
++        
++        for key, squashed_migration in loader.replacements.items():
++            if target in squashed_migration.replaces:
++                replacement_found = True
++                
++                # Get the index of the target in the replaces list
++                target_idx = squashed_migration.replaces.index(target)
++                
++                # If this is the last migration in the replaces list, we can just use the normal migrate command
++                if target_idx == len(squashed_migration.replaces) - 1:
++                    self.stdout.write(f"Target migration is the last in the squashed set, using normal migrate command...")
++                    from django.core.management import call_command
++                    call_command('migrate', app_label, migration_name, database=database, fake=fake, plan=plan)
++                    return
++                
++                # For migrations that are not the last in the replaces list, we need a different approach
++                self.stdout.write(f"Target migration is in the middle of a squashed set...")
++                
++                # We'll create a temporary migration that undoes the changes made by later migrations
++                temp_dir = tempfile.mkdtemp()
++                try:
++                    # Create a migration that undoes the changes
++                    temp_migration_path = os.path.join(temp_dir, f"undo_{migration_name}.py")
++                    
++                    # Get all operations from migrations after the target
++                    reverse_operations = []
++                    for i in range(target_idx + 1, len(squashed_migration.replaces)):
++                        later_target = squashed_migration.replaces[i]
++                        if later_target in loader.disk_migrations:
++                            later_migration = loader.disk_migrations[later_target]
++                            for operation in later_migration.operations:
++                                # Add the reverse operation
++                                reverse_operations.append(f"        # Reverse of {operation.__class__.__name__}")
++                                if hasattr(operation, 'reverse_sql'):
++                                    reverse_operations.append(f"        migrations.RunSQL(")
++                                    reverse_operations.append(f"            sql=None,")
++                                    reverse_operations.append(f"            reverse_sql='{operation.reverse_sql}',")
++                                    reverse_operations.append(f"        ),")
++                                elif hasattr(operation, 'model_name') and hasattr(operation, 'name'):
++                                    # This is likely a field operation
++                                    if operation.__class__.__name__ == 'AddField':
++                                        reverse_operations.append(f"        migrations.RemoveField(")
++                                        reverse_operations.append(f"            model_name='{operation.model_name}',")
++                                        reverse_operations.append(f"            name='{operation.name}',")
++                                        reverse_operations.append(f"        ),")
++                    
++                    # If we have reverse operations, create the migration file
++                    if reverse_operations:
++                        with open(temp_migration_path, 'w') as f:
++                            f.write(f"""
++from django.db import migrations
++
++class Migration(migrations.Migration):
++    dependencies = [
++        ('{app_label}', '{squashed_migration.name}'),
++    ]
++    operations = [
++""")
++                            for op in reverse_operations:
++                                f.write(op + "\n")
++                            f.write("    ]\n")
++                        
++                        # Now apply the squashed migration and then our temporary migration
++                        self.stdout.write(f"Applying squashed migration and then undoing later changes...")
++                        
++                        # First, make sure the squashed migration is applied
++                        from django.core.management import call_command
++                        call_command('migrate', app_label, squashed_migration.name, database=database, fake=fake)
++                        
++                        # Then apply our temporary migration by directly executing SQL
++                        self.stdout.write(f"Undoing changes made after {target[0]}.{target[1]}...")
++                        
++                        # Execute the SQL directly
++                        with connection.cursor() as cursor:
++                            for i in range(target_idx + 1, len(squashed_migration.replaces)):
++                                later_target = squashed_migration.replaces[i]
++                                if later_target in loader.disk_migrations:
++                                    later_migration = loader.disk_migrations[later_target]
++                                    for operation in reversed(later_migration.operations):
++                                        if operation.__class__.__name__ == 'AddField':
++                                            # Remove the field
++                                            self.stdout.write(f"  Removing field {operation.model_name}.{operation.name}...")
++                                            cursor.execute(f"ALTER TABLE {app_label}_{operation.model_name} DROP COLUMN {operation.name}")
++                                        elif operation.__class__.__name__ == 'CreateModel':
++                                            # Drop the table
++                                            self.stdout.write(f"  Dropping table {app_label}_{operation.name}...")
++                                            cursor.execute(f"DROP TABLE IF EXISTS {app_label}_{operation.name}")
++                                        elif hasattr(operation, 'reverse_sql') and operation.reverse_sql:
++                                            # Execute the reverse SQL
++                                            self.stdout.write(f"  Executing reverse SQL for {operation.__class__.__name__}...")
++                                            cursor.execute(operation.reverse_sql)
++                                        else:
++                                            self.stdout.write(self.style.WARNING(
++                                                f"  Skipping operation {operation.__class__.__name__} - no direct SQL equivalent"
++                                            ))
++                    else:
++                        self.stdout.write(self.style.SUCCESS(
++                            f"No operations need to be reversed. You can safely use the normal migrate command."
++                        ))
++                        from django.core.management import call_command
++                        call_command('migrate', app_label, squashed_migration.name, database=database, fake=fake)
++                finally:
++                    # Clean up
++                    shutil.rmtree(temp_dir)
++                
++                return
++        
++        # If we get here, either the migration is not replaced or we couldn't find the replacement
++        if not replacement_found:
++            # Just use the normal migrate command
++            from django.core.management import call_command
++            call_command('migrate', app_label, migration_name, database=database, fake=fake, plan=plan)
+\ No newline at end of file
+diff --git a/django/db/migrations/executor.py b/django/db/migrations/executor.py
+index db9013575e..645a9f7d59 100644
+--- a/django/db/migrations/executor.py
++++ b/django/db/migrations/executor.py
+@@ -44,11 +44,33 @@ class MigrationExecutor:
+                 # may roll back dependencies in other apps that don't need to
+                 # be rolled back); instead roll back through target's immediate
+                 # child(ren) in the same app, and no further.
+-                next_in_app = sorted(
+-                    n for n in
+-                    self.loader.graph.node_map[target].children
+-                    if n[0] == target[0]
+-                )
++                
++                # Check if the target is a replaced migration
++                if target not in self.loader.graph.node_map:
++                    # This is a replaced migration that's not in the graph
++                    # Find the squashed migration that replaced it
++                    for key, migration in self.loader.replacements.items():
++                        if target in migration.replaces:
++                            # Use the children of the squashed migration instead
++                            next_in_app = sorted(
++                                n for n in
++                                self.loader.graph.node_map[key].children
++                                if n[0] == target[0]
++                            )
++                            break
++                    else:
++                        # If we can't find a replacement, raise a more helpful error
++                        raise ValueError(
++                            "Migration '%s.%s' was replaced but the replacement migration "
++                            "cannot be found. Make sure the migration exists and is "
++                            "properly loaded." % target
++                        )
++                else:
++                    next_in_app = sorted(
++                        n for n in
++                        self.loader.graph.node_map[target].children
++                        if n[0] == target[0]
++                    )
+                 for node in next_in_app:
+                     for migration in self.loader.graph.backwards_plan(node):
+                         if migration in applied:
+diff --git a/django/db/migrations/graph.py b/django/db/migrations/graph.py
+index 4d66822e17..196e3f7e25 100644
+--- a/django/db/migrations/graph.py
++++ b/django/db/migrations/graph.py
+@@ -119,7 +119,7 @@ class MigrationGraph:
+         if not skip_validation:
+             self.validate_consistency()
+ 
+-    def remove_replaced_nodes(self, replacement, replaced):
++    def remove_replaced_nodes(self, replacement, replaced, keep_nodes=False):
+         """
+         Remove each of the `replaced` nodes (when they exist). Any
+         dependencies that were referencing them are changed to reference the
+diff --git a/django/db/migrations/loader.py b/django/db/migrations/loader.py
+index 93fb2c3bd5..e9d0c5a98a 100644
+--- a/django/db/migrations/loader.py
++++ b/django/db/migrations/loader.py
+@@ -251,7 +251,13 @@ class MigrationLoader:
+                 # A replacing migration can be used if either all or none of
+                 # its replacement targets have been applied.
+                 if all(applied_statuses) or (not any(applied_statuses)):
+-                    self.graph.remove_replaced_nodes(key, migration.replaces)
++                    # Keep replaced migrations in the graph for backwards migration
++                    # but mark them as replaced
++                    for replaced in migration.replaces:
++                        if replaced in self.graph.nodes:
++                            self.graph.nodes[replaced].replaces = key
++                    # Still update dependencies to point to the replacement
++                    self.graph.remove_replaced_nodes(key, migration.replaces, keep_nodes=True)
+                 else:
+                     # This replacing migration cannot be used because it is
+                     # partially applied. Remove it from the graph and remap

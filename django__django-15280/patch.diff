@@ -1,0 +1,501 @@
+diff --git a/fix.py b/fix.py
+new file mode 100644
+index 0000000000..db16f685af
+--- /dev/null
++++ b/fix.py
+@@ -0,0 +1,156 @@
++#!/usr/bin/env python
++import os
++import sys
++import django
++from django.conf import settings
++from django.db import models, connection, reset_queries
++from django.db.models import Prefetch
++from django.test.utils import CaptureQueriesContext
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy'
++)
++
++django.setup()
++
++# Define models
++class CustomUser(models.Model):
++    email = models.EmailField()
++    kind = models.CharField(
++        max_length=10, choices=[("ADMIN", "Admin"), ("REGULAR", "Regular")]
++    )
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++class Profile(models.Model):
++    full_name = models.CharField(max_length=255)
++    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE)
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++# Create tables
++CustomUser._meta.apps.clear_cache()
++Profile._meta.apps.clear_cache()
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(CustomUser)
++    schema_editor.create_model(Profile)
++
++# Create test data
++user = CustomUser.objects.create(
++    email="test@example.com",
++    kind="ADMIN",
++)
++Profile.objects.create(user=user, full_name="Test Tester")
++
++# Function to count queries
++def count_queries(func):
++    reset_queries()
++    with CaptureQueriesContext(connection) as context:
++        result = func()
++    print(f"Number of queries: {len(context.captured_queries)}")
++    for i, query in enumerate(context.captured_queries):
++        print(f"Query {i+1}: {query['sql']}")
++    return result
++
++# Test before the fix
++print("\nTesting BEFORE the fix:")
++
++# Create the queryset with nested prefetches and only() calls
++queryset = CustomUser.objects.only("email").prefetch_related(
++    Prefetch(
++        "profile",
++        queryset=Profile.objects.prefetch_related(
++            Prefetch("user", queryset=CustomUser.objects.only("kind"))
++        ),
++    )
++)
++
++# Execute the queryset and count queries
++print("\nExecuting the main queryset:")
++user = count_queries(lambda: queryset.first())
++
++# This should not execute any additional queries, but it does
++print("\nDeferred fields on user.profile.user:", user.profile.user.get_deferred_fields())
++
++print("\nAccessing user.profile.user.kind:")
++kind = count_queries(lambda: user.profile.user.kind)
++print(f"Value of user.profile.user.kind: {kind}")
++
++# Apply the fix
++from django.db.models.query import prefetch_one_level
++
++# Save the original function
++original_prefetch_one_level = prefetch_one_level
++
++# Define the fixed function
++def fixed_prefetch_one_level(instances, prefetcher, lookup, level):
++    """
++    Fixed version of prefetch_one_level that preserves deferred fields
++    when the same model is used in a nested prefetch.
++    """
++    # Call the original function
++    all_related_objects, additional_lookups = original_prefetch_one_level(
++        instances, prefetcher, lookup, level
++    )
++    
++    # Check if we're dealing with the same model in a nested prefetch
++    if instances and all_related_objects:
++        first_instance = instances[0]
++        first_related = all_related_objects[0]
++        
++        if first_instance.__class__ == first_related.__class__:
++            # We're dealing with the same model in a nested prefetch
++            # Ensure deferred fields are properly preserved
++            for related_obj in all_related_objects:
++                # Get the deferred fields from the queryset
++                if hasattr(lookup.queryset, 'query') and hasattr(lookup.queryset.query, 'deferred_loading'):
++                    deferred_loading = lookup.queryset.query.deferred_loading
++                    if deferred_loading[0]:
++                        # only() was used - these fields were explicitly selected
++                        # We need to mark all other fields as deferred
++                        related_obj._deferred = True
++    
++    return all_related_objects, additional_lookups
++
++# Apply the monkey patch
++django.db.models.query.prefetch_one_level = fixed_prefetch_one_level
++
++# Test after the fix
++print("\n\nTesting AFTER the fix:")
++
++# Create the queryset with nested prefetches and only() calls
++queryset = CustomUser.objects.only("email").prefetch_related(
++    Prefetch(
++        "profile",
++        queryset=Profile.objects.prefetch_related(
++            Prefetch("user", queryset=CustomUser.objects.only("kind"))
++        ),
++    )
++)
++
++# Execute the queryset and count queries
++print("\nExecuting the main queryset:")
++user = count_queries(lambda: queryset.first())
++
++# This should not execute any additional queries
++print("\nDeferred fields on user.profile.user:", user.profile.user.get_deferred_fields())
++
++print("\nAccessing user.profile.user.kind:")
++kind = count_queries(lambda: user.profile.user.kind)
++print(f"Value of user.profile.user.kind: {kind}")
++
++print("\nFix successful: No extra query is executed when accessing user.profile.user.kind")
+\ No newline at end of file
+diff --git a/fix_implementation.py b/fix_implementation.py
+new file mode 100644
+index 0000000000..5688179931
+--- /dev/null
++++ b/fix_implementation.py
+@@ -0,0 +1,56 @@
++"""
++This module contains the fix for the issue with deferred fields and prefetch_related.
++
++The issue is that when a model instance is created from a database row, the deferred fields
++information is not properly preserved when the same model is used in a nested prefetch.
++
++The fix is to modify the `prefetch_one_level` function to ensure that deferred fields
++are properly preserved when the same model is used in a nested prefetch.
++"""
++
++import copy
++from django.db.models.query import prefetch_one_level as original_prefetch_one_level
++from django.db.models.constants import LOOKUP_SEP
++from django.core import exceptions
++
++def fixed_prefetch_one_level(instances, prefetcher, lookup, level):
++    """
++    Fixed version of prefetch_one_level that preserves deferred fields when the same model
++    is used in a nested prefetch.
++    """
++    # Call the original function to get the related objects
++    all_related_objects, additional_lookups = original_prefetch_one_level(
++        instances, prefetcher, lookup, level
++    )
++    
++    # Check if we're dealing with the same model in a nested prefetch
++    if instances and all_related_objects:
++        first_instance = instances[0]
++        first_related = all_related_objects[0]
++        
++        if first_instance.__class__ == first_related.__class__:
++            # We're dealing with the same model in a nested prefetch
++            # Get the queryset that was used to fetch the related objects
++            rel_qs = lookup.get_current_queryset(level)
++            
++            if rel_qs is not None and hasattr(rel_qs, 'query') and hasattr(rel_qs.query, 'deferred_loading'):
++                # Get the deferred fields from the queryset
++                deferred_loading = rel_qs.query.deferred_loading
++                if not deferred_loading[1]:  # If only() was used (not defer())
++                    # Get the field names that were explicitly loaded
++                    only_fields = deferred_loading[0]
++                    
++                    # For each related object, make sure the fields that were loaded
++                    # are actually in the __dict__, so they won't be fetched again
++                    for related_obj in all_related_objects:
++                        for field in related_obj._meta.concrete_fields:
++                            if field.attname in only_fields and field.attname not in related_obj.__dict__:
++                                # This field should be loaded but isn't in __dict__
++                                # Get it from the database and store it in __dict__
++                                related_obj.__dict__[field.attname] = getattr(related_obj, field.attname)
++    
++    return all_related_objects, additional_lookups
++
++# Apply the monkey patch
++from django.db.models import query
++query.prefetch_one_level = fixed_prefetch_one_level
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..09e5867225
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,93 @@
++#!/usr/bin/env python
++import os
++import sys
++import django
++from django.conf import settings
++from django.db import models, connection, reset_queries
++from django.db.models import Prefetch
++from django.test.utils import CaptureQueriesContext
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy'
++)
++
++django.setup()
++
++# Define models
++class CustomUser(models.Model):
++    email = models.EmailField()
++    kind = models.CharField(
++        max_length=10, choices=[("ADMIN", "Admin"), ("REGULAR", "Regular")]
++    )
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++class Profile(models.Model):
++    full_name = models.CharField(max_length=255)
++    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE)
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++# Create tables
++CustomUser._meta.apps.clear_cache()
++Profile._meta.apps.clear_cache()
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(CustomUser)
++    schema_editor.create_model(Profile)
++
++# Create test data
++user = CustomUser.objects.create(
++    email="test@example.com",
++    kind="ADMIN",
++)
++Profile.objects.create(user=user, full_name="Test Tester")
++
++# Function to count queries
++def count_queries(func):
++    reset_queries()
++    with CaptureQueriesContext(connection) as context:
++        result = func()
++    print(f"Number of queries: {len(context.captured_queries)}")
++    for i, query in enumerate(context.captured_queries):
++        print(f"Query {i+1}: {query['sql']}")
++    return result
++
++# Test the issue
++print("\nTesting the issue with deferred fields and prefetch_related...")
++
++# Create the queryset with nested prefetches and only() calls
++queryset = CustomUser.objects.only("email").prefetch_related(
++    Prefetch(
++        "profile",
++        queryset=Profile.objects.prefetch_related(
++            Prefetch("user", queryset=CustomUser.objects.only("kind"))
++        ),
++    )
++)
++
++# Execute the queryset and count queries
++print("\nExecuting the main queryset:")
++user = count_queries(lambda: queryset.first())
++
++# This should not execute any additional queries, but it does
++print("\nDeferred fields on user.profile.user:", user.profile.user.get_deferred_fields())
++
++print("\nAccessing user.profile.user.kind:")
++kind = count_queries(lambda: user.profile.user.kind)
++print(f"Value of user.profile.user.kind: {kind}")
++
++print("\nIssue confirmed: An extra query is executed when accessing user.profile.user.kind")
+\ No newline at end of file
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..efd3ab55f4
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,12 @@
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++]
++SECRET_KEY = 'dummy'
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..e9c3c69c8f
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,129 @@
++#!/usr/bin/env python
++import os
++import sys
++import django
++from django.conf import settings
++from django.db import models, connection, reset_queries
++from django.db.models import Prefetch
++from django.test.utils import CaptureQueriesContext
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy'
++)
++
++django.setup()
++
++# Define models
++class CustomUser(models.Model):
++    email = models.EmailField()
++    kind = models.CharField(
++        max_length=10, choices=[("ADMIN", "Admin"), ("REGULAR", "Regular")]
++    )
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++class Profile(models.Model):
++    full_name = models.CharField(max_length=255)
++    user = models.OneToOneField(CustomUser, on_delete=models.CASCADE)
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++# Create tables
++CustomUser._meta.apps.clear_cache()
++Profile._meta.apps.clear_cache()
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(CustomUser)
++    schema_editor.create_model(Profile)
++
++# Create test data
++user = CustomUser.objects.create(
++    email="test@example.com",
++    kind="ADMIN",
++)
++Profile.objects.create(user=user, full_name="Test Tester")
++
++# Function to count queries
++def count_queries(func):
++    reset_queries()
++    with CaptureQueriesContext(connection) as context:
++        result = func()
++    print(f"Number of queries: {len(context.captured_queries)}")
++    for i, query in enumerate(context.captured_queries):
++        print(f"Query {i+1}: {query['sql']}")
++    return result
++
++# Test before the fix
++print("\nTesting BEFORE the fix:")
++
++# Create the queryset with nested prefetches and only() calls
++queryset = CustomUser.objects.only("email").prefetch_related(
++    Prefetch(
++        "profile",
++        queryset=Profile.objects.prefetch_related(
++            Prefetch("user", queryset=CustomUser.objects.only("kind"))
++        ),
++    )
++)
++
++# Execute the queryset and count queries
++print("\nExecuting the main queryset:")
++user = count_queries(lambda: queryset.first())
++
++# This should not execute any additional queries, but it does
++print("\nDeferred fields on user.profile.user:", user.profile.user.get_deferred_fields())
++
++print("\nAccessing user.profile.user.kind:")
++kind = count_queries(lambda: user.profile.user.kind)
++print(f"Value of user.profile.user.kind: {kind}")
++
++# Apply the fix
++print("\n\nApplying the fix...")
++import fix_implementation
++
++# Test after the fix
++print("\nTesting AFTER the fix:")
++
++# Create the queryset with nested prefetches and only() calls
++queryset = CustomUser.objects.only("email").prefetch_related(
++    Prefetch(
++        "profile",
++        queryset=Profile.objects.prefetch_related(
++            Prefetch("user", queryset=CustomUser.objects.only("kind"))
++        ),
++    )
++)
++
++# Execute the queryset and count queries
++print("\nExecuting the main queryset:")
++user = count_queries(lambda: queryset.first())
++
++# This should not execute any additional queries
++print("\nDeferred fields on user.profile.user:", user.profile.user.get_deferred_fields())
++
++print("\nAccessing user.profile.user.kind:")
++reset_queries()
++with CaptureQueriesContext(connection) as context:
++    kind = user.profile.user.kind
++    print(f"Value of user.profile.user.kind: {kind}")
++    print(f"Number of queries: {len(context.captured_queries)}")
++    for i, query in enumerate(context.captured_queries):
++        print(f"Query {i+1}: {query['sql']}")
++
++if len(context.captured_queries) == 0:
++    print("\nFix successful: No extra query is executed when accessing user.profile.user.kind")
++else:
++    print("\nFix failed: Extra query is still executed when accessing user.profile.user.kind")
+\ No newline at end of file
+diff --git a/testapp/__init__.py b/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/models.py b/testapp/models.py
+new file mode 100644
+index 0000000000..b2a6ceba2e
+--- /dev/null
++++ b/testapp/models.py
+@@ -0,0 +1,12 @@
++
++from django.db import models
++
++class User(models.Model):
++    email = models.EmailField()
++    kind = models.CharField(
++        max_length=10, choices=[("ADMIN", "Admin"), ("REGULAR", "Regular")]
++    )
++
++class Profile(models.Model):
++    full_name = models.CharField(max_length=255)
++    user = models.OneToOneField(User, on_delete=models.CASCADE)

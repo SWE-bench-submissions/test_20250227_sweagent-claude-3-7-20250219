@@ -1,0 +1,31 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 6629a1fd51..722e7ce64a 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -630,6 +630,8 @@ class Query(BaseExpression):
+         # one.
+         w = rhs.where.clone()
+         w.relabel_aliases(change_map)
++        
++        # Now add the new where clause to the existing one
+         self.where.add(w, connector)
+ 
+         # Selection columns and extra extensions are those provided by 'rhs'.
+@@ -1374,7 +1376,16 @@ class Query(BaseExpression):
+         existing_inner = {a for a in self.alias_map if self.alias_map[a].join_type == INNER}
+         clause, _ = self._add_q(q_object, self.used_aliases)
+         if clause:
+-            self.where.add(clause, AND)
++            # If the current where clause is an OR node at the top level, we need to
++            # make sure the new clause is properly applied by creating a new WhereNode
++            # that wraps the existing one with the new clause.
++            if self.where.connector == OR and self.where.children:
++                new_where = WhereNode()
++                new_where.add(self.where, AND)
++                new_where.add(clause, AND)
++                self.where = new_where
++            else:
++                self.where.add(clause, AND)
+         self.demote_joins(existing_inner)
+ 
+     def build_where(self, filter_expr):

@@ -1,0 +1,24 @@
+diff --git a/django/db/migrations/writer.py b/django/db/migrations/writer.py
+index 4918261fb0..f4ec6285c8 100644
+--- a/django/db/migrations/writer.py
++++ b/django/db/migrations/writer.py
+@@ -137,11 +137,19 @@ class MigrationWriter:
+ 
+         # Deconstruct operations
+         operations = []
++        needs_models_import = False
+         for operation in self.migration.operations:
+             operation_string, operation_imports = OperationWriter(operation).serialize()
+             imports.update(operation_imports)
+             operations.append(operation_string)
++            # Check if the operation string contains 'models.Model'
++            if 'models.Model' in operation_string:
++                needs_models_import = True
+         items["operations"] = "\n".join(operations) + "\n" if operations else ""
++        
++        # Add models import if needed
++        if needs_models_import:
++            imports.add("from django.db import models")
+ 
+         # Format dependencies and write out swappable dependencies right
+         dependencies = []

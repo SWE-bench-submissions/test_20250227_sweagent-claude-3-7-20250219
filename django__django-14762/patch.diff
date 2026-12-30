@@ -1,0 +1,37 @@
+diff --git a/django/contrib/contenttypes/fields.py b/django/contrib/contenttypes/fields.py
+index fbd55606ae..4f80e0d67e 100644
+--- a/django/contrib/contenttypes/fields.py
++++ b/django/contrib/contenttypes/fields.py
+@@ -207,13 +207,30 @@ class GenericForeignKey(FieldCacheMixin):
+                 return (model._meta.pk.get_prep_value(getattr(obj, self.fk_field)),
+                         model)
+ 
++        # Create a custom class to handle setting the prefetched objects
++        # This ensures we don't set content_type_id and object_id to None
++        # when the related object doesn't exist
++        class GFKPrefetchDescriptor:
++            def __init__(self, field):
++                self.field = field
++
++            def __get__(self, instance, cls=None):
++                if instance is None:
++                    return self
++                return instance.__dict__.get(self.field.name)
++
++            def __set__(self, instance, value):
++                # Only set the content_object attribute, don't modify
++                # content_type_id and object_id
++                instance.__dict__[self.field.name] = value
++
+         return (
+             ret_val,
+             lambda obj: (obj.pk, obj.__class__),
+             gfk_key,
+             True,
+-            self.name,
+-            True,
++            GFKPrefetchDescriptor(self),
++            False,
+         )
+ 
+     def __get__(self, instance, cls=None):

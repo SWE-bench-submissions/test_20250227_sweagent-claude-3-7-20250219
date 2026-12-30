@@ -1,0 +1,423 @@
+diff --git a/django/core/validators.py b/django/core/validators.py
+index 830b533848..592a59ff91 100644
+--- a/django/core/validators.py
++++ b/django/core/validators.py
+@@ -81,7 +81,8 @@ class URLValidator(RegexValidator):
+         r'(?<!-)'                            # can't end with a dash
+         r'\.?'                               # may have a trailing dot
+     )
+-    host_re = '(' + hostname_re + domain_re + tld_re + '|localhost)'
++    # Make the TLD optional to allow hostnames without domain
++    host_re = '(' + hostname_re + domain_re + '(?:' + tld_re + ')?' + '|localhost)'
+ 
+     regex = _lazy_re_compile(
+         r'^(?:[a-z0-9.+-]*)://'  # scheme is validated separately
+diff --git a/final_test.py b/final_test.py
+new file mode 100644
+index 0000000000..52efc0ef65
+--- /dev/null
++++ b/final_test.py
+@@ -0,0 +1,12 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++
++# Test URL validation
++url = "http://minio/static/"
++validator = URLValidator()
++
++try:
++    validator(url)
++    print(f"URL '{url}' is valid")
++except ValidationError:
++    print(f"URL '{url}' is invalid")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..e140cca6f0
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,60 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++from urllib.parse import urlsplit
++
++def test_url(url):
++    validator = URLValidator()
++    print(f"\nTesting URL: {url}")
++    
++    # Print URL components
++    try:
++        scheme, netloc, path, query, fragment = urlsplit(url)
++        print(f"URL components: scheme='{scheme}', netloc='{netloc}', path='{path}', query='{query}', fragment='{fragment}'")
++    except ValueError as e:
++        print(f"Error parsing URL: {e}")
++    
++    # Test validation
++    try:
++        validator(url)
++        print("URL is valid according to URLValidator")
++    except ValidationError:
++        print("URL is invalid according to URLValidator")
++        
++        # Let's check which part of the validation is failing
++        # First check scheme
++        scheme = url.split('://')[0].lower()
++        if scheme not in validator.schemes:
++            print(f"  - Scheme '{scheme}' is not in allowed schemes: {validator.schemes}")
++        
++        # Then check regex pattern
++        import re
++        if not validator.regex.search(url):
++            print("  - URL doesn't match the regex pattern")
++            
++            # Check host part
++            try:
++                parts = urlsplit(url)
++                netloc = parts.netloc
++                
++                # Check if netloc matches host_re
++                host_re = '(' + validator.hostname_re + validator.domain_re + validator.tld_re + '|localhost)'
++                host_pattern = re.compile(host_re, re.IGNORECASE)
++                
++                if not host_pattern.fullmatch(netloc):
++                    print(f"  - Host part '{netloc}' doesn't match the host pattern")
++                    
++                    # Check if it's an IP
++                    ipv4_pattern = re.compile(validator.ipv4_re)
++                    ipv6_pattern = re.compile(validator.ipv6_re)
++                    
++                    if not ipv4_pattern.fullmatch(netloc) and not ipv6_pattern.fullmatch(netloc):
++                        print(f"  - Host part '{netloc}' is not a valid IP address")
++            except Exception as e:
++                print(f"  - Error analyzing URL: {e}")
++
++# Test various URLs
++test_url("http://minio/static/")
++test_url("https://example.com/static/")
++test_url("http://localhost/static/")
++test_url("http://127.0.0.1/static/")
++test_url("http://minio.example.com/static/")
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..f055a54565
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,21 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++
++# Test URLs
++urls_to_test = [
++    "http://minio/static/",
++    "https://example.com/static/",
++    "http://localhost/static/",
++    "http://127.0.0.1/static/",
++    "http://minio.example.com/static/",
++    "not-a-url"
++]
++
++validator = URLValidator()
++
++for url in urls_to_test:
++    try:
++        validator(url)
++        print(f"✓ URL '{url}' is valid")
++    except ValidationError:
++        print(f"✗ URL '{url}' is invalid")
+\ No newline at end of file
+diff --git a/test_django_app.py b/test_django_app.py
+new file mode 100644
+index 0000000000..c5f8971c95
+--- /dev/null
++++ b/test_django_app.py
+@@ -0,0 +1,56 @@
++import os
++import sys
++from django.conf import settings
++from django.http import HttpResponse
++from django.urls import path
++from django.core.management import execute_from_command_line
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='your-secret-key',
++    ROOT_URLCONF=__name__,
++    MIDDLEWARE=[
++        'django.middleware.common.CommonMiddleware',
++    ],
++    STATIC_URL="http://minio/static/",
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'DIRS': [],
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.template.context_processors.static',
++                ],
++            },
++        },
++    ],
++)
++
++# Define a simple view
++def index(request):
++    static_url = settings.STATIC_URL
++    return HttpResponse(f"""
++    <html>
++    <head>
++        <title>Test Django App</title>
++    </head>
++    <body>
++        <h1>Test Django App</h1>
++        <p>STATIC_URL: {static_url}</p>
++        <p>Image URL: {static_url}images/app-icons/favicon.ico</p>
++    </body>
++    </html>
++    """)
++
++# Define URL patterns
++urlpatterns = [
++    path('', index),
++]
++
++# Run the development server
++if __name__ == '__main__':
++    execute_from_command_line(['manage.py', 'runserver', '0:8000'])
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..c5b9190a85
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,70 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++from django.conf import settings
++from django.conf import LazySettings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    STATIC_URL="http://minio/static/",
++    SCRIPT_NAME="/app"
++)
++
++def test_url_validation(url, expected_valid=True):
++    validator = URLValidator()
++    try:
++        validator(url)
++        is_valid = True
++    except ValidationError:
++        is_valid = False
++    
++    result = "✓" if is_valid == expected_valid else "✗"
++    status = "valid" if is_valid else "invalid"
++    expected = "valid" if expected_valid else "invalid"
++    print(f"{result} URL '{url}' is {status} (expected: {expected})")
++    
++    return is_valid == expected_valid
++
++def test_script_prefix_handling(url, expected_result):
++    lazy_settings = LazySettings()
++    lazy_settings._wrapped = settings
++    
++    result = lazy_settings._add_script_prefix(url)
++    success = result == expected_result
++    mark = "✓" if success else "✗"
++    
++    print(f"{mark} _add_script_prefix('{url}') = '{result}' (expected: '{expected_result}')")
++    
++    return success
++
++# Test various URLs for validation
++print("\n=== Testing URL validation ===")
++all_valid = True
++all_valid &= test_url_validation("http://minio/static/")
++all_valid &= test_url_validation("https://example.com/static/")
++all_valid &= test_url_validation("http://localhost/static/")
++all_valid &= test_url_validation("http://127.0.0.1/static/")
++all_valid &= test_url_validation("http://minio.example.com/static/")
++all_valid &= test_url_validation("http://sub.minio.example.com/static/")
++all_valid &= test_url_validation("http://xn--80akhbyknj4f.xn--p1ai/") # IDN domain
++all_valid &= test_url_validation("http://user:pass@minio/static/")
++all_valid &= test_url_validation("http://minio:8000/static/")
++all_valid &= test_url_validation("http://[2001:db8:85a3:8d3:1319:8a2e:370:7348]/") # IPv6
++all_valid &= test_url_validation("not-a-url", expected_valid=False)
++all_valid &= test_url_validation("http://.com", expected_valid=False)
++all_valid &= test_url_validation("http://com.", expected_valid=False)
++
++# Test script prefix handling
++print("\n=== Testing script prefix handling ===")
++all_prefix_correct = True
++all_prefix_correct &= test_script_prefix_handling("http://minio/static/", "http://minio/static/")
++all_prefix_correct &= test_script_prefix_handling("https://example.com/static/", "https://example.com/static/")
++all_prefix_correct &= test_script_prefix_handling("/static/", "/static/")
++all_prefix_correct &= test_script_prefix_handling("static/", "/app/static/")
++
++# Print summary
++print("\n=== Summary ===")
++if all_valid and all_prefix_correct:
++    print("All tests passed! The fix works correctly.")
++else:
++    print("Some tests failed. The fix needs more work.")
+\ No newline at end of file
+diff --git a/test_pr_scenario.py b/test_pr_scenario.py
+new file mode 100644
+index 0000000000..22fb04b718
+--- /dev/null
++++ b/test_pr_scenario.py
+@@ -0,0 +1,54 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++
++def add_script_prefix(value, script_prefix="/"):
++    """Simulate the behavior of LazySettings._add_script_prefix"""
++    # Don't apply prefix to valid URLs.
++    try:
++        URLValidator()(value)
++        return value
++    except (ValidationError, AttributeError):
++        pass
++    # Don't apply prefix to absolute paths.
++    if value.startswith('/'):
++        return value
++    return f"{script_prefix}{value}"
++
++# Test the PR scenario
++static_url = "http://minio/static/"
++image_path = "images/app-icons/favicon.ico"
++
++# Without our fix, this would happen:
++# 1. static_url is considered invalid by URLValidator
++# 2. script_prefix is added to static_url
++# 3. resulting URL is /http://minio/static/images/app-icons/favicon.ico
++
++# With our fix, this should happen:
++# 1. static_url is considered valid by URLValidator
++# 2. script_prefix is NOT added to static_url
++# 3. resulting URL is http://minio/static/images/app-icons/favicon.ico
++
++# Check if static_url is valid
++validator = URLValidator()
++try:
++    validator(static_url)
++    is_valid = True
++    print(f"✓ STATIC_URL '{static_url}' is valid")
++except ValidationError:
++    is_valid = False
++    print(f"✗ STATIC_URL '{static_url}' is invalid")
++
++# Simulate how Django would process the URL
++processed_url = add_script_prefix(static_url)
++print(f"Processed STATIC_URL: {processed_url}")
++
++# Simulate how Django would generate the full URL for an image
++full_url = f"{processed_url}{image_path}"
++print(f"Full image URL: {full_url}")
++
++# Check if the result is as expected
++expected_url = f"{static_url}{image_path}"
++if full_url == expected_url:
++    print(f"✓ Result is correct: {full_url}")
++else:
++    print(f"✗ Result is incorrect: {full_url} (expected: {expected_url})")
+\ No newline at end of file
+diff --git a/test_script_prefix.py b/test_script_prefix.py
+new file mode 100644
+index 0000000000..4d2e195648
+--- /dev/null
++++ b/test_script_prefix.py
+@@ -0,0 +1,49 @@
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++
++def add_script_prefix(value, script_prefix="/app/"):
++    """Simulate the behavior of LazySettings._add_script_prefix"""
++    # Don't apply prefix to valid URLs.
++    try:
++        URLValidator()(value)
++        return value
++    except (ValidationError, AttributeError):
++        pass
++    # Don't apply prefix to absolute paths.
++    if value.startswith('/'):
++        return value
++    return f"{script_prefix}{value}"
++
++# Test URLs
++test_cases = [
++    ("http://minio/static/", "http://minio/static/"),
++    ("https://example.com/static/", "https://example.com/static/"),
++    ("/static/", "/static/"),
++    ("static/", "/app/static/"),
++]
++
++for url, expected in test_cases:
++    result = add_script_prefix(url)
++    success = result == expected
++    mark = "✓" if success else "✗"
++    print(f"{mark} add_script_prefix('{url}') = '{result}' (expected: '{expected}')")
++
++# Also test URL validation
++print("\nURL Validation:")
++urls_to_test = [
++    "http://minio/static/",
++    "https://example.com/static/",
++    "http://localhost/static/",
++    "http://127.0.0.1/static/",
++    "http://minio.example.com/static/",
++    "not-a-url"
++]
++
++validator = URLValidator()
++
++for url in urls_to_test:
++    try:
++        validator(url)
++        print(f"✓ URL '{url}' is valid")
++    except ValidationError:
++        print(f"✗ URL '{url}' is invalid")
+\ No newline at end of file
+diff --git a/test_static_url.py b/test_static_url.py
+new file mode 100644
+index 0000000000..b713a0c8f8
+--- /dev/null
++++ b/test_static_url.py
+@@ -0,0 +1,31 @@
++from django.conf import settings
++from django.core.validators import URLValidator
++from django.core.exceptions import ValidationError
++from django.template.defaulttags import static
++from django.template import Context, Template
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    STATIC_URL="http://minio/static/",
++)
++
++# Test URL validation
++validator = URLValidator()
++url = settings.STATIC_URL
++print(f"STATIC_URL: {url}")
++
++try:
++    validator(url)
++    print("URL is valid according to URLValidator")
++except ValidationError:
++    print("URL is invalid according to URLValidator")
++
++# Test how Django processes the URL in templates
++template = Template('{% load static %}{% static "images/app-icons/favicon.ico" %}')
++context = Context({})
++output = template.render(context)
++print(f"Template output: {output}")
++
++# Expected output should be: http://minio/static/images/app-icons/favicon.ico
++# Without the fix, it would be: /http://minio/static/images/app-icons/favicon.ico
+\ No newline at end of file

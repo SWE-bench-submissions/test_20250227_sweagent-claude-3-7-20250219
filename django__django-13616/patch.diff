@@ -1,0 +1,16 @@
+diff --git a/django/core/management/commands/makemessages.py b/django/core/management/commands/makemessages.py
+index 04bb6c958b..d8ce29a042 100644
+--- a/django/core/management/commands/makemessages.py
++++ b/django/core/management/commands/makemessages.py
+@@ -583,8 +583,9 @@ class Command(BaseCommand):
+             if locale_dir is NO_LOCALE_DIR:
+                 file_path = os.path.normpath(build_files[0].path)
+                 raise CommandError(
+-                    'Unable to find a locale path to store translations for '
+-                    'file %s' % file_path
++                    'Unable to find a locale directory to store translations for '
++                    'file %s. Make sure there is a directory called "locale" either in '
++                    'your project directory, app directory, or LOCALE_PATHS setting.' % file_path
+                 )
+             for build_file in build_files:
+                 msgs = build_file.postprocess_messages(msgs)

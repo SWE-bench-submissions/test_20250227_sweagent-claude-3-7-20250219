@@ -1,0 +1,77 @@
+diff --git a/django/core/management/commands/makemessages.py b/django/core/management/commands/makemessages.py
+index 593381c2f4..6ed14606f9 100644
+--- a/django/core/management/commands/makemessages.py
++++ b/django/core/management/commands/makemessages.py
+@@ -19,6 +19,7 @@ from django.utils.jslex import prepare_js_for_gettext
+ from django.utils.regex_helper import _lazy_re_compile
+ from django.utils.text import get_text_list
+ from django.utils.translation import templatize
++import warnings
+ 
+ plural_forms_re = _lazy_re_compile(r'^(?P<value>"Plural-Forms.+?\\n")\s*$', re.MULTILINE | re.DOTALL)
+ STATUS_OK = 0
+@@ -152,6 +153,54 @@ class BuildFile:
+                 os.unlink(self.work_path)
+ 
+ 
++def normalize_locale_code(locale_code):
++    """
++    Normalize a locale code to ensure consistent directory naming.
++    
++    Examples:
++        'zh_cn' -> 'zh_CN'
++        'zh-cn' -> 'zh_CN'
++        'ZH_CN' -> 'zh_CN'
++        'ZH-CN' -> 'zh_CN'
++        'zh_Hans_CN' -> 'zh_Hans_CN'
++    """
++    if not locale_code:
++        return locale_code
++        
++    # Replace hyphens with underscores
++    normalized = locale_code.replace('-', '_')
++    
++    # Split by underscore
++    parts = normalized.split('_')
++    
++    if len(parts) == 2:
++        # First part (language) should be lowercase
++        # Second part (country) should be uppercase
++        normalized = parts[0].lower() + '_' + parts[1].upper()
++    elif len(parts) > 2:
++        # For locale codes with more than 2 parts (e.g., zh_Hans_CN)
++        # First part (language) should be lowercase
++        # Last part (country) should be uppercase
++        # Middle parts should maintain their original case
++        normalized = parts[0].lower()
++        for i in range(1, len(parts) - 1):
++            normalized += '_' + parts[i]
++        normalized += '_' + parts[-1].upper()
++    else:
++        # If there's no country code, just return the lowercase version
++        normalized = locale_code.lower()
++    
++    # If the original format doesn't match the normalized format, show a warning
++    if normalized != locale_code:
++        warnings.warn(
++            f"Locale code '{locale_code}' was normalized to '{normalized}'. "
++            f"Please use '{normalized}' instead.",
++            UserWarning
++        )
++    
++    return normalized
++
++
+ def normalize_eols(raw_contents):
+     """
+     Take a block of raw text that will be passed through str.splitlines() to
+@@ -281,7 +330,8 @@ class Command(BaseCommand):
+         )
+ 
+     def handle(self, *args, **options):
+-        locale = options['locale']
++        # Normalize locale codes
++        locale = [normalize_locale_code(l) for l in options['locale']]
+         exclude = options['exclude']
+         self.domain = options['domain']
+         self.verbosity = options['verbosity']

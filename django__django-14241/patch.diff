@@ -1,0 +1,218 @@
+diff --git a/db.sqlite3 b/db.sqlite3
+new file mode 100644
+index 0000000000..ecd280b649
+Binary files /dev/null and b/db.sqlite3 differ
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 11ad4fde90..a5fd2c0e3a 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -388,9 +388,24 @@ class SQLCompiler:
+                     # columns and to each combined query.
+                     order_by_idx = len(self.query.select) + 1
+                     col_name = f'__orderbycol{order_by_idx}'
+-                    for q in self.query.combined_queries:
+-                        q.add_annotation(expr_src, col_name)
++                    
++                    # Add the annotation to the main query
+                     self.query.add_select_col(resolved, col_name)
++                    
++                    # For each combined query, create a new expression that references
++                    # the correct model's field
++                    for idx, q in enumerate(self.query.combined_queries):
++                        if isinstance(expr_src, F):
++                            # For F() expressions, create a new one for each query
++                            # to ensure it references the correct table
++                            field_expr = F(expr_src.name)
++                            # Resolve the expression in the context of the combined query
++                            field_expr = field_expr.resolve_expression(q)
++                            q.add_annotation(field_expr, col_name)
++                        else:
++                            # For other expressions, use the original
++                            q.add_annotation(expr_src.copy(), col_name)
++                    
+                     resolved.set_source_expressions([RawSQL(f'{order_by_idx}', ())])
+             sql, params = self.compile(resolved)
+             # Don't add the same column twice, but the order direction is
+@@ -465,6 +480,15 @@ class SQLCompiler:
+                         *self.query.values_select,
+                         *self.query.annotation_select,
+                     ))
++                
++                # For each combined query, we need to make sure that any annotations
++                # used for ordering are properly set up to reference the correct table
++                for alias, annotation in list(compiler.query.annotations.items()):
++                    if alias.startswith('__orderbycol') and isinstance(annotation, F):
++                        # Replace the annotation with a new F() expression that
++                        # references the correct table for this query
++                        field_expr = F(annotation.name)
++                        compiler.query.annotations[alias] = field_expr
+                 part_sql, part_args = compiler.as_sql()
+                 if compiler.query.combinator:
+                     # Wrap in a subquery if wrapping in parentheses isn't
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..fe8bcf0f8e
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,86 @@
++import os
++import sys
++import django
++
++# Create settings module
++settings_path = os.path.join(os.path.dirname(__file__), 'settings.py')
++with open(settings_path, 'w') as f:
++    f.write("""
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': 'db.sqlite3',
++    }
++}
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'testapp',
++]
++SECRET_KEY = 'dummy'
++DEBUG = True
++""")
++
++# Create app module
++app_path = os.path.join(os.path.dirname(__file__), 'testapp')
++if not os.path.exists(app_path):
++    os.makedirs(app_path)
++    with open(os.path.join(app_path, '__init__.py'), 'w') as f:
++        f.write('')
++    with open(os.path.join(app_path, 'models.py'), 'w') as f:
++        f.write("""
++from django.db import models
++
++class Celebrity(models.Model):
++    name = models.CharField(max_length=100)
++
++class ReservedName(models.Model):
++    name = models.CharField(max_length=100)
++""")
++
++# Add the current directory to the Python path
++sys.path.insert(0, os.path.dirname(__file__))
++
++# Configure Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++
++# Setup Django
++django.setup()
++
++# Import models
++from testapp.models import Celebrity, ReservedName
++from django.db import connection
++from django.core.management import call_command
++
++# Create database tables
++call_command('migrate', interactive=False)
++call_command('makemigrations', 'testapp', interactive=False)
++call_command('migrate', interactive=False)
++
++# Create test data
++Celebrity.objects.all().delete()
++ReservedName.objects.all().delete()
++
++Celebrity.objects.create(name='John')
++ReservedName.objects.create(name='Reserved')
++
++# Enable query logging
++connection.force_debug_cursor = True
++
++# Reproduce the issue
++qs1 = Celebrity.objects.all()
++qs2 = ReservedName.objects.all()
++
++# This should work but fails in Django 3.2
++try:
++    result = qs1.union(qs2).values_list('name').first()
++    print(f"Result: {result}")
++except Exception as e:
++    print(f"Error: {e}")
++
++# Print the SQL query
++print("\nSQL Query:")
++if connection.queries:
++    print(connection.queries[-1]['sql'])
++else:
++    print("No query executed")
+\ No newline at end of file
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..d755074438
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,14 @@
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': 'db.sqlite3',
++    }
++}
++INSTALLED_APPS = [
++    'django.contrib.contenttypes',
++    'django.contrib.auth',
++    'testapp',
++]
++SECRET_KEY = 'dummy'
++DEBUG = True
+diff --git a/testapp/__init__.py b/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/migrations/0001_initial.py b/testapp/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..f71710cf53
+--- /dev/null
++++ b/testapp/migrations/0001_initial.py
+@@ -0,0 +1,28 @@
++# Generated by Django 4.0.dev20210412082356 on 2025-02-26 16:26
++
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = [
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Celebrity',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=100)),
++            ],
++        ),
++        migrations.CreateModel(
++            name='ReservedName',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=100)),
++            ],
++        ),
++    ]
+diff --git a/testapp/migrations/__init__.py b/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/models.py b/testapp/models.py
+new file mode 100644
+index 0000000000..bc2e0874a0
+--- /dev/null
++++ b/testapp/models.py
+@@ -0,0 +1,8 @@
++
++from django.db import models
++
++class Celebrity(models.Model):
++    name = models.CharField(max_length=100)
++
++class ReservedName(models.Model):
++    name = models.CharField(max_length=100)

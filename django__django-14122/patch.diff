@@ -1,0 +1,19 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 850734709d..1d2d656097 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -57,7 +57,13 @@ class SQLCompiler:
+         self.where, self.having = self.query.where.split_having()
+         extra_select = self.get_extra_select(order_by, self.select)
+         self.has_extra_select = bool(extra_select)
+-        group_by = self.get_group_by(self.select + extra_select, order_by)
++        # If _meta_ordering is set, we don't want to include those fields in GROUP BY
++        # because they're not part of the explicit order_by
++        if hasattr(self, '_meta_ordering'):
++            # Don't pass order_by to get_group_by when it's from Meta.ordering
++            group_by = self.get_group_by(self.select + extra_select, [])
++        else:
++            group_by = self.get_group_by(self.select + extra_select, order_by)
+         return extra_select, order_by, group_by
+ 
+     def get_group_by(self, select, order_by):

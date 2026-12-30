@@ -1,0 +1,116 @@
+diff --git a/django/db/models/aggregates.py b/django/db/models/aggregates.py
+index 8c4eae7906..be9e6d4690 100644
+--- a/django/db/models/aggregates.py
++++ b/django/db/models/aggregates.py
+@@ -60,12 +60,7 @@ class Aggregate(Func):
+                     before_resolved = self.get_source_expressions()[index]
+                     name = before_resolved.name if hasattr(before_resolved, 'name') else repr(before_resolved)
+                     raise FieldError("Cannot compute %s('%s'): '%s' is an aggregate" % (c.name, name, name))
+-        if (default := c.default) is None:
+-            return c
+-        if hasattr(default, 'resolve_expression'):
+-            default = default.resolve_expression(query, allow_joins, reuse, summarize)
+-        c.default = None  # Reset the default argument before wrapping.
+-        return Coalesce(c, default, output_field=c._output_field_or_none)
++        return c
+ 
+     @property
+     def default_alias(self):
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index e20c46075e..70f800d2f5 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -406,6 +406,8 @@ class QuerySet:
+         if self.query.distinct_fields:
+             raise NotImplementedError("aggregate() + distinct(fields) not implemented.")
+         self._validate_values_are_expressions((*args, *kwargs.values()), method_name='aggregate')
++        
++        # Process args into kwargs
+         for arg in args:
+             # The default_alias property raises TypeError if default_alias
+             # can't be set automatically or AttributeError if it isn't an
+@@ -415,7 +417,24 @@ class QuerySet:
+             except (AttributeError, TypeError):
+                 raise TypeError("Complex aggregates require an alias")
+             kwargs[arg.default_alias] = arg
+-
++        
++        # Extract default values from aggregates
++        defaults = {}
++        for alias, aggregate_expr in list(kwargs.items()):
++            if hasattr(aggregate_expr, 'default') and aggregate_expr.default is not None:
++                defaults[alias] = aggregate_expr.default
++                # Use Coalesce to handle default values
++                from django.db.models.functions import Coalesce
++                output_field = getattr(aggregate_expr, '_output_field_or_none', None)
++                kwargs[alias] = Coalesce(
++                    aggregate_expr,
++                    aggregate_expr.default,
++                    output_field=output_field
++                )
++                # Reset the default to avoid double-wrapping
++                aggregate_expr.default = None
++        
++        # Add annotations to the query
+         query = self.query.chain()
+         for (alias, aggregate_expr) in kwargs.items():
+             query.add_annotation(aggregate_expr, alias, is_summary=True)
+@@ -429,7 +448,16 @@ class QuerySet:
+                         "Cannot compute %s('%s'): '%s' is an aggregate"
+                         % (annotation.name, name, name)
+                     )
+-        return query.get_aggregation(self.db, kwargs)
++        
++        # Get the aggregation result
++        result = query.get_aggregation(self.db, kwargs)
++        
++        # Apply default values for empty result sets
++        for alias, default in defaults.items():
++            if alias not in result or result[alias] is None:
++                result[alias] = default
++                
++        return result
+ 
+     def count(self):
+         """
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index d405a203ee..17807f9c36 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -1677,13 +1677,22 @@ class SQLAggregateCompiler(SQLCompiler):
+             sql.append(ann_sql)
+             params.extend(ann_params)
+         self.col_count = len(self.query.annotation_select)
+-        sql = ', '.join(sql)
++        sql_str = ', '.join(sql)
+         params = tuple(params)
+ 
+         inner_query_sql, inner_query_params = self.query.inner_query.get_compiler(
+             self.using, elide_empty=self.elide_empty,
+         ).as_sql(with_col_aliases=True)
+-        sql = 'SELECT %s FROM (%s) subquery' % (sql, inner_query_sql)
++        
++        # If the SQL string is empty, we need to select at least one column
++        # from the subquery to avoid a syntax error
++        if not sql_str.strip():
++            # This can happen when all aggregates have been replaced with their
++            # default values due to Coalesce wrapping
++            sql = 'SELECT 1 FROM (%s) subquery' % inner_query_sql
++        else:
++            sql = 'SELECT %s FROM (%s) subquery' % (sql_str, inner_query_sql)
++        
+         params = params + inner_query_params
+         return sql, params
+ 
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index e3fdea6f3a..0f996a294b 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -508,6 +508,7 @@ class Query(BaseExpression):
+         converters = compiler.get_converters(outer_query.annotation_select.values())
+         result = next(compiler.apply_converters((result,), converters))
+ 
++        # Create a dictionary with the annotation names and their values
+         return dict(zip(outer_query.annotation_select, result))
+ 
+     def get_count(self, using):

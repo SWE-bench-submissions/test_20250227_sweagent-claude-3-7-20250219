@@ -1,0 +1,37 @@
+diff --git a/django/views/debug.py b/django/views/debug.py
+index ea06224bf6..91d96a296c 100644
+--- a/django/views/debug.py
++++ b/django/views/debug.py
+@@ -110,7 +110,7 @@ class SafeExceptionReporterFilter:
+ 
+     cleansed_substitute = "********************"
+     hidden_settings = _lazy_re_compile(
+-        "API|TOKEN|KEY|SECRET|PASS|SIGNATURE", flags=re.I
++        "API|TOKEN|KEY|SECRET|PASS|SIGNATURE|SESSION", flags=re.I
+     )
+ 
+     def cleanse_setting(self, key, value):
+diff --git a/tests/view_tests/tests/test_debug.py b/tests/view_tests/tests/test_debug.py
+index 5a07131349..56cc38d831 100644
+--- a/tests/view_tests/tests/test_debug.py
++++ b/tests/view_tests/tests/test_debug.py
+@@ -1685,6 +1685,19 @@ class ExceptionReporterFilterTests(
+             reporter_filter.get_safe_request_meta(request)["HTTP_SECRET_HEADER"],
+             reporter_filter.cleansed_substitute,
+         )
++        
++    def test_session_id_filtering(self):
++        """Test that session IDs are cleansed in error reports."""
++        request = self.rf.get("/")
++        request.COOKIES = {"sessionid": "sensitive-session-value"}
++        reporter_filter = SafeExceptionReporterFilter()
++        request_meta = reporter_filter.get_safe_request_meta(request)
++        
++        # Check that the session ID is cleansed in COOKIES
++        self.assertEqual(
++            request_meta.get("COOKIES", {}).get("sessionid"),
++            reporter_filter.cleansed_substitute,
++        )
+ 
+     def test_exception_report_uses_meta_filtering(self):
+         response = self.client.get("/raises500/", HTTP_SECRET_HEADER="super_secret")

@@ -1,0 +1,61 @@
+diff --git a/django/template/defaultfilters.py b/django/template/defaultfilters.py
+index 1c844580c6..04047e03c8 100644
+--- a/django/template/defaultfilters.py
++++ b/django/template/defaultfilters.py
+@@ -11,6 +11,7 @@ from urllib.parse import quote
+ from django.utils import formats
+ from django.utils.dateformat import format, time_format
+ from django.utils.encoding import iri_to_uri
++from django.utils.functional import Promise
+ from django.utils.html import (
+     avoid_wrapping, conditional_escape, escape, escapejs,
+     json_script as _json_script, linebreaks, strip_tags, urlize as _urlize,
+@@ -674,6 +675,12 @@ def unordered_list(value, autoescape=True):
+ @register.filter(is_safe=False)
+ def add(value, arg):
+     """Add the arg to the value."""
++    # Force evaluation of lazy strings
++    if isinstance(value, Promise):
++        value = str(value)
++    if isinstance(arg, Promise):
++        arg = str(arg)
++    
+     try:
+         return int(value) + int(arg)
+     except (ValueError, TypeError):
+diff --git a/tests/template_tests/filter_tests/test_add.py b/tests/template_tests/filter_tests/test_add.py
+index 0fcc661f4a..865ba66587 100644
+--- a/tests/template_tests/filter_tests/test_add.py
++++ b/tests/template_tests/filter_tests/test_add.py
+@@ -15,6 +15,17 @@ class AddTests(SimpleTestCase):
+     def test_add01(self):
+         output = self.engine.render_to_string('add01', {'i': 2000})
+         self.assertEqual(output, '2005')
++        
++    @setup({'add_lazy': '{{ s|add:lazy_string }}'})
++    def test_add_lazy_string(self):
++        from django.utils.functional import lazy
++        
++        def get_string():
++            return "world"
++            
++        lazy_string = lazy(get_string, str)()
++        output = self.engine.render_to_string('add_lazy', {'s': 'hello ', 'lazy_string': lazy_string})
++        self.assertEqual(output, 'hello world')
+ 
+     @setup({'add02': '{{ i|add:"napis" }}'})
+     def test_add02(self):
+@@ -51,3 +62,13 @@ class FunctionTests(SimpleTestCase):
+ 
+     def test_add(self):
+         self.assertEqual(add('1', '2'), 3)
++        
++    def test_add_lazy_string(self):
++        from django.utils.functional import lazy
++        
++        def get_string():
++            return "world"
++            
++        lazy_string = lazy(get_string, str)()
++        self.assertEqual(add("hello ", lazy_string), "hello world")
++        self.assertEqual(add(lazy_string, " hello"), "world hello")

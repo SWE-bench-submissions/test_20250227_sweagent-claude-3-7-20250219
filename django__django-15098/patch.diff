@@ -1,0 +1,39 @@
+diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py
+index 6ea18dd22f..a2be948fdc 100644
+--- a/django/urls/resolvers.py
++++ b/django/urls/resolvers.py
+@@ -321,9 +321,33 @@ class LocalePrefixPattern:
+             return '%s/' % language_code
+ 
+     def match(self, path):
++        # First try the current language prefix
+         language_prefix = self.language_prefix
+-        if path.startswith(language_prefix):
++        if language_prefix and path.startswith(language_prefix):
+             return path[len(language_prefix):], (), {}
++        
++        # If the current language is the default language and prefix_default_language is False,
++        # then try matching without any prefix
++        current_language = get_language() or settings.LANGUAGE_CODE
++        if (current_language == settings.LANGUAGE_CODE and 
++            not self.prefix_default_language and
++            not language_prefix):
++            return path, (), {}
++        
++        # If that doesn't match, try all language codes from settings.LANGUAGES
++        if hasattr(settings, 'LANGUAGES'):
++            for language_code, language_name in settings.LANGUAGES:
++                # Skip the default language if prefix_default_language is False and
++                # the current language is the default language
++                if (language_code == settings.LANGUAGE_CODE and 
++                    not self.prefix_default_language and
++                    current_language == settings.LANGUAGE_CODE):
++                    continue
++                
++                language_prefix = '%s/' % language_code
++                if path.startswith(language_prefix):
++                    return path[len(language_prefix):], (), {}
++        
+         return None
+ 
+     def check(self):

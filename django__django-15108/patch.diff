@@ -1,0 +1,30 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index cb97740a6c..f13258f0ba 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1313,7 +1313,24 @@ class Window(SQLiteNumericMixin, Expression):
+ 
+         if self.order_by is not None:
+             if isinstance(self.order_by, (list, tuple)):
+-                self.order_by = ExpressionList(*self.order_by)
++                if not self.order_by:
++                    self.order_by = None
++                else:
++                    # Transform minus sign prefixed strings into an OrderBy() expression.
++                    order_by = [
++                        OrderBy(F(o[1:]), descending=True) if isinstance(o, str) and o and o[0] == '-' else o
++                        for o in self.order_by
++                    ]
++                    self.order_by = ExpressionList(*order_by)
++            elif isinstance(self.order_by, str):
++                if not self.order_by:
++                    self.order_by = None
++                elif self.order_by[0] == '-':
++                    # Handle descending order for a single string
++                    self.order_by = ExpressionList(OrderBy(F(self.order_by[1:]), descending=True))
++                else:
++                    # Handle ascending order for a single string
++                    self.order_by = ExpressionList(F(self.order_by))
+             elif not isinstance(self.order_by, BaseExpression):
+                 raise ValueError(
+                     'order_by must be either an Expression or a sequence of '

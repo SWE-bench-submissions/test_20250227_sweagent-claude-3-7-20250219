@@ -1,0 +1,90 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 7198d430ce..6df3790d55 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1161,23 +1161,29 @@ class DateField(DateTimeCheckMixin, Field):
+         if not self.has_default():
+             return []
+ 
+-        now = timezone.now()
+-        if not timezone.is_naive(now):
+-            now = timezone.make_naive(now, timezone.utc)
+         value = self.default
+         if isinstance(value, datetime.datetime):
++            now = timezone.now()
++            if not timezone.is_naive(now):
++                now = timezone.make_naive(now, timezone.utc)
+             if not timezone.is_naive(value):
+                 value = timezone.make_naive(value, timezone.utc)
+             value = value.date()
++            offset = datetime.timedelta(days=1)
++            lower = (now - offset).date()
++            upper = (now + offset).date()
+         elif isinstance(value, datetime.date):
+-            # Nothing to do, as dates don't have tz information
+-            pass
++            # Dates don't have tz information
++            now = timezone.now()
++            if not timezone.is_naive(now):
++                now = timezone.make_naive(now, timezone.utc)
++            offset = datetime.timedelta(days=1)
++            lower = (now - offset).date()
++            upper = (now + offset).date()
+         else:
+             # No explicit date / datetime value -- no checks necessary
+             return []
+-        offset = datetime.timedelta(days=1)
+-        lower = (now - offset).date()
+-        upper = (now + offset).date()
++            
+         if lower <= value <= upper:
+             return [
+                 checks.Warning(
+@@ -1301,17 +1307,20 @@ class DateTimeField(DateField):
+         if not self.has_default():
+             return []
+ 
+-        now = timezone.now()
+-        if not timezone.is_naive(now):
+-            now = timezone.make_naive(now, timezone.utc)
+         value = self.default
+         if isinstance(value, datetime.datetime):
++            now = timezone.now()
++            if not timezone.is_naive(now):
++                now = timezone.make_naive(now, timezone.utc)
+             second_offset = datetime.timedelta(seconds=10)
+             lower = now - second_offset
+             upper = now + second_offset
+             if timezone.is_aware(value):
+                 value = timezone.make_naive(value, timezone.utc)
+         elif isinstance(value, datetime.date):
++            now = timezone.now()
++            if not timezone.is_naive(now):
++                now = timezone.make_naive(now, timezone.utc)
+             second_offset = datetime.timedelta(seconds=10)
+             lower = now - second_offset
+             lower = datetime.datetime(lower.year, lower.month, lower.day)
+@@ -2197,17 +2206,20 @@ class TimeField(DateTimeCheckMixin, Field):
+         if not self.has_default():
+             return []
+ 
+-        now = timezone.now()
+-        if not timezone.is_naive(now):
+-            now = timezone.make_naive(now, timezone.utc)
+         value = self.default
+         if isinstance(value, datetime.datetime):
++            now = timezone.now()
++            if not timezone.is_naive(now):
++                now = timezone.make_naive(now, timezone.utc)
+             second_offset = datetime.timedelta(seconds=10)
+             lower = now - second_offset
+             upper = now + second_offset
+             if timezone.is_aware(value):
+                 value = timezone.make_naive(value, timezone.utc)
+         elif isinstance(value, datetime.time):
++            now = timezone.now()
++            if not timezone.is_naive(now):
++                now = timezone.make_naive(now, timezone.utc)
+             second_offset = datetime.timedelta(seconds=10)
+             lower = now - second_offset
+             upper = now + second_offset

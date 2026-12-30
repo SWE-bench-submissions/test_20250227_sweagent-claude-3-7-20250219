@@ -1,0 +1,98 @@
+diff --git a/django/core/management/commands/makemigrations.py b/django/core/management/commands/makemigrations.py
+index 5c0a7829b4..8bf2d4f41d 100644
+--- a/django/core/management/commands/makemigrations.py
++++ b/django/core/management/commands/makemigrations.py
+@@ -302,7 +302,8 @@ class Command(BaseCommand):
+                     parts.append('merge')
+                     leaf_names = '_'.join(sorted(migration.name for migration in merge_migrations))
+                     if len(leaf_names) > 47:
+-                        parts.append(get_migration_name_timestamp())
++                        # Use a truncated version of the leaf names instead of a timestamp
++                        parts.append(leaf_names[:47] + '_etc')
+                     else:
+                         parts.append(leaf_names)
+                 migration_name = '_'.join(parts)
+diff --git a/django/db/migrations/migration.py b/django/db/migrations/migration.py
+index 9d2952b1a8..db15a195e8 100644
+--- a/django/db/migrations/migration.py
++++ b/django/db/migrations/migration.py
+@@ -186,17 +186,18 @@ class Migration:
+         if self.initial:
+             return 'initial'
+ 
+-        name = None
+         if len(self.operations) == 1:
+-            name = self.operations[0].migration_name_fragment
+-        elif (
+-            len(self.operations) > 1 and
+-            all(isinstance(o, operations.CreateModel) for o in self.operations)
+-        ):
+-            name = '_'.join(sorted(o.migration_name_fragment for o in self.operations))
+-        if name is None:
+-            name = 'auto_%s' % get_migration_name_timestamp()
+-        return name
++            return self.operations[0].migration_name_fragment
++        elif len(self.operations) > 1:
++            # If all operations are of the same type, combine their fragments
++            if all(isinstance(o, operations.CreateModel) for o in self.operations):
++                return '_'.join(sorted(o.migration_name_fragment for o in self.operations))
++            # For mixed operations, use a generic name based on the operation types
++            operation_types = sorted(set(o.__class__.__name__.lower() for o in self.operations))
++            return '_'.join(operation_types)
++        else:
++            # No operations
++            return 'empty'
+ 
+ 
+ class SwappableTuple(tuple):
+diff --git a/tests/migrations/test_autodetector.py b/tests/migrations/test_autodetector.py
+index 81aad9f0f1..a9d85b2c08 100644
+--- a/tests/migrations/test_autodetector.py
++++ b/tests/migrations/test_autodetector.py
+@@ -2673,7 +2673,7 @@ class MigrationSuggestNameTests(SimpleTestCase):
+ 
+         migration = Migration('0001_initial', 'test_app')
+         suggest_name = migration.suggest_name()
+-        self.assertIs(suggest_name.startswith('auto_'), True)
++        self.assertEqual(suggest_name, 'runsql')
+ 
+     def test_none_name_with_initial_true(self):
+         class Migration(migrations.Migration):
+@@ -2683,7 +2683,7 @@ class MigrationSuggestNameTests(SimpleTestCase):
+         migration = Migration('0001_initial', 'test_app')
+         self.assertEqual(migration.suggest_name(), 'initial')
+ 
+-    def test_auto(self):
++    def test_empty_operations(self):
+         migration = migrations.Migration('0001_initial', 'test_app')
+         suggest_name = migration.suggest_name()
+-        self.assertIs(suggest_name.startswith('auto_'), True)
++        self.assertEqual(suggest_name, 'empty')
+diff --git a/tests/migrations/test_commands.py b/tests/migrations/test_commands.py
+index 9346ba63e9..68ab79b43f 100644
+--- a/tests/migrations/test_commands.py
++++ b/tests/migrations/test_commands.py
+@@ -1267,15 +1267,21 @@ class MakeMigrationsTests(MigrationTestBase):
+ 
+     @mock.patch('django.db.migrations.utils.datetime')
+     def test_makemigrations_auto_merge_name(self, mock_datetime):
+-        mock_datetime.datetime.now.return_value = datetime.datetime(2016, 1, 2, 3, 4)
++        # The datetime mock is no longer needed since we don't use timestamps anymore,
++        # but we keep it to avoid changing the test signature
+         with mock.patch('builtins.input', mock.Mock(return_value='y')):
+             out = io.StringIO()
+             with self.temporary_migration_module(
+                 module='migrations.test_migrations_conflict_long_name'
+             ) as migration_dir:
+                 call_command("makemigrations", "migrations", merge=True, interactive=True, stdout=out)
+-                merge_file = os.path.join(migration_dir, '0003_merge_20160102_0304.py')
++                # The merge filename should now use the truncated leaf names instead of a timestamp
++                merge_files = [f for f in os.listdir(migration_dir) if f.startswith('0003_merge_')]
++                self.assertEqual(len(merge_files), 1)
++                merge_file = os.path.join(migration_dir, merge_files[0])
+                 self.assertTrue(os.path.exists(merge_file))
++                # Verify the filename doesn't contain a timestamp
++                self.assertNotRegex(merge_files[0], r'\d{8}_\d{4}')
+             self.assertIn("Created new merge migration", out.getvalue())
+ 
+     def test_makemigrations_non_interactive_not_null_addition(self):

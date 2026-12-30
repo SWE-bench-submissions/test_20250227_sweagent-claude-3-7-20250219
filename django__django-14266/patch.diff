@@ -1,0 +1,47 @@
+diff --git a/django/core/signing.py b/django/core/signing.py
+index 0a566ff47d..f45978c516 100644
+--- a/django/core/signing.py
++++ b/django/core/signing.py
+@@ -34,6 +34,7 @@ These functions make use of all of them.
+ """
+ 
+ import base64
++import binascii
+ import datetime
+ import json
+ import time
+@@ -64,8 +65,11 @@ def b64_encode(s):
+ 
+ 
+ def b64_decode(s):
+-    pad = b'=' * (-len(s) % 4)
+-    return base64.urlsafe_b64decode(s + pad)
++    # Add padding to make the length a multiple of 4
++    remainder = len(s) % 4
++    if remainder:
++        s = s + b'=' * (4 - remainder)
++    return base64.urlsafe_b64decode(s)
+ 
+ 
+ def base64_hmac(salt, value, key, algorithm='sha1'):
+@@ -178,7 +182,19 @@ class Signer:
+         if decompress:
+             # It's compressed; uncompress it first.
+             base64d = base64d[1:]
+-        data = b64_decode(base64d)
++        try:
++            data = b64_decode(base64d)
++        except binascii.Error as e:
++            # Handle the specific error where length is 1 more than a multiple of 4
++            if "cannot be 1 more than a multiple of 4" in str(e):
++                # Try truncating the last character and adding proper padding
++                base64d = base64d[:-1]
++                remainder = len(base64d) % 4
++                if remainder:
++                    base64d = base64d + b'=' * (4 - remainder)
++                data = base64.urlsafe_b64decode(base64d)
++            else:
++                raise
+         if decompress:
+             data = zlib.decompress(data)
+         return serializer().loads(data)

@@ -1,0 +1,55 @@
+diff --git a/django/utils/functional.py b/django/utils/functional.py
+index 5f12aa08ff..ca1cb2ba3d 100644
+--- a/django/utils/functional.py
++++ b/django/utils/functional.py
+@@ -11,8 +11,8 @@ class cached_property:
+ 
+     A cached property can be made out of an existing method:
+     (e.g. ``url = cached_property(get_absolute_url)``).
+-    The optional ``name`` argument is obsolete as of Python 3.6 and will be
+-    deprecated in Django 4.0 (#30127).
++    The optional ``name`` argument is obsolete as of Python 3.6 and is
++    deprecated as of Django 4.0 (#30127).
+     """
+     name = None
+ 
+@@ -26,6 +26,13 @@ class cached_property:
+     def __init__(self, func, name=None):
+         self.real_func = func
+         self.__doc__ = getattr(func, '__doc__')
++        if name is not None:
++            import warnings
++            from django.utils.deprecation import RemovedInDjango50Warning
++            warnings.warn(
++                "The 'name' parameter of cached_property() is deprecated.",
++                RemovedInDjango50Warning, stacklevel=2,
++            )
+ 
+     def __set_name__(self, owner, name):
+         if self.name is None:
+diff --git a/tests/utils_tests/test_functional.py b/tests/utils_tests/test_functional.py
+index b870f98ea2..16fdb42fde 100644
+--- a/tests/utils_tests/test_functional.py
++++ b/tests/utils_tests/test_functional.py
+@@ -1,6 +1,7 @@
+ from unittest import mock
+ 
+ from django.test import SimpleTestCase
++from django.utils.deprecation import RemovedInDjango50Warning
+ from django.utils.functional import cached_property, classproperty, lazy
+ 
+ 
+@@ -265,3 +266,13 @@ class FunctionalTests(SimpleTestCase):
+ 
+         self.assertEqual(Foo.foo, 456)
+         self.assertEqual(Foo().foo, 456)
++        
++    def test_cached_property_name_deprecation(self):
++        """The name parameter of cached_property is deprecated."""
++        with self.assertWarns(RemovedInDjango50Warning):
++            class Class:
++                def other_value(self):
++                    return 1, object()
++                
++                # This should trigger a deprecation warning
++                other = cached_property(other_value, name='other')

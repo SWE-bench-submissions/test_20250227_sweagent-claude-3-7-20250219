@@ -1,0 +1,73 @@
+diff --git a/django/contrib/staticfiles/finders.py b/django/contrib/staticfiles/finders.py
+index 7f75af3f67..885e7aa2ed 100644
+--- a/django/contrib/staticfiles/finders.py
++++ b/django/contrib/staticfiles/finders.py
+@@ -125,10 +125,18 @@ class FileSystemFinder(BaseFinder):
+         """
+         List all files in all locations.
+         """
++        import logging
++        logger = logging.getLogger('django.contrib.staticfiles')
+         for prefix, root in self.locations:
+             storage = self.storages[root]
+-            for path in utils.get_files(storage, ignore_patterns):
+-                yield path, storage
++            try:
++                for path in utils.get_files(storage, ignore_patterns):
++                    yield path, storage
++            except FileNotFoundError:
++                logger.warning(
++                    "The directory '%s' in STATICFILES_DIRS does not exist.",
++                    root
++                )
+ 
+ 
+ class AppDirectoriesFinder(BaseFinder):
+diff --git a/django/contrib/staticfiles/utils.py b/django/contrib/staticfiles/utils.py
+index 5c0a85a451..f41660e094 100644
+--- a/django/contrib/staticfiles/utils.py
++++ b/django/contrib/staticfiles/utils.py
+@@ -20,23 +20,28 @@ def get_files(storage, ignore_patterns=None, location=''):
+     """
+     if ignore_patterns is None:
+         ignore_patterns = []
+-    directories, files = storage.listdir(location)
+-    for fn in files:
+-        # Match only the basename.
+-        if matches_patterns(fn, ignore_patterns):
+-            continue
+-        if location:
+-            fn = os.path.join(location, fn)
+-            # Match the full file path.
++    
++    try:
++        directories, files = storage.listdir(location)
++        for fn in files:
++            # Match only the basename.
+             if matches_patterns(fn, ignore_patterns):
+                 continue
+-        yield fn
+-    for dir in directories:
+-        if matches_patterns(dir, ignore_patterns):
+-            continue
+-        if location:
+-            dir = os.path.join(location, dir)
+-        yield from get_files(storage, ignore_patterns, dir)
++            if location:
++                fn = os.path.join(location, fn)
++                # Match the full file path.
++                if matches_patterns(fn, ignore_patterns):
++                    continue
++            yield fn
++        for dir in directories:
++            if matches_patterns(dir, ignore_patterns):
++                continue
++            if location:
++                dir = os.path.join(location, dir)
++            yield from get_files(storage, ignore_patterns, dir)
++    except FileNotFoundError:
++        # Let the caller handle this exception
++        raise
+ 
+ 
+ def check_settings(base_url=None):

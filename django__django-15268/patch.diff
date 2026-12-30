@@ -1,0 +1,93 @@
+diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py
+index c120f5d32d..241e098725 100644
+--- a/django/db/migrations/operations/models.py
++++ b/django/db/migrations/operations/models.py
+@@ -527,6 +527,13 @@ class AlterTogetherOptionOperation(ModelOptionOperation):
+     @property
+     def migration_name_fragment(self):
+         return 'alter_%s_%s' % (self.name_lower, self.option_name)
++        
++    def reduce(self, operation, app_label):
++        if (isinstance(operation, self.__class__) and 
++                self.name_lower == operation.name_lower and 
++                self.option_name == operation.option_name):
++            return [operation]
++        return super().reduce(operation, app_label)
+ 
+ 
+ class AlterUniqueTogether(AlterTogetherOptionOperation):
+diff --git a/django/db/migrations/optimizer.py b/django/db/migrations/optimizer.py
+index ee20f62af2..e26008df4d 100644
+--- a/django/db/migrations/optimizer.py
++++ b/django/db/migrations/optimizer.py
+@@ -30,12 +30,69 @@ class MigrationOptimizer:
+         if app_label is None:
+             raise TypeError('app_label must be a str.')
+         self._iterations = 0
++        
++        # First pass: standard optimization
+         while True:
+             result = self.optimize_inner(operations, app_label)
+             self._iterations += 1
+             if result == operations:
+-                return result
++                break
+             operations = result
++        
++        # Second pass: optimize AlterTogetherOptionOperation operations
++        # that might not be consecutive
++        result = self.optimize_alter_foo_together(operations)
++        if result != operations:
++            # If we made changes, run the standard optimization again
++            return self.optimize(result, app_label)
++        
++        return operations
++        
++    def optimize_alter_foo_together(self, operations):
++        """
++        Optimize AlterTogetherOptionOperation operations that might not be consecutive.
++        For example, if we have:
++        
++        AlterUniqueTogether(name='model', unique_together=set())
++        AlterIndexTogether(name='model', index_together=set())
++        AlterUniqueTogether(name='model', unique_together={('col',)})
++        AlterIndexTogether(name='model', index_together={('col',)})
++        
++        We can optimize it to:
++        
++        AlterUniqueTogether(name='model', unique_together={('col',)})
++        AlterIndexTogether(name='model', index_together={('col',)})
++        """
++        # Group operations by type and model
++        operation_groups = {}
++        for op in operations:
++            if hasattr(op, 'option_name') and hasattr(op, 'name_lower'):
++                key = (op.__class__, op.name_lower, op.option_name)
++                if key not in operation_groups:
++                    operation_groups[key] = []
++                operation_groups[key].append(op)
++        
++        # If we have multiple operations of the same type for the same model,
++        # keep only the last one
++        final_operations = []
++        processed_keys = set()
++        
++        for op in operations:
++            if hasattr(op, 'option_name') and hasattr(op, 'name_lower'):
++                key = (op.__class__, op.name_lower, op.option_name)
++                if key in processed_keys:
++                    continue
++                
++                if key in operation_groups and len(operation_groups[key]) > 1:
++                    # Only add the last operation of this type
++                    final_operations.append(operation_groups[key][-1])
++                    processed_keys.add(key)
++                else:
++                    final_operations.append(op)
++            else:
++                final_operations.append(op)
++        
++        return final_operations
+ 
+     def optimize_inner(self, operations, app_label):
+         """Inner optimization loop."""

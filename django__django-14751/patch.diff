@@ -1,0 +1,97 @@
+diff --git a/db.sqlite3 b/db.sqlite3
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/django/core/management/commands/makemigrations.py b/django/core/management/commands/makemigrations.py
+index 4d26bfe278..c31deaa292 100644
+--- a/django/core/management/commands/makemigrations.py
++++ b/django/core/management/commands/makemigrations.py
+@@ -57,9 +57,16 @@ class Command(BaseCommand):
+             '--check', action='store_true', dest='check_changes',
+             help='Exit with a non-zero status if model changes are missing migrations.',
+         )
++        parser.add_argument(
++            '--scriptable', action='store_true',
++            help='Output migration file paths in a parseable format (one per line).',
++        )
+ 
+     def log(self, msg):
+-        self.stdout.write(msg)
++        if getattr(self, 'scriptable', False):
++            self.stderr.write(msg)
++        else:
++            self.stdout.write(msg)
+ 
+     @no_translations
+     def handle(self, *app_labels, **options):
+@@ -72,6 +79,7 @@ class Command(BaseCommand):
+         if self.migration_name and not self.migration_name.isidentifier():
+             raise CommandError('The migration name must be a valid Python identifier.')
+         self.include_header = options['include_header']
++        self.scriptable = options['scriptable']
+         check_changes = options['check_changes']
+ 
+         # Make sure the app they asked for exists
+@@ -208,24 +216,34 @@ class Command(BaseCommand):
+         Take a changes dict and write them out as migration files.
+         """
+         directory_created = {}
++        created_migration_paths = []
++        
+         for app_label, app_migrations in changes.items():
+             if self.verbosity >= 1:
+                 self.log(self.style.MIGRATE_HEADING("Migrations for '%s':" % app_label))
+             for migration in app_migrations:
+                 # Describe the migration
+                 writer = MigrationWriter(migration, self.include_header)
++                
++                # Get the migration path
++                try:
++                    migration_string = os.path.relpath(writer.path)
++                except ValueError:
++                    migration_string = writer.path
++                if migration_string.startswith('..'):
++                    migration_string = writer.path
++                
++                # Store the path for later output in scriptable mode
++                if not self.dry_run:
++                    created_migration_paths.append(writer.path)
++                
+                 if self.verbosity >= 1:
+                     # Display a relative path if it's below the current working
+                     # directory, or an absolute path otherwise.
+-                    try:
+-                        migration_string = os.path.relpath(writer.path)
+-                    except ValueError:
+-                        migration_string = writer.path
+-                    if migration_string.startswith('..'):
+-                        migration_string = writer.path
+                     self.log('  %s\n' % self.style.MIGRATE_LABEL(migration_string))
+                     for operation in migration.operations:
+                         self.log('    - %s' % operation.describe())
++                
+                 if not self.dry_run:
+                     # Write the migrations file to the disk.
+                     migrations_directory = os.path.dirname(writer.path)
+@@ -247,6 +265,12 @@ class Command(BaseCommand):
+                         "Full migrations file '%s':" % writer.filename
+                     ))
+                     self.log(writer.as_string())
++        
++        # In scriptable mode, output the created migration paths to stdout
++        # This makes it easy for scripts to parse and extract the file paths
++        if self.scriptable and created_migration_paths:
++            for path in created_migration_paths:
++                self.stdout.write(path)
+ 
+     def handle_merge(self, loader, conflicts):
+         """
+@@ -327,6 +351,9 @@ class Command(BaseCommand):
+                         fh.write(writer.as_string())
+                     if self.verbosity > 0:
+                         self.log('\nCreated new merge migration %s' % writer.path)
++                    # In scriptable mode, output the created migration path to stdout
++                    if self.scriptable:
++                        self.stdout.write(writer.path)
+                 elif self.verbosity == 3:
+                     # Alternatively, makemigrations --merge --dry-run --verbosity 3
+                     # will log the merge migrations rather than saving the file

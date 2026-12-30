@@ -1,0 +1,15 @@
+diff --git a/django/contrib/admin/options.py b/django/contrib/admin/options.py
+index a527e42c6d..2513f38b32 100644
+--- a/django/contrib/admin/options.py
++++ b/django/contrib/admin/options.py
+@@ -1104,6 +1104,10 @@ class ModelAdmin(BaseModelAdmin):
+ 
+     def delete_queryset(self, request, queryset):
+         """Given a queryset, delete it from the database."""
++        # If the queryset has distinct applied, create a new queryset
++        # without distinct to avoid the "Cannot call delete() after .distinct()" error
++        if queryset.query.distinct or queryset.query.distinct_fields:
++            queryset = queryset.model.objects.filter(pk__in=queryset.values('pk'))
+         queryset.delete()
+ 
+     def save_formset(self, request, form, formset, change):

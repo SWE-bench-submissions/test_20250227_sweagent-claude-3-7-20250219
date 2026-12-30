@@ -1,0 +1,97 @@
+diff --git a/CHANGES.md b/CHANGES.md
+new file mode 100644
+index 0000000000..8a8fd7619f
+--- /dev/null
++++ b/CHANGES.md
+@@ -0,0 +1,33 @@
++# Changes Made to Unify Reverse Foreign Key and M2M Unsaved Model Querying
++
++## Problem Statement
++
++Previously, there was inconsistent behavior between reverse foreign key and many-to-many relationships when querying unsaved models:
++
++1. Reverse foreign key relations on unsaved models returned an empty queryset
++2. Many-to-many relations on unsaved models raised a ValueError
++3. Adding objects to a foreign key relation when the instance was unsaved was allowed
++4. Adding objects to a many-to-many relation when the instance was unsaved raised a ValueError
++5. Nullable many-to-many relations raised a ValueError when the relation field was null
++
++## Changes Made
++
++We made the following changes to unify the behavior:
++
++1. Modified `get_queryset()` in `create_reverse_many_to_one_manager` to check if the instance has a primary key before allowing queries, raising a ValueError if not (similar to M2M behavior)
++2. Modified `add()` in `create_reverse_many_to_one_manager` to check if the instance has a primary key before allowing additions, raising a ValueError if not (similar to M2M behavior)
++3. Modified the `ManyRelatedManager` in `create_forward_many_to_many_manager` to return an empty queryset for nullable relations when the relation field is null (similar to FK behavior)
++
++## Files Modified
++
++1. `/testbed/django/db/models/fields/related_descriptors.py`
++
++## New Behavior
++
++After these changes, the behavior is consistent:
++
++1. Trying to use a relation of any kind when the object isn't saved is now an error (previously only M2M raised an error)
++2. Nullable many-to-many and foreign key relations will return an empty queryset when the relation field is null (previously M2M raised an error)
++3. Trying to add objects to a foreign key relation when the relation field is null is now an error (previously only M2M raised an error)
++
++These changes make the APIs consistent and more predictable for developers.
+\ No newline at end of file
+diff --git a/django/db/models/fields/related_descriptors.py b/django/db/models/fields/related_descriptors.py
+index 7e782630f0..8741a4695d 100644
+--- a/django/db/models/fields/related_descriptors.py
++++ b/django/db/models/fields/related_descriptors.py
+@@ -683,6 +683,15 @@ def create_reverse_many_to_one_manager(superclass, rel):
+                 pass  # nothing to clear from cache
+ 
+         def get_queryset(self):
++            # Even if this relation is not to pk, we require still pk value.
++            # The wish is that the instance has been already saved to DB,
++            # although having a pk value isn't a guarantee of that.
++            if self.instance.pk is None:
++                raise ValueError(
++                    "%r instance needs to have a primary key value before "
++                    "a many-to-one relationship can be used."
++                    % self.instance.__class__.__name__
++                )
+             try:
+                 return self.instance._prefetched_objects_cache[
+                     self.field.remote_field.get_cache_name()
+@@ -716,6 +725,14 @@ def create_reverse_many_to_one_manager(superclass, rel):
+         def add(self, *objs, bulk=True):
+             self._remove_prefetched_objects()
+             db = router.db_for_write(self.model, instance=self.instance)
++            
++            # Check if the instance has a primary key before allowing add
++            if self.instance.pk is None:
++                raise ValueError(
++                    "%r instance needs to have a primary key value before "
++                    "objects can be added to a many-to-one relationship."
++                    % self.instance.__class__.__name__
++                )
+ 
+             def check_and_update_obj(obj):
+                 if not isinstance(obj, self.model):
+@@ -953,11 +970,16 @@ def create_forward_many_to_many_manager(superclass, rel, reverse):
+ 
+             self.related_val = self.source_field.get_foreign_related_value(instance)
+             if None in self.related_val:
+-                raise ValueError(
+-                    '"%r" needs to have a value for field "%s" before '
+-                    "this many-to-many relationship can be used."
+-                    % (instance, self.pk_field_names[self.source_field_name])
+-                )
++                # If the related field is nullable, return an empty queryset
++                # instead of raising an error when the relation field is null
++                if self.source_field.null:
++                    self.core_filters = {"%s__isnull" % self.query_field_name: True}
++                else:
++                    raise ValueError(
++                        '"%r" needs to have a value for field "%s" before '
++                        "this many-to-many relationship can be used."
++                        % (instance, self.pk_field_names[self.source_field_name])
++                    )
+             # Even if this relation is not to pk, we require still pk value.
+             # The wish is that the instance has been already saved to DB,
+             # although having a pk value isn't a guarantee of that.

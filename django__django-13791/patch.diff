@@ -1,0 +1,24 @@
+diff --git a/django/utils/dateparse.py b/django/utils/dateparse.py
+index 0945c0c761..4da0154b59 100644
+--- a/django/utils/dateparse.py
++++ b/django/utils/dateparse.py
+@@ -143,5 +143,17 @@ def parse_duration(value):
+         if kw.get('seconds') and kw.get('microseconds') and kw['seconds'].startswith('-'):
+             kw['microseconds'] = '-' + kw['microseconds']
+         kw = {k: float(v.replace(',', '.')) for k, v in kw.items() if v is not None}
+-        days = datetime.timedelta(kw.pop('days', .0) or .0)
+-        return days + sign * datetime.timedelta(**kw)
++        days = kw.pop('days', .0) or .0
++        days_td = datetime.timedelta(days=days)
++        other_td = datetime.timedelta(**kw)
++        
++        # Apply sign to the entire duration
++        if other_td == datetime.timedelta():
++            # If there are only days, apply sign to days directly
++            return sign * days_td
++        else:
++            # For ISO 8601 format, the sign applies to the entire duration
++            if match.re == iso8601_duration_re:
++                return sign * (days_td + other_td)
++            # For other formats, apply sign only to the non-days part
++            return days_td + sign * other_td

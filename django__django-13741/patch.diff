@@ -1,0 +1,27 @@
+diff --git a/django/contrib/auth/forms.py b/django/contrib/auth/forms.py
+index b9eb33329f..9a6614a809 100644
+--- a/django/contrib/auth/forms.py
++++ b/django/contrib/auth/forms.py
+@@ -56,6 +56,7 @@ class ReadOnlyPasswordHashField(forms.Field):
+ 
+     def __init__(self, *args, **kwargs):
+         kwargs.setdefault("required", False)
++        kwargs.setdefault("disabled", True)
+         super().__init__(*args, **kwargs)
+ 
+     def bound_data(self, data, initial):
+diff --git a/docs/topics/auth/customizing.txt b/docs/topics/auth/customizing.txt
+index 6ab8305468..bc6d37ea20 100644
+--- a/docs/topics/auth/customizing.txt
++++ b/docs/topics/auth/customizing.txt
+@@ -1137,6 +1137,10 @@ code would be required in the app's ``admin.py`` file::
+             model = MyUser
+             fields = ('email', 'password', 'date_of_birth', 'is_active', 'is_admin')
+ 
++        # ReadOnlyPasswordHashField has disabled=True by default, which prevents
++        # the password from being changed accidentally. However, for backwards
++        # compatibility, we still define clean_password to ensure the password
++        # is not changed even if disabled=False is explicitly set.
+         def clean_password(self):
+             # Regardless of what the user provides, return the initial value.
+             # This is done here, rather than on the field, because the

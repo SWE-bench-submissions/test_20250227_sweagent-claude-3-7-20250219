@@ -1,0 +1,88 @@
+diff --git a/django/middleware/cache.py b/django/middleware/cache.py
+index 85de0e91c5..89c5573bb8 100644
+--- a/django/middleware/cache.py
++++ b/django/middleware/cache.py
+@@ -43,6 +43,8 @@ More details about how the caching works:
+ 
+ """
+ 
++import threading
++
+ from django.conf import settings
+ from django.core.cache import DEFAULT_CACHE_ALIAS, caches
+ from django.utils.cache import (
+@@ -61,13 +63,30 @@ class UpdateCacheMiddleware(MiddlewareMixin):
+     UpdateCacheMiddleware must be the first piece of middleware in MIDDLEWARE
+     so that it'll get called last during the response phase.
+     """
++    # Thread-local storage for per-thread cache_alias
++    _local = threading.local()
++    
+     def __init__(self, get_response):
+         super().__init__(get_response)
+         self.cache_timeout = settings.CACHE_MIDDLEWARE_SECONDS
+         self.page_timeout = None
+         self.key_prefix = settings.CACHE_MIDDLEWARE_KEY_PREFIX
+-        self.cache_alias = settings.CACHE_MIDDLEWARE_ALIAS
+-        self.cache = caches[self.cache_alias]
++        self._default_cache_alias = settings.CACHE_MIDDLEWARE_ALIAS
++    
++    @property
++    def cache_alias(self):
++        """Get the cache alias from thread-local storage or use the default."""
++        return getattr(self._local, 'cache_alias', self._default_cache_alias)
++    
++    @cache_alias.setter
++    def cache_alias(self, value):
++        """Set the cache alias in thread-local storage."""
++        self._local.cache_alias = value
++    
++    @property
++    def cache(self):
++        """Get the cache instance for the current thread's cache_alias."""
++        return caches[self.cache_alias]
+ 
+     def _should_update_cache(self, request, response):
+         return hasattr(request, '_cache_update_cache') and request._cache_update_cache
+@@ -122,11 +141,28 @@ class FetchFromCacheMiddleware(MiddlewareMixin):
+     FetchFromCacheMiddleware must be the last piece of middleware in MIDDLEWARE
+     so that it'll get called last during the request phase.
+     """
++    # Thread-local storage for per-thread cache_alias
++    _local = threading.local()
++    
+     def __init__(self, get_response):
+         super().__init__(get_response)
+         self.key_prefix = settings.CACHE_MIDDLEWARE_KEY_PREFIX
+-        self.cache_alias = settings.CACHE_MIDDLEWARE_ALIAS
+-        self.cache = caches[self.cache_alias]
++        self._default_cache_alias = settings.CACHE_MIDDLEWARE_ALIAS
++    
++    @property
++    def cache_alias(self):
++        """Get the cache alias from thread-local storage or use the default."""
++        return getattr(self._local, 'cache_alias', self._default_cache_alias)
++    
++    @cache_alias.setter
++    def cache_alias(self, value):
++        """Set the cache alias in thread-local storage."""
++        self._local.cache_alias = value
++    
++    @property
++    def cache(self):
++        """Get the cache instance for the current thread's cache_alias."""
++        return caches[self.cache_alias]
+ 
+     def process_request(self, request):
+         """
+@@ -182,8 +218,9 @@ class CacheMiddleware(UpdateCacheMiddleware, FetchFromCacheMiddleware):
+             cache_alias = kwargs['cache_alias']
+             if cache_alias is None:
+                 cache_alias = DEFAULT_CACHE_ALIAS
++            self._default_cache_alias = cache_alias
++            # Also set the initial thread-local value
+             self.cache_alias = cache_alias
+-            self.cache = caches[self.cache_alias]
+         except KeyError:
+             pass
+ 

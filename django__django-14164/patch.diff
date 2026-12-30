@@ -1,0 +1,44 @@
+diff --git a/django/utils/translation/__init__.py b/django/utils/translation/__init__.py
+index aa5cd33f5b..aa1ffd1e09 100644
+--- a/django/utils/translation/__init__.py
++++ b/django/utils/translation/__init__.py
+@@ -200,10 +200,30 @@ def to_language(locale):
+ 
+ 
+ def to_locale(language):
+-    """Turn a language name (en-us) into a locale name (en_US)."""
++    """
++    Turn a language name (en-us) into a locale name (en_US).
++    If the language name is already in locale format (en_US), it is returned unchanged.
++    """
++    # Check if the language is already in locale format
++    if '_' in language:
++        parts = language.split('_', 1)
++        if len(parts) == 2:
++            lang, country = parts
++            # Check if country part follows locale format (either all uppercase for 2-char codes
++            # or first letter uppercase for longer codes)
++            if (len(country) == 2 and country.isupper()) or (len(country) > 2 and country[0].isupper()):
++                return language
++    
++    # Handle special case with double dash
++    if '--' in language:
++        # Replace double dash with single dash to avoid issues in partition
++        language = language.replace('--', '-')
++    
++    # Process as a language code
+     language, _, country = language.lower().partition('-')
+     if not country:
+         return language
++    
+     # A language with > 2 characters after the dash only has its first
+     # character after the dash capitalized; e.g. sr-latn becomes sr_Latn.
+     # A language with 2 characters after the dash has both characters
+@@ -212,6 +232,7 @@ def to_locale(language):
+     country = country.title() if len(country) > 2 else country.upper()
+     if tail:
+         country += '-' + tail
++    
+     return language + '_' + country
+ 
+ 

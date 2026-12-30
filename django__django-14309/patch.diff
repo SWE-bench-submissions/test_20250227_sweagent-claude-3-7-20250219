@@ -1,0 +1,17 @@
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index 43c93ce455..92c99c203e 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -50,7 +50,11 @@ class Q(tree.Node):
+         # Or if this Q is empty, ignore it and just use `other`.
+         elif not self:
+             _, args, kwargs = other.deconstruct()
+-            return type(other)(*args, **kwargs)
++            result = type(other)(*args, **kwargs)
++            # Preserve the negated attribute of the other object
++            if hasattr(other, 'negated'):
++                result.negated = other.negated
++            return result
+ 
+         obj = type(self)()
+         obj.connector = conn

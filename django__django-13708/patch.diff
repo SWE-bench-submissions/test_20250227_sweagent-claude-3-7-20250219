@@ -1,0 +1,68 @@
+diff --git a/django/db/transaction.py b/django/db/transaction.py
+index 508a10c924..86c08b5294 100644
+--- a/django/db/transaction.py
++++ b/django/db/transaction.py
+@@ -158,16 +158,27 @@ class Atomic(ContextDecorator):
+ 
+     Since database connections are thread-local, this is thread-safe.
+ 
++    When durable is True, raise an error if this atomic block is nested within
++    another atomic block. This guarantees that when the block completes, its
++    changes have been committed to the database.
++
+     This is a private API.
+     """
+ 
+-    def __init__(self, using, savepoint):
++    def __init__(self, using, savepoint, durable=False):
+         self.using = using
+         self.savepoint = savepoint
++        self.durable = durable
+ 
+     def __enter__(self):
+         connection = get_connection(self.using)
+ 
++        # If durable is True, raise an error if we're already in an atomic block
++        if self.durable and not connection.get_autocommit():
++            raise TransactionManagementError(
++                "atomic(durable=True) cannot be nested within another atomic block."
++            )
++
+         if not connection.in_atomic_block:
+             # Reset state when entering an outermost atomic block.
+             connection.commit_on_exit = True
+@@ -282,14 +293,31 @@ class Atomic(ContextDecorator):
+                     connection.in_atomic_block = False
+ 
+ 
+-def atomic(using=None, savepoint=True):
++def atomic(using=None, savepoint=True, durable=False):
++    """
++    Guarantee the atomic execution of a given block.
++
++    An instance can be used either as a decorator or as a context manager.
++
++    The `using` parameter specifies the database the atomic block
++    should use.
++
++    The `savepoint` parameter indicates whether the atomic block should use
++    savepoints or not. If it's True, which is the default, the block will use
++    savepoints. If it's False, the block will use a single transaction.
++
++    The `durable` parameter, when True, guarantees that when the atomic block
++    completes successfully, its changes have been committed to the database.
++    This is achieved by raising an error if this atomic block is nested within
++    another atomic block. Default is False.
++    """
+     # Bare decorator: @atomic -- although the first argument is called
+     # `using`, it's actually the function being decorated.
+     if callable(using):
+-        return Atomic(DEFAULT_DB_ALIAS, savepoint)(using)
++        return Atomic(DEFAULT_DB_ALIAS, savepoint, durable)(using)
+     # Decorator: @atomic(...) or context manager: with atomic(...): ...
+     else:
+-        return Atomic(using, savepoint)
++        return Atomic(using, savepoint, durable)
+ 
+ 
+ def _non_atomic_requests(view, using):

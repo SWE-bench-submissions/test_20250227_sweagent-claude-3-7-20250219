@@ -1,0 +1,95 @@
+diff --git a/django/db/backends/sqlite3/introspection.py b/django/db/backends/sqlite3/introspection.py
+index f109b5d5ee..a34aadc669 100644
+--- a/django/db/backends/sqlite3/introspection.py
++++ b/django/db/backends/sqlite3/introspection.py
+@@ -37,9 +37,11 @@ class FlexibleFieldLookupDict:
+         'integer': 'IntegerField',
+         'bigint': 'BigIntegerField',
+         'integer unsigned': 'PositiveIntegerField',
++        'unsigned integer': 'PositiveIntegerField',
+         'bigint unsigned': 'PositiveBigIntegerField',
+         'decimal': 'DecimalField',
+         'real': 'FloatField',
++        'double': 'FloatField',
+         'text': 'TextField',
+         'char': 'CharField',
+         'varchar': 'CharField',
+@@ -204,7 +206,7 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
+         # Don't use PRAGMA because that causes issues with some transactions
+         cursor.execute(
+             "SELECT sql, type FROM sqlite_master "
+-            "WHERE tbl_name = %s AND type IN ('table', 'view')",
++            "WHERE tbl_name = ? AND type IN ('table', 'view')",
+             [table_name]
+         )
+         row = cursor.fetchone()
+@@ -215,11 +217,29 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
+             # Views don't have a primary key.
+             return None
+         fields_sql = create_sql[create_sql.index('(') + 1:create_sql.rindex(')')]
++        
++        # First, check for inline PRIMARY KEY in column definition
+         for field_desc in fields_sql.split(','):
+             field_desc = field_desc.strip()
+-            m = re.match(r'(?:(?:["`\[])(.*)(?:["`\]])|(\w+)).*PRIMARY KEY.*', field_desc)
++            m = re.search(r'(?:(?:["`\[])(.*)(?:["`\]])|(\w+)).*PRIMARY\s+KEY.*', field_desc, re.IGNORECASE)
+             if m:
+                 return m[1] if m[1] else m[2]
++        
++        # If no inline PRIMARY KEY, look for a table-level PRIMARY KEY constraint
++        pk_re = re.compile(r'PRIMARY\s+KEY\s*\(\s*([^)]+)\s*\)', re.IGNORECASE)
++        pk_match = pk_re.search(fields_sql)
++        if pk_match:
++            pk_cols = [col.strip() for col in pk_match.group(1).split(',')]
++            if len(pk_cols) == 1:  # Only handle single column primary keys
++                pk_col = pk_cols[0]
++                # Remove quotes or brackets if present
++                m = re.match(r'(?:["`\[])(.*)(?:["`\]])', pk_col)
++                if m:
++                    return m.group(1)
++                return pk_col
++            # For multi-column primary keys, we don't return a primary key column name
++            # as Django doesn't support multi-column primary keys directly
++        
+         return None
+ 
+     def _get_foreign_key_constraints(self, cursor, table_name):
+@@ -434,6 +454,38 @@ class DatabaseIntrospection(BaseDatabaseIntrospection):
+                 "check": False,
+                 "index": False,
+             }
++        else:
++            # Check for multi-column primary key
++            cursor.execute(
++                "SELECT sql FROM sqlite_master "
++                "WHERE tbl_name = ? AND type IN ('table')",
++                [table_name]
++            )
++            row = cursor.fetchone()
++            if row:
++                create_sql = row[0]
++                fields_sql = create_sql[create_sql.index('(') + 1:create_sql.rindex(')')]
++                pk_re = re.compile(r'PRIMARY\s+KEY\s*\(\s*([^)]+)\s*\)', re.IGNORECASE)
++                pk_match = pk_re.search(fields_sql)
++                if pk_match:
++                    pk_cols = []
++                    for col in pk_match.group(1).split(','):
++                        col = col.strip()
++                        # Remove quotes or brackets if present
++                        m = re.match(r'(?:["`\[])(.*)(?:["`\]])', col)
++                        if m:
++                            pk_cols.append(m.group(1))
++                        else:
++                            pk_cols.append(col)
++                    if len(pk_cols) > 1:  # Multi-column primary key
++                        constraints["__primary__"] = {
++                            "columns": pk_cols,
++                            "primary_key": True,
++                            "unique": False,  # It's not actually a unique constraint.
++                            "foreign_key": None,
++                            "check": False,
++                            "index": False,
++                        }
+         constraints.update(self._get_foreign_key_constraints(cursor, table_name))
+         return constraints
+ 

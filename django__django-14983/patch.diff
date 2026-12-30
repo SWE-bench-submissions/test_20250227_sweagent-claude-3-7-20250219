@@ -1,0 +1,24 @@
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index 3276320a1e..0304206860 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -1278,7 +1278,19 @@ class MigrationAutodetector:
+             if app_leaf is None:
+                 next_number = 1
+             else:
++                # Get the next number from the leaf node
+                 next_number = (self.parse_number(app_leaf[1]) or 0) + 1
++                
++                # Check if there are any replaced migrations with higher numbers
++                # This handles the case where squashed migrations exist alongside the originals
++                for key, migration in graph.nodes.items():
++                    if key[0] == app_label and hasattr(migration, 'replaces') and migration.replaces:
++                        # For each replaced migration, check if its number is higher
++                        for replaced_app, replaced_name in migration.replaces:
++                            if replaced_app == app_label:
++                                replaced_number = self.parse_number(replaced_name)
++                                if replaced_number is not None and replaced_number + 1 > next_number:
++                                    next_number = replaced_number + 1
+             # Name each migration
+             for i, migration in enumerate(migrations):
+                 if i == 0 and app_leaf:

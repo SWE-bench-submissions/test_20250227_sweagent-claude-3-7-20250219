@@ -1,0 +1,119 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 7956b1695e..409ecb6d88 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -802,7 +802,31 @@ class QuerySet:
+     _update.queryset_only = False
+ 
+     def exists(self):
++        """
++        Return True if the queryset contains any results, and False if not.
++        This tries to perform the query in the simplest and fastest way possible
++        by only retrieving the first row.
++        
++        For union queries, this method optimizes by checking if any of the
++        inner queries return a result, since for union, the combined result exists
++        if any of the inner queries has a result. This avoids fetching all rows
++        from all inner queries when only one row is needed to determine existence.
++        """
+         if self._result_cache is None:
++            # If this is a combined query (union), we can optimize by checking if any of the
++            # inner queries return a result, since for union, the combined result exists if
++            # any of the inner queries has a result
++            if getattr(self.query, 'combinator', None) == 'union':
++                # Get the inner queries
++                inner_queries = self.query.combined_queries
++                # Check if any of the inner queries has results
++                for inner_query in inner_queries:
++                    # Create a new queryset for this inner query
++                    inner_qs = self._chain()
++                    inner_qs.query = inner_query
++                    if inner_qs.exists():
++                        return True
++                return False
+             return self.query.has_results(using=self.db)
+         return bool(self._result_cache)
+ 
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 850734709d..6358d55935 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -445,7 +445,22 @@ class SQLCompiler:
+             query.get_compiler(self.using, self.connection)
+             for query in self.query.combined_queries if not query.is_empty()
+         ]
+-        if not features.supports_slicing_ordering_in_compound:
++        
++        # Check if this is an exists query for a union
++        is_exists_query = (
++            combinator == 'union' and 
++            len(self.query.extra) == 1 and 
++            'a' in self.query.extra and 
++            '1' in str(self.query.extra_select['a']) and
++            self.query.high_mark == 1 and
++            all(
++                len(q.extra) == 1 and 'a' in q.extra and '1' in str(q.extra_select['a']) and q.high_mark == 1
++                for q in self.query.combined_queries
++            )
++        )
++        
++        # Skip the LIMIT/OFFSET check for exists queries on union
++        if not features.supports_slicing_ordering_in_compound and not is_exists_query:
+             for query, compiler in zip(self.query.combined_queries, compilers):
+                 if query.low_mark or query.high_mark:
+                     raise DatabaseError('LIMIT/OFFSET not allowed in subqueries of compound statements.')
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 5a7dc25fd9..c9ebd7c80d 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -527,17 +527,39 @@ class Query(BaseExpression):
+ 
+     def exists(self):
+         q = self.clone()
+-        if not q.distinct:
+-            if q.group_by is True:
+-                q.add_fields((f.attname for f in self.model._meta.concrete_fields), False)
+-                # Disable GROUP BY aliases to avoid orphaning references to the
+-                # SELECT clause which is about to be cleared.
+-                q.set_group_by(allow_aliases=False)
+-            q.clear_select_clause()
+-        q.clear_ordering(True)
+-        q.set_limits(high=1)
+-        q.add_extra({'a': 1}, None, None, None, None, None)
+-        q.set_extra_mask(['a'])
++        
++        # If this is a combined query (union), optimize each inner query
++        if q.combinator == 'union':
++            # Apply exists() optimization to each inner query
++            optimized_queries = []
++            for inner_q in q.combined_queries:
++                inner_clone = inner_q.clone()
++                if not inner_clone.distinct:
++                    if inner_clone.group_by is True:
++                        inner_clone.add_fields((f.attname for f in self.model._meta.concrete_fields), False)
++                        inner_clone.set_group_by(allow_aliases=False)
++                    inner_clone.clear_select_clause()
++                inner_clone.clear_ordering(True)
++                inner_clone.set_limits(high=1)
++                inner_clone.add_extra({'a': 1}, None, None, None, None, None)
++                inner_clone.set_extra_mask(['a'])
++                optimized_queries.append(inner_clone)
++            
++            q.combined_queries = tuple(optimized_queries)
++        else:
++            # Standard behavior for non-combined queries
++            if not q.distinct:
++                if q.group_by is True:
++                    q.add_fields((f.attname for f in self.model._meta.concrete_fields), False)
++                    # Disable GROUP BY aliases to avoid orphaning references to the
++                    # SELECT clause which is about to be cleared.
++                    q.set_group_by(allow_aliases=False)
++                q.clear_select_clause()
++            q.clear_ordering(True)
++            q.set_limits(high=1)
++            q.add_extra({'a': 1}, None, None, None, None, None)
++            q.set_extra_mask(['a'])
++        
+         return q
+ 
+     def has_results(self, using):

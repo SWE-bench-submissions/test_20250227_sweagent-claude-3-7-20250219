@@ -1,0 +1,57 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 814271a1f6..8d452fac53 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -15,13 +15,14 @@ from collections.abc import Iterator, Mapping
+ from itertools import chain, count, product
+ from string import ascii_uppercase
+ 
+-from django.core.exceptions import FieldDoesNotExist, FieldError
++from django.core.exceptions import EmptyResultSet, FieldDoesNotExist, FieldError
+ from django.db import DEFAULT_DB_ALIAS, NotSupportedError, connections
+ from django.db.models.aggregates import Count
+ from django.db.models.constants import LOOKUP_SEP
+ from django.db.models.expressions import (
+-    BaseExpression, Col, Exists, F, OuterRef, Ref, ResolvedOuterRef,
++    BaseExpression, Col, Exists, F, OuterRef, Ref, ResolvedOuterRef, Value,
+ )
++from django.db.models.functions.comparison import Coalesce
+ from django.db.models.fields import Field
+ from django.db.models.fields.related_lookups import MultiColSource
+ from django.db.models.lookups import Lookup
+@@ -495,9 +496,34 @@ class Query(BaseExpression):
+         outer_query.select_for_update = False
+         outer_query.select_related = False
+         compiler = outer_query.get_compiler(using)
+-        result = compiler.execute_sql(SINGLE)
++        
++        # Execute the SQL query
++        try:
++            result = compiler.execute_sql(SINGLE)
++        except EmptyResultSet:
++            # If we get an EmptyResultSet, we need to handle it specially for Coalesce
++            result = None
++            
+         if result is None:
++            # Initialize with None values
+             result = [None] * len(outer_query.annotation_select)
++            
++            # Process Coalesce expressions to use their default values
++            for i, (alias, annotation) in enumerate(outer_query.annotation_select.items()):
++                # Check if the annotation is a Coalesce
++                if isinstance(annotation, Coalesce):
++                    expressions = annotation.get_source_expressions()
++                    # Check if the last expression is a Value (default value)
++                    if expressions and isinstance(expressions[-1], Value):
++                        result[i] = expressions[-1].value
++                # Handle aggregations wrapped in Coalesce
++                elif hasattr(annotation, 'source_expressions'):
++                    for expr in annotation.source_expressions:
++                        if isinstance(expr, Coalesce):
++                            expressions = expr.get_source_expressions()
++                            if expressions and isinstance(expressions[-1], Value):
++                                result[i] = expressions[-1].value
++                                break
+ 
+         converters = compiler.get_converters(outer_query.annotation_select.values())
+         result = next(compiler.apply_converters((result,), converters))

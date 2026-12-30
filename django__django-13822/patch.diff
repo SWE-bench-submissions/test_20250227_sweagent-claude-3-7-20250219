@@ -1,0 +1,73 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..1b9e299f51
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,66 @@
++import os
++import sys
++import django
++from django.conf import settings
++from django.core.management import call_command
++
++# Create app1 with a model
++os.makedirs('app1', exist_ok=True)
++with open('app1/__init__.py', 'w') as f:
++    f.write('')
++
++with open('app1/models.py', 'w') as f:
++    f.write('''
++from django.db import models
++
++class Target(models.Model):
++    name = models.CharField(max_length=100)
++
++class SameNameModel(models.Model):
++    name = models.CharField(max_length=100)
++    targets = models.ManyToManyField(Target, related_name='+')
++''')
++
++# Create app2 with a model with the same name
++os.makedirs('app2', exist_ok=True)
++with open('app2/__init__.py', 'w') as f:
++    f.write('')
++
++with open('app2/models.py', 'w') as f:
++    f.write('''
++from django.db import models
++from app1.models import Target
++
++class SameNameModel(models.Model):
++    name = models.CharField(max_length=100)
++    targets = models.ManyToManyField(Target, related_name='+')
++''')
++
++# Add the current directory to the Python path
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    INSTALLED_APPS=[
++        'app1',
++        'app2',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++)
++
++django.setup()
++
++# Try to make migrations
++try:
++    call_command('makemigrations')
++except Exception as e:
++    print(f"Error: {e}")
++    sys.exit(1)
++
++print("Success! No errors were raised.")
+\ No newline at end of file

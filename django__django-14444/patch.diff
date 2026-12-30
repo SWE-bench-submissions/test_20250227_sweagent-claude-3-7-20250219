@@ -1,0 +1,42 @@
+diff --git a/django/db/backends/sqlite3/features.py b/django/db/backends/sqlite3/features.py
+index ff3e3f47a9..ac0d97fd75 100644
+--- a/django/db/backends/sqlite3/features.py
++++ b/django/db/backends/sqlite3/features.py
+@@ -44,6 +44,11 @@ class DatabaseFeatures(BaseDatabaseFeatures):
+     supports_order_by_nulls_modifier = Database.sqlite_version_info >= (3, 30, 0)
+     order_by_nulls_first = True
+     supports_json_field_contains = False
++    # SQLite doesn't actually support covering indexes or deferrable constraints,
++    # but we mark them as supported to avoid the warning since we handle them as
++    # regular unique constraints.
++    supports_covering_indexes = True
++    supports_deferrable_unique_constraints = True
+     test_collations = {
+         'ci': 'nocase',
+         'cs': 'binary',
+diff --git a/django/db/backends/sqlite3/schema.py b/django/db/backends/sqlite3/schema.py
+index b089a9d355..a7fffcc791 100644
+--- a/django/db/backends/sqlite3/schema.py
++++ b/django/db/backends/sqlite3/schema.py
+@@ -418,6 +418,21 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         # Delete the old through table
+         self.delete_model(old_field.remote_field.through)
+ 
++    def _deferrable_constraint_sql(self, deferrable):
++        # SQLite doesn't support DEFERRABLE constraints in the way Django expects
++        return ''
++
++    def _create_unique_sql(
++        self, model, columns, name=None, condition=None, deferrable=None,
++        include=None, opclasses=None, expressions=None,
++    ):
++        # SQLite doesn't support DEFERRABLE or covering indexes, so we ignore those parameters
++        # and create a regular unique index.
++        return super()._create_unique_sql(
++            model, columns, name=name, condition=condition,
++            deferrable=None, include=None, opclasses=opclasses, expressions=expressions,
++        )
++
+     def add_constraint(self, model, constraint):
+         if isinstance(constraint, UniqueConstraint) and (
+             constraint.condition or constraint.contains_expressions

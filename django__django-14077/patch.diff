@@ -1,0 +1,82 @@
+diff --git a/django/db/backends/sqlite3/operations.py b/django/db/backends/sqlite3/operations.py
+index faf96a1b97..72af574768 100644
+--- a/django/db/backends/sqlite3/operations.py
++++ b/django/db/backends/sqlite3/operations.py
+@@ -279,6 +279,8 @@ class DatabaseOperations(BaseDatabaseOperations):
+             converters.append(self.convert_uuidfield_value)
+         elif internal_type == 'BooleanField':
+             converters.append(self.convert_booleanfield_value)
++        elif internal_type == 'JSONField':
++            converters.append(self.convert_jsonfield_value)
+         return converters
+ 
+     def convert_datetimefield_value(self, value, expression, connection):
+@@ -324,6 +326,49 @@ class DatabaseOperations(BaseDatabaseOperations):
+ 
+     def convert_booleanfield_value(self, value, expression, connection):
+         return bool(value) if value in (1, 0) else value
++        
++    def convert_jsonfield_value(self, value, expression, connection):
++        if value is None:
++            return value
++        # Handle KeyTransform specially for boolean values
++        if hasattr(expression, 'key_name') and isinstance(value, int) and value in (0, 1):
++            # This is a KeyTransform on a JSONField
++            # We need to check if this was originally a boolean in the JSON
++            # We can use the JSON_TYPE function to determine this
++            
++            # First, get the table and column name
++            if hasattr(expression, 'lhs') and hasattr(expression.lhs, 'field'):
++                # Get the JSON path for this key
++                key_transforms = [expression.key_name]
++                prev = expression.lhs
++                while hasattr(prev, 'key_name'):
++                    key_transforms.insert(0, prev.key_name)
++                    prev = prev.lhs
++                
++                # Check if we're dealing with a direct field access
++                if hasattr(prev, 'field') and hasattr(prev, 'model'):
++                    # This is a direct key access from a JSONField
++                    # Use a separate query to check the type
++                    from django.db import connections
++                    cursor = connections[connection.alias].cursor()
++                    
++                    # Get the table and column name
++                    model = prev.model
++                    field_name = prev.field.name
++                    table_name = model._meta.db_table
++                    
++                    # Build the JSON path
++                    from django.db.models.fields.json import compile_json_path
++                    json_path = compile_json_path(key_transforms)
++                    
++                    # Query to check if the value is a boolean
++                    query = f"SELECT JSON_TYPE({field_name}, %s) FROM {table_name} LIMIT 1"
++                    cursor.execute(query, [json_path])
++                    result = cursor.fetchone()
++                    
++                    if result and result[0] in ('true', 'false'):
++                        return bool(value)
++        return value
+ 
+     def bulk_insert_sql(self, fields, placeholder_rows):
+         return " UNION ALL ".join(
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index bd12bba7ac..3aa9fcbe61 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -78,6 +78,14 @@ class JSONField(CheckFieldDefaultMixin, Field):
+         # Some backends (SQLite at least) extract non-string values in their
+         # SQL datatypes.
+         if isinstance(expression, KeyTransform) and not isinstance(value, str):
++            # For SQLite, convert integers 0 and 1 to booleans when they come from JSON boolean values
++            # Note: SQLite doesn't preserve the distinction between booleans and integers in JSON.
++            # It represents JSON booleans as integers (0 for false, 1 for true).
++            # This means we can't reliably distinguish between a JSON boolean and a JSON integer.
++            # As a compromise, we convert all integers 0 and 1 to booleans, which ensures that
++            # boolean values in JSON are correctly represented as booleans in Python.
++            if connection.vendor == 'sqlite' and isinstance(value, int) and value in (0, 1):
++                return bool(value)
+             return value
+         try:
+             return json.loads(value, cls=self.decoder)

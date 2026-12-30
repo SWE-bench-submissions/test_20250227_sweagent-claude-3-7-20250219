@@ -1,0 +1,221 @@
+diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py
+index 2451fc515a..6813064eea 100644
+--- a/django/db/backends/base/schema.py
++++ b/django/db/backends/base/schema.py
+@@ -97,6 +97,9 @@ class BaseDatabaseSchemaEditor:
+     sql_rename_column = (
+         "ALTER TABLE %(table)s RENAME COLUMN %(old_column)s TO %(new_column)s"
+     )
++    # SQL templates for comments
++    sql_comment_on_table = "COMMENT ON TABLE %(table)s IS %(comment)s"
++    sql_comment_on_column = "COMMENT ON COLUMN %(table)s.%(column)s IS %(comment)s"
+     sql_update_with_default = (
+         "UPDATE %(table)s SET %(column)s = %(default)s WHERE %(column)s IS NULL"
+     )
+@@ -449,11 +452,38 @@ class BaseDatabaseSchemaEditor:
+         # _remake_table needs it).
+         self.deferred_sql.extend(self._model_indexes_sql(model))
+ 
++        # Add table comment if specified
++        if hasattr(model._meta, 'db_table_comment') and model._meta.db_table_comment:
++            self.set_table_comment(model, model._meta.db_table_comment)
++
++        # Add column comments if specified
++        for field in model._meta.local_fields:
++            if hasattr(field, 'db_column_comment') and field.db_column_comment:
++                self.set_column_comment(model, field, field.db_column_comment)
++
+         # Make M2M tables
+         for field in model._meta.local_many_to_many:
+             if field.remote_field.through._meta.auto_created:
+                 self.create_model(field.remote_field.through)
+ 
++    def set_table_comment(self, model, comment):
++        """
++        Set a comment on a table.
++        
++        This is a no-op by default for backends that don't support table comments.
++        """
++        # No-op for backends that don't support comments
++        pass
++
++    def set_column_comment(self, model, field, comment):
++        """
++        Set a comment on a column.
++        
++        This is a no-op by default for backends that don't support column comments.
++        """
++        # No-op for backends that don't support comments
++        pass
++
+     def delete_model(self, model):
+         """Delete a model from the database."""
+         # Handle auto-created intermediary models
+diff --git a/django/db/backends/mysql/schema.py b/django/db/backends/mysql/schema.py
+index 6be755f8fb..0978af0d34 100644
+--- a/django/db/backends/mysql/schema.py
++++ b/django/db/backends/mysql/schema.py
+@@ -31,6 +31,45 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+     sql_delete_pk = "ALTER TABLE %(table)s DROP PRIMARY KEY"
+ 
+     sql_create_index = "CREATE INDEX %(name)s ON %(table)s (%(columns)s)%(extra)s"
++    
++    # MySQL supports comments for tables and columns
++    sql_comment_on_table = "ALTER TABLE %(table)s COMMENT %(comment)s"
++    sql_comment_on_column = "ALTER TABLE %(table)s MODIFY %(column)s %(type)s COMMENT %(comment)s"
++
++    def set_table_comment(self, model, comment):
++        """
++        Set a comment on a table.
++        """
++        if comment is None:
++            comment = ""
++        self.execute(
++            self.sql_comment_on_table
++            % {
++                "table": self.quote_name(model._meta.db_table),
++                "comment": self.quote_value(comment),
++            }
++        )
++
++    def set_column_comment(self, model, field, comment):
++        """
++        Set a comment on a column.
++        """
++        if comment is None:
++            comment = ""
++        column = field.column
++        # We need to include the column type when altering the column in MySQL
++        field_db_params = field.db_parameters(connection=self.connection)
++        column_db_type = field_db_params["type"]
++        
++        self.execute(
++            self.sql_comment_on_column
++            % {
++                "table": self.quote_name(model._meta.db_table),
++                "column": self.quote_name(column),
++                "type": column_db_type,
++                "comment": self.quote_value(comment),
++            }
++        )
+ 
+     @property
+     def sql_delete_check(self):
+diff --git a/django/db/backends/oracle/schema.py b/django/db/backends/oracle/schema.py
+index ec5c9f4142..b5058089fc 100644
+--- a/django/db/backends/oracle/schema.py
++++ b/django/db/backends/oracle/schema.py
+@@ -26,6 +26,40 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+     )
+     sql_delete_table = "DROP TABLE %(table)s CASCADE CONSTRAINTS"
+     sql_create_index = "CREATE INDEX %(name)s ON %(table)s (%(columns)s)%(extra)s"
++    
++    # Oracle supports comments for tables and columns
++    sql_comment_on_table = "COMMENT ON TABLE %(table)s IS %(comment)s"
++    sql_comment_on_column = "COMMENT ON COLUMN %(table)s.%(column)s IS %(comment)s"
++
++    def set_table_comment(self, model, comment):
++        """
++        Set a comment on a table.
++        """
++        if comment is None:
++            comment = ""
++        self.execute(
++            self.sql_comment_on_table
++            % {
++                "table": self.quote_name(model._meta.db_table),
++                "comment": self.quote_value(comment),
++            }
++        )
++
++    def set_column_comment(self, model, field, comment):
++        """
++        Set a comment on a column.
++        """
++        if comment is None:
++            comment = ""
++        column = field.column
++        self.execute(
++            self.sql_comment_on_column
++            % {
++                "table": self.quote_name(model._meta.db_table),
++                "column": self.quote_name(column),
++                "comment": self.quote_value(comment),
++            }
++        )
+ 
+     def quote_value(self, value):
+         if isinstance(value, (datetime.date, datetime.time, datetime.datetime)):
+diff --git a/django/db/backends/postgresql/schema.py b/django/db/backends/postgresql/schema.py
+index 2887071254..c1b24b0f59 100644
+--- a/django/db/backends/postgresql/schema.py
++++ b/django/db/backends/postgresql/schema.py
+@@ -83,6 +83,36 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         else:
+             yield self._field_data_type(field.base_field)
+ 
++    def set_table_comment(self, model, comment):
++        """
++        Set a comment on a table.
++        """
++        if comment is None:
++            comment = ""
++        self.execute(
++            self.sql_comment_on_table
++            % {
++                "table": self.quote_name(model._meta.db_table),
++                "comment": self.quote_value(comment),
++            }
++        )
++
++    def set_column_comment(self, model, field, comment):
++        """
++        Set a comment on a column.
++        """
++        if comment is None:
++            comment = ""
++        column = field.column
++        self.execute(
++            self.sql_comment_on_column
++            % {
++                "table": self.quote_name(model._meta.db_table),
++                "column": self.quote_name(column),
++                "comment": self.quote_value(comment),
++            }
++        )
++
+     def _create_like_index_sql(self, model, field):
+         """
+         Return the statement to create an index with varchar operator pattern
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 3737fa0620..18ae824bd5 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -200,6 +200,7 @@ class Field(RegisterLookupMixin):
+         auto_created=False,
+         validators=(),
+         error_messages=None,
++        db_column_comment=None,
+     ):
+         self.name = name
+         self.verbose_name = verbose_name  # May be set by set_attributes_from_name
+@@ -223,6 +224,7 @@ class Field(RegisterLookupMixin):
+         self.db_column = db_column
+         self._db_tablespace = db_tablespace
+         self.auto_created = auto_created
++        self.db_column_comment = db_column_comment
+ 
+         # Adjust the appropriate creation counter, and save our local copy.
+         if auto_created:
+diff --git a/django/db/models/options.py b/django/db/models/options.py
+index b6b8202802..4d015cef1a 100644
+--- a/django/db/models/options.py
++++ b/django/db/models/options.py
+@@ -54,6 +54,7 @@ DEFAULT_NAMES = (
+     "default_manager_name",
+     "indexes",
+     "constraints",
++    "db_table_comment",
+ )
+ 
+ 

@@ -1,0 +1,58 @@
+diff --git a/django/contrib/auth/management/commands/createsuperuser.py b/django/contrib/auth/management/commands/createsuperuser.py
+index 3eb8abff06..7374b0b718 100644
+--- a/django/contrib/auth/management/commands/createsuperuser.py
++++ b/django/contrib/auth/management/commands/createsuperuser.py
+@@ -184,7 +184,22 @@ class Command(BaseCommand):
+                     if not value:
+                         raise CommandError('You must use --%s with --noinput.' % field_name)
+                     field = self.UserModel._meta.get_field(field_name)
+-                    user_data[field_name] = field.clean(value, None)
++                    # Handle ManyToManyField and ForeignKey fields differently
++                    if field.many_to_many:
++                        if not value:
++                            user_data[field_name] = None
++                        else:
++                            user_data[field_name] = [field.clean(v, None) for v in value.split(',')]
++                    elif field.many_to_one:
++                        # For ForeignKey, we need to get the actual model instance
++                        related_model = field.remote_field.model
++                        try:
++                            # Try to get the instance by primary key
++                            user_data[field_name] = related_model._default_manager.get(pk=field.clean(value, None))
++                        except related_model.DoesNotExist:
++                            raise CommandError(f"Cannot find {related_model.__name__} with pk={value}")
++                    else:
++                        user_data[field_name] = field.clean(value, None)
+ 
+             self.UserModel._default_manager.db_manager(database).create_superuser(**user_data)
+             if options['verbosity'] >= 1:
+diff --git a/django/contrib/auth/models.py b/django/contrib/auth/models.py
+index 5f092f0ae8..3cfd17d78f 100644
+--- a/django/contrib/auth/models.py
++++ b/django/contrib/auth/models.py
+@@ -141,9 +141,25 @@ class UserManager(BaseUserManager):
+         # managers are by definition working on the real model.
+         GlobalUserModel = apps.get_model(self.model._meta.app_label, self.model._meta.object_name)
+         username = GlobalUserModel.normalize_username(username)
++        
++        # Extract m2m fields from extra_fields
++        m2m_fields = {}
++        for field_name, value in list(extra_fields.items()):
++            try:
++                field = self.model._meta.get_field(field_name)
++                if field.many_to_many and value is not None:
++                    m2m_fields[field_name] = extra_fields.pop(field_name)
++            except:
++                pass
++                
+         user = self.model(username=username, email=email, **extra_fields)
+         user.password = make_password(password)
+         user.save(using=self._db)
++        
++        # Set many-to-many relationships
++        for field_name, value in m2m_fields.items():
++            getattr(user, field_name).set(value)
++            
+         return user
+ 
+     def create_user(self, username, email=None, password=None, **extra_fields):

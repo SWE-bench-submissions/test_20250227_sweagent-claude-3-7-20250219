@@ -1,0 +1,19 @@
+diff --git a/django/middleware/csrf.py b/django/middleware/csrf.py
+index c2a9470ab1..9b7480a44b 100644
+--- a/django/middleware/csrf.py
++++ b/django/middleware/csrf.py
+@@ -437,10 +437,11 @@ class CsrfViewMiddleware(MiddlewareMixin):
+         return self._accept(request)
+ 
+     def process_response(self, request, response):
+-        if not getattr(request, 'csrf_cookie_needs_reset', False):
+-            if getattr(response, 'csrf_cookie_set', False):
+-                return response
++        # If the cookie doesn't need to be reset and has already been set, we're done
++        if not getattr(request, 'csrf_cookie_needs_reset', False) and getattr(response, 'csrf_cookie_set', False):
++            return response
+ 
++        # If the CSRF cookie wasn't used (in request or response), we're done
+         if not request.META.get("CSRF_COOKIE_USED", False):
+             return response
+ 
