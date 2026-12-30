@@ -1,0 +1,182 @@
+diff --git a/django/core/signing.py b/django/core/signing.py
+index b402d87b87..460b9b47f6 100644
+--- a/django/core/signing.py
++++ b/django/core/signing.py
+@@ -147,7 +147,7 @@ def dumps(
+ 
+     The serializer is expected to return a bytestring.
+     """
+-    return TimestampSigner(key, salt=salt).sign_object(
++    return TimestampSigner(key=key, salt=salt).sign_object(
+         obj, serializer=serializer, compress=compress
+     )
+ 
+@@ -165,7 +165,7 @@ def loads(
+ 
+     The serializer is expected to accept a bytestring.
+     """
+-    return TimestampSigner(key, salt=salt, fallback_keys=fallback_keys).unsign_object(
++    return TimestampSigner(key=key, salt=salt, fallback_keys=fallback_keys).unsign_object(
+         s,
+         serializer=serializer,
+         max_age=max_age,
+@@ -175,6 +175,7 @@ def loads(
+ class Signer:
+     def __init__(
+         self,
++        *,
+         key=None,
+         sep=":",
+         salt=None,
+diff --git a/tests/signing/tests.py b/tests/signing/tests.py
+index 15d66f29d8..a403af1755 100644
+--- a/tests/signing/tests.py
++++ b/tests/signing/tests.py
+@@ -9,8 +9,8 @@ from django.utils.crypto import InvalidAlgorithm
+ class TestSigner(SimpleTestCase):
+     def test_signature(self):
+         "signature() method should generate a signature"
+-        signer = signing.Signer("predictable-secret")
+-        signer2 = signing.Signer("predictable-secret2")
++        signer = signing.Signer(key="predictable-secret")
++        signer2 = signing.Signer(key="predictable-secret2")
+         for s in (
+             b"hello",
+             b"3098247:529:087:",
+@@ -29,7 +29,7 @@ class TestSigner(SimpleTestCase):
+ 
+     def test_signature_with_salt(self):
+         "signature(value, salt=...) should work"
+-        signer = signing.Signer("predictable-secret", salt="extra-salt")
++        signer = signing.Signer(key="predictable-secret", salt="extra-salt")
+         self.assertEqual(
+             signer.signature("hello"),
+             signing.base64_hmac(
+@@ -40,12 +40,12 @@ class TestSigner(SimpleTestCase):
+             ),
+         )
+         self.assertNotEqual(
+-            signing.Signer("predictable-secret", salt="one").signature("hello"),
+-            signing.Signer("predictable-secret", salt="two").signature("hello"),
++            signing.Signer(key="predictable-secret", salt="one").signature("hello"),
++            signing.Signer(key="predictable-secret", salt="two").signature("hello"),
+         )
+ 
+     def test_custom_algorithm(self):
+-        signer = signing.Signer("predictable-secret", algorithm="sha512")
++        signer = signing.Signer(key="predictable-secret", algorithm="sha512")
+         self.assertEqual(
+             signer.signature("hello"),
+             "Usf3uVQOZ9m6uPfVonKR-EBXjPe7bjMbp3_Fq8MfsptgkkM1ojidN0BxYaT5HAEN1"
+@@ -53,14 +53,14 @@ class TestSigner(SimpleTestCase):
+         )
+ 
+     def test_invalid_algorithm(self):
+-        signer = signing.Signer("predictable-secret", algorithm="whatever")
++        signer = signing.Signer(key="predictable-secret", algorithm="whatever")
+         msg = "'whatever' is not an algorithm accepted by the hashlib module."
+         with self.assertRaisesMessage(InvalidAlgorithm, msg):
+             signer.sign("hello")
+ 
+     def test_sign_unsign(self):
+         "sign/unsign should be reversible"
+-        signer = signing.Signer("predictable-secret")
++        signer = signing.Signer(key="predictable-secret")
+         examples = [
+             "q;wjmbk;wkmb",
+             "3098247529087",
+@@ -75,7 +75,7 @@ class TestSigner(SimpleTestCase):
+             self.assertEqual(example, signer.unsign(signed))
+ 
+     def test_sign_unsign_non_string(self):
+-        signer = signing.Signer("predictable-secret")
++        signer = signing.Signer(key="predictable-secret")
+         values = [
+             123,
+             1.23,
+@@ -91,7 +91,7 @@ class TestSigner(SimpleTestCase):
+ 
+     def test_unsign_detects_tampering(self):
+         "unsign should raise an exception if the value has been tampered with"
+-        signer = signing.Signer("predictable-secret")
++        signer = signing.Signer(key="predictable-secret")
+         value = "Another string"
+         signed_value = signer.sign(value)
+         transforms = (
+@@ -106,7 +106,7 @@ class TestSigner(SimpleTestCase):
+                 signer.unsign(transform(signed_value))
+ 
+     def test_sign_unsign_object(self):
+-        signer = signing.Signer("predictable-secret")
++        signer = signing.Signer(key="predictable-secret")
+         tests = [
+             ["a", "list"],
+             "a string \u2019",
+@@ -155,7 +155,7 @@ class TestSigner(SimpleTestCase):
+     def test_works_with_non_ascii_keys(self):
+         binary_key = b"\xe7"  # Set some binary (non-ASCII key)
+ 
+-        s = signing.Signer(binary_key)
++        s = signing.Signer(key=binary_key)
+         self.assertEqual(
+             "foo:EE4qGC5MEKyQG5msxYA0sBohAxLC0BJf8uRhemh0BGU",
+             s.sign("foo"),
+@@ -164,7 +164,7 @@ class TestSigner(SimpleTestCase):
+     def test_valid_sep(self):
+         separators = ["/", "*sep*", ","]
+         for sep in separators:
+-            signer = signing.Signer("predictable-secret", sep=sep)
++            signer = signing.Signer(key="predictable-secret", sep=sep)
+             self.assertEqual(
+                 "foo%sjZQoX_FtSO70jX9HLRGg2A_2s4kdDBxz1QoO_OpEQb0" % sep,
+                 signer.sign("foo"),
+@@ -181,16 +181,16 @@ class TestSigner(SimpleTestCase):
+                 signing.Signer(sep=sep)
+ 
+     def test_verify_with_non_default_key(self):
+-        old_signer = signing.Signer("secret")
++        old_signer = signing.Signer(key="secret")
+         new_signer = signing.Signer(
+-            "newsecret", fallback_keys=["othersecret", "secret"]
++            key="newsecret", fallback_keys=["othersecret", "secret"]
+         )
+         signed = old_signer.sign("abc")
+         self.assertEqual(new_signer.unsign(signed), "abc")
+ 
+     def test_sign_unsign_multiple_keys(self):
+         """The default key is a valid verification key."""
+-        signer = signing.Signer("secret", fallback_keys=["oldsecret"])
++        signer = signing.Signer(key="secret", fallback_keys=["oldsecret"])
+         signed = signer.sign("abc")
+         self.assertEqual(signer.unsign(signed), "abc")
+ 
+@@ -199,7 +199,7 @@ class TestSigner(SimpleTestCase):
+         SECRET_KEY_FALLBACKS=["oldsecret"],
+     )
+     def test_sign_unsign_ignore_secret_key_fallbacks(self):
+-        old_signer = signing.Signer("oldsecret")
++        old_signer = signing.Signer(key="oldsecret")
+         signed = old_signer.sign("abc")
+         signer = signing.Signer(fallback_keys=[])
+         with self.assertRaises(signing.BadSignature):
+@@ -210,7 +210,7 @@ class TestSigner(SimpleTestCase):
+         SECRET_KEY_FALLBACKS=["oldsecret"],
+     )
+     def test_default_keys_verification(self):
+-        old_signer = signing.Signer("oldsecret")
++        old_signer = signing.Signer(key="oldsecret")
+         signed = old_signer.sign("abc")
+         signer = signing.Signer()
+         self.assertEqual(signer.unsign(signed), "abc")
+@@ -220,9 +220,9 @@ class TestTimestampSigner(SimpleTestCase):
+     def test_timestamp_signer(self):
+         value = "hello"
+         with freeze_time(123456789):
+-            signer = signing.TimestampSigner("predictable-key")
++            signer = signing.TimestampSigner(key="predictable-key")
+             ts = signer.sign(value)
+-            self.assertNotEqual(ts, signing.Signer("predictable-key").sign(value))
++            self.assertNotEqual(ts, signing.Signer(key="predictable-key").sign(value))
+             self.assertEqual(signer.unsign(ts), value)
+ 
+         with freeze_time(123456800):

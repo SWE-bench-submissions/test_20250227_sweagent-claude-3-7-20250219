@@ -1,0 +1,190 @@
+diff --git a/django/core/management/commands/makemigrations.py b/django/core/management/commands/makemigrations.py
+index 8938fb6309..fba0df97ce 100644
+--- a/django/core/management/commands/makemigrations.py
++++ b/django/core/management/commands/makemigrations.py
+@@ -46,6 +46,11 @@ class Command(BaseCommand):
+             action="store_true",
+             help="Create an empty migration.",
+         )
++        parser.add_argument(
++            "--update",
++            action="store_true",
++            help="Update the most recent migration instead of creating a new one.",
++        )
+         parser.add_argument(
+             "--noinput",
+             "--no-input",
+@@ -95,6 +100,12 @@ class Command(BaseCommand):
+         self.dry_run = options["dry_run"]
+         self.merge = options["merge"]
+         self.empty = options["empty"]
++        self.update = options["update"]
++        
++        # Check for incompatible options
++        if self.update and self.empty:
++            raise CommandError("The --update and --empty options cannot be used together.")
++            
+         self.migration_name = options["name"]
+         if self.migration_name and not self.migration_name.isidentifier():
+             raise CommandError("The migration name must be a valid Python identifier.")
+@@ -220,6 +231,7 @@ class Command(BaseCommand):
+             trim_to_apps=app_labels or None,
+             convert_apps=app_labels or None,
+             migration_name=self.migration_name,
++            update=self.update,
+         )
+ 
+         if not changes:
+@@ -251,6 +263,10 @@ class Command(BaseCommand):
+             for migration in app_migrations:
+                 # Describe the migration
+                 writer = MigrationWriter(migration, self.include_header)
++                
++                # Check if this is an update to an existing migration
++                is_update = hasattr(migration, 'update') and migration.update
++                
+                 if self.verbosity >= 1:
+                     # Display a relative path if it's below the current working
+                     # directory, or an absolute path otherwise.
+@@ -260,11 +276,17 @@ class Command(BaseCommand):
+                         migration_string = writer.path
+                     if migration_string.startswith(".."):
+                         migration_string = writer.path
+-                    self.log("  %s\n" % self.style.MIGRATE_LABEL(migration_string))
++                        
++                    if is_update:
++                        self.log("  %s (updating)\n" % self.style.MIGRATE_LABEL(migration_string))
++                    else:
++                        self.log("  %s\n" % self.style.MIGRATE_LABEL(migration_string))
++                        
+                     for operation in migration.operations:
+                         self.log("    - %s" % operation.describe())
+                     if self.scriptable:
+                         self.stdout.write(migration_string)
++                        
+                 if not self.dry_run:
+                     # Write the migrations file to the disk.
+                     migrations_directory = os.path.dirname(writer.path)
+@@ -275,6 +297,47 @@ class Command(BaseCommand):
+                             open(init_path, "w").close()
+                         # We just do this once per app
+                         directory_created[app_label] = True
++                        
++                    # If we're updating an existing migration, we need to read it first
++                    if is_update:
++                        try:
++                            with open(writer.path, "r", encoding="utf-8") as fh:
++                                existing_content = fh.read()
++                                
++                            # Import the existing migration to get its operations
++                            import importlib.util
++                            spec = importlib.util.spec_from_file_location("migration_module", writer.path)
++                            migration_module = importlib.util.module_from_spec(spec)
++                            spec.loader.exec_module(migration_module)
++                            
++                            # Get the Migration class from the module
++                            for attr_name in dir(migration_module):
++                                attr = getattr(migration_module, attr_name)
++                                if (isinstance(attr, type) and 
++                                    attr.__module__ == migration_module.__name__ and
++                                    attr.__name__ == 'Migration'):
++                                    existing_migration = attr
++                                    break
++                                    
++                            # Preserve the existing dependencies
++                            migration.dependencies = existing_migration.dependencies
++                            
++                            # Preserve the existing operations and add the new ones
++                            existing_operations = getattr(existing_migration, 'operations', [])
++                            migration.operations = existing_operations + migration.operations
++                            
++                            # Preserve the initial flag if it exists
++                            if hasattr(existing_migration, 'initial'):
++                                migration.initial = existing_migration.initial
++                            
++                            if self.verbosity >= 1:
++                                self.log("    (existing operations preserved)")
++                                
++                        except (ImportError, FileNotFoundError):
++                            if self.verbosity >= 1:
++                                self.log("    (failed to load existing migration, creating new one)")
++                            is_update = False
++                    
+                     migration_string = writer.as_string()
+                     with open(writer.path, "w", encoding="utf-8") as fh:
+                         fh.write(migration_string)
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index 4bcbae8bd3..e1c4d3ec34 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -37,14 +37,17 @@ class MigrationAutodetector:
+         self.questioner = questioner or MigrationQuestioner()
+         self.existing_apps = {app for app, model in from_state.models}
+ 
+-    def changes(self, graph, trim_to_apps=None, convert_apps=None, migration_name=None):
++    def changes(self, graph, trim_to_apps=None, convert_apps=None, migration_name=None, update=False):
+         """
+         Main entry point to produce a list of applicable changes.
+         Take a graph to base names on and an optional set of apps
+         to try and restrict to (restriction is not guaranteed)
++        
++        If update=True, instead of creating a new migration, the operations
++        will be added to the latest migration for each app.
+         """
+         changes = self._detect_changes(convert_apps, graph)
+-        changes = self.arrange_for_graph(changes, graph, migration_name)
++        changes = self.arrange_for_graph(changes, graph, migration_name, update)
+         if trim_to_apps:
+             changes = self._trim_to_apps(changes, trim_to_apps)
+         return changes
+@@ -1636,11 +1639,14 @@ class MigrationAutodetector:
+                     ),
+                 )
+ 
+-    def arrange_for_graph(self, changes, graph, migration_name=None):
++    def arrange_for_graph(self, changes, graph, migration_name=None, update=False):
+         """
+         Take a result from changes() and a MigrationGraph, and fix the names
+         and dependencies of the changes so they extend the graph from the leaf
+         nodes for each app.
++        
++        If update=True, instead of creating a new migration, the operations
++        will be added to the latest migration for each app.
+         """
+         leaves = graph.leaf_nodes()
+         name_map = {}
+@@ -1660,6 +1666,34 @@ class MigrationAutodetector:
+                     name_map[(app_label, migration.name)] = (app_label, "__first__")
+                 del changes[app_label]
+                 continue
++                
++            # If update is True and we have an existing migration, use its name
++            if update and app_leaf:
++                # We're updating the latest migration
++                for i, migration in enumerate(migrations):
++                    if i == 0:
++                        # Use the existing leaf migration's name
++                        migration.name = app_leaf[1]
++                        # Keep the original dependencies
++                        migration.dependencies = []
++                        # Mark this as an update for later processing
++                        migration.update = True
++                    else:
++                        # If there are multiple migrations, only the first one updates
++                        # the existing migration, the rest get new names
++                        next_number = (self.parse_number(app_leaf[1]) or 0) + i
++                        new_name_parts = ["%04i" % next_number]
++                        if migration_name:
++                            new_name_parts.append(migration_name)
++                        else:
++                            new_name_parts.append(migration.suggest_name()[:100])
++                        new_name = "_".join(new_name_parts)
++                        name_map[(app_label, migration.name)] = (app_label, new_name)
++                        migration.name = new_name
++                        # Add dependency on the leaf node
++                        migration.dependencies.append(app_leaf)
++                continue
++                
+             # Work out the next number in the sequence
+             if app_leaf is None:
+                 next_number = 1

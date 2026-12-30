@@ -1,0 +1,47 @@
+diff --git a/django/utils/safestring.py b/django/utils/safestring.py
+index b7d1adff62..8584d1a0c1 100644
+--- a/django/utils/safestring.py
++++ b/django/utils/safestring.py
+@@ -6,6 +6,7 @@ be interpreted by the HTML engine (e.g. '<') into the appropriate entities.
+ """
+ 
+ from functools import wraps
++from django.utils.functional import Promise, keep_lazy
+ 
+ 
+ class SafeData:
+@@ -52,6 +53,12 @@ def _safety_decorator(safety_marker, func):
+ 
+     return wrapped
+ 
++def _mark_safe_text(s):
++    """
++    Used by mark_safe to mark a lazy string as safe.
++    This function is designed to be used with keep_lazy.
++    """
++    return SafeString(s)
+ 
+ def mark_safe(s):
+     """
+@@ -66,4 +73,21 @@ def mark_safe(s):
+         return s
+     if callable(s):
+         return _safety_decorator(mark_safe, s)
++    
++    if isinstance(s, Promise):
++        # Handle lazy strings - preserve the laziness
++        # We need to determine if the Promise will return str or bytes
++        # and use the appropriate keep_lazy wrapper
++        if getattr(s, "_delegate_text", False):
++            return keep_lazy(str)(_mark_safe_text)(s)
++        elif getattr(s, "_delegate_bytes", False):
++            # For bytes, we'll just return the Promise as is for now
++            # since SafeBytes is no longer used in Django 2.0+
++            return s
++        else:
++            # If we can't determine the type, default to str
++            # This is a fallback and shouldn't normally be reached
++            return keep_lazy(str)(_mark_safe_text)(s)
++    
++    # For regular strings, mark as safe
+     return SafeString(s)

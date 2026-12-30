@@ -1,0 +1,211 @@
+diff --git a/django/__init__.py b/django/__init__.py
+index 3025f721bd..2b22e0531a 100644
+--- a/django/__init__.py
++++ b/django/__init__.py
+@@ -5,10 +5,14 @@ VERSION = (1, 10, 0, 'alpha', 0)
+ __version__ = get_version(VERSION)
+ 
+ 
+-def setup():
++def setup(script_prefix=None):
+     """
+     Configure the settings (this happens as a side effect of accessing the
+     first setting), configure logging and populate the app registry.
++    
++    If script_prefix is provided, it's set as the script prefix for URL resolver.
++    This is useful when reversing URLs outside of a request context (e.g., in
++    management commands) where the script prefix would otherwise be set to '/'.
+     """
+     from django.apps import apps
+     from django.conf import settings
+@@ -16,3 +20,7 @@ def setup():
+ 
+     configure_logging(settings.LOGGING_CONFIG, settings.LOGGING)
+     apps.populate(settings.INSTALLED_APPS)
++    
++    if script_prefix is not None:
++        from django.core.urlresolvers import set_script_prefix
++        set_script_prefix(script_prefix)
+diff --git a/final_test.py b/final_test.py
+new file mode 100755
+index 0000000000..c70bec63ff
+--- /dev/null
++++ b/final_test.py
+@@ -0,0 +1,28 @@
++#!/usr/bin/env python
++"""
++Final test script to demonstrate the solution.
++"""
++import os
++import sys
++
++# Set up Django settings module
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "minimal_settings")
++
++# Import Django
++import django
++
++# First, run setup without script_prefix
++print("Running django.setup() without script_prefix:")
++django.setup()
++from django.core.urlresolvers import reverse, get_script_prefix
++print("Script prefix:", get_script_prefix())
++print("Reversed URL for 'test-url':", reverse('test-url'))
++
++# Now run setup with script_prefix
++print("\nRunning django.setup(script_prefix='/myapp/'):")
++django.setup(script_prefix='/myapp/')
++print("Script prefix:", get_script_prefix())
++print("Reversed URL for 'test-url':", reverse('test-url'))
++
++print("\nThis demonstrates that django.setup() can now accept a script_prefix parameter")
++print("which allows setting the script prefix for URL resolution outside of request contexts.")
+diff --git a/minimal_settings.py b/minimal_settings.py
+new file mode 100644
+index 0000000000..03a77a6ac1
+--- /dev/null
++++ b/minimal_settings.py
+@@ -0,0 +1,5 @@
++# Minimal Django settings for testing
++SECRET_KEY = 'test-key-for-reproduction'
++DEBUG = True
++INSTALLED_APPS = []
++ROOT_URLCONF = 'reproduce_issue'
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100755
+index 0000000000..d596041036
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,50 @@
++#!/usr/bin/env python
++"""
++Script to reproduce the issue with script_prefix not being set when using django.setup()
++outside of a request context (e.g., in a management command).
++"""
++import os
++import sys
++
++# Set up Django settings module
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "minimal_settings")
++
++# Import Django and set it up
++import django
++django.setup()
++
++# Import URL resolvers
++from django.core.urlresolvers import reverse, get_script_prefix
++
++# Try to reverse a URL
++print("Current script prefix:", get_script_prefix())
++
++# Create a simple URL pattern and try to reverse it
++from django.conf.urls import url
++
++def dummy_view(request):
++    return None
++
++urlpatterns = [
++    url(r'^test/$', dummy_view, name='test-url'),
++]
++
++# Try to reverse a URL
++try:
++    url = reverse('test-url')
++    print("Reversed URL:", url)
++except Exception as e:
++    print("Error reversing URL:", str(e))
++
++# Now set the script prefix manually and try again
++from django.core.urlresolvers import set_script_prefix
++print("\nSetting script prefix to '/myapp/'")
++set_script_prefix('/myapp/')
++print("Current script prefix:", get_script_prefix())
++
++# Try to reverse a URL again
++try:
++    url = reverse('test-url')
++    print("Reversed URL:", url)
++except Exception as e:
++    print("Error reversing URL:", str(e))
+diff --git a/test_edge_cases.py b/test_edge_cases.py
+new file mode 100755
+index 0000000000..5d92aa4134
+--- /dev/null
++++ b/test_edge_cases.py
+@@ -0,0 +1,34 @@
++#!/usr/bin/env python
++"""
++Script to test edge cases for the script_prefix parameter in django.setup().
++"""
++import os
++import sys
++
++# Set up Django settings module
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "minimal_settings")
++
++# Test with empty string
++import django
++print("Testing with empty string:")
++django.setup(script_prefix='')
++from django.core.urlresolvers import get_script_prefix, reverse, clear_script_prefix
++print("Script prefix with empty string:", get_script_prefix())
++
++# Test with string without trailing slash
++print("\nTesting with string without trailing slash:")
++django.setup(script_prefix='/myapp')
++print("Script prefix without trailing slash:", get_script_prefix())
++
++# Test with multiple slashes
++print("\nTesting with multiple slashes:")
++django.setup(script_prefix='/my//app/')
++print("Script prefix with multiple slashes:", get_script_prefix())
++
++# Test with None (default behavior)
++print("\nTesting with None (default):")
++# First clear the script prefix manually
++clear_script_prefix()
++print("Script prefix after clear:", get_script_prefix())
++django.setup(script_prefix=None)
++print("Script prefix with None:", get_script_prefix())
+diff --git a/test_with_script_prefix.py b/test_with_script_prefix.py
+new file mode 100755
+index 0000000000..56931818f2
+--- /dev/null
++++ b/test_with_script_prefix.py
+@@ -0,0 +1,36 @@
++#!/usr/bin/env python
++"""
++Script to test the updated django.setup() function with script_prefix parameter.
++"""
++import os
++import sys
++
++# Set up Django settings module
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "minimal_settings")
++
++# Import Django and set it up with a custom script prefix
++import django
++django.setup(script_prefix='/myapp/')
++
++# Import URL resolvers
++from django.core.urlresolvers import reverse, get_script_prefix
++
++# Check the script prefix
++print("Current script prefix:", get_script_prefix())
++
++# Create a simple URL pattern and try to reverse it
++from django.conf.urls import url
++
++def dummy_view(request):
++    return None
++
++urlpatterns = [
++    url(r'^test/$', dummy_view, name='test-url'),
++]
++
++# Try to reverse a URL
++try:
++    url = reverse('test-url')
++    print("Reversed URL:", url)
++except Exception as e:
++    print("Error reversing URL:", str(e))

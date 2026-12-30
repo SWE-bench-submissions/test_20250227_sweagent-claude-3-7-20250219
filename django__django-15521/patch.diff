@@ -1,0 +1,15 @@
+diff --git a/django/core/management/commands/makemessages.py b/django/core/management/commands/makemessages.py
+index 1c68fb453e..fbb7568741 100644
+--- a/django/core/management/commands/makemessages.py
++++ b/django/core/management/commands/makemessages.py
+@@ -427,7 +427,9 @@ class Command(BaseCommand):
+ 
+             # Build po files for each selected locale
+             for locale in locales:
+-                if "-" in locale:
++                # Only check for hyphens in the language part (before the first underscore)
++                lang_part = locale.split('_')[0]
++                if "-" in lang_part:
+                     self.stdout.write(
+                         "invalid locale %s, did you mean %s?"
+                         % (

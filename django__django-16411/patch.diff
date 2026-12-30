@@ -1,0 +1,58 @@
+diff --git a/django/contrib/staticfiles/storage.py b/django/contrib/staticfiles/storage.py
+index eae25ba737..a71425db3a 100644
+--- a/django/contrib/staticfiles/storage.py
++++ b/django/contrib/staticfiles/storage.py
+@@ -450,6 +450,7 @@ class ManifestFilesMixin(HashedFilesMixin):
+             manifest_storage = self
+         self.manifest_storage = manifest_storage
+         self.hashed_files = self.load_manifest()
++        self._manifest_hash = None
+ 
+     def read_manifest(self):
+         try:
+@@ -458,6 +459,25 @@ class ManifestFilesMixin(HashedFilesMixin):
+         except FileNotFoundError:
+             return None
+ 
++    @property
++    def manifest_hash(self):
++        """
++        Return a hash of the manifest content.
++        This hash changes whenever anything in the manifest changes.
++        Returns None if the manifest file doesn't exist or is invalid.
++        """
++        if self._manifest_hash is None:
++            content = self.read_manifest()
++            if content is not None:
++                try:
++                    # Verify the content is valid JSON before computing the hash
++                    json.loads(content)
++                    self._manifest_hash = md5(content.encode()).hexdigest()
++                except json.JSONDecodeError:
++                    # Invalid JSON, return None
++                    return None
++        return self._manifest_hash
++
+     def load_manifest(self):
+         content = self.read_manifest()
+         if content is None:
+@@ -469,6 +489,8 @@ class ManifestFilesMixin(HashedFilesMixin):
+         else:
+             version = stored.get("version")
+             if version == "1.0":
++                # Update the manifest hash
++                self._manifest_hash = md5(content.encode()).hexdigest()
+                 return stored.get("paths", {})
+         raise ValueError(
+             "Couldn't load manifest '%s' (version %s)"
+@@ -487,6 +509,10 @@ class ManifestFilesMixin(HashedFilesMixin):
+             self.manifest_storage.delete(self.manifest_name)
+         contents = json.dumps(payload).encode()
+         self.manifest_storage._save(self.manifest_name, ContentFile(contents))
++        
++        # Update the manifest hash
++        content_str = contents.decode()
++        self._manifest_hash = md5(content_str.encode()).hexdigest()
+ 
+     def stored_name(self, name):
+         parsed_name = urlsplit(unquote(name))

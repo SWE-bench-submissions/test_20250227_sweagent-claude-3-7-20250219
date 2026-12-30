@@ -1,0 +1,65 @@
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index fdca700c9d..636107608f 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -192,14 +192,53 @@ class HasKeyLookup(PostgresOperatorLookup):
+             if isinstance(key, KeyTransform):
+                 *_, rhs_key_transforms = key.preprocess_lhs(compiler, connection)
+             else:
+-                rhs_key_transforms = [key]
+-            rhs_params.append(
+-                "%s%s"
+-                % (
+-                    lhs_json_path,
+-                    compile_json_path(rhs_key_transforms, include_root=False),
++                # For has_key lookups, we need to ensure numeric keys are treated as strings
++                # and not as array indices
++                rhs_key_transforms = [str(key)]
++                
++            # For SQLite, MySQL, and Oracle, we need to handle keys specially
++            if connection.vendor in ('sqlite', 'mysql', 'oracle'):
++                for key_transform in rhs_key_transforms:
++                    # Convert the key to a string to handle numeric keys correctly
++                    key_str = str(key_transform)
++                    
++                    # For SQLite, we need special handling for JSON paths
++                    if connection.vendor == 'sqlite':
++                        # For SQLite, the JSON path syntax is different
++                        # For numeric-looking keys, we need to handle them as strings, not array indices
++                        try:
++                            # Check if it's a numeric key, but we'll still treat it as a string key
++                            int(key_str)
++                            # It's a numeric-looking key, but we want to treat it as a string key
++                            # Use quoted notation for all numeric keys
++                            json_path = f'{lhs_json_path}."{key_str}"'
++                        except ValueError:
++                            # It's a non-numeric string key
++                            # For keys with special characters, we need to use quotes
++                            if '.' in key_str:
++                                json_path = f'{lhs_json_path}."{key_str}"'
++                            elif '"' in key_str:
++                                # For keys with quotes, we need to use the key directly without additional quotes
++                                # This is a limitation of SQLite's JSON_TYPE function
++                                json_path = f'{lhs_json_path}.{key_str}'
++                            else:
++                                # For other keys, use dot notation without quotes
++                                json_path = f'{lhs_json_path}.{key_str}'
++                    else:
++                        # For MySQL and Oracle, use standard JSON path with quotes
++                        quoted_key = json.dumps(key_str)
++                        json_path = f'{lhs_json_path}.{quoted_key}'
++                    
++                    rhs_params.append(json_path)
++            else:
++                # For PostgreSQL, use the standard compile_json_path function
++                rhs_params.append(
++                    "%s%s"
++                    % (
++                        lhs_json_path,
++                        compile_json_path(rhs_key_transforms, include_root=False),
++                    )
+                 )
+-            )
+         # Add condition for each key.
+         if self.logical_operator:
+             sql = "(%s)" % self.logical_operator.join([sql] * len(rhs_params))

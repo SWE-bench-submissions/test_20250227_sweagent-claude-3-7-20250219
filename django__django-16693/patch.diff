@@ -1,0 +1,41 @@
+diff --git a/django/template/context.py b/django/template/context.py
+index ccf0b430dc..0b5bc08454 100644
+--- a/django/template/context.py
++++ b/django/template/context.py
+@@ -248,10 +248,34 @@ class RequestContext(Context):
+ 
+         self.template = template
+         # Set context processors according to the template engine's settings.
+-        processors = template.engine.template_context_processors + self._processors
++        processors = []
++        processors.extend(template.engine.template_context_processors)
++        processors.extend(self._processors)
+         updates = {}
+         for processor in processors:
+-            updates.update(processor(self.request))
++            try:
++                result = processor(self.request)
++                if result is None:
++                    raise TypeError(
++                        f"The context processor '{processor.__name__}' didn't return "
++                        f"a dictionary. It returned None instead."
++                    )
++                # Check if the result is a dictionary-like object
++                if not hasattr(result, 'items'):
++                    raise TypeError(
++                        f"The context processor '{processor.__name__}' didn't return "
++                        f"a dictionary. It returned {type(result).__name__} instead."
++                    )
++                updates.update(result)
++            except TypeError as e:
++                if "didn't return a dictionary" in str(e):
++                    # Re-raise our custom error message
++                    raise
++                # If it's a different TypeError, provide a more helpful message
++                raise TypeError(
++                    f"The context processor '{processor.__name__}' didn't return "
++                    f"a dictionary. {str(e)}"
++                ) from e
+         self.dicts[self._processors_index] = updates
+ 
+         try:

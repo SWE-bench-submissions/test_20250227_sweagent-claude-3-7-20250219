@@ -1,0 +1,18 @@
+diff --git a/django/utils/functional.py b/django/utils/functional.py
+index 9b059ee704..18c7a64836 100644
+--- a/django/utils/functional.py
++++ b/django/utils/functional.py
+@@ -142,7 +142,12 @@ def lazy(func, *resultclasses):
+             return __wrapper__
+ 
+         def __text_cast(self):
+-            return func(*self.__args, **self.__kw)
++            result = func(*self.__args, **self.__kw)
++            if isinstance(result, Promise):
++                return str(result.__cast())
++            if not isinstance(result, str):
++                return str(result)
++            return result
+ 
+         def __bytes_cast(self):
+             return bytes(func(*self.__args, **self.__kw))

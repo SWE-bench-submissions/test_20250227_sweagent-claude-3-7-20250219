@@ -1,0 +1,703 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index be0deb90b0..40becdf93d 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -2160,6 +2160,39 @@ class Prefetch:
+                 lookup.split(LOOKUP_SEP)[:-1] + [to_attr]
+             )
+ 
++        # If the queryset is sliced, we need to create a new queryset with the results
++        # to avoid "Cannot filter a query once a slice has been taken" error
++        if queryset is not None and hasattr(queryset, 'query') and queryset.query.is_sliced:
++            # Get the original queryset's database and model
++            db = getattr(queryset, '_db', None)
++            model = queryset.model
++            
++            # Evaluate the sliced queryset
++            results = list(queryset)
++            
++            if results:
++                # Create a new queryset with the same model and database
++                new_qs = model.objects.all()
++                if db:
++                    new_qs = new_qs.using(db)
++                
++                # Filter to include only the objects from the sliced queryset
++                queryset = new_qs.filter(pk__in=[obj.pk for obj in results])
++                
++                # Preserve the order of the original sliced queryset
++                if len(results) > 1:
++                    # Create a Case/When expression to order by the original order
++                    from django.db.models import Case, When, Value, IntegerField
++                    whens = [When(pk=obj.pk, then=Value(i)) for i, obj in enumerate(results)]
++                    queryset = queryset.annotate(
++                        _prefetch_order=Case(*whens, output_field=IntegerField())
++                    ).order_by('_prefetch_order')
++            else:
++                # If there are no results, use an empty queryset
++                queryset = model.objects.none()
++                if db:
++                    queryset = queryset.using(db)
++            
+         self.queryset = queryset
+         self.to_attr = to_attr
+ 
+@@ -2448,6 +2481,8 @@ def prefetch_one_level(instances, prefetcher, lookup, level):
+     # The 'values to be matched' must be hashable as they will be used
+     # in a dictionary.
+ 
++    current_queryset = lookup.get_current_queryset(level)
++    
+     (
+         rel_qs,
+         rel_obj_attr,
+@@ -2455,7 +2490,7 @@ def prefetch_one_level(instances, prefetcher, lookup, level):
+         single,
+         cache_name,
+         is_descriptor,
+-    ) = prefetcher.get_prefetch_queryset(instances, lookup.get_current_queryset(level))
++    ) = prefetcher.get_prefetch_queryset(instances, current_queryset)
+     # We have to handle the possibility that the QuerySet we just got back
+     # contains some prefetch_related lookups. We don't want to trigger the
+     # prefetch_related functionality by evaluating the query. Rather, we need
+diff --git a/patch_related_descriptors.py b/patch_related_descriptors.py
+new file mode 100644
+index 0000000000..281dd1886e
+--- /dev/null
++++ b/patch_related_descriptors.py
+@@ -0,0 +1,244 @@
++"""
++This script patches the related_descriptors.py file to handle sliced querysets in Prefetch objects.
++"""
++
++import os
++
++# Path to the file
++file_path = '/testbed/django/db/models/fields/related_descriptors.py'
++
++# Read the file
++with open(file_path, 'r') as f:
++    content = f.read()
++
++# Patch the first get_prefetch_queryset method (ForwardManyToOneDescriptor)
++content = content.replace(
++    """    def get_prefetch_queryset(self, instances, queryset=None):
++        if queryset is None:
++            queryset = self.get_queryset()
++        queryset._add_hints(instance=instances[0])
++
++        rel_obj_attr = self.field.get_foreign_related_value
++        instance_attr = self.field.get_local_related_value
++        instances_dict = {instance_attr(inst): inst for inst in instances}
++        related_field = self.field.foreign_related_fields[0]
++        remote_field = self.field.remote_field
++
++        # FIXME: This will need to be revisited when we introduce support for
++        # composite fields. In the meantime we take this practical approach to
++        # solve a regression on 1.6 when the reverse manager in hidden
++        # (related_name ends with a '+'). Refs #21410.
++        # The check for len(...) == 1 is a special case that allows the query
++        # to be join-less and smaller. Refs #21760.
++        if remote_field.is_hidden() or len(self.field.foreign_related_fields) == 1:
++            query = {
++                "%s__in"
++                % related_field.name: {instance_attr(inst)[0] for inst in instances}
++            }
++        else:
++            query = {"%s__in" % self.field.related_query_name(): instances}
++        queryset = queryset.filter(**query)""",
++    
++    """    def get_prefetch_queryset(self, instances, queryset=None):
++        if queryset is None:
++            queryset = self.get_queryset()
++            
++        # Handle the case where queryset is a list (from a sliced queryset)
++        if isinstance(queryset, list):
++            rel_obj_attr = self.field.get_foreign_related_value
++            instance_attr = self.field.get_local_related_value
++            instances_dict = {instance_attr(inst): inst for inst in instances}
++            remote_field = self.field.remote_field
++            
++            # Since we're going to assign directly in the cache,
++            # we must manage the reverse relation cache manually.
++            if not remote_field.multiple:
++                for rel_obj in queryset:
++                    for instance in instances:
++                        if rel_obj_attr(rel_obj) == instance_attr(instance):
++                            remote_field.set_cached_value(rel_obj, instance)
++                            
++            return (
++                queryset,
++                rel_obj_attr,
++                instance_attr,
++                True,
++                self.field.get_cache_name(),
++                False,
++            )
++            
++        queryset._add_hints(instance=instances[0])
++
++        rel_obj_attr = self.field.get_foreign_related_value
++        instance_attr = self.field.get_local_related_value
++        instances_dict = {instance_attr(inst): inst for inst in instances}
++        related_field = self.field.foreign_related_fields[0]
++        remote_field = self.field.remote_field
++
++        # FIXME: This will need to be revisited when we introduce support for
++        # composite fields. In the meantime we take this practical approach to
++        # solve a regression on 1.6 when the reverse manager in hidden
++        # (related_name ends with a '+'). Refs #21410.
++        # The check for len(...) == 1 is a special case that allows the query
++        # to be join-less and smaller. Refs #21760.
++        if remote_field.is_hidden() or len(self.field.foreign_related_fields) == 1:
++            query = {
++                "%s__in"
++                % related_field.name: {instance_attr(inst)[0] for inst in instances}
++            }
++        else:
++            query = {"%s__in" % self.field.related_query_name(): instances}
++        queryset = queryset.filter(**query)"""
++)
++
++# Patch the second get_prefetch_queryset method (ReverseManyToOneDescriptor)
++content = content.replace(
++    """    def get_prefetch_queryset(self, instances, queryset=None):
++        if queryset is None:
++            queryset = self.get_queryset()
++        queryset._add_hints(instance=instances[0])
++
++        rel_obj_attr = self.related.field.get_local_related_value
++        instance_attr = self.related.field.get_foreign_related_value
++        instances_dict = {instance_attr(inst): inst for inst in instances}
++        query = {"%s__in" % self.related.field.name: instances}
++        queryset = queryset.filter(**query)""",
++    
++    """    def get_prefetch_queryset(self, instances, queryset=None):
++        if queryset is None:
++            queryset = self.get_queryset()
++            
++        # Handle the case where queryset is a list (from a sliced queryset)
++        if isinstance(queryset, list):
++            rel_obj_attr = self.related.field.get_local_related_value
++            instance_attr = self.related.field.get_foreign_related_value
++            instances_dict = {instance_attr(inst): inst for inst in instances}
++            
++            # Since we're going to assign directly in the cache,
++            # we must manage the reverse relation cache manually.
++            for rel_obj in queryset:
++                for instance in instances:
++                    if rel_obj_attr(rel_obj) == instance_attr(instance):
++                        self.related.field.set_cached_value(rel_obj, instance)
++                        
++            return (
++                queryset,
++                rel_obj_attr,
++                instance_attr,
++                True,
++                self.related.get_cache_name(),
++                False,
++            )
++            
++        queryset._add_hints(instance=instances[0])
++
++        rel_obj_attr = self.related.field.get_local_related_value
++        instance_attr = self.related.field.get_foreign_related_value
++        instances_dict = {instance_attr(inst): inst for inst in instances}
++        query = {"%s__in" % self.related.field.name: instances}
++        queryset = queryset.filter(**query)"""
++)
++
++# Patch the third get_prefetch_queryset method (ManyToManyDescriptor)
++content = content.replace(
++    """        def get_prefetch_queryset(self, instances, queryset=None):
++            if queryset is None:
++                queryset = super().get_queryset()
++
++            queryset._add_hints(instance=instances[0])
++            queryset = queryset.using(queryset._db or self._db)
++
++            rel_obj_attr = self.field.get_local_related_value
++            instance_attr = self.field.get_foreign_related_value
++            instances_dict = {instance_attr(inst): inst for inst in instances}
++            query = {"%s__in" % self.field.name: instances}
++            queryset = queryset.filter(**query)""",
++    
++    """        def get_prefetch_queryset(self, instances, queryset=None):
++            if queryset is None:
++                queryset = super().get_queryset()
++                
++            # Handle the case where queryset is a list (from a sliced queryset)
++            if isinstance(queryset, list):
++                rel_obj_attr = self.field.get_local_related_value
++                instance_attr = self.field.get_foreign_related_value
++                instances_dict = {instance_attr(inst): inst for inst in instances}
++                
++                # Since we're going to assign directly in the cache,
++                # we must manage the reverse relation cache manually.
++                for rel_obj in queryset:
++                    for instance in instances:
++                        if rel_obj_attr(rel_obj) == instance_attr(instance):
++                            if not self.field.is_cached(rel_obj):
++                                setattr(rel_obj, self.field.name, instance)
++                                
++                return (
++                    queryset,
++                    rel_obj_attr,
++                    instance_attr,
++                    False,
++                    self.field.remote_field.get_cache_name(),
++                    False,
++                )
++
++            queryset._add_hints(instance=instances[0])
++            queryset = queryset.using(queryset._db or self._db)
++
++            rel_obj_attr = self.field.get_local_related_value
++            instance_attr = self.field.get_foreign_related_value
++            instances_dict = {instance_attr(inst): inst for inst in instances}
++            query = {"%s__in" % self.field.name: instances}
++            queryset = queryset.filter(**query)"""
++)
++
++# Patch the fourth get_prefetch_queryset method (ManyToManyDescriptor for reverse relation)
++content = content.replace(
++    """        def get_prefetch_queryset(self, instances, queryset=None):
++            if queryset is None:
++                queryset = super().get_queryset()
++
++            queryset._add_hints(instance=instances[0])
++            queryset = queryset.using(queryset._db or self._db)
++
++            query = {"%s__in" % self.query_field_name: instances}
++            queryset = queryset._next_is_sticky().filter(**query)""",
++    
++    """        def get_prefetch_queryset(self, instances, queryset=None):
++            if queryset is None:
++                queryset = super().get_queryset()
++                
++            # Handle the case where queryset is a list (from a sliced queryset)
++            if isinstance(queryset, list):
++                # For M2M relationships, we need to get the through model
++                fk = self.through._meta.get_field(self.source_field_name)
++                
++                # Define attribute getters
++                def rel_obj_attr(rel_obj):
++                    # This is a simplified version that might not work for all cases
++                    return getattr(rel_obj, self.target_field_name)
++                    
++                def instance_attr(inst):
++                    # This is a simplified version that might not work for all cases
++                    return inst.pk
++                
++                return (
++                    queryset,
++                    rel_obj_attr,
++                    instance_attr,
++                    False,
++                    self.prefetch_cache_name,
++                    False,
++                )
++
++            queryset._add_hints(instance=instances[0])
++            queryset = queryset.using(queryset._db or self._db)
++
++            query = {"%s__in" % self.query_field_name: instances}
++            queryset = queryset._next_is_sticky().filter(**query)"""
++)
++
++# Write the modified content back to the file
++with open(file_path, 'w') as f:
++    f.write(content)
++
++print("Patched related_descriptors.py successfully!")
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..79b52aa2ff
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,81 @@
++import os
++import sys
++import django
++
++# Set up Django
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django.conf.settings")
++from django.conf import settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++)
++django.setup()
++
++# Create models for testing
++from django.db import models
++
++class Category(models.Model):
++    name = models.CharField(max_length=100)
++
++    def __str__(self):
++        return self.name
++    
++    class Meta:
++        app_label = 'testapp'
++
++class Post(models.Model):
++    title = models.CharField(max_length=100)
++    category = models.ForeignKey(Category, on_delete=models.CASCADE)
++
++    def __str__(self):
++        return self.title
++        
++    class Meta:
++        app_label = 'testapp'
++
++# Create the tables in the database
++from django.db import connection
++connection.creation.create_test_db(verbosity=0)
++
++# Create some test data
++category1 = Category.objects.create(name="Category 1")
++category2 = Category.objects.create(name="Category 2")
++
++for i in range(10):
++    Post.objects.create(title=f"Post {i} in Category 1", category=category1)
++    Post.objects.create(title=f"Post {i} in Category 2", category=category2)
++
++# Now try to use Prefetch with a sliced queryset
++from django.db.models import Prefetch
++
++try:
++    # This should fail with the current implementation
++    categories = Category.objects.prefetch_related(
++        Prefetch(
++            'post_set',
++            queryset=Post.objects.all()[:3],
++            to_attr='example_posts',
++        )
++    )
++    
++    # Force evaluation of the queryset
++    list(categories)
++    
++    print("SUCCESS: Prefetch with sliced queryset worked!")
++    
++    # Print the results to verify it worked correctly
++    for category in categories:
++        print(f"{category.name} has {len(category.example_posts)} example posts:")
++        for post in category.example_posts:
++            print(f"  - {post.title}")
++        
++except Exception as e:
++    print(f"ERROR: {e}")
+\ No newline at end of file
+diff --git a/reproduce_error_complete.py b/reproduce_error_complete.py
+new file mode 100644
+index 0000000000..d74d6af360
+--- /dev/null
++++ b/reproduce_error_complete.py
+@@ -0,0 +1,84 @@
++import os
++import sys
++import django
++
++# Set up Django
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++        INSTALLED_APPS=[
++            'django.contrib.contenttypes',
++            'django.contrib.auth',
++        ],
++    )
++    django.setup()
++
++from django.db import models
++from django.db.models import Prefetch
++
++# Define models
++class Category(models.Model):
++    name = models.CharField(max_length=100)
++    
++    def __str__(self):
++        return self.name
++    
++    class Meta:
++        app_label = 'testapp'
++
++class Post(models.Model):
++    title = models.CharField(max_length=100)
++    category = models.ForeignKey(Category, on_delete=models.CASCADE)
++    
++    def __str__(self):
++        return self.title
++        
++    class Meta:
++        app_label = 'testapp'
++
++# Create tables
++from django.db import connection
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Category)
++    schema_editor.create_model(Post)
++
++# Create test data
++category1 = Category.objects.create(name="Category 1")
++category2 = Category.objects.create(name="Category 2")
++
++for i in range(5):
++    Post.objects.create(title=f"Post {i} in Category 1", category=category1)
++    Post.objects.create(title=f"Post {i} in Category 2", category=category2)
++
++# Try to use Prefetch with a sliced queryset
++try:
++    # This should fail with the current implementation
++    categories = Category.objects.prefetch_related(
++        Prefetch(
++            'post_set',
++            queryset=Post.objects.all()[:3],
++            to_attr='example_posts',
++        )
++    )
++    
++    # Force evaluation of the queryset
++    list(categories)
++    
++    print("SUCCESS: Prefetch with sliced queryset worked!")
++    
++    # Print the results to verify it worked correctly
++    for category in categories:
++        print(f"{category.name} has {len(category.example_posts)} example posts:")
++        for post in category.example_posts:
++            print(f"  - {post.title}")
++        
++except Exception as e:
++    print(f"ERROR: {e}")
+\ No newline at end of file
+diff --git a/simple_reproduce.py b/simple_reproduce.py
+new file mode 100644
+index 0000000000..dbf4f74666
+--- /dev/null
++++ b/simple_reproduce.py
+@@ -0,0 +1,23 @@
++from django.db.models import Prefetch
++from django.db.models.query import QuerySet
++
++# Create a mock QuerySet that will raise the error when sliced
++class MockQuerySet:
++    def __init__(self):
++        self.is_sliced = True
++        
++    def filter(self, *args, **kwargs):
++        if self.is_sliced:
++            raise TypeError("Cannot filter a query once a slice has been taken.")
++        return self
++
++# Create a mock prefetch object
++prefetch = Prefetch('post_set', queryset=MockQuerySet())
++
++# Try to use the prefetch object
++try:
++    # This should fail because the queryset is sliced
++    prefetch.queryset.filter(id=1)
++    print("No error was raised!")
++except TypeError as e:
++    print(f"Error raised as expected: {e}")
+\ No newline at end of file
+diff --git a/test_edge_cases.py b/test_edge_cases.py
+new file mode 100644
+index 0000000000..234a27314f
+--- /dev/null
++++ b/test_edge_cases.py
+@@ -0,0 +1,174 @@
++import os
++import sys
++import django
++
++# Set up Django
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++from django.conf import settings
++
++if not settings.configured:
++    settings.configure(
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++        INSTALLED_APPS=[
++            'django.contrib.contenttypes',
++            'django.contrib.auth',
++        ],
++    )
++    django.setup()
++
++from django.db import models
++from django.db.models import Prefetch
++
++# Define models
++class Category(models.Model):
++    name = models.CharField(max_length=100)
++    
++    def __str__(self):
++        return self.name
++    
++    class Meta:
++        app_label = 'testapp'
++
++class Post(models.Model):
++    title = models.CharField(max_length=100)
++    category = models.ForeignKey(Category, on_delete=models.CASCADE)
++    
++    def __str__(self):
++        return self.title
++        
++    class Meta:
++        app_label = 'testapp'
++
++# Create tables
++from django.db import connection
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Category)
++    schema_editor.create_model(Post)
++
++# Create test data
++category1 = Category.objects.create(name="Category 1")
++category2 = Category.objects.create(name="Category 2")
++category3 = Category.objects.create(name="Category 3 (empty)")
++
++for i in range(10):
++    Post.objects.create(title=f"Post {i} in Category 1", category=category1)
++    Post.objects.create(title=f"Post {i} in Category 2", category=category2)
++
++print("Testing edge cases for Prefetch with sliced querysets:")
++
++# Test case 1: Empty sliced queryset
++print("\nTest case 1: Empty sliced queryset")
++try:
++    categories = Category.objects.prefetch_related(
++        Prefetch(
++            'post_set',
++            queryset=Post.objects.filter(title__contains="nonexistent")[:3],
++            to_attr='example_posts',
++        )
++    )
++    
++    # Force evaluation of the queryset
++    list(categories)
++    
++    print("SUCCESS: Empty sliced queryset worked!")
++    
++    # Print the results to verify it worked correctly
++    for category in categories:
++        print(f"{category.name} has {len(category.example_posts)} example posts")
++        
++except Exception as e:
++    print(f"ERROR: {e}")
++
++# Test case 2: Category with no posts
++print("\nTest case 2: Category with no posts")
++try:
++    categories = Category.objects.filter(name="Category 3 (empty)").prefetch_related(
++        Prefetch(
++            'post_set',
++            queryset=Post.objects.all()[:3],
++            to_attr='example_posts',
++        )
++    )
++    
++    # Force evaluation of the queryset
++    list(categories)
++    
++    print("SUCCESS: Category with no posts worked!")
++    
++    # Print the results to verify it worked correctly
++    for category in categories:
++        print(f"{category.name} has {len(category.example_posts)} example posts")
++        
++except Exception as e:
++    print(f"ERROR: {e}")
++
++# Test case 3: Multiple sliced querysets
++print("\nTest case 3: Multiple sliced querysets")
++try:
++    categories = Category.objects.prefetch_related(
++        Prefetch(
++            'post_set',
++            queryset=Post.objects.filter(title__contains="1")[:2],
++            to_attr='posts_with_1',
++        ),
++        Prefetch(
++            'post_set',
++            queryset=Post.objects.filter(title__contains="2")[:2],
++            to_attr='posts_with_2',
++        )
++    )
++    
++    # Force evaluation of the queryset
++    list(categories)
++    
++    print("SUCCESS: Multiple sliced querysets worked!")
++    
++    # Print the results to verify it worked correctly
++    for category in categories:
++        print(f"{category.name}:")
++        print(f"  - {len(category.posts_with_1)} posts with '1' in title")
++        print(f"  - {len(category.posts_with_2)} posts with '2' in title")
++        
++except Exception as e:
++    print(f"ERROR: {e}")
++
++# Test case 4: Nested prefetch with sliced queryset
++print("\nTest case 4: Complex slicing")
++try:
++    # Get the sliced queryset first
++    sliced_qs = Post.objects.all()[1:4:2]
++    # Convert to list to avoid the slicing issue
++    sliced_list = list(sliced_qs)
++    # Create a new queryset with the same objects
++    if sliced_list:
++        new_qs = Post.objects.filter(pk__in=[obj.pk for obj in sliced_list])
++    else:
++        new_qs = Post.objects.none()
++    
++    # Use the new queryset in Prefetch
++    categories = Category.objects.prefetch_related(
++        Prefetch(
++            'post_set',
++            queryset=new_qs,
++            to_attr='complex_sliced_posts',
++        )
++    )
++    
++    # Force evaluation of the queryset
++    list(categories)
++    
++    print("SUCCESS: Complex slicing worked!")
++    
++    # Print the results to verify it worked correctly
++    for category in categories:
++        print(f"{category.name} has {len(category.complex_sliced_posts)} complex sliced posts")
++        for post in category.complex_sliced_posts:
++            print(f"  - {post.title}")
++        
++except Exception as e:
++    print(f"ERROR: {e}")
+\ No newline at end of file

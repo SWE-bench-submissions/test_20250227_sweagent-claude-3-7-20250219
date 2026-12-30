@@ -1,0 +1,58 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 59a5d6abbb..e1328c8133 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -1855,6 +1855,32 @@ class SQLUpdateCompiler(SQLCompiler):
+                 idents.extend(r[0] for r in rows)
+             self.query.add_filter("pk__in", idents)
+             self.query.related_ids = idents
++            
++            # For multi-table inheritance, we need to store the parent links
++            # and their corresponding IDs for each parent model
++            if len(self.query.model._meta.parents) > 1:  # Multiple inheritance
++                self.query.parent_ids = {}
++                for parent, link in self.query.model._meta.parents.items():
++                    if link:  # Only handle non-proxy parent models
++                        # Create a query to get the parent IDs
++                        parent_query = self.query.chain(klass=Query)
++                        parent_query.select_related = False
++                        parent_query.clear_ordering(force=True)
++                        parent_query.extra = {}
++                        parent_query.select = []
++                        
++                        # Get the parent link field name
++                        parent_link_name = link.name
++                        # Add the parent link field to the query
++                        parent_query.add_fields([parent_link_name])
++                        
++                        # Execute the query to get the parent IDs
++                        parent_ids = []
++                        for rows in parent_query.get_compiler(self.using).execute_sql(MULTI):
++                            parent_ids.extend(r[0] for r in rows)
++                        
++                        # Store the parent IDs for this parent model
++                        self.query.parent_ids[parent] = parent_ids
+         else:
+             # The fast path. Filters and updates in one query.
+             self.query.add_filter("pk__in", query)
+diff --git a/django/db/models/sql/subqueries.py b/django/db/models/sql/subqueries.py
+index 04063f73bc..8fb1201c2b 100644
+--- a/django/db/models/sql/subqueries.py
++++ b/django/db/models/sql/subqueries.py
+@@ -133,8 +133,15 @@ class UpdateQuery(Query):
+         for model, values in self.related_updates.items():
+             query = UpdateQuery(model)
+             query.values = values
+-            if self.related_ids is not None:
++            
++            # Check if we have parent_ids for multiple inheritance
++            if hasattr(self, 'parent_ids') and model in self.parent_ids:
++                # Use the specific parent IDs for this parent model
++                query.add_filter("pk__in", self.parent_ids[model])
++            elif self.related_ids is not None:
++                # Default behavior - filter on primary key
+                 query.add_filter("pk__in", self.related_ids)
++                
+             result.append(query)
+         return result
+ 

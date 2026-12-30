@@ -1,0 +1,35 @@
+diff --git a/django/db/models/sql/datastructures.py b/django/db/models/sql/datastructures.py
+index 1edf040e82..4061c54e24 100644
+--- a/django/db/models/sql/datastructures.py
++++ b/django/db/models/sql/datastructures.py
+@@ -162,7 +162,13 @@ class Join:
+         return hash(self.identity)
+ 
+     def equals(self, other):
+-        # Ignore filtered_relation in equality check.
++        # Include filtered_relation in equality check to ensure multiple
++        # FilteredRelation objects for the same relation work correctly.
++        if self.filtered_relation and other.filtered_relation:
++            if self.filtered_relation.alias != other.filtered_relation.alias:
++                return False
++        elif (self.filtered_relation and not other.filtered_relation) or (not self.filtered_relation and other.filtered_relation):
++            return False
+         return self.identity[:-1] == other.identity[:-1]
+ 
+     def demote(self):
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 54f3258eac..3189b9d68f 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -797,6 +797,11 @@ class Query(BaseExpression):
+         If 'create' is true, a new alias is always created. Otherwise, the
+         most recently created alias for the table (if one exists) is reused.
+         """
++        # If we have a filtered relation, always create a new alias to ensure
++        # multiple FilteredRelation objects for the same relation work correctly
++        if filtered_relation is not None:
++            create = True
++            
+         alias_list = self.table_map.get(table_name)
+         if not create and alias_list:
+             alias = alias_list[0]

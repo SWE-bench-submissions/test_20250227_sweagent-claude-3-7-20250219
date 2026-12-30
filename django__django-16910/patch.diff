@@ -1,0 +1,37 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index b28dc925ba..d98921eba3 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -10,6 +10,7 @@ from django.db.models.constants import LOOKUP_SEP
+ from django.db.models.expressions import F, OrderBy, RawSQL, Ref, Value
+ from django.db.models.functions import Cast, Random
+ from django.db.models.lookups import Lookup
++from django.db.models.fields.related import OneToOneRel
+ from django.db.models.query_utils import select_related_descend
+ from django.db.models.sql.constants import (
+     CURSOR,
+@@ -1278,6 +1279,24 @@ class SQLCompiler:
+                 }
+                 related_klass_infos.append(klass_info)
+                 select_fields = []
++                
++                # For reverse relations, we need to check if the related_field_name is in the select_mask
++                # If it is, we need to use that as the related_select_mask
++                # The issue is that for reverse OneToOneField relations, the select_mask contains the OneToOneRel object
++                # but we need to extract the fields from it
++                related_select_mask = {}
++                if select_mask:
++                    # Check if the related field is in the select mask
++                    rel_obj = None
++                    for field_obj, field_select_mask in select_mask.items():
++                        if isinstance(field_obj, OneToOneRel) and field_obj.related_model == model:
++                            rel_obj = field_obj
++                            break
++                    
++                    if rel_obj:
++                        # Extract the fields from the OneToOneRel object's select mask
++                        related_select_mask = select_mask[rel_obj]
++                
+                 columns = self.get_default_columns(
+                     related_select_mask,
+                     start_alias=alias,

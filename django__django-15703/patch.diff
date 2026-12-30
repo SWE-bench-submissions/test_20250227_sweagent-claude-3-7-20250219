@@ -1,0 +1,151 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 69224c0287..7c4d13a262 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -1844,32 +1844,48 @@ class Model(metaclass=ModelBase):
+     @classmethod
+     def _check_index_together(cls):
+         """Check the value of "index_together" option."""
++        # Add deprecation warning for index_together
++        if cls._meta.index_together:
++            errors = [
++                checks.Warning(
++                    "index_together is deprecated. Use Meta.indexes instead.",
++                    hint=(
++                        "Use Meta.indexes with Index() instead of Meta.index_together. "
++                        "index_together will be removed in a future version of Django."
++                    ),
++                    obj=cls,
++                    id="models.W043",
++                )
++            ]
++        else:
++            errors = []
++
+         if not isinstance(cls._meta.index_together, (tuple, list)):
+-            return [
++            errors.append(
+                 checks.Error(
+                     "'index_together' must be a list or tuple.",
+                     obj=cls,
+                     id="models.E008",
+                 )
+-            ]
++            )
++            return errors
+ 
+         elif any(
+             not isinstance(fields, (tuple, list)) for fields in cls._meta.index_together
+         ):
+-            return [
++            errors.append(
+                 checks.Error(
+                     "All 'index_together' elements must be lists or tuples.",
+                     obj=cls,
+                     id="models.E009",
+                 )
+-            ]
+-
+-        else:
+-            errors = []
+-            for fields in cls._meta.index_together:
+-                errors.extend(cls._check_local_fields(fields, "index_together"))
++            )
+             return errors
+ 
++        for fields in cls._meta.index_together:
++            errors.extend(cls._check_local_fields(fields, "index_together"))
++        return errors
++
+     @classmethod
+     def _check_unique_together(cls):
+         """Check the value of "unique_together" option."""
+diff --git a/django/db/models/options.py b/django/db/models/options.py
+index 3caad38072..e1e8fdfc92 100644
+--- a/django/db/models/options.py
++++ b/django/db/models/options.py
+@@ -40,7 +40,7 @@ DEFAULT_NAMES = (
+     "proxy",
+     "swappable",
+     "auto_created",
+-    "index_together",
++    "index_together",  # Deprecated in favor of indexes
+     "apps",
+     "default_permissions",
+     "select_on_save",
+diff --git a/docs/deprecation.txt b/docs/deprecation.txt
+new file mode 100644
+index 0000000000..c229d6838c
+--- /dev/null
++++ b/docs/deprecation.txt
+@@ -0,0 +1,69 @@
++===================================
++Model Meta.index_together deprecation
++===================================
++
++The ``index_together`` option in model ``Meta`` classes is deprecated in favor of
++``indexes``. The ``indexes`` option provides a more flexible way to define database
++indexes, including all functionality that ``index_together`` offers.
++
++Migration guide
++==============
++
++To migrate from ``index_together`` to ``indexes``, follow these steps:
++
++1. Import the ``Index`` class::
++
++    from django.db.models import Index
++
++2. Replace ``index_together`` with ``indexes`` in your model's ``Meta`` class:
++
++   Before::
++
++    class Meta:
++        index_together = [
++            ('field1', 'field2'),
++            ('field3', 'field4'),
++        ]
++
++   After::
++
++    class Meta:
++        indexes = [
++            Index(fields=['field1', 'field2']),
++            Index(fields=['field3', 'field4']),
++        ]
++
++3. Run ``makemigrations`` to create a migration for these changes.
++
++4. Apply the migration with the ``migrate`` command.
++
++Additional capabilities of Index class
++=====================================
++
++The ``Index`` class provides additional capabilities beyond what ``index_together`` offers:
++
++1. Named indexes::
++
++    Index(fields=['name', 'description'], name='custom_index_name')
++
++2. Custom tablespace::
++
++    Index(fields=['name', 'description'], db_tablespace='custom_tablespace')
++
++3. Conditional indexes (PostgreSQL)::
++
++    from django.db.models import Q
++    Index(fields=['name'], condition=Q(description__isnull=False))
++
++4. Covering indexes (PostgreSQL)::
++
++    Index(fields=['name'], include=['description'])
++
++5. Expression indexes::
++
++    from django.db.models.functions import Lower
++    Index(Lower('name'))
++
++6. Custom operator classes (PostgreSQL)::
++
++    Index(fields=['name', 'description'], opclasses=['varchar_pattern_ops', 'text_pattern_ops'])
+\ No newline at end of file

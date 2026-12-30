@@ -1,0 +1,30 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 2ffcfaa10c..a4b549aa1d 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -1582,6 +1582,25 @@ class Query(BaseExpression):
+ 
+     def add_filtered_relation(self, filtered_relation, alias):
+         filtered_relation.alias = alias
++        # Resolve expressions in the condition before adding it to the query
++        # This ensures that necessary JOINs are added to the query before it's compiled
++        for child in filtered_relation.condition.flatten():
++            if hasattr(child, 'children'):
++                continue
++            if isinstance(child, tuple) and hasattr(child[1], 'resolve_expression'):
++                try:
++                    # Resolve the expression to ensure necessary joins are set up
++                    # Use a copy of the expression to avoid modifying the original
++                    if hasattr(child[1], 'copy'):
++                        expr_copy = child[1].copy()
++                    else:
++                        expr_copy = child[1]
++                    expr_copy.resolve_expression(self, allow_joins=True, reuse=set())
++                except Exception:
++                    # If resolution fails, we'll continue and let the normal query
++                    # compilation process handle it
++                    pass
++        
+         lookups = dict(get_children_from_q(filtered_relation.condition))
+         relation_lookup_parts, relation_field_parts, _ = self.solve_lookup_type(
+             filtered_relation.relation_name

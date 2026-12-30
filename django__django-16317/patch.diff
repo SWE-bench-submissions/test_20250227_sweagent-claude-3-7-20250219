@@ -1,0 +1,31 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index de49e1c58c..175b389080 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -1842,6 +1842,17 @@ class QuerySet(AltersData):
+         batch_size = min(batch_size, max_batch_size) if batch_size else max_batch_size
+         inserted_rows = []
+         bulk_return = connection.features.can_return_rows_from_bulk_insert
++        
++        # Process unique_fields to handle 'pk' special case
++        processed_unique_fields = None
++        if unique_fields:
++            processed_unique_fields = []
++            for field_name in unique_fields:
++                if field_name == 'pk':
++                    processed_unique_fields.append(self.model._meta.pk.column)
++                else:
++                    processed_unique_fields.append(field_name)
++        
+         for item in [objs[i : i + batch_size] for i in range(0, len(objs), batch_size)]:
+             if bulk_return and on_conflict is None:
+                 inserted_rows.extend(
+@@ -1859,7 +1870,7 @@ class QuerySet(AltersData):
+                     using=self.db,
+                     on_conflict=on_conflict,
+                     update_fields=update_fields,
+-                    unique_fields=unique_fields,
++                    unique_fields=processed_unique_fields if processed_unique_fields is not None else unique_fields,
+                 )
+         return inserted_rows
+ 

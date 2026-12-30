@@ -1,0 +1,17 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 060e1be605..43e6bf07e3 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -218,6 +218,12 @@ class Field(RegisterLookupMixin):
+         self.unique_for_year = unique_for_year
+         if isinstance(choices, collections.abc.Iterator):
+             choices = list(choices)
++        # Handle Choices classes directly - if it's a class (not an instance) with a 'choices' attribute
++        # We need to import Choices here to avoid circular imports
++        from django.db.models.enums import Choices
++        if choices is not None and isinstance(choices, type) and issubclass(choices, Choices):
++            self._choice_class = choices  # Store the original class for reference
++            choices = choices.choices
+         self.choices = choices
+         self.help_text = help_text
+         self.db_index = db_index

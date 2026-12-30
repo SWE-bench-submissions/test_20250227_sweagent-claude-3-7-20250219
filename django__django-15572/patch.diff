@@ -1,0 +1,42 @@
+diff --git a/django/template/autoreload.py b/django/template/autoreload.py
+index 84c8554165..7848121da5 100644
+--- a/django/template/autoreload.py
++++ b/django/template/autoreload.py
+@@ -17,7 +17,12 @@ def get_template_directories():
+         if not isinstance(backend, DjangoTemplates):
+             continue
+ 
+-        items.update(cwd / to_path(dir) for dir in backend.engine.dirs)
++        # Filter out empty strings and '.' before converting to Path objects
++        items.update(
++            cwd / to_path(dir) 
++            for dir in backend.engine.dirs 
++            if dir and dir != '.'  # Filter out empty strings and current directory
++        )
+ 
+         for loader in backend.engine.template_loaders:
+             if not hasattr(loader, "get_dirs"):
+@@ -25,8 +30,12 @@ def get_template_directories():
+             items.update(
+                 cwd / to_path(directory)
+                 for directory in loader.get_dirs()
+-                if not is_django_path(directory)
++                if directory and directory != '.' and not is_django_path(directory)  # Filter out empty strings and current directory
+             )
++    
++    # Filter out the current working directory if it was added due to normalization
++    items = {item for item in items if item != cwd}
++    
+     return items
+ 
+ 
+@@ -49,6 +58,9 @@ def template_changed(sender, file_path, **kwargs):
+     if file_path.suffix == ".py":
+         return
+     for template_dir in get_template_directories():
++        # Skip root directories (which could be from empty strings)
++        if template_dir == Path.cwd() or template_dir == Path('/'):
++            continue
+         if template_dir in file_path.parents:
+             reset_loaders()
+             return True

@@ -1,0 +1,52 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 9d621c4f69..9669000f34 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -926,21 +926,33 @@ class QuerySet(AltersData):
+             **kwargs,
+         )
+ 
+-    def update_or_create(self, defaults=None, **kwargs):
++    def update_or_create(self, defaults=None, create_defaults=None, **kwargs):
+         """
+         Look up an object with the given kwargs, updating one with defaults
+         if it exists, otherwise create a new one.
+         Return a tuple (object, created), where created is a boolean
+         specifying whether an object was created.
++
++        The create_defaults parameter allows for specifying additional defaults
++        that will only be used when creating a new object, not when updating.
+         """
+         defaults = defaults or {}
+         self._for_write = True
+         with transaction.atomic(using=self.db):
+             # Lock the row so that a concurrent update is blocked until
+             # update_or_create() has performed its save.
+-            obj, created = self.select_for_update().get_or_create(defaults, **kwargs)
++            if create_defaults is not None:
++                # Combine defaults and create_defaults for the create operation
++                create_kwargs = defaults.copy()
++                create_kwargs.update(create_defaults)
++                obj, created = self.select_for_update().get_or_create(create_kwargs, **kwargs)
++            else:
++                obj, created = self.select_for_update().get_or_create(defaults, **kwargs)
++            
+             if created:
+                 return obj, created
++                
++            # If the object was not created, update it with the defaults
+             for k, v in resolve_callables(defaults):
+                 setattr(obj, k, v)
+ 
+@@ -964,9 +976,10 @@ class QuerySet(AltersData):
+                 obj.save(using=self.db)
+         return obj, False
+ 
+-    async def aupdate_or_create(self, defaults=None, **kwargs):
++    async def aupdate_or_create(self, defaults=None, create_defaults=None, **kwargs):
+         return await sync_to_async(self.update_or_create)(
+             defaults=defaults,
++            create_defaults=create_defaults,
+             **kwargs,
+         )
+ 

@@ -1,0 +1,48 @@
+diff --git a/django/db/migrations/migration.py b/django/db/migrations/migration.py
+index ccbd2f72e4..e515576252 100644
+--- a/django/db/migrations/migration.py
++++ b/django/db/migrations/migration.py
+@@ -102,6 +102,9 @@ class Migration:
+             # If this operation cannot be represented as SQL, place a comment
+             # there instead
+             if collect_sql:
++                # Record the initial length of the collected SQL statements
++                initial_collected_sql_length = len(schema_editor.collected_sql)
++                
+                 schema_editor.collected_sql.append("--")
+                 if not operation.reduces_to_sql:
+                     schema_editor.collected_sql.append(
+@@ -131,6 +134,11 @@ class Migration:
+                 operation.database_forwards(
+                     self.app_label, schema_editor, old_state, project_state
+                 )
++                
++            # If we're collecting SQL and no SQL statements were added by the operation,
++            # add a comment indicating it was a no-op
++            if collect_sql and len(schema_editor.collected_sql) == initial_collected_sql_length + 4:
++                schema_editor.collected_sql.append("-- (no-op)")
+         return project_state
+ 
+     def unapply(self, project_state, schema_editor, collect_sql=False):
+@@ -166,6 +174,9 @@ class Migration:
+         # Phase 2
+         for operation, to_state, from_state in to_run:
+             if collect_sql:
++                # Record the initial length of the collected SQL statements
++                initial_collected_sql_length = len(schema_editor.collected_sql)
++                
+                 schema_editor.collected_sql.append("--")
+                 if not operation.reduces_to_sql:
+                     schema_editor.collected_sql.append(
+@@ -191,6 +202,11 @@ class Migration:
+                 operation.database_backwards(
+                     self.app_label, schema_editor, from_state, to_state
+                 )
++                
++            # If we're collecting SQL and no SQL statements were added by the operation,
++            # add a comment indicating it was a no-op
++            if collect_sql and len(schema_editor.collected_sql) == initial_collected_sql_length + 4:
++                schema_editor.collected_sql.append("-- (no-op)")
+         return project_state
+ 
+     def suggest_name(self):

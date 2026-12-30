@@ -1,0 +1,20 @@
+diff --git a/django/contrib/sitemaps/__init__.py b/django/contrib/sitemaps/__init__.py
+index 27756d9d96..95b3799ef0 100644
+--- a/django/contrib/sitemaps/__init__.py
++++ b/django/contrib/sitemaps/__init__.py
+@@ -167,8 +167,13 @@ class Sitemap:
+             return None
+         if callable(self.lastmod):
+             try:
+-                return max([self.lastmod(item) for item in self.items()])
+-            except TypeError:
++                lastmod_values = [self.lastmod(item) for item in self.items()]
++                # Filter out None values
++                lastmod_values = [x for x in lastmod_values if x is not None]
++                if not lastmod_values:
++                    return None
++                return max(lastmod_values)
++            except (TypeError, ValueError):
+                 return None
+         else:
+             return self.lastmod

@@ -1,0 +1,58 @@
+diff --git a/django/contrib/sitemaps/__init__.py b/django/contrib/sitemaps/__init__.py
+index 3d276b60d4..1e358e0229 100644
+--- a/django/contrib/sitemaps/__init__.py
++++ b/django/contrib/sitemaps/__init__.py
+@@ -78,6 +78,9 @@ class Sitemap:
+ 
+     # Add an alternate/hreflang link with value 'x-default'.
+     x_default = False
++    
++    # Define items_for_language method to filter items by language.
++    # This allows showing different items for different languages.
+ 
+     def _get(self, name, item, default=None):
+         try:
+@@ -101,11 +104,11 @@ class Sitemap:
+         if self.i18n:
+             # Create (item, lang_code) tuples for all items and languages.
+             # This is necessary to paginate with all languages already considered.
+-            items = [
+-                (item, lang_code)
+-                for lang_code in self._languages()
+-                for item in self.items()
+-            ]
++            items = []
++            for lang_code in self._languages():
++                # Get language-specific items
++                lang_items = self.items_for_language(lang_code)
++                items.extend((item, lang_code) for item in lang_items)
+             return items
+         return self.items()
+ 
+@@ -123,6 +126,26 @@ class Sitemap:
+ 
+     def items(self):
+         return []
++        
++    def items_for_language(self, lang_code):
++        """
++        Optional method to filter items by language.
++        
++        When using i18n sitemaps, you can override this method to return
++        a language-specific subset of items. This is useful when not all
++        items should be included for all languages.
++        
++        By default, this method is not implemented, and all items from
++        the `items()` method will be used for all languages.
++        
++        Args:
++            lang_code: The language code to filter items for.
++            
++        Returns:
++            An iterable of items for the specified language.
++        """
++        # By default, use the same items for all languages
++        return self.items()
+ 
+     def location(self, item):
+         return item.get_absolute_url()

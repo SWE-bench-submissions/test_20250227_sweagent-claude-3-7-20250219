@@ -1,0 +1,765 @@
+diff --git a/debug_tables.py b/debug_tables.py
+new file mode 100644
+index 0000000000..95edfeb05a
+--- /dev/null
++++ b/debug_tables.py
+@@ -0,0 +1,153 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++import sqlite3
++from pathlib import Path
++
++# Create a temporary directory
++temp_dir = tempfile.mkdtemp()
++os.chdir(temp_dir)
++
++try:
++    # Create Django project
++    subprocess.run([sys.executable, "-m", "django", "startproject", "myproject"], check=True)
++    os.chdir("myproject")
++    
++    # Create app
++    subprocess.run([sys.executable, "manage.py", "startapp", "myapp"], check=True)
++    
++    # Add app to INSTALLED_APPS
++    with open("myproject/settings.py", "r") as f:
++        settings = f.read()
++    
++    settings = settings.replace(
++        "INSTALLED_APPS = [",
++        "INSTALLED_APPS = [\n    'myapp',"
++    )
++    
++    with open("myproject/settings.py", "w") as f:
++        f.write(settings)
++    
++    # Create initial models
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Bar', blank=True)
++""")
++    
++    # Make migrations and migrate
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    subprocess.run([sys.executable, "manage.py", "migrate"], check=True)
++    
++    # Examine the database structure
++    print("\n--- Initial Database Structure ---")
++    conn = sqlite3.connect("db.sqlite3")
++    cursor = conn.cursor()
++    
++    # Get all tables
++    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
++    tables = cursor.fetchall()
++    print("Tables:", [table[0] for table in tables])
++    
++    # Get structure of the M2M table
++    cursor.execute("PRAGMA table_info(myapp_foo_bar);")
++    columns = cursor.fetchall()
++    print("\nM2M Table Structure (myapp_foo_bar):")
++    for column in columns:
++        print(f"  {column[1]} ({column[2]})")
++    
++    # Change model to use self-referential M2M
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Foo', blank=True)
++""")
++    
++    # Make migrations
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    
++    # Show the SQL that would be executed
++    result = subprocess.run(
++        [sys.executable, "manage.py", "sqlmigrate", "myapp", "0002"],
++        capture_output=True,
++        text=True
++    )
++    print("\n--- SQL to be executed ---")
++    print(result.stdout)
++    
++    # Apply the migration
++    subprocess.run([sys.executable, "manage.py", "migrate"], check=True)
++    
++    # Examine the database structure after migration
++    print("\n--- Database Structure After Migration ---")
++    
++    # Get all tables
++    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
++    tables = cursor.fetchall()
++    print("Tables:", [table[0] for table in tables])
++    
++    # Get structure of the M2M table
++    cursor.execute("PRAGMA table_info(myapp_foo_bar);")
++    columns = cursor.fetchall()
++    print("\nM2M Table Structure (myapp_foo_bar):")
++    for column in columns:
++        print(f"  {column[1]} ({column[2]})")
++    
++    # Create a test script
++    with open("test_m2m.py", "w") as f:
++        f.write("""
++import os
++import django
++import sqlite3
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'myproject.settings')
++django.setup()
++
++from myapp.models import Foo
++
++# Create a Foo instance
++foo = Foo.objects.create()
++
++# Print the expected column names
++print("\\nExpected column names:")
++print(f"Source column: {Foo.bar.through._meta.get_field('from_foo').column}")
++print(f"Target column: {Foo.bar.through._meta.get_field('to_foo').column}")
++
++# Check the actual database structure
++conn = sqlite3.connect("db.sqlite3")
++cursor = conn.cursor()
++cursor.execute("PRAGMA table_info(myapp_foo_bar);")
++columns = cursor.fetchall()
++print("\\nActual table structure:")
++for column in columns:
++    print(f"  {column[1]} ({column[2]})")
++
++# Try to add a relationship to itself
++try:
++    foo.bar.add(foo)
++    print("\\nSuccess: Added self-reference")
++except Exception as e:
++    print(f"\\nError: {e}")
++""")
++    
++    # Run the test script
++    result = subprocess.run([sys.executable, "test_m2m.py"], capture_output=True, text=True)
++    
++    print("\n--- Test Script Output ---")
++    print(result.stdout)
++    print("Error:", result.stderr)
++    
++finally:
++    # Clean up
++    os.chdir("/")
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/django/db/backends/sqlite3/schema.py b/django/db/backends/sqlite3/schema.py
+index 88fa466f79..7a1fcf836c 100644
+--- a/django/db/backends/sqlite3/schema.py
++++ b/django/db/backends/sqlite3/schema.py
+@@ -513,27 +513,127 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         # Make a new through table
+         self.create_model(new_field.remote_field.through)
+         # Copy the data across
+-        self.execute(
+-            "INSERT INTO %s (%s) SELECT %s FROM %s"
+-            % (
+-                self.quote_name(new_field.remote_field.through._meta.db_table),
+-                ", ".join(
+-                    [
+-                        "id",
+-                        new_field.m2m_column_name(),
+-                        new_field.m2m_reverse_name(),
+-                    ]
+-                ),
+-                ", ".join(
+-                    [
+-                        "id",
+-                        old_field.m2m_column_name(),
+-                        old_field.m2m_reverse_name(),
+-                    ]
+-                ),
+-                self.quote_name(old_field.remote_field.through._meta.db_table),
++        # For self-referential M2M fields, the column names change
++        # from foo_id/bar_id to from_foo_id/to_foo_id, so we need to handle this case
++        if (
++            old_field.remote_field.model != old_field.model and
++            new_field.remote_field.model == new_field.model
++        ):
++            # When changing from a regular M2M to a self-referential M2M,
++            # we need to create a new table with the correct column names
++            
++            # Get the actual column names
++            old_through = old_field.remote_field.through
++            new_through = new_field.remote_field.through
++            
++            # Get the field names for the old through table
++            old_fk_to_source = old_through._meta.get_field(old_field.m2m_field_name())
++            old_fk_to_target = old_through._meta.get_field(old_field.m2m_reverse_field_name())
++            
++            # Get the column names
++            old_source_column = old_fk_to_source.column
++            old_target_column = old_fk_to_target.column
++            
++            # Get the expected column names for the new through table
++            from_field_name = new_field.m2m_field_name()
++            to_field_name = new_field.m2m_reverse_field_name()
++            
++            # Get the correct column names from the new through model
++            new_source_field = new_through._meta.get_field(from_field_name)
++            new_target_field = new_through._meta.get_field(to_field_name)
++            new_source_column = new_source_field.column
++            new_target_column = new_target_field.column
++            
++            # Create a new table with the correct column names
++            self.execute(
++                "CREATE TABLE %s (id integer NOT NULL PRIMARY KEY AUTOINCREMENT, %s bigint NOT NULL REFERENCES %s (id) DEFERRABLE INITIALLY DEFERRED, %s bigint NOT NULL REFERENCES %s (id) DEFERRABLE INITIALLY DEFERRED)" % (
++                    self.quote_name(new_field.remote_field.through._meta.db_table + "_new"),
++                    self.quote_name(new_source_column),
++                    self.quote_name(new_field.model._meta.db_table),
++                    self.quote_name(new_target_column),
++                    self.quote_name(new_field.model._meta.db_table),
++                )
++            )
++            
++            # Copy data from the old table to the new table
++            self.execute(
++                "INSERT INTO %s (id, %s, %s) SELECT id, %s, %s FROM %s" % (
++                    self.quote_name(new_field.remote_field.through._meta.db_table + "_new"),
++                    self.quote_name(new_source_column),
++                    self.quote_name(new_target_column),
++                    self.quote_name(old_source_column),
++                    self.quote_name(old_target_column),
++                    self.quote_name(old_field.remote_field.through._meta.db_table),
++                )
++            )
++            
++            # Drop the old table
++            self.execute("DROP TABLE %s" % self.quote_name(new_field.remote_field.through._meta.db_table))
++            
++            # Rename the new table to the correct name
++            self.execute(
++                "ALTER TABLE %s RENAME TO %s" % (
++                    self.quote_name(new_field.remote_field.through._meta.db_table + "_new"),
++                    self.quote_name(new_field.remote_field.through._meta.db_table),
++                )
++            )
++            
++            # Create indexes
++            self.execute(
++                "CREATE UNIQUE INDEX %s ON %s (%s, %s)" % (
++                    self.quote_name("%s_%s_%s_uniq" % (
++                        new_field.remote_field.through._meta.db_table,
++                        new_source_column,
++                        new_target_column,
++                    )),
++                    self.quote_name(new_field.remote_field.through._meta.db_table),
++                    self.quote_name(new_source_column),
++                    self.quote_name(new_target_column),
++                )
++            )
++            self.execute(
++                "CREATE INDEX %s ON %s (%s)" % (
++                    self.quote_name("%s_%s" % (
++                        new_field.remote_field.through._meta.db_table,
++                        new_source_column,
++                    )),
++                    self.quote_name(new_field.remote_field.through._meta.db_table),
++                    self.quote_name(new_source_column),
++                )
++            )
++            self.execute(
++                "CREATE INDEX %s ON %s (%s)" % (
++                    self.quote_name("%s_%s" % (
++                        new_field.remote_field.through._meta.db_table,
++                        new_target_column,
++                    )),
++                    self.quote_name(new_field.remote_field.through._meta.db_table),
++                    self.quote_name(new_target_column),
++                )
++            )
++        else:
++            # Regular case
++            self.execute(
++                "INSERT INTO %s (%s) SELECT %s FROM %s"
++                % (
++                    self.quote_name(new_field.remote_field.through._meta.db_table),
++                    ", ".join(
++                        [
++                            "id",
++                            new_field.m2m_column_name(),
++                            new_field.m2m_reverse_name(),
++                        ]
++                    ),
++                    ", ".join(
++                        [
++                            "id",
++                            old_field.m2m_column_name(),
++                            old_field.m2m_reverse_name(),
++                        ]
++                    ),
++                    self.quote_name(old_field.remote_field.through._meta.db_table),
++                )
+             )
+-        )
+         # Delete the old through table
+         self.delete_model(old_field.remote_field.through)
+ 
+diff --git a/examine_migrations.py b/examine_migrations.py
+new file mode 100644
+index 0000000000..06d15c4c8f
+--- /dev/null
++++ b/examine_migrations.py
+@@ -0,0 +1,79 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary directory
++temp_dir = tempfile.mkdtemp()
++os.chdir(temp_dir)
++
++try:
++    # Create Django project
++    subprocess.run([sys.executable, "-m", "django", "startproject", "myproject"], check=True)
++    os.chdir("myproject")
++    
++    # Create app
++    subprocess.run([sys.executable, "manage.py", "startapp", "myapp"], check=True)
++    
++    # Add app to INSTALLED_APPS
++    with open("myproject/settings.py", "r") as f:
++        settings = f.read()
++    
++    settings = settings.replace(
++        "INSTALLED_APPS = [",
++        "INSTALLED_APPS = [\n    'myapp',"
++    )
++    
++    with open("myproject/settings.py", "w") as f:
++        f.write(settings)
++    
++    # Create initial models
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Bar', blank=True)
++""")
++    
++    # Make migrations and migrate
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    subprocess.run([sys.executable, "manage.py", "migrate"], check=True)
++    
++    # Change model to use self-referential M2M
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Foo', blank=True)
++""")
++    
++    # Make migrations
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    
++    # Print the migration file content
++    migration_file = list(Path("myapp/migrations").glob("0002_*.py"))[0]
++    print(f"Migration file: {migration_file}")
++    with open(migration_file, "r") as f:
++        print(f.read())
++    
++    # Also print the SQL that would be executed
++    result = subprocess.run(
++        [sys.executable, "manage.py", "sqlmigrate", "myapp", "0002"],
++        capture_output=True,
++        text=True
++    )
++    print("\nSQL to be executed:")
++    print(result.stdout)
++    
++finally:
++    # Clean up
++    os.chdir("/")
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/fix_m2m_migration.py b/fix_m2m_migration.py
+new file mode 100644
+index 0000000000..f8e0e7d8cd
+--- /dev/null
++++ b/fix_m2m_migration.py
+@@ -0,0 +1,130 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary directory
++temp_dir = tempfile.mkdtemp()
++os.chdir(temp_dir)
++
++try:
++    # Create Django project
++    subprocess.run([sys.executable, "-m", "django", "startproject", "myproject"], check=True)
++    os.chdir("myproject")
++    
++    # Create app
++    subprocess.run([sys.executable, "manage.py", "startapp", "myapp"], check=True)
++    
++    # Add app to INSTALLED_APPS
++    with open("myproject/settings.py", "r") as f:
++        settings = f.read()
++    
++    settings = settings.replace(
++        "INSTALLED_APPS = [",
++        "INSTALLED_APPS = [\n    'myapp',"
++    )
++    
++    with open("myproject/settings.py", "w") as f:
++        f.write(settings)
++    
++    # Create initial models
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Bar', blank=True)
++""")
++    
++    # Make migrations and migrate
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    subprocess.run([sys.executable, "manage.py", "migrate"], check=True)
++    
++    # Create a monkey patch for the ManyToManyField
++    with open("myapp/monkey_patch.py", "w") as f:
++        f.write("""
++from django.db import models
++from django.db.models.fields.related import create_many_to_many_intermediary_model
++
++# Save the original function
++original_create_many_to_many_intermediary_model = create_many_to_many_intermediary_model
++
++# Define a patched version
++def patched_create_many_to_many_intermediary_model(field, klass):
++    # Call the original function
++    through = original_create_many_to_many_intermediary_model(field, klass)
++    
++    # Check if this is a self-referential M2M field
++    if field.remote_field.model == klass:
++        # Print debug info
++        print("Patching self-referential M2M field")
++        print(f"Field: {field.name}")
++        print(f"Model: {klass.__name__}")
++        print(f"Through model: {through.__name__}")
++        
++        # Get the field names
++        from_field_name = field.m2m_field_name()
++        to_field_name = field.m2m_reverse_field_name()
++        
++        # Print the field names
++        print(f"From field name: {from_field_name}")
++        print(f"To field name: {to_field_name}")
++        
++        # Get the fields
++        from_field = through._meta.get_field(from_field_name)
++        to_field = through._meta.get_field(to_field_name)
++        
++        # Print the column names
++        print(f"From column name: {from_field.column}")
++        print(f"To column name: {to_field.column}")
++    
++    return through
++
++# Apply the monkey patch
++models.fields.related.create_many_to_many_intermediary_model = patched_create_many_to_many_intermediary_model
++""")
++    
++    # Create a test script that uses the monkey patch
++    with open("test_monkey_patch.py", "w") as f:
++        f.write("""
++import os
++import django
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'myproject.settings')
++django.setup()
++
++# Import the monkey patch
++import myapp.monkey_patch
++
++# Now change the model
++from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('self', blank=True)
++
++# Create the through model
++through = Foo.bar.through
++
++# Print the through model details
++print(f"Through model: {through.__name__}")
++print(f"Fields: {[f.name for f in through._meta.fields]}")
++print(f"Column names: {[f.column for f in through._meta.fields]}")
++""")
++    
++    # Run the test script
++    result = subprocess.run([sys.executable, "test_monkey_patch.py"], capture_output=True, text=True)
++    
++    print("Output:", result.stdout)
++    print("Error:", result.stderr)
++    
++finally:
++    # Clean up
++    os.chdir("/")
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..ffbfb009f7
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,123 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary Django project
++temp_dir = tempfile.mkdtemp()
++project_dir = Path(temp_dir)
++
++try:
++    # Initialize Django project
++    subprocess.run(
++        [sys.executable, "-m", "django", "startproject", "test_project", str(project_dir)],
++        check=True
++    )
++    
++    # Create an app
++    app_dir = project_dir / "app"
++    subprocess.run(
++        [sys.executable, str(project_dir / "test_project" / "manage.py"), "startapp", "app"],
++        check=True,
++        cwd=str(project_dir)
++    )
++    
++    # Add app to INSTALLED_APPS
++    settings_path = project_dir / "test_project" / "test_project" / "settings.py"
++    with open(settings_path, "r") as f:
++        settings_content = f.read()
++    
++    settings_content = settings_content.replace(
++        "INSTALLED_APPS = [",
++        "INSTALLED_APPS = [\n    'app',"
++    )
++    
++    with open(settings_path, "w") as f:
++        f.write(settings_content)
++    
++    # Create initial models.py with Bar and Foo models
++    models_path = app_dir / "models.py"
++    with open(models_path, "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Bar', blank=True)
++""")
++    
++    # Make migrations and migrate
++    subprocess.run(
++        [sys.executable, str(project_dir / "test_project" / "manage.py"), "makemigrations", "app"],
++        check=True,
++        cwd=str(project_dir)
++    )
++    
++    subprocess.run(
++        [sys.executable, str(project_dir / "test_project" / "manage.py"), "migrate"],
++        check=True,
++        cwd=str(project_dir)
++    )
++    
++    # Change ManyToManyField target to 'self'
++    with open(models_path, "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Foo', blank=True)
++""")
++    
++    # Make migrations and migrate again
++    subprocess.run(
++        [sys.executable, str(project_dir / "test_project" / "manage.py"), "makemigrations", "app"],
++        check=True,
++        cwd=str(project_dir)
++    )
++    
++    subprocess.run(
++        [sys.executable, str(project_dir / "test_project" / "manage.py"), "migrate"],
++        check=True,
++        cwd=str(project_dir)
++    )
++    
++    # Create a simple script to simulate admin save
++    test_script_path = project_dir / "test_admin_save.py"
++    with open(test_script_path, "w") as f:
++        f.write("""
++import os
++import django
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'test_project.settings')
++django.setup()
++
++from app.models import Foo
++
++# Create and save a Foo instance
++foo = Foo()
++foo.save()
++
++# Try to add a relationship to itself
++foo.bar.add(foo)
++print("Successfully added relationship")
++""")
++    
++    # Run the test script
++    result = subprocess.run(
++        [sys.executable, str(test_script_path)],
++        cwd=str(project_dir),
++        capture_output=True,
++        text=True
++    )
++    
++    print("Output:", result.stdout)
++    print("Error:", result.stderr)
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/reproduce_issue_simple.py b/reproduce_issue_simple.py
+new file mode 100644
+index 0000000000..1ff4b3daec
+--- /dev/null
++++ b/reproduce_issue_simple.py
+@@ -0,0 +1,93 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary directory
++temp_dir = tempfile.mkdtemp()
++os.chdir(temp_dir)
++
++try:
++    # Create Django project
++    subprocess.run([sys.executable, "-m", "django", "startproject", "myproject"], check=True)
++    os.chdir("myproject")
++    
++    # Create app
++    subprocess.run([sys.executable, "manage.py", "startapp", "myapp"], check=True)
++    
++    # Add app to INSTALLED_APPS
++    with open("myproject/settings.py", "r") as f:
++        settings = f.read()
++    
++    settings = settings.replace(
++        "INSTALLED_APPS = [",
++        "INSTALLED_APPS = [\n    'myapp',"
++    )
++    
++    with open("myproject/settings.py", "w") as f:
++        f.write(settings)
++    
++    # Create initial models
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Bar', blank=True)
++""")
++    
++    # Make migrations and migrate
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    subprocess.run([sys.executable, "manage.py", "migrate"], check=True)
++    
++    # Change model to use self-referential M2M
++    with open("myapp/models.py", "w") as f:
++        f.write("""from django.db import models
++
++class Bar(models.Model):
++    pass
++
++class Foo(models.Model):
++    bar = models.ManyToManyField('Foo', blank=True)
++""")
++    
++    # Make migrations and migrate again
++    subprocess.run([sys.executable, "manage.py", "makemigrations"], check=True)
++    subprocess.run([sys.executable, "manage.py", "migrate"], check=True)
++    
++    # Create a test script
++    with open("test_m2m.py", "w") as f:
++        f.write("""
++import os
++import django
++
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'myproject.settings')
++django.setup()
++
++from myapp.models import Foo
++
++# Create a Foo instance
++foo = Foo.objects.create()
++
++# Try to add a relationship to itself
++try:
++    foo.bar.add(foo)
++    print("Success: Added self-reference")
++except Exception as e:
++    print(f"Error: {e}")
++""")
++    
++    # Run the test script
++    result = subprocess.run([sys.executable, "test_m2m.py"], capture_output=True, text=True)
++    
++    print("Output:", result.stdout)
++    print("Error:", result.stderr)
++    
++finally:
++    # Clean up
++    os.chdir("/")
++    shutil.rmtree(temp_dir)
+\ No newline at end of file

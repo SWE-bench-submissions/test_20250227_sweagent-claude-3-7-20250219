@@ -1,0 +1,62 @@
+diff --git a/django/db/models/functions/text.py b/django/db/models/functions/text.py
+index fba2840c4b..0a3a6a6a6d 100644
+--- a/django/db/models/functions/text.py
++++ b/django/db/models/functions/text.py
+@@ -1,5 +1,5 @@
+ from django.db import NotSupportedError
+-from django.db.models.expressions import Func, Value
++from django.db.models.expressions import Case, Func, Value, When
+ from django.db.models.fields import CharField, IntegerField, TextField
+ from django.db.models.functions import Cast, Coalesce
+ from django.db.models.lookups import Transform
+@@ -274,6 +274,50 @@ class Reverse(Transform):
+ class Right(Left):
+     function = "RIGHT"
+ 
++    def as_oracle(self, compiler, connection, **extra_context):
++        # For Oracle, we need to handle the case when length is 0
++        length = self.source_expressions[1]
++        
++        # If length is a literal 0, we can optimize
++        if isinstance(length, Value) and length.value == 0:
++            return Value('').as_sql(compiler, connection, **extra_context)
++        
++        # For dynamic length values, we need to handle the case when length is 0
++        # We'll use a CASE expression to check if length is 0
++        length_sql, length_params = compiler.compile(length)
++        
++        # Get the SQL for the original SUBSTR expression
++        substr = self.get_substr()
++        substr_sql, substr_params = substr.as_oracle(compiler, connection, **extra_context)
++        
++        # Wrap with a CASE expression to handle length=0
++        sql = f"CASE WHEN {length_sql} = 0 THEN '' ELSE {substr_sql} END"
++        params = length_params + substr_params
++        
++        return sql, params
++    
++    def as_sqlite(self, compiler, connection, **extra_context):
++        # For SQLite, we need to handle the case when length is 0
++        length = self.source_expressions[1]
++        
++        # If length is a literal 0, we can optimize
++        if isinstance(length, Value) and length.value == 0:
++            return Value('').as_sql(compiler, connection, **extra_context)
++        
++        # For dynamic length values, we need to handle the case when length is 0
++        # We'll use a CASE expression to check if length is 0
++        length_sql, length_params = compiler.compile(length)
++        
++        # Get the SQL for the original SUBSTR expression
++        substr = self.get_substr()
++        substr_sql, substr_params = substr.as_sqlite(compiler, connection, **extra_context)
++        
++        # Wrap with a CASE expression to handle length=0
++        sql = f"CASE WHEN {length_sql} = 0 THEN '' ELSE {substr_sql} END"
++        params = length_params + substr_params
++        
++        return sql, params
++    
+     def get_substr(self):
+         return Substr(
+             self.source_expressions[0], self.source_expressions[1] * Value(-1)

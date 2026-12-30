@@ -1,0 +1,18 @@
+diff --git a/django/core/validators.py b/django/core/validators.py
+index 473203a67e..89eccdcef9 100644
+--- a/django/core/validators.py
++++ b/django/core/validators.py
+@@ -485,7 +485,12 @@ class DecimalValidator:
+             raise ValidationError(
+                 self.messages["invalid"], code="invalid", params={"value": value}
+             )
+-        if exponent >= 0:
++        # Handle special case for zero with scientific notation (e.g., 0E+1, 0E+2)
++        if len(digit_tuple) == 1 and digit_tuple[0] == 0 and exponent > 0:
++            # For zero, regardless of the exponent, it's just one digit with no decimal places
++            digits = 1
++            decimals = 0
++        elif exponent >= 0:
+             # A positive exponent adds that many trailing zeros.
+             digits = len(digit_tuple) + exponent
+             decimals = 0

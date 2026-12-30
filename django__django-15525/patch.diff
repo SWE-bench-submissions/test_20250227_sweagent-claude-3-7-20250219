@@ -1,0 +1,906 @@
+diff --git a/django/core/serializers/base.py b/django/core/serializers/base.py
+index da85cb4b92..da7c1e8a4a 100644
+--- a/django/core/serializers/base.py
++++ b/django/core/serializers/base.py
+@@ -336,7 +336,17 @@ def build_instance(Model, data, db):
+         and hasattr(default_manager, "get_by_natural_key")
+         and hasattr(Model, "natural_key")
+     ):
+-        natural_key = Model(**data).natural_key()
++        instance = Model(**data)
++        instance._state.db = db
++        
++        # Set the database on all related objects that have a _state attribute
++        for field in Model._meta.get_fields():
++            if getattr(field, 'is_relation', False) and getattr(field, 'many_to_one', False):
++                related_obj = getattr(instance, field.name, None)
++                if related_obj is not None and hasattr(related_obj, '_state'):
++                    related_obj._state.db = db
++        
++        natural_key = instance.natural_key()
+         try:
+             data[Model._meta.pk.attname] = Model._meta.pk.to_python(
+                 default_manager.db_manager(db).get_by_natural_key(*natural_key).pk
+diff --git a/final_test.py b/final_test.py
+new file mode 100644
+index 0000000000..1e3c4e55d4
+--- /dev/null
++++ b/final_test.py
+@@ -0,0 +1,128 @@
++#!/usr/bin/env python
++import os
++import sys
++import json
++import django
++from django.db import models, connection, connections
++from django.conf import settings
++from django.core import serializers
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++        'other': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++    },
++    INSTALLED_APPS=['django.contrib.contenttypes'],
++)
++
++django.setup()
++
++# Create a custom app config
++from django.apps import AppConfig
++class ReproduceConfig(AppConfig):
++    name = 'reproduce'
++    
++# Register our app with the app registry
++from django.apps import apps
++apps.app_configs['reproduce'] = ReproduceConfig('reproduce', sys.modules[__name__])
++
++# Define models similar to those in the PR description
++class AuthorManager(models.Manager):
++    def get_by_natural_key(self, name):
++        return self.get(name=name)
++
++class Author(models.Model):
++    id = models.AutoField(primary_key=True)
++    name = models.CharField(max_length=255, unique=True)
++    objects = AuthorManager()
++    
++    def natural_key(self):
++        print(f"Author.natural_key() called with _state.db={self._state.db}")
++        return (self.name,)
++    
++    def __str__(self):
++        return f"{self.id} {self.name}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++class BookManager(models.Manager):
++    def get_by_natural_key(self, title, author):
++        return self.get(title=title, author__name=author)
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
++    author = models.ForeignKey(Author, models.DO_NOTHING, related_name="books")
++    objects = BookManager()
++    
++    def natural_key(self):
++        print(f"Book.natural_key() called with _state.db={self._state.db}")
++        return (self.title,) + self.author.natural_key()
++    
++    def __str__(self):
++        return f"{self.id}: '{self.title}' by {self.author}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++# Create tables in both databases
++for db in ['default', 'other']:
++    with connections[db].schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++
++# Create test data in default database only
++author = Author.objects.create(name="JR Tolkien")
++book = Book.objects.create(title="The Ring", author=author)
++
++# Create fixture data
++fixture_data = [
++    {
++        "model": "reproduce.author",
++        "fields": {
++            "name": "JR Tolkien"
++        }
++    },
++    {
++        "model": "reproduce.book",
++        "fields": {
++            "title": "The Ring",
++            "author": ["JR Tolkien"]
++        }
++    }
++]
++
++# Convert to JSON
++fixture_json = json.dumps(fixture_data, indent=2)
++print("Fixture data:")
++print(fixture_json)
++
++# Try to load the data into the 'other' database
++print("\nTrying to load data into 'other' database:")
++try:
++    for obj in serializers.deserialize("json", fixture_json, using='other'):
++        obj.save(using='other')
++    print("Success! Data loaded into 'other' database.")
++except Exception as e:
++    print(f"Error: {e}")
++    import traceback
++    traceback.print_exc()
++
++# Verify the data was loaded
++print("\nVerifying data in 'other' database:")
++try:
++    authors = list(Author.objects.using('other').all())
++    books = list(Book.objects.using('other').all())
++    print(f"Authors: {authors}")
++    print(f"Books: {books}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..f5ddec8eec
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,176 @@
++#!/usr/bin/env python
++import os
++import sys
++import json
++import django
++from django.db import models, connection, connections
++from django.conf import settings
++from django.core import serializers
++from django.core.management import call_command
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++        'other': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++    },
++    INSTALLED_APPS=['testapp'],
++)
++
++django.setup()
++
++# Define models similar to those in the PR description
++class AuthorManager(models.Manager):
++    def get_by_natural_key(self, name):
++        return self.get(name=name)
++
++class Author(models.Model):
++    id = models.AutoField(primary_key=True)
++    name = models.CharField(max_length=255, unique=True)
++    objects = AuthorManager()
++    
++    def natural_key(self):
++        return (self.name,)
++    
++    def __str__(self):
++        return f"{self.id} {self.name}"
++        
++    class Meta:
++        app_label = 'testapp'
++
++class BookManager(models.Manager):
++    def get_by_natural_key(self, title, author):
++        return self.get(title=title, author__name=author)
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
++    author = models.ForeignKey(Author, models.DO_NOTHING, related_name="books")
++    objects = BookManager()
++    
++    def natural_key(self):
++        return (self.title,) + self.author.natural_key()
++    
++    class Meta:
++        app_label = 'testapp'
++        unique_together = [["title", "author"]]
++    
++    def __str__(self):
++        return f"{self.id}: '{self.title}' by {self.author}"
++
++# Create tables in both databases
++for db in ['default', 'other']:
++    with connections[db].schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++
++# Create test data in default database
++author = Author.objects.create(name="JR Tolkien")
++book = Book.objects.create(title="The Ring", author=author)
++
++# Create fixture data
++fixture_data = [
++    {
++        "model": "Author",
++        "fields": {
++            "name": "JR Tolkien"
++        }
++    },
++    {
++        "model": "Book",
++        "fields": {
++            "title": "The Ring",
++            "author": ["JR Tolkien"]
++        }
++    }
++]
++
++# Convert to JSON
++fixture_json = json.dumps(fixture_data, indent=2)
++print("Fixture data:")
++print(fixture_json)
++
++# Try to load the data into the 'other' database
++print("\nTrying to load data into 'other' database:")
++try:
++    # First, let's try to manually deserialize and save
++    for item in fixture_data:
++        if item["model"] == "Author":
++            # Create author
++            author_name = item["fields"]["name"]
++            try:
++                author = Author.objects.using('other').get_by_natural_key(author_name)
++                print(f"Author {author_name} already exists in 'other' database")
++            except Author.DoesNotExist:
++                author = Author(name=author_name)
++                author.save(using='other')
++                print(f"Created author {author_name} in 'other' database")
++        elif item["model"] == "Book":
++            # Create book
++            title = item["fields"]["title"]
++            author_name = item["fields"]["author"][0]
++            try:
++                # Try to get the author by natural key
++                author = Author.objects.using('other').get_by_natural_key(author_name)
++                # Now create the book
++                book = Book(title=title, author=author)
++                book.save(using='other')
++                print(f"Created book '{title}' by {author_name} in 'other' database")
++            except Author.DoesNotExist:
++                print(f"Error: Author {author_name} not found in 'other' database")
++                
++    print("Success! Data loaded into 'other' database.")
++except Exception as e:
++    print(f"Error: {e}")
++    import traceback
++    traceback.print_exc()
++
++# Verify the data was loaded
++print("\nVerifying data in 'other' database:")
++try:
++    authors = list(Author.objects.using('other').all())
++    books = list(Book.objects.using('other').all())
++    print(f"Authors: {authors}")
++    print(f"Books: {books}")
++except Exception as e:
++    print(f"Error: {e}")
++
++# Now let's try to reproduce the specific issue from the PR description
++print("\nReproducing the specific issue from the PR description:")
++try:
++    # First, clear the 'other' database
++    Book.objects.using('other').all().delete()
++    Author.objects.using('other').all().delete()
++    
++    # Now try to build a Book instance with natural key
++    book_data = {
++        "title": "The Ring",
++        "author": author  # This is the author from the default database
++    }
++    
++    # This is similar to what happens in base.py's build_instance method
++    book_instance = Book(**book_data)
++    natural_key = book_instance.natural_key()
++    print(f"Generated natural key: {natural_key}")
++    
++    # Try to get the book by natural key in the 'other' database
++    try:
++        # This will fail because the author doesn't exist in 'other' database
++        print("Trying to use natural_key() which calls author.natural_key()...")
++        Book.objects.using('other').get_by_natural_key(*natural_key)
++    except Exception as e:
++        print(f"Error as expected: {e}")
++        import traceback
++        traceback.print_exc()
++        
++except Exception as e:
++    print(f"Error: {e}")
++    import traceback
++    traceback.print_exc()
+\ No newline at end of file
+diff --git a/simple_reproduce.py b/simple_reproduce.py
+new file mode 100644
+index 0000000000..3e23b48d04
+--- /dev/null
++++ b/simple_reproduce.py
+@@ -0,0 +1,155 @@
++#!/usr/bin/env python
++import os
++import sys
++import django
++from django.db import models, connection, connections
++from django.conf import settings
++from django.core import serializers
++from django.core.serializers import base
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++        'other': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++    },
++)
++
++django.setup()
++
++# Define models similar to those in the PR description
++class AuthorManager(models.Manager):
++    def get_by_natural_key(self, name):
++        return self.get(name=name)
++
++class Author(models.Model):
++    id = models.AutoField(primary_key=True)
++    name = models.CharField(max_length=255, unique=True)
++    objects = AuthorManager()
++    
++    def natural_key(self):
++        return (self.name,)
++    
++    def __str__(self):
++        return f"{self.id} {self.name}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++class BookManager(models.Manager):
++    def get_by_natural_key(self, title, author):
++        return self.get(title=title, author__name=author)
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
++    author = models.ForeignKey(Author, models.DO_NOTHING, related_name="books")
++    objects = BookManager()
++    
++    def natural_key(self):
++        return (self.title,) + self.author.natural_key()
++    
++    def __str__(self):
++        return f"{self.id}: '{self.title}' by {self.author}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++# Create tables in both databases
++for db in ['default', 'other']:
++    with connections[db].schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++
++# Create test data in default database only
++author = Author.objects.create(name="JR Tolkien")
++book = Book.objects.create(title="The Ring", author=author)
++
++# Now let's try to reproduce the specific issue from the PR description
++print("\nReproducing the specific issue from the PR description:")
++
++# Create a book instance with data from the default database
++book_data = {
++    "title": "The Ring",
++    "author": author  # This is the author from the default database
++}
++
++# This is similar to what happens in base.py's build_instance method
++book_instance = Book(**book_data)
++
++try:
++    # This will fail because the author doesn't exist in 'other' database
++    print("Trying to use natural_key() which calls author.natural_key()...")
++    natural_key = book_instance.natural_key()
++    print(f"Generated natural key: {natural_key}")
++    
++    # The issue is in the build_instance method when it tries to get the natural key
++    # Let's simulate what happens in that method
++    print("\nSimulating what happens in build_instance method:")
++    
++    # This is the problematic part - it doesn't use the 'using' parameter when calling natural_key()
++    # which causes it to try to access the author in the default database
++    print("Original implementation (doesn't use 'using' parameter for natural_key):")
++    try:
++        natural_key = Book(**book_data).natural_key()
++        Book.objects.db_manager('other').get_by_natural_key(*natural_key)
++        print("This should have failed but didn't!")
++    except Exception as e:
++        print(f"Error as expected: {e}")
++    
++    # Here's a potential fix - pass the 'using' parameter to the model constructor
++    print("\nPotential fix (use 'using' parameter when creating the model instance):")
++    
++    # Create a modified version of build_instance that passes the 'using' parameter
++    def fixed_build_instance(Model, data, db):
++        """
++        Build a model instance with the 'using' parameter.
++        
++        If the model instance doesn't have a primary key and the model supports
++        natural keys, try to retrieve it from the database.
++        """
++        default_manager = Model._meta.default_manager
++        pk = data.get(Model._meta.pk.attname)
++        if (
++            pk is None
++            and hasattr(default_manager, "get_by_natural_key")
++            and hasattr(Model, "natural_key")
++        ):
++            # Create a model instance with the 'using' parameter
++            instance = Model(**data)
++            # Set the _state.db to the target database
++            instance._state.db = db
++            natural_key = instance.natural_key()
++            try:
++                data[Model._meta.pk.attname] = Model._meta.pk.to_python(
++                    default_manager.db_manager(db).get_by_natural_key(*natural_key).pk
++                )
++            except Model.DoesNotExist:
++                pass
++        return Model(**data)
++    
++    # Test the fixed version
++    try:
++        # Create a book instance with _state.db set to 'other'
++        instance = Book(**book_data)
++        instance._state.db = 'other'
++        
++        # This should fail because the author doesn't exist in 'other' database
++        natural_key = instance.natural_key()
++        print(f"Generated natural key with _state.db='other': {natural_key}")
++    except Exception as e:
++        print(f"Error with fixed version: {e}")
++        import traceback
++        traceback.print_exc()
++        
++except Exception as e:
++    print(f"Unexpected error: {e}")
++    import traceback
++    traceback.print_exc()
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..b89c9cd3ef
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,107 @@
++#!/usr/bin/env python
++import os
++import sys
++import json
++import django
++from django.db import models, connection, connections
++from django.conf import settings
++from django.core import serializers
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++        'other': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++    },
++    INSTALLED_APPS=['django.contrib.contenttypes'],
++)
++
++django.setup()
++
++# Define models similar to those in the PR description
++class AuthorManager(models.Manager):
++    def get_by_natural_key(self, name):
++        return self.get(name=name)
++
++class Author(models.Model):
++    id = models.AutoField(primary_key=True)
++    name = models.CharField(max_length=255, unique=True)
++    objects = AuthorManager()
++    
++    def natural_key(self):
++        return (self.name,)
++    
++    def __str__(self):
++        return f"{self.id} {self.name}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++class BookManager(models.Manager):
++    def get_by_natural_key(self, title, author):
++        return self.get(title=title, author__name=author)
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
++    author = models.ForeignKey(Author, models.DO_NOTHING, related_name="books")
++    objects = BookManager()
++    
++    def natural_key(self):
++        return (self.title,) + self.author.natural_key()
++    
++    def __str__(self):
++        return f"{self.id}: '{self.title}' by {self.author}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++# Create tables in both databases
++for db in ['default', 'other']:
++    with connections[db].schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++
++# Create test data in default database
++author = Author.objects.create(name="JR Tolkien")
++book = Book.objects.create(title="The Ring", author=author)
++
++# Serialize the data
++fixture_data = serializers.serialize(
++    "json", 
++    list(Author.objects.all()) + list(Book.objects.all()),
++    indent=2, 
++    use_natural_foreign_keys=True, 
++    use_natural_primary_keys=True
++)
++
++print("Fixture data:")
++print(fixture_data)
++
++# Try to load the data into the 'other' database
++print("\nTrying to load data into 'other' database:")
++try:
++    for obj in serializers.deserialize("json", fixture_data, using='other'):
++        obj.save(using='other')
++    print("Success! Data loaded into 'other' database.")
++except Exception as e:
++    print(f"Error: {e}")
++    import traceback
++    traceback.print_exc()
++
++# Verify the data was loaded
++print("\nVerifying data in 'other' database:")
++try:
++    authors = list(Author.objects.using('other').all())
++    books = list(Book.objects.using('other').all())
++    print(f"Authors: {authors}")
++    print(f"Books: {books}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/test_fix_simple.py b/test_fix_simple.py
+new file mode 100644
+index 0000000000..d65f40cb52
+--- /dev/null
++++ b/test_fix_simple.py
+@@ -0,0 +1,154 @@
++#!/usr/bin/env python
++import os
++import sys
++import json
++import django
++from django.db import models, connection, connections
++from django.conf import settings
++from django.core import serializers
++from django.core.serializers import base
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++        'other': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++    },
++)
++
++django.setup()
++
++# Define models similar to those in the PR description
++class AuthorManager(models.Manager):
++    def get_by_natural_key(self, name):
++        return self.get(name=name)
++
++class Author(models.Model):
++    id = models.AutoField(primary_key=True)
++    name = models.CharField(max_length=255, unique=True)
++    objects = AuthorManager()
++    
++    def natural_key(self):
++        print(f"natural_key() called on Author with _state.db={self._state.db}")
++        return (self.name,)
++    
++    def __str__(self):
++        return f"{self.id} {self.name}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++class BookManager(models.Manager):
++    def get_by_natural_key(self, title, author):
++        return self.get(title=title, author__name=author)
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
++    author = models.ForeignKey(Author, models.DO_NOTHING, related_name="books")
++    objects = BookManager()
++    
++    def natural_key(self):
++        print(f"natural_key() called on Book with _state.db={self._state.db}")
++        return (self.title,) + self.author.natural_key()
++    
++    def __str__(self):
++        return f"{self.id}: '{self.title}' by {self.author}"
++        
++    class Meta:
++        app_label = 'reproduce'
++
++# Create tables in both databases
++for db in ['default', 'other']:
++    with connections[db].schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++
++# Create test data in default database only
++author = Author.objects.create(name="JR Tolkien")
++book = Book.objects.create(title="The Ring", author=author)
++
++# Now let's test our fix
++print("\nTesting our fix:")
++
++# Create a book instance with data from the default database
++book_data = {
++    "title": "The Ring",
++    "author": author  # This is the author from the default database
++}
++
++# Test the original build_instance method
++def original_build_instance(Model, data, db):
++    """Original implementation"""
++    default_manager = Model._meta.default_manager
++    pk = data.get(Model._meta.pk.attname)
++    if (
++        pk is None
++        and hasattr(default_manager, "get_by_natural_key")
++        and hasattr(Model, "natural_key")
++    ):
++        natural_key = Model(**data).natural_key()
++        try:
++            data[Model._meta.pk.attname] = Model._meta.pk.to_python(
++                default_manager.db_manager(db).get_by_natural_key(*natural_key).pk
++            )
++        except Model.DoesNotExist:
++            pass
++    return Model(**data)
++
++# Test the fixed build_instance method
++def fixed_build_instance(Model, data, db):
++    """Fixed implementation"""
++    default_manager = Model._meta.default_manager
++    pk = data.get(Model._meta.pk.attname)
++    if (
++        pk is None
++        and hasattr(default_manager, "get_by_natural_key")
++        and hasattr(Model, "natural_key")
++    ):
++        instance = Model(**data)
++        instance._state.db = db
++        
++        # Set the database on all related objects that have a _state attribute
++        print(f"Setting db={db} on related objects for {Model.__name__}")
++        for field in Model._meta.get_fields():
++            print(f"  Field: {field.name}, is_relation={getattr(field, 'is_relation', False)}, many_to_one={getattr(field, 'many_to_one', False)}")
++            if getattr(field, 'is_relation', False) and getattr(field, 'many_to_one', False):
++                related_obj = getattr(instance, field.name, None)
++                print(f"  Related object: {related_obj}, has _state={hasattr(related_obj, '_state') if related_obj else False}")
++                if related_obj is not None and hasattr(related_obj, '_state'):
++                    related_obj._state.db = db
++                    print(f"  Set db={db} on {field.name}")
++        
++        natural_key = instance.natural_key()
++        try:
++            data[Model._meta.pk.attname] = Model._meta.pk.to_python(
++                default_manager.db_manager(db).get_by_natural_key(*natural_key).pk
++            )
++        except Model.DoesNotExist:
++            pass
++    return Model(**data)
++
++# Test both implementations
++print("\nTesting original implementation:")
++try:
++    original_build_instance(Book, book_data, 'other')
++except Exception as e:
++    print(f"Error with original implementation: {e}")
++    import traceback
++    traceback.print_exc()
++
++print("\nTesting fixed implementation:")
++try:
++    fixed_build_instance(Book, book_data, 'other')
++except Exception as e:
++    print(f"Error with fixed implementation: {e}")
++    import traceback
++    traceback.print_exc()
+\ No newline at end of file
+diff --git a/test_loaddata.py b/test_loaddata.py
+new file mode 100644
+index 0000000000..0eeed1020e
+--- /dev/null
++++ b/test_loaddata.py
+@@ -0,0 +1,121 @@
++#!/usr/bin/env python
++import os
++import sys
++import json
++import tempfile
++import django
++from django.db import models, connection, connections
++from django.conf import settings
++from django.core import serializers
++from django.core.management import call_command
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++        'other': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        },
++    },
++    INSTALLED_APPS=['testapp'],
++)
++
++django.setup()
++
++# Define models similar to those in the PR description
++class AuthorManager(models.Manager):
++    def get_by_natural_key(self, name):
++        return self.get(name=name)
++
++class Author(models.Model):
++    id = models.AutoField(primary_key=True)
++    name = models.CharField(max_length=255, unique=True)
++    objects = AuthorManager()
++    
++    def natural_key(self):
++        print(f"Author.natural_key() called with _state.db={self._state.db}")
++        return (self.name,)
++    
++    def __str__(self):
++        return f"{self.id} {self.name}"
++        
++    class Meta:
++        app_label = 'testapp'
++
++class BookManager(models.Manager):
++    def get_by_natural_key(self, title, author):
++        return self.get(title=title, author__name=author)
++
++class Book(models.Model):
++    id = models.AutoField(primary_key=True)
++    title = models.CharField(max_length=255)
++    author = models.ForeignKey(Author, models.DO_NOTHING, related_name="books")
++    objects = BookManager()
++    
++    def natural_key(self):
++        print(f"Book.natural_key() called with _state.db={self._state.db}")
++        return (self.title,) + self.author.natural_key()
++    
++    def __str__(self):
++        return f"{self.id}: '{self.title}' by {self.author}"
++        
++    class Meta:
++        app_label = 'testapp'
++
++# Create tables in both databases
++for db in ['default', 'other']:
++    with connections[db].schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++
++# Create test data in default database
++author = Author.objects.create(name="JR Tolkien")
++book = Book.objects.create(title="The Ring", author=author)
++
++# Serialize the data
++fixture_data = serializers.serialize(
++    "json", 
++    list(Author.objects.all()) + list(Book.objects.all()),
++    indent=2, 
++    use_natural_foreign_keys=True, 
++    use_natural_primary_keys=True
++)
++
++print("Fixture data:")
++print(fixture_data)
++
++# Create a temporary file with the fixture data
++with tempfile.NamedTemporaryFile(mode='w+', suffix='.json', delete=False) as f:
++    f.write(fixture_data)
++    fixture_file = f.name
++
++print(f"\nCreated fixture file: {fixture_file}")
++
++# Try to load the data into the 'other' database using loaddata command
++print("\nTrying to load data into 'other' database using loaddata command:")
++try:
++    call_command('loaddata', fixture_file, database='other', verbosity=2)
++    print("Success! Data loaded into 'other' database.")
++except Exception as e:
++    print(f"Error: {e}")
++    import traceback
++    traceback.print_exc()
++
++# Verify the data was loaded
++print("\nVerifying data in 'other' database:")
++try:
++    authors = list(Author.objects.using('other').all())
++    books = list(Book.objects.using('other').all())
++    print(f"Authors: {authors}")
++    print(f"Books: {books}")
++except Exception as e:
++    print(f"Error: {e}")
++
++# Clean up
++os.unlink(fixture_file)
++print(f"\nRemoved fixture file: {fixture_file}")
+\ No newline at end of file

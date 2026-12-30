@@ -1,0 +1,86 @@
+diff --git a/django/contrib/admin/sites.py b/django/contrib/admin/sites.py
+index 34477900f1..82c1610570 100644
+--- a/django/contrib/admin/sites.py
++++ b/django/contrib/admin/sites.py
+@@ -165,6 +165,20 @@ class AdminSite:
+         Check if a model class is registered with this `AdminSite`.
+         """
+         return model in self._registry
++        
++    def get_registered_content_types(self):
++        """
++        Return a list of content types for all models registered with this admin site.
++        """
++        from django.contrib.contenttypes.models import ContentType
++        
++        content_types = []
++        for model in self._registry.keys():
++            try:
++                content_types.append(ContentType.objects.get_for_model(model))
++            except ContentType.DoesNotExist:
++                pass
++        return content_types
+ 
+     def add_action(self, action, name=None):
+         """
+@@ -336,6 +350,7 @@ class AdminSite:
+             "available_apps": self.get_app_list(request),
+             "is_popup": False,
+             "is_nav_sidebar_enabled": self.enable_nav_sidebar,
++            "admin_site": self,  # Add the admin_site to the context
+         }
+ 
+     def password_change(self, request, extra_context=None):
+@@ -555,6 +570,7 @@ class AdminSite:
+             "title": self.index_title,
+             "subtitle": None,
+             "app_list": app_list,
++            "admin_site": self,  # Add the admin_site to the context
+             **(extra_context or {}),
+         }
+ 
+@@ -576,6 +592,7 @@ class AdminSite:
+             "subtitle": None,
+             "app_list": app_list,
+             "app_label": app_label,
++            "admin_site": self,  # Add the admin_site to the context
+             **(extra_context or {}),
+         }
+ 
+diff --git a/django/contrib/admin/templatetags/log.py b/django/contrib/admin/templatetags/log.py
+index 098aa640d5..86721e17e4 100644
+--- a/django/contrib/admin/templatetags/log.py
++++ b/django/contrib/admin/templatetags/log.py
+@@ -1,5 +1,6 @@
+ from django import template
+ from django.contrib.admin.models import LogEntry
++from django.contrib.admin.sites import site
+ 
+ register = template.Library()
+ 
+@@ -12,6 +13,13 @@ class AdminLogNode(template.Node):
+         return "<GetAdminLog Node>"
+ 
+     def render(self, context):
++        # Get the current admin site from the context
++        admin_site = context.get('admin_site', site)
++        
++        # Get content types for models registered with this admin site
++        registered_content_types = admin_site.get_registered_content_types()
++        
++        # Start with all entries or filter by user
+         if self.user is None:
+             entries = LogEntry.objects.all()
+         else:
+@@ -19,6 +27,11 @@ class AdminLogNode(template.Node):
+             if not user_id.isdigit():
+                 user_id = context[self.user].pk
+             entries = LogEntry.objects.filter(user__pk=user_id)
++        
++        # Filter by content types registered with this admin site
++        if registered_content_types:
++            entries = entries.filter(content_type__in=registered_content_types)
++            
+         context[self.varname] = entries.select_related("content_type", "user")[
+             : int(self.limit)
+         ]

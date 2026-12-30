@@ -1,0 +1,29 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 959b72c93b..dd93bce001 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -934,7 +934,8 @@ class Model(AltersData, metaclass=ModelBase):
+                 inserted = True
+             # Set the parent's PK value to self.
+             if field:
+-                setattr(self, field.attname, self._get_pk_val(parent._meta))
++                attname = field.attname if hasattr(field, 'attname') else field.get_attname()
++                setattr(self, attname, self._get_pk_val(parent._meta))
+                 # Since we didn't have an instance of the parent handy set
+                 # attname directly, bypassing the descriptor. Invalidate
+                 # the related object cache, in case it's been accidentally
+diff --git a/tests/model_inheritance/models.py b/tests/model_inheritance/models.py
+index aabfdfc03d..627c681424 100644
+--- a/tests/model_inheritance/models.py
++++ b/tests/model_inheritance/models.py
+@@ -106,6 +106,10 @@ class ItalianRestaurant(Restaurant):
+     serves_gnocchi = models.BooleanField(default=False)
+ 
+ 
++class ItalianRestaurantManyParents(ItalianRestaurant, Place):
++    pass
++
++
+ class Supplier(Place):
+     customers = models.ManyToManyField(Restaurant, related_name="provider")
+ 

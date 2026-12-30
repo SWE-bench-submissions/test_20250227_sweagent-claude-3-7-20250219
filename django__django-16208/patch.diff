@@ -1,0 +1,69 @@
+diff --git a/django/db/backends/base/base.py b/django/db/backends/base/base.py
+index f04bd8882a..7b6bd65424 100644
+--- a/django/db/backends/base/base.py
++++ b/django/db/backends/base/base.py
+@@ -27,7 +27,8 @@ from django.utils.functional import cached_property
+ NO_DB_ALIAS = "__no_db__"
+ RAN_DB_VERSION_CHECK = set()
+ 
+-logger = logging.getLogger("django.db.backends.base")
++# Use the same logger as the one used in django.db.backends.utils
++logger = logging.getLogger("django.db.backends")
+ 
+ 
+ # RemovedInDjango50Warning
+@@ -308,12 +309,52 @@ class BaseDatabaseWrapper:
+     def _commit(self):
+         if self.connection is not None:
+             with self.wrap_database_errors:
+-                return self.connection.commit()
++                start = time.monotonic()
++                result = self.connection.commit()
++                stop = time.monotonic()
++                duration = stop - start
++                if self.queries_logged:
++                    self.queries_log.append({
++                        "sql": "COMMIT",
++                        "time": "%.3f" % duration,
++                    })
++                    logger.debug(
++                        "(%.3f) COMMIT; args=None; alias=%s",
++                        duration,
++                        self.alias,
++                        extra={
++                            "duration": duration,
++                            "sql": "COMMIT",
++                            "params": None,
++                            "alias": self.alias,
++                        },
++                    )
++                return result
+ 
+     def _rollback(self):
+         if self.connection is not None:
+             with self.wrap_database_errors:
+-                return self.connection.rollback()
++                start = time.monotonic()
++                result = self.connection.rollback()
++                stop = time.monotonic()
++                duration = stop - start
++                if self.queries_logged:
++                    self.queries_log.append({
++                        "sql": "ROLLBACK",
++                        "time": "%.3f" % duration,
++                    })
++                    logger.debug(
++                        "(%.3f) ROLLBACK; args=None; alias=%s",
++                        duration,
++                        self.alias,
++                        extra={
++                            "duration": duration,
++                            "sql": "ROLLBACK",
++                            "params": None,
++                            "alias": self.alias,
++                        },
++                    )
++                return result
+ 
+     def _close(self):
+         if self.connection is not None:

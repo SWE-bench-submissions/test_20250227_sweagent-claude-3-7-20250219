@@ -1,0 +1,32 @@
+diff --git a/django/core/servers/basehttp.py b/django/core/servers/basehttp.py
+index fef5532e58..750b2d72cb 100644
+--- a/django/core/servers/basehttp.py
++++ b/django/core/servers/basehttp.py
+@@ -127,6 +127,27 @@ class ServerHandler(simple_server.ServerHandler):
+         super().__init__(
+             LimitedStream(stdin, content_length), stdout, stderr, environ, **kwargs
+         )
++        
++    def finish_response(self):
++        """
++        Overridden to ensure that the response body is not sent for HEAD requests,
++        as required by RFC 2616, section 4.3.
++        """
++        if self.environ and self.environ.get("REQUEST_METHOD", "").upper() == "HEAD":
++            # For HEAD requests, we need to send the headers but not the body
++            if not self.headers_sent:
++                self.send_headers()
++            
++            # Skip sending the response body, but make sure to close the iterable
++            if hasattr(self.result, 'close'):
++                self.result.close()
++            
++            # Set the result to an empty list to prevent any data from being sent
++            self.result = []
++            
++        # For all request methods, use the standard implementation
++        # For HEAD requests, this will now process an empty result list
++        super().finish_response()
+ 
+     def cleanup_headers(self):
+         super().cleanup_headers()

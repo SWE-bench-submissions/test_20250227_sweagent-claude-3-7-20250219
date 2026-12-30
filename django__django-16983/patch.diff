@@ -1,0 +1,69 @@
+diff --git a/django/contrib/admin/checks.py b/django/contrib/admin/checks.py
+index 2c90dedc31..7336735269 100644
+--- a/django/contrib/admin/checks.py
++++ b/django/contrib/admin/checks.py
+@@ -533,6 +533,17 @@ class BaseModelAdminChecks:
+                 return must_be(
+                     "a many-to-many field", option=label, obj=obj, id="admin.E020"
+                 )
++            elif not field.remote_field.through._meta.auto_created:
++                return [
++                    checks.Error(
++                        "%s cannot be used with %s because it uses an intermediary model."
++                        % (label, field_name),
++                        obj=obj.__class__,
++                        id="admin.E021",
++                        hint="Remove %s from %s as it has 'through' model %s." 
++                        % (field_name, label, field.remote_field.through._meta.label),
++                    )
++                ]
+             else:
+                 return []
+ 
+diff --git a/docs/ref/contrib/admin/index.txt b/docs/ref/contrib/admin/index.txt
+index f8a8153a49..f8d3d7cc47 100644
+--- a/docs/ref/contrib/admin/index.txt
++++ b/docs/ref/contrib/admin/index.txt
+@@ -448,12 +448,22 @@ subclass::
+     within the options. The unselected and selected options appear in two boxes
+     side by side. See :attr:`~ModelAdmin.filter_vertical` to use a vertical
+     interface.
++    
++    Note that the ``filter_horizontal`` attribute only works on
++    :class:`~django.db.models.ManyToManyField` fields that do not use an
++    intermediary model (i.e., fields that do not have a ``through`` parameter).
++    Django will raise a system check error if you include a ManyToManyField
++    with an intermediary model in ``filter_horizontal``.
+ 
+ .. attribute:: ModelAdmin.filter_vertical
+ 
+     Same as :attr:`~ModelAdmin.filter_horizontal`, but uses a vertical display
+     of the filter interface with the box of unselected options appearing above
+     the box of selected options.
++    
++    Like :attr:`~ModelAdmin.filter_horizontal`, this attribute only works on
++    :class:`~django.db.models.ManyToManyField` fields that do not use an
++    intermediary model (i.e., fields that do not have a ``through`` parameter).
+ 
+ .. attribute:: ModelAdmin.form
+ 
+diff --git a/docs/ref/models/fields.txt b/docs/ref/models/fields.txt
+index d96f489b81..da79371a1c 100644
+--- a/docs/ref/models/fields.txt
++++ b/docs/ref/models/fields.txt
+@@ -1945,6 +1945,15 @@ that control how the relationship functions.
+         :attr:`~ForeignKey.related_name` to at least one of them. If you'd
+         prefer Django not to create a backwards relation, set ``related_name``
+         to ``'+'``.
++        
++    .. note::
++    
++        Using a custom intermediary model (i.e., setting the ``through``
++        attribute) has some limitations. For example, the
++        :attr:`~django.contrib.admin.ModelAdmin.filter_horizontal` and
++        :attr:`~django.contrib.admin.ModelAdmin.filter_vertical` admin options
++        will not work on the ManyToManyField because they only work on
++        fields that have a simple relationship.
+ 
+     If you don't specify an explicit ``through`` model, there is still an
+     implicit ``through`` model class you can use to directly access the table

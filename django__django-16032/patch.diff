@@ -1,0 +1,25 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 8419dc0d54..a03bca191d 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -2096,6 +2096,20 @@ class Query(BaseExpression):
+         self.select_related = False
+         self.set_extra_mask(())
+         self.set_annotation_mask(())
++        
++        # Also clear alias fields (annotations with select=False) from annotations
++        # to prevent them from being included in the SELECT clause of subqueries
++        # used in __in filters
++        if self.annotations:
++            # Find all alias fields (annotations with select=False)
++            alias_fields = set()
++            for alias, annotation in self.annotations.items():
++                if alias not in self.annotation_select:
++                    alias_fields.add(alias)
++            
++            # Remove alias fields from annotations
++            for alias in alias_fields:
++                del self.annotations[alias]
+ 
+     def clear_select_fields(self):
+         """

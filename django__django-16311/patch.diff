@@ -1,0 +1,67 @@
+diff --git a/django/utils/text.py b/django/utils/text.py
+index dcfe3fba0e..0300c25c8f 100644
+--- a/django/utils/text.py
++++ b/django/utils/text.py
+@@ -1,5 +1,8 @@
+ import re
+ import unicodedata
++import os
++import random
++import string
+ from gzip import GzipFile
+ from gzip import compress as gzip_compress
+ from io import BytesIO
+@@ -314,8 +317,34 @@ def phone2numeric(phone):
+     return "".join(char2number.get(c, c) for c in phone.lower())
+ 
+ 
++def _generate_random_filename(length=16):
++    """
++    Generate a random filename for gzip header to mitigate BREACH attack.
++    
++    This implements the "Heal The Breach" mitigation which adds randomness
++    to the compressed response by injecting random bytes in the gzip filename field.
++    
++    For testing purposes, if the DJANGO_GZIP_DETERMINISTIC environment variable
++    is set to a truthy value, a fixed filename will be used instead of a random one.
++    """
++    if os.environ.get('DJANGO_GZIP_DETERMINISTIC', '').lower() in ('1', 'true', 'yes'):
++        return 'django_deterministic_gzip'
++    return ''.join(random.choice(string.ascii_letters + string.digits) for _ in range(length))
++
++
+ def compress_string(s):
+-    return gzip_compress(s, compresslevel=6, mtime=0)
++    """
++    Compress a string using gzip with a random filename in the header to mitigate BREACH attack.
++    """
++    # Use BytesIO and GzipFile instead of gzip_compress to set the filename
++    buf = BytesIO()
++    with GzipFile(filename=_generate_random_filename(), 
++                  mode='wb', 
++                  compresslevel=6, 
++                  fileobj=buf, 
++                  mtime=0) as zfile:
++        zfile.write(s)
++    return buf.getvalue()
+ 
+ 
+ class StreamingBuffer(BytesIO):
+@@ -328,8 +357,16 @@ class StreamingBuffer(BytesIO):
+ 
+ # Like compress_string, but for iterators of strings.
+ def compress_sequence(sequence):
++    """
++    Compress a sequence of strings using gzip with a random filename in the header
++    to mitigate BREACH attack.
++    """
+     buf = StreamingBuffer()
+-    with GzipFile(mode="wb", compresslevel=6, fileobj=buf, mtime=0) as zfile:
++    with GzipFile(filename=_generate_random_filename(),
++                  mode="wb", 
++                  compresslevel=6, 
++                  fileobj=buf, 
++                  mtime=0) as zfile:
+         # Output headers...
+         yield buf.read()
+         for item in sequence:

@@ -1,0 +1,132 @@
+diff --git a/django/core/management/commands/diffsettings.py b/django/core/management/commands/diffsettings.py
+index 7bae48c218..1c4a2d7587 100644
+--- a/django/core/management/commands/diffsettings.py
++++ b/django/core/management/commands/diffsettings.py
+@@ -1,4 +1,5 @@
+-from django.core.management.base import BaseCommand
++from django.core.management.base import BaseCommand, CommandError
++from django.utils.module_loading import import_module
+ 
+ 
+ def module_to_dict(module, omittable=lambda k: k.startswith('_')):
+@@ -8,8 +9,8 @@ def module_to_dict(module, omittable=lambda k: k.startswith('_')):
+ 
+ class Command(BaseCommand):
+     help = """Displays differences between the current settings.py and Django's
+-    default settings. Settings that don't appear in the defaults are
+-    followed by "###"."""
++    default settings (or another settings module if specified with --default).
++    Settings that don't appear in the defaults are followed by "###"."""
+ 
+     requires_system_checks = False
+ 
+@@ -18,6 +19,10 @@ class Command(BaseCommand):
+             '--all', action='store_true', dest='all', default=False,
+             help='Display all settings, regardless of their value. Default values are prefixed by "###".',
+         )
++        parser.add_argument(
++            '--default', dest='default', default=None,
++            help='The settings module to compare with instead of Django\'s default settings.',
++        )
+ 
+     def handle(self, **options):
+         # Inspired by Postfix's "postconf -n".
+@@ -27,7 +32,16 @@ class Command(BaseCommand):
+         settings._setup()
+ 
+         user_settings = module_to_dict(settings._wrapped)
+-        default_settings = module_to_dict(global_settings)
++        
++        # Use specified settings module if provided, otherwise use Django's global_settings
++        if options['default']:
++            try:
++                default_module = import_module(options['default'])
++                default_settings = module_to_dict(default_module)
++            except ImportError:
++                raise CommandError("Could not import settings '%s' (Is it on sys.path?)" % options['default'])
++        else:
++            default_settings = module_to_dict(global_settings)
+ 
+         output = []
+         for key in sorted(user_settings):
+diff --git a/test_diffsettings.py b/test_diffsettings.py
+new file mode 100755
+index 0000000000..0108d434ec
+--- /dev/null
++++ b/test_diffsettings.py
+@@ -0,0 +1,23 @@
++#!/usr/bin/env python
++"""
++Test script to demonstrate the current behavior of diffsettings command.
++"""
++import os
++import sys
++import django
++from django.core.management import call_command
++
++# Setup Django
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django.conf.global_settings")
++django.setup()
++
++# Call diffsettings command
++print("Current diffsettings behavior:")
++try:
++    call_command('diffsettings')
++except Exception as e:
++    print("Error: {}".format(e))
++
++# What we want to achieve:
++print("\nDesired behavior would be to allow:")
++print("./manage.py diffsettings --default=settings.base")
+diff --git a/test_project/manage.py b/test_project/manage.py
+new file mode 100755
+index 0000000000..aa0e8c7050
+--- /dev/null
++++ b/test_project/manage.py
+@@ -0,0 +1,8 @@
++#!/usr/bin/env python
++import os
++import sys
++
++if __name__ == "__main__":
++    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings.local")
++    from django.core.management import execute_from_command_line
++    execute_from_command_line(sys.argv)
+diff --git a/test_project/settings/__init__.py b/test_project/settings/__init__.py
+new file mode 100644
+index 0000000000..932b79829c
+--- /dev/null
++++ b/test_project/settings/__init__.py
+@@ -0,0 +1 @@
++# Empty file
+diff --git a/test_project/settings/base.py b/test_project/settings/base.py
+new file mode 100644
+index 0000000000..7e1d8ff6ed
+--- /dev/null
++++ b/test_project/settings/base.py
+@@ -0,0 +1,12 @@
++# Base settings
++SECRET_KEY = 'base-secret-key'
++DEBUG = False
++ALLOWED_HOSTS = ['example.com']
++INSTALLED_APPS = [
++    'django.contrib.admin',
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++    'django.contrib.staticfiles',
++]
+diff --git a/test_project/settings/local.py b/test_project/settings/local.py
+new file mode 100644
+index 0000000000..194ba14f74
+--- /dev/null
++++ b/test_project/settings/local.py
+@@ -0,0 +1,7 @@
++# Local settings that import from base
++from .base import *
++
++SECRET_KEY = 'local-secret-key'
++DEBUG = True
++ALLOWED_HOSTS = ['localhost', '127.0.0.1']
++CUSTOM_SETTING = 'This is a custom setting'

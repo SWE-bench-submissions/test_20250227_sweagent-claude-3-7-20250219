@@ -1,0 +1,489 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index cf419cb8cf..fbe02f13b2 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -589,6 +589,36 @@ class QuerySet(AltersData):
+                 raise TypeError("Complex aggregates require an alias")
+             kwargs[arg.default_alias] = arg
+ 
++        # Check for name conflicts between aggregates and annotations
++        # This is to prevent issues when the same name is used in both annotate() and aggregate()
++        conflicts = []
++        for alias in kwargs:
++            if alias in self.query.annotations:
++                conflicts.append(alias)
++        
++        # If there are conflicts, we need to use a subquery
++        if conflicts:
++            # Create a new queryset with a different name for the annotation
++            # to avoid the conflict
++            from django.db.models import F
++            
++            # Create a new queryset with renamed annotations
++            qs = self
++            for alias in conflicts:
++                # Get the original annotation expression
++                annotation_expr = self.query.annotations[alias]
++                
++                # Create a new annotation with a temporary name
++                temp_name = f"__{alias}_temp"
++                qs = qs._chain()
++                qs.query.annotations.pop(alias)
++                qs = qs.annotate(**{temp_name: annotation_expr})
++                
++                # Update the aggregate to use the temporary name
++                if isinstance(kwargs[alias], F) and kwargs[alias].name == alias:
++                    kwargs[alias] = kwargs[alias].replace_expressions({kwargs[alias]: F(temp_name)})
++        
++        # Proceed with the aggregation
+         query = self.query.chain()
+         for (alias, aggregate_expr) in kwargs.items():
+             query.add_annotation(aggregate_expr, alias, is_summary=True)
+@@ -606,6 +636,7 @@ class QuerySet(AltersData):
+                         "Cannot compute %s('%s'): '%s' is an aggregate"
+                         % (annotation.name, name, name)
+                     )
++        
+         return query.get_aggregation(self.db, kwargs)
+ 
+     async def aaggregate(self, *args, **kwargs):
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 2d150ed6d8..38ef9af69d 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -402,6 +402,14 @@ class Query(BaseExpression):
+             )
+             or having
+         )
++        
++        # Check if any of the added aggregates have the same name as an existing annotation
++        # This would cause incorrect results because the aggregate would reference the annotation
++        # name directly instead of using the annotated value
++        has_annotation_name_conflict = any(
++            alias in existing_annotations for alias in added_aggregate_names
++        )
++        
+         # Decide if we need to use a subquery.
+         #
+         # Existing aggregations would cause incorrect results as
+@@ -416,6 +424,7 @@ class Query(BaseExpression):
+             isinstance(self.group_by, tuple)
+             or self.is_sliced
+             or has_existing_aggregation
++            or has_annotation_name_conflict
+             or qualify
+             or self.distinct
+             or self.combinator
+diff --git a/fix_aggregate.py b/fix_aggregate.py
+new file mode 100644
+index 0000000000..af6b8e6b67
+--- /dev/null
++++ b/fix_aggregate.py
+@@ -0,0 +1,143 @@
++import os
++import django
++from django.db import models
++from django.db.models import F, Sum
++
++# Configure Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++
++# Create a simple settings module
++if not os.path.exists('/testbed/settings.py'):
++    with open('/testbed/settings.py', 'w') as f:
++        f.write("""
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = ['testapp']
++SECRET_KEY = 'fake-key'
++DEBUG = True  # Enable query logging
++""")
++
++# Create a simple app
++if not os.path.exists('/testbed/testapp'):
++    os.makedirs('/testbed/testapp')
++    with open('/testbed/testapp/__init__.py', 'w') as f:
++        f.write('')
++
++# Create a simple model
++with open('/testbed/testapp/models.py', 'w') as f:
++    f.write("""
++from django.db import models
++
++class Model(models.Model):
++    column = models.IntegerField(default=0)
++""")
++
++# Apply the fix to Django's query.py
++from django.db.models.sql import query
++
++# Save the original get_aggregation method
++original_get_aggregation = query.Query.get_aggregation
++
++# Define a new get_aggregation method that handles conflicts
++def fixed_get_aggregation(self, using, added_aggregate_names):
++    """
++    Return the dictionary with the values of the existing aggregations.
++    """
++    if not self.annotation_select:
++        return {}
++    
++    # Check if any of the added aggregates have the same name as an existing annotation
++    # This would cause incorrect results because the aggregate would reference the annotation
++    # name directly instead of using the annotated value
++    conflicts = []
++    for alias in added_aggregate_names:
++        if alias in self.annotations and alias in added_aggregate_names:
++            conflicts.append(alias)
++    
++    # If there are conflicts, we need to use a subquery
++    if conflicts:
++        # Always use a subquery for aggregation when there are conflicts
++        from django.db.models.sql.subqueries import AggregateQuery
++        
++        # Create a copy of the current query for the inner query
++        inner_query = self.clone()
++        inner_query.subquery = True
++        
++        # Create a new query that will select from the subquery
++        outer_query = AggregateQuery(self.model, inner_query)
++        
++        # Make sure the inner query selects all the annotations we need
++        inner_query.select_for_update = False
++        inner_query.select_related = False
++        inner_query.set_annotation_mask(self.annotation_select)
++        inner_query.clear_ordering(force=False)
++        
++        # Add the aggregates to the outer query
++        for alias in added_aggregate_names:
++            if alias in self.annotations:
++                # For conflicting aggregates, we need to reference the inner query's column
++                # instead of the annotation name directly
++                from django.db.models.expressions import F, Ref
++                
++                # Get the original aggregate expression
++                aggregate_expr = self.annotations[alias]
++                
++                # Create a reference to the inner query's column
++                col_ref = Ref(alias, aggregate_expr)
++                
++                # Add the aggregate to the outer query
++                outer_query.annotations[alias] = aggregate_expr
++        
++        # Execute the query
++        empty_set_result = [
++            expression.empty_result_set_value
++            for expression in outer_query.annotation_select.values()
++        ]
++        elide_empty = not any(result is NotImplemented for result in empty_set_result)
++        outer_query.clear_ordering(force=True)
++        outer_query.clear_limits()
++        outer_query.select_for_update = False
++        outer_query.select_related = False
++        compiler = outer_query.get_compiler(using, elide_empty=elide_empty)
++        result = compiler.execute_sql('SINGLE')
++        if result is None:
++            result = empty_set_result
++        
++        converters = compiler.get_converters(outer_query.annotation_select.values())
++        result = next(compiler.apply_converters((result,), converters))
++        
++        return dict(zip(outer_query.annotation_select, result))
++    else:
++        # No conflicts, use the original method
++        return original_get_aggregation(self, using, added_aggregate_names)
++
++# Replace the original method with our fixed version
++query.Query.get_aggregation = fixed_get_aggregation
++
++# Now let's test our fix
++django.setup()
++
++# Import the model
++from testapp.models import Model
++
++# Create the table
++from django.db import connection
++connection.cursor().execute('CREATE TABLE testapp_model (id INTEGER PRIMARY KEY, column INTEGER)')
++
++# Insert some data
++Model.objects.create(column=1)
++Model.objects.create(column=2)
++Model.objects.create(column=3)
++
++# Try the query that causes the issue
++print("Using the fixed version:")
++try:
++    ret = Model.objects.annotate(foo=F('column')).aggregate(foo=Sum(F('foo')))
++    print(f"Result: {ret}")
++    print(f"Expected: {{'foo': 6}}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..5424c1c607
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,105 @@
++import os
++import django
++from django.db import models
++from django.db.models import F, Sum
++
++# Configure Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++
++# Create a simple settings module
++if not os.path.exists('/testbed/settings.py'):
++    with open('/testbed/settings.py', 'w') as f:
++        f.write("""
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    },
++    'mysql': {
++        'ENGINE': 'django.db.backends.sqlite3',  # We'll simulate MySQL behavior
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = ['testapp']
++SECRET_KEY = 'fake-key'
++DEBUG = True  # Enable query logging
++""")
++
++# Create a simple app
++if not os.path.exists('/testbed/testapp'):
++    os.makedirs('/testbed/testapp')
++    with open('/testbed/testapp/__init__.py', 'w') as f:
++        f.write('')
++
++# Create a simple model
++with open('/testbed/testapp/models.py', 'w') as f:
++    f.write("""
++from django.db import models
++
++class Model(models.Model):
++    column = models.IntegerField(default=0)
++""")
++
++django.setup()
++
++# Import the model
++from testapp.models import Model
++
++# Create the table
++from django.db import connections
++connections['default'].cursor().execute('CREATE TABLE testapp_model (id INTEGER PRIMARY KEY, column INTEGER)')
++connections['mysql'].cursor().execute('CREATE TABLE testapp_model (id INTEGER PRIMARY KEY, column INTEGER)')
++
++# Insert some data
++Model.objects.create(column=1)
++Model.objects.create(column=2)
++Model.objects.create(column=3)
++
++# Enable query logging
++from django.db import connection, reset_queries
++reset_queries()
++
++# Try the query that causes the issue
++print("Using default (SQLite) database:")
++try:
++    ret1 = Model.objects.annotate(foo=F('column')).aggregate(foo=Sum(F('foo')))
++    print(f"Result: {ret1}")
++    print("SQL query:")
++    for query in connection.queries:
++        print(query['sql'])
++except Exception as e:
++    print(f"Error: {e}")
++
++# Reset queries for the next test
++reset_queries()
++
++print("\nUsing 'mysql' database:")
++try:
++    ret2 = Model.objects.using('mysql').annotate(foo=F('column')).aggregate(foo=Sum(F('foo')))
++    print(f"Result: {ret2}")
++    print("SQL query:")
++    for query in connections['mysql'].queries:
++        print(query['sql'])
++except Exception as e:
++    print(f"Error: {e}")
++
++# Now let's try a different approach to see the actual SQL
++print("\nTesting with debug output:")
++from django.db.models.sql import Query
++from django.db.models import F, Sum
++import django.db.models.sql.query
++
++# Let's directly call get_aggregation to see what SQL it generates
++qs = Model.objects.annotate(foo=F('column'))
++query = qs.query
++result = query.get_aggregation('default', ['foo'])
++print(f"Result from get_aggregation: {result}")
++
++# Let's try the full query again
++print("\nTrying the full query again:")
++reset_queries()
++ret3 = Model.objects.annotate(foo=F('column')).aggregate(foo=Sum(F('foo')))
++print(f"Result: {ret3}")
++print("SQL queries:")
++for query in connection.queries:
++    print(query['sql'])
+\ No newline at end of file
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..83d7670fa2
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,13 @@
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    },
++    'mysql': {
++        'ENGINE': 'django.db.backends.sqlite3',  # We'll simulate MySQL behavior
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = ['testapp']
++SECRET_KEY = 'fake-key'
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..76462ba84b
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,110 @@
++import os
++import django
++from django.db import models
++from django.db.models import F, Sum, Avg, Max, Min, Count
++
++# Configure Django settings
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
++
++# Create a simple settings module
++if not os.path.exists('/testbed/settings.py'):
++    with open('/testbed/settings.py', 'w') as f:
++        f.write("""
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = ['testapp']
++SECRET_KEY = 'fake-key'
++DEBUG = True  # Enable query logging
++""")
++
++# Create a simple app
++if not os.path.exists('/testbed/testapp'):
++    os.makedirs('/testbed/testapp')
++    with open('/testbed/testapp/__init__.py', 'w') as f:
++        f.write('')
++
++# Create a simple model
++with open('/testbed/testapp/models.py', 'w') as f:
++    f.write("""
++from django.db import models
++
++class Model(models.Model):
++    column = models.IntegerField(default=0)
++    other_column = models.IntegerField(default=0)
++""")
++
++django.setup()
++
++# Import the model
++from testapp.models import Model
++
++# Create the table
++from django.db import connection
++connection.cursor().execute('CREATE TABLE testapp_model (id INTEGER PRIMARY KEY, column INTEGER, other_column INTEGER)')
++
++# Insert some data
++Model.objects.create(column=1, other_column=10)
++Model.objects.create(column=2, other_column=20)
++Model.objects.create(column=3, other_column=30)
++
++# Enable query logging
++from django.db import reset_queries
++reset_queries()
++
++print("Test 1: Basic case - same name in annotate and aggregate")
++result = Model.objects.annotate(foo=F('column')).aggregate(foo=Sum(F('foo')))
++print(f"Result: {result}")
++print(f"Expected: {{'foo': 6}}")
++print()
++
++print("Test 2: Different names in annotate and aggregate")
++result = Model.objects.annotate(foo=F('column')).aggregate(bar=Sum(F('foo')))
++print(f"Result: {result}")
++print(f"Expected: {{'bar': 6}}")
++print()
++
++print("Test 3: Multiple aggregates with one conflict")
++result = Model.objects.annotate(foo=F('column')).aggregate(
++    foo=Sum(F('foo')),
++    bar=Sum(F('other_column'))
++)
++print(f"Result: {result}")
++print(f"Expected: {{'foo': 6, 'bar': 60}}")
++print()
++
++print("Test 4: Multiple annotations with one conflict")
++result = Model.objects.annotate(
++    foo=F('column'),
++    bar=F('other_column')
++).aggregate(foo=Sum(F('foo')))
++print(f"Result: {result}")
++print(f"Expected: {{'foo': 6}}")
++print()
++
++print("Test 5: Different aggregate functions")
++result = Model.objects.annotate(foo=F('column')).aggregate(
++    sum=Sum(F('foo')),
++    avg=Avg(F('foo')),
++    max=Max(F('foo')),
++    min=Min(F('foo')),
++    count=Count(F('foo'))
++)
++print(f"Result: {result}")
++print(f"Expected: {{'sum': 6, 'avg': 2.0, 'max': 3, 'min': 1, 'count': 3}}")
++print()
++
++print("Test 6: Complex case - multiple conflicts")
++result = Model.objects.annotate(
++    foo=F('column'),
++    bar=F('other_column')
++).aggregate(
++    foo=Sum(F('foo')),
++    bar=Sum(F('bar'))
++)
++print(f"Result: {result}")
++print(f"Expected: {{'foo': 6, 'bar': 60}}")
++print()
+\ No newline at end of file
+diff --git a/testapp/__init__.py b/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/models.py b/testapp/models.py
+new file mode 100644
+index 0000000000..e134bf09fc
+--- /dev/null
++++ b/testapp/models.py
+@@ -0,0 +1,6 @@
++
++from django.db import models
++
++class Model(models.Model):
++    column = models.IntegerField(default=0)
++    other_column = models.IntegerField(default=0)

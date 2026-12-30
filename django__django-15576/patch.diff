@@ -1,0 +1,18 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index a55eb84a17..03b920d926 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -562,7 +562,12 @@ class Query(BaseExpression):
+ 
+     def exists(self, using, limit=True):
+         q = self.clone()
+-        if not q.distinct:
++        # Check if this is a distinct query with original slicing
++        # before we modify the limits
++        is_distinct_sliced = q.distinct and (q.high_mark is not None or q.low_mark is not None)
++        
++        # Only keep the select fields if this is a distinct query with slicing
++        if not is_distinct_sliced:
+             if q.group_by is True:
+                 q.add_fields(
+                     (f.attname for f in self.model._meta.concrete_fields), False

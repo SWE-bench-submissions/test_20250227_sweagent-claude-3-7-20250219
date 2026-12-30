@@ -1,0 +1,21 @@
+diff --git a/django/core/serializers/python.py b/django/core/serializers/python.py
+index 36048601af..0119492dcf 100644
+--- a/django/core/serializers/python.py
++++ b/django/core/serializers/python.py
+@@ -79,7 +79,15 @@ class Serializer(base.Serializer):
+                     return self._value_from_field(value, value._meta.pk)
+ 
+                 def queryset_iterator(obj, field):
+-                    return getattr(obj, field.name).only("pk").iterator()
++                    # Get the related manager
++                    related_manager = getattr(obj, field.name)
++                    # Get a base queryset without any select_related to avoid conflicts with only()
++                    base_queryset = related_manager.model._base_manager.all()
++                    # Apply the same filter as the related manager would
++                    filter_args = {related_manager.source_field_name: obj.pk}
++                    base_queryset = base_queryset.filter(**filter_args)
++                    # Apply only() for optimization
++                    return base_queryset.only("pk").iterator()
+ 
+             m2m_iter = getattr(obj, "_prefetched_objects_cache", {}).get(
+                 field.name,

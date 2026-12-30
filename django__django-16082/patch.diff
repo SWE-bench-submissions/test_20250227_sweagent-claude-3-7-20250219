@@ -1,0 +1,17 @@
+diff --git a/django/db/models/functions/mixins.py b/django/db/models/functions/mixins.py
+index caf20e131d..b669fee24c 100644
+--- a/django/db/models/functions/mixins.py
++++ b/django/db/models/functions/mixins.py
+@@ -15,7 +15,11 @@ class FixDecimalInputMixin:
+         clone.set_source_expressions(
+             [
+                 Cast(expression, output_field)
+-                if isinstance(expression.output_field, FloatField)
++                if isinstance(expression.output_field, FloatField) or (
++                    # Also cast IntegerField to DecimalField when mixing with DecimalField
++                    isinstance(expression.output_field, IntegerField) and
++                    any(isinstance(e.output_field, DecimalField) for e in self.get_source_expressions())
++                )
+                 else expression
+                 for expression in self.get_source_expressions()
+             ]

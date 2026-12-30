@@ -1,0 +1,46 @@
+diff --git a/django/contrib/admindocs/utils.py b/django/contrib/admindocs/utils.py
+index 6edff502ec..8f8816a6f6 100644
+--- a/django/contrib/admindocs/utils.py
++++ b/django/contrib/admindocs/utils.py
+@@ -104,6 +104,11 @@ def create_reference_role(rolename, urlbase):
+     def _role(name, rawtext, text, lineno, inliner, options=None, content=None):
+         if options is None:
+             options = {}
++        # Preserve case for views and templates, use lowercase for others
++        if rolename in ('view', 'template'):
++            text_to_use = text
++        else:
++            text_to_use = text.lower()
+         node = docutils.nodes.reference(
+             rawtext,
+             text,
+@@ -111,7 +116,7 @@ def create_reference_role(rolename, urlbase):
+                 urlbase
+                 % (
+                     inliner.document.settings.link_base,
+-                    text.lower(),
++                    text_to_use,
+                 )
+             ),
+             **options,
+@@ -127,6 +132,11 @@ def default_reference_role(
+     if options is None:
+         options = {}
+     context = inliner.document.settings.default_reference_context
++    # Preserve case for views and templates, use lowercase for others
++    if context in ('view', 'template'):
++        text_to_use = text
++    else:
++        text_to_use = text.lower()
+     node = docutils.nodes.reference(
+         rawtext,
+         text,
+@@ -134,7 +144,7 @@ def default_reference_role(
+             ROLES[context]
+             % (
+                 inliner.document.settings.link_base,
+-                text.lower(),
++                text_to_use,
+             )
+         ),
+         **options,

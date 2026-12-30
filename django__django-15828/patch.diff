@@ -1,0 +1,76 @@
+diff --git a/django/contrib/postgres/constraints.py b/django/contrib/postgres/constraints.py
+index c19602b26e..49ccab2caa 100644
+--- a/django/contrib/postgres/constraints.py
++++ b/django/contrib/postgres/constraints.py
+@@ -177,6 +177,7 @@ class ExclusionConstraint(BaseConstraint):
+                 and self.deferrable == other.deferrable
+                 and self.include == other.include
+                 and self.opclasses == other.opclasses
++                and super().__eq__(other)
+             )
+         return super().__eq__(other)
+ 
+diff --git a/django/db/models/constraints.py b/django/db/models/constraints.py
+index 9949b50b1e..22efc70da4 100644
+--- a/django/db/models/constraints.py
++++ b/django/db/models/constraints.py
+@@ -43,11 +43,37 @@ class BaseConstraint:
+     def deconstruct(self):
+         path = "%s.%s" % (self.__class__.__module__, self.__class__.__name__)
+         path = path.replace("django.db.models.constraints", "django.db.models")
+-        return (path, (), {"name": self.name})
++        kwargs = {"name": self.name}
++        if hasattr(self, 'violation_error_message') and not isinstance(self.violation_error_message, type(self.__class__.violation_error_message)):
++            kwargs["violation_error_message"] = self.violation_error_message
++        return (path, (), kwargs)
+ 
+     def clone(self):
+         _, args, kwargs = self.deconstruct()
+         return self.__class__(*args, **kwargs)
++        
++    def __eq__(self, other):
++        if isinstance(other, self.__class__):
++            # Compare names
++            if self.name != other.name:
++                return False
++                
++            # Compare violation_error_message
++            # If both are using the default (class attribute), they're equal
++            if not hasattr(self, 'violation_error_message') or not hasattr(other, 'violation_error_message'):
++                return True
++                
++            # If one is custom and the other is default, they're not equal
++            if (isinstance(self.violation_error_message, type(self.__class__.violation_error_message)) != 
++                isinstance(other.violation_error_message, type(other.__class__.violation_error_message))):
++                return False
++                
++            # If both are custom, compare their values
++            if not isinstance(self.violation_error_message, type(self.__class__.violation_error_message)):
++                return self.violation_error_message == other.violation_error_message
++                
++            return True
++        return NotImplemented
+ 
+ 
+ class CheckConstraint(BaseConstraint):
+@@ -94,7 +120,11 @@ class CheckConstraint(BaseConstraint):
+ 
+     def __eq__(self, other):
+         if isinstance(other, CheckConstraint):
+-            return self.name == other.name and self.check == other.check
++            return (
++                self.name == other.name and 
++                self.check == other.check and
++                super().__eq__(other)
++            )
+         return super().__eq__(other)
+ 
+     def deconstruct(self):
+@@ -273,6 +303,7 @@ class UniqueConstraint(BaseConstraint):
+                 and self.include == other.include
+                 and self.opclasses == other.opclasses
+                 and self.expressions == other.expressions
++                and super().__eq__(other)
+             )
+         return super().__eq__(other)
+ 

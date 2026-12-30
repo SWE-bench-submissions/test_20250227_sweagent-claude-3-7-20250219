@@ -1,0 +1,32 @@
+diff --git a/django/utils/html.py b/django/utils/html.py
+index c32a36fa93..4ea405eb8a 100644
+--- a/django/utils/html.py
++++ b/django/utils/html.py
+@@ -99,7 +99,27 @@ def format_html(format_string, *args, **kwargs):
+     Similar to str.format, but pass all arguments through conditional_escape(),
+     and call mark_safe() on the result. This function should be used instead
+     of str.format or % interpolation to build up small HTML fragments.
++    
++    Calling this function without any arguments is deprecated and will raise a
++    TypeError in a future version. To mark a string as safe without escaping,
++    use django.utils.safestring.mark_safe instead.
+     """
++    import warnings
++    
++    if not args and not kwargs:
++        warnings.warn(
++            "Calling format_html without any arguments is deprecated and will "
++            "raise a TypeError in a future version. To mark a string as safe without "
++            "escaping, use django.utils.safestring.mark_safe instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
++        # In a future version, this will be:
++        # raise TypeError(
++        #     "format_html requires at least one argument. To mark a string as safe "
++        #     "without escaping, use django.utils.safestring.mark_safe instead."
++        # )
++    
+     args_safe = map(conditional_escape, args)
+     kwargs_safe = {k: conditional_escape(v) for (k, v) in kwargs.items()}
+     return mark_safe(format_string.format(*args_safe, **kwargs_safe))

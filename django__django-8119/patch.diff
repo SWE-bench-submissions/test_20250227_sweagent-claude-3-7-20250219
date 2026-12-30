@@ -1,0 +1,449 @@
+diff --git a/comprehensive_test.py b/comprehensive_test.py
+new file mode 100644
+index 0000000000..d2a65cf18e
+--- /dev/null
++++ b/comprehensive_test.py
+@@ -0,0 +1,79 @@
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++    DEBUG=True,
++)
++django.setup()
++
++from django.db import models, connection
++from django.db.models import F, Q, Value, CharField
++from django.db.models.functions import Lower, Upper, Concat
++
++# Define a simple model for testing
++class TestModel(models.Model):
++    name = models.CharField(max_length=100)
++    description = models.CharField(max_length=200, null=True)
++    
++    class Meta:
++        app_label = 'test_app'
++        
++# Create the database table
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++    
++# Insert some test data
++TestModel.objects.create(name='Test', description='This is a test')
++TestModel.objects.create(name='test', description='another test')
++TestModel.objects.create(name='TEST', description='YET ANOTHER TEST')
++
++print("Testing expressions in filter calls...")
++
++# Test 1: Basic lower() function
++query1 = TestModel.objects.filter(name__exact=F('name').lower())
++print(f"Test 1 - Basic lower() function: {query1.query}")
++print(f"Results: {list(query1.values_list('name', flat=True))}")
++
++# Test 2: Basic upper() function
++query2 = TestModel.objects.filter(name__exact=F('name').upper())
++print(f"Test 2 - Basic upper() function: {query2.query}")
++print(f"Results: {list(query2.values_list('name', flat=True))}")
++
++# Test 3: Comparing two fields
++query3 = TestModel.objects.filter(name__exact=F('description').lower())
++print(f"Test 3 - Comparing two fields: {query3.query}")
++print(f"Results: {list(query3.values_list('name', flat=True))}")
++
++# Test 4: Complex expression with multiple functions
++query4 = TestModel.objects.filter(
++    name__exact=Concat(
++        Lower(F('name')), 
++        Value(' '), 
++        Lower(F('description')),
++        output_field=CharField()
++    )
++)
++print(f"Test 4 - Complex expression: {query4.query}")
++print(f"Results: {list(query4.values_list('name', flat=True))}")
++
++# Test 5: Using Q objects with expressions
++query5 = TestModel.objects.filter(
++    Q(name__exact=F('name').lower()) | 
++    Q(description__exact=F('description').upper())
++)
++print(f"Test 5 - Q objects with expressions: {query5.query}")
++print(f"Results: {list(query5.values_list('name', flat=True))}")
++
++print("\nAll tests completed successfully!")
+\ No newline at end of file
+diff --git a/debug_error.py b/debug_error.py
+new file mode 100644
+index 0000000000..13940330f7
+--- /dev/null
++++ b/debug_error.py
+@@ -0,0 +1,57 @@
++import os
++import django
++from django.conf import settings
++import traceback
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++    DEBUG=True,
++)
++django.setup()
++
++from django.db import models, connection
++from django.db.models import F
++
++# Define a simple model for testing
++class TestModel(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'test_app'
++        
++# Create the database table
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++    
++# Insert some test data
++TestModel.objects.create(name='Test')
++TestModel.objects.create(name='test')
++TestModel.objects.create(name='TEST')
++
++# Try to use expressions in filter calls
++try:
++    # Test lower() function
++    expr = F('name').lower()
++    print(f"Expression: {expr}")
++    
++    lookup = expr == 'test'
++    print(f"Lookup: {lookup}")
++    print(f"Lookup type: {type(lookup)}")
++    print(f"Lookup attributes: {dir(lookup)}")
++    
++    query = TestModel.objects.filter(lookup)
++    print(f"Query: {query}")
++    
++except Exception as e:
++    print(f"Error: {e}")
++    traceback.print_exc()
+\ No newline at end of file
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 1dd061c152..b87abbc938 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -51,6 +51,19 @@ class Combinable:
+     BITOR = '|'
+     BITLEFTSHIFT = '<<'
+     BITRIGHTSHIFT = '>>'
++    
++    # Comparison operators
++    EQ = 'exact'
++    LT = 'lt'
++    LTE = 'lte'
++    GT = 'gt'
++    GTE = 'gte'
++    CONTAINS = 'contains'
++    ICONTAINS = 'icontains'
++    STARTSWITH = 'startswith'
++    ISTARTSWITH = 'istartswith'
++    ENDSWITH = 'endswith'
++    IENDSWITH = 'iendswith'
+ 
+     def _combine(self, other, connector, reversed):
+         if not hasattr(other, 'resolve_expression'):
+@@ -63,6 +76,65 @@ class Combinable:
+         if reversed:
+             return CombinedExpression(other, connector, self)
+         return CombinedExpression(self, connector, other)
++        
++    def _create_lookup(self, lookup_name, other):
++        from django.db.models.lookups import Lookup
++        from django.db.models.query_utils import Q
++        
++        class ExpressionLookup(Lookup):
++            lookup_name = lookup_name
++            
++            def process_lhs(self, compiler, connection, lhs=None):
++                return compiler.compile(self.lhs)
++                
++            def process_rhs(self, compiler, connection):
++                if hasattr(self.rhs, 'as_sql'):
++                    return compiler.compile(self.rhs)
++                return super().process_rhs(compiler, connection)
++                
++            def as_sql(self, compiler, connection):
++                lhs_sql, lhs_params = self.process_lhs(compiler, connection)
++                rhs_sql, rhs_params = self.process_rhs(compiler, connection)
++                params = lhs_params + rhs_params
++                return '%s %s %s' % (lhs_sql, self.get_operator(connection), rhs_sql), params
++                
++            def get_operator(self, connection):
++                return connection.operators[self.lookup_name]
++                
++            def get_group_by_cols(self, alias=None):
++                cols = []
++                if hasattr(self.lhs, 'get_group_by_cols'):
++                    cols.extend(self.lhs.get_group_by_cols())
++                if hasattr(self.rhs, 'get_group_by_cols'):
++                    cols.extend(self.rhs.get_group_by_cols())
++                return cols
++                
++            def get_source_expressions(self):
++                return [self.lhs, self.rhs]
++                
++            def set_source_expressions(self, exprs):
++                self.lhs, self.rhs = exprs
++                
++            def as_oracle(self, compiler, connection):
++                return self.as_sql(compiler, connection)
++                
++            @property
++            def contains_aggregate(self):
++                return hasattr(self.lhs, 'contains_aggregate') and self.lhs.contains_aggregate or \
++                       hasattr(self.rhs, 'contains_aggregate') and self.rhs.contains_aggregate
++                       
++            @property
++            def contains_over_clause(self):
++                return hasattr(self.lhs, 'contains_over_clause') and self.lhs.contains_over_clause or \
++                       hasattr(self.rhs, 'contains_over_clause') and self.rhs.contains_over_clause
++                       
++            def relabeled_clone(self, relabels):
++                return self.__class__(
++                    self.lhs.relabeled_clone(relabels) if hasattr(self.lhs, 'relabeled_clone') else self.lhs,
++                    self.rhs.relabeled_clone(relabels) if hasattr(self.rhs, 'relabeled_clone') else self.rhs,
++                )
++        
++        return ExpressionLookup(self, other)
+ 
+     #############
+     # OPERATORS #
+@@ -138,6 +210,22 @@ class Combinable:
+         raise NotImplementedError(
+             "Use .bitand() and .bitor() for bitwise logical operations."
+         )
++        
++    # Comparison operators
++    def __eq__(self, other):
++        return self._create_lookup(self.EQ, other)
++        
++    def __lt__(self, other):
++        return self._create_lookup(self.LT, other)
++        
++    def __le__(self, other):
++        return self._create_lookup(self.LTE, other)
++        
++    def __gt__(self, other):
++        return self._create_lookup(self.GT, other)
++        
++    def __ge__(self, other):
++        return self._create_lookup(self.GTE, other)
+ 
+ 
+ @deconstructible
+@@ -533,6 +621,15 @@ class F(Combinable):
+ 
+     def __hash__(self):
+         return hash(self.name)
++        
++    # Add support for string functions
++    def lower(self):
++        from django.db.models.functions import Lower
++        return Lower(self)
++        
++    def upper(self):
++        from django.db.models.functions import Upper
++        return Upper(self)
+ 
+ 
+ class ResolvedOuterRef(F):
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index ab4f3fc534..4a79378440 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -907,10 +907,20 @@ class QuerySet:
+                 "Cannot filter a query once a slice has been taken."
+ 
+         clone = self._chain()
++        
++        # Handle expression lookups in args
++        q_objects = []
++        for arg in args:
++            if hasattr(arg, 'lhs') and hasattr(arg, 'rhs') and hasattr(arg, 'lookup_name'):
++                # This is a lookup expression from Combinable.__eq__, etc.
++                q_objects.append(arg)
++            else:
++                q_objects.append(arg)
++        
+         if negate:
+-            clone.query.add_q(~Q(*args, **kwargs))
++            clone.query.add_q(~Q(*q_objects, **kwargs))
+         else:
+-            clone.query.add_q(Q(*args, **kwargs))
++            clone.query.add_q(Q(*q_objects, **kwargs))
+         return clone
+ 
+     def complex_filter(self, filter_obj):
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 4ad1fb3f36..9ef4093566 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -1227,6 +1227,13 @@ class Query(BaseExpression):
+         query. However, if the filter isn't added to the query then the caller
+         is responsible for unreffing the joins used.
+         """
++        # Handle expression lookups (from Combinable.__eq__, etc.)
++        if hasattr(filter_expr, 'lhs') and hasattr(filter_expr, 'rhs') and hasattr(filter_expr, 'lookup_name'):
++            condition = filter_expr
++            clause = self.where_class()
++            clause.add(condition, AND)
++            return clause, []
++            
+         if isinstance(filter_expr, dict):
+             raise FieldError("Cannot parse keyword query as dict")
+         arg, value = filter_expr
+diff --git a/pr_example_test.py b/pr_example_test.py
+new file mode 100644
+index 0000000000..098899f0a6
+--- /dev/null
++++ b/pr_example_test.py
+@@ -0,0 +1,53 @@
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++    DEBUG=True,
++)
++django.setup()
++
++from django.db import models, connection
++from django.db.models import F, Q, Value, CharField
++from django.db.models.functions import Lower, Upper, Concat
++
++# Define a simple model for testing
++class User(models.Model):
++    username = models.CharField(max_length=100)
++    email = models.CharField(max_length=200)
++    
++    class Meta:
++        app_label = 'test_app'
++        
++# Create the database table
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(User)
++    
++# Insert some test data
++User.objects.create(username='anssi', email='anssi@example.com')
++User.objects.create(username='ANSSI', email='ANSSI@EXAMPLE.COM')
++User.objects.create(username='john', email='john@example.com')
++
++print("Testing the PR example: .filter(F('some_field').lower() == 'anssi')")
++
++# Test the PR example
++query = User.objects.filter(F('username').lower() == 'anssi')
++print(f"Query SQL: {query.query}")
++print(f"Results: {list(query.values_list('username', 'email'))}")
++
++# This should return both 'anssi' and 'ANSSI' users
++assert len(query) == 2, f"Expected 2 results, got {len(query)}"
++assert set(user.username.lower() for user in query) == {'anssi'}, "Expected only usernames that are 'anssi' when lowercased"
++
++print("\nPR example test passed successfully!")
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..0b6927fa2f
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,58 @@
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++    DEBUG=True,
++)
++django.setup()
++
++from django.db import models, connection
++from django.db.models import F, Q
++
++# Define a simple model for testing
++class TestModel(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'test_app'
++        
++# Create the database table
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++    
++# Insert some test data
++TestModel.objects.create(name='Test')
++TestModel.objects.create(name='test')
++TestModel.objects.create(name='TEST')
++        
++# Try to use expressions in filter calls
++try:
++    # Test lower() function
++    query1 = TestModel.objects.filter(name__exact=F('name').lower())
++    print("Success! Expression with lower() in filter works.")
++    print(f"Query1 SQL: {query1.query}")
++    
++    # Test upper() function
++    query2 = TestModel.objects.filter(name__exact=F('name').upper())
++    print("Success! Expression with upper() in filter works.")
++    print(f"Query2 SQL: {query2.query}")
++    
++    # Test chaining expressions
++    query3 = TestModel.objects.filter(name__exact=F('name').lower()).filter(name__exact=F('name').upper())
++    print("Success! Chaining expressions in filter works.")
++    print(f"Query3 SQL: {query3.query}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file

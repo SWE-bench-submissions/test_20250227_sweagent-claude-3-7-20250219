@@ -1,0 +1,318 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000000..1c7bffdb58
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,98 @@
++# Django index_together to indexes Migration Converter
++
++This tool helps you convert Django models and migrations that use the deprecated `index_together` option to use the recommended `indexes` option instead.
++
++## Background
++
++Django has deprecated the `index_together` option in favor of the more flexible `indexes` option. Starting from Django 4.2, using `index_together` will trigger a deprecation warning, and it will be removed in Django 5.1.
++
++## How to Use
++
++1. Run the converter script on your Django project:
++
++```bash
++python convert_index_together.py /path/to/your/django/project
++```
++
++2. The script will:
++   - Find all migration files that use `index_together`
++   - Create a backup of each file (with .bak extension)
++   - Convert `index_together` to `indexes` in the migration files
++
++3. Review the converted migrations to ensure they are correct.
++
++4. Update your models to use `indexes` instead of `index_together`.
++
++## Example Conversion
++
++### Before:
++
++```python
++class MyModel(models.Model):
++    name = models.CharField(max_length=100)
++    age = models.IntegerField()
++    
++    class Meta:
++        index_together = [
++            ('name', 'age'),
++        ]
++```
++
++### After:
++
++```python
++class MyModel(models.Model):
++    name = models.CharField(max_length=100)
++    age = models.IntegerField()
++    
++    class Meta:
++        indexes = [
++            models.Index(fields=['name', 'age'], name='mymodel_name_age_idx'),
++        ]
++```
++
++## Migration Conversion
++
++### Before:
++
++```python
++migrations.AlterIndexTogether(
++    name='MyModel',
++    index_together={('name', 'age')},
++),
++```
++
++### After:
++
++```python
++models.AddIndex(
++    model_name='MyModel',
++    index=models.Index(fields=['name', 'age'], name='mymodel_name_age_idx'),
++),
++```
++
++## Manual Adjustments
++
++In some cases, the automatic conversion might not be perfect. You may need to:
++
++1. Fix index names to follow your project's naming conventions
++2. Adjust the order of operations in migrations
++3. Handle complex cases where `index_together` is used in a way that doesn't directly map to `indexes`
++
++## Testing
++
++After conversion, make sure to run your tests to ensure everything works correctly:
++
++```bash
++python manage.py test
++```
++
++## Squashing Migrations
++
++For a cleaner migration history, you might want to squash your migrations after conversion:
++
++```bash
++python manage.py squashmigrations app_name start_migration_name end_migration_name
++```
++
++This will create a new squashed migration that combines all the specified migrations into one.
+\ No newline at end of file
+diff --git a/convert_index_together.py b/convert_index_together.py
+new file mode 100755
+index 0000000000..759ac842cf
+--- /dev/null
++++ b/convert_index_together.py
+@@ -0,0 +1,206 @@
++#!/usr/bin/env python
++import os
++import re
++import sys
++import ast
++import datetime
++from pathlib import Path
++
++def convert_index_together_to_indexes(migration_file):
++    """
++    Convert index_together to indexes in a migration file.
++    Returns the modified content.
++    """
++    with open(migration_file, 'r') as f:
++        content = f.read()
++    
++    # Replace AlterIndexTogether operations with AddIndex operations
++    alter_index_pattern = r'AlterIndexTogether\(\s*name=[\'"](\w+)[\'"],\s*index_together=(.+?)\)'
++    
++    def replace_alter_index(match):
++        model_name = match.group(1)
++        index_together_str = match.group(2).strip()
++        
++        # Parse the index_together value
++        try:
++            # Try to evaluate the index_together expression
++            index_together = eval(index_together_str)
++            
++            if not index_together:
++                # If index_together is empty, return a RemoveIndex operation
++                return f"# Converted from AlterIndexTogether\n        # Empty index_together, no indexes needed"
++            
++            # Generate AddIndex operations for each tuple in index_together
++            operations = []
++            for i, fields in enumerate(index_together):
++                if isinstance(fields, tuple) or isinstance(fields, list):
++                    # Create a name for the index based on the fields
++                    index_name = f"{model_name.lower()}_{'_'.join(fields)}_idx"
++                    # Ensure the name is not too long (max 30 chars for some databases)
++                    if len(index_name) > 30:
++                        index_name = f"{model_name.lower()}_{'_'.join(f[0] for f in fields)}_idx"
++                    
++                    operations.append(
++                        f"models.AddIndex(\n"
++                        f"            model_name='{model_name}',\n"
++                        f"            index=models.Index(fields={list(fields)}, name='{index_name}'),\n"
++                        f"        )"
++                    )
++            
++            if operations:
++                return "# Converted from AlterIndexTogether\n        " + ",\n        ".join(operations)
++            else:
++                return "# Converted from AlterIndexTogether - no valid indexes found"
++        except Exception as e:
++            # If we can't parse the index_together value, leave a comment
++            return f"# TODO: Manually convert AlterIndexTogether for {model_name}\n        # Error: {e}\n        {match.group(0)}"
++    
++    # Replace AlterIndexTogether operations
++    modified_content = re.sub(alter_index_pattern, replace_alter_index, content, flags=re.DOTALL)
++    
++    # Replace index_together in CreateModel operations
++    create_model_pattern = r'(CreateModel\(\s*name=[\'"](\w+)[\'"].*?options=\{)([^\}]*?[\'"]index_together[\'"]:\s*(.+?)[\,\}])([^\}]*\})'
++    
++    def replace_create_model_index(match):
++        full_match = match.group(0)
++        create_model_start = match.group(1)
++        model_name = match.group(2)
++        options_with_index = match.group(3)
++        index_together_str = match.group(4).strip()
++        options_end = match.group(5)
++        
++        # Try to extract the index_together value
++        try:
++            # Try to evaluate the index_together expression
++            index_together = eval(index_together_str)
++            
++            # Remove the index_together option
++            options_without_index = re.sub(r'[\'"]index_together[\'"]:\s*' + re.escape(index_together_str) + r'[\,]?', '', options_with_index)
++            
++            # Add indexes to the options
++            indexes_str = []
++            for fields in index_together:
++                if isinstance(fields, tuple) or isinstance(fields, list):
++                    # Create a name for the index based on the fields
++                    index_name = f"{model_name.lower()}_{'_'.join(fields)}_idx"
++                    # Ensure the name is not too long (max 30 chars for some databases)
++                    if len(index_name) > 30:
++                        index_name = f"{model_name.lower()}_{'_'.join(f[0] for f in fields)}_idx"
++                    
++                    indexes_str.append(f"models.Index(fields={list(fields)}, name='{index_name}')")
++            
++            if indexes_str:
++                # Add the indexes option if it doesn't exist
++                if "'indexes':" not in options_without_index and '"indexes":' not in options_without_index:
++                    if options_without_index.strip() and not options_without_index.strip().endswith(','):
++                        options_without_index += ', '
++                    options_without_index += f"'indexes': [{', '.join(indexes_str)}]"
++                else:
++                    # TODO: Handle the case where indexes already exist
++                    pass
++            
++            return create_model_start + options_without_index + options_end
++        except Exception as e:
++            # If we can't parse the index_together value, leave a comment
++            return f"# TODO: Manually convert index_together in CreateModel for {model_name}\n    # Error: {e}\n    {full_match}"
++    
++    # Replace index_together in CreateModel operations
++    modified_content = re.sub(create_model_pattern, replace_create_model_index, modified_content, flags=re.DOTALL)
++    
++    return modified_content
++
++def find_index_together_in_migrations(root_dir):
++    """Find all migration files that use index_together."""
++    migration_files = []
++    
++    # Walk through all directories
++    for dirpath, dirnames, filenames in os.walk(root_dir):
++        # Skip __pycache__ directories
++        if '__pycache__' in dirpath:
++            continue
++            
++        # Check if this is a migrations directory
++        if os.path.basename(dirpath) == 'migrations':
++            for filename in filenames:
++                if filename.endswith('.py') and not filename.startswith('__'):
++                    filepath = os.path.join(dirpath, filename)
++                    
++                    # Check if the file contains index_together
++                    with open(filepath, 'r') as f:
++                        try:
++                            content = f.read()
++                            # Only include actual migration files that contain AlterIndexTogether or index_together in model options
++                            if ('index_together' in content and 
++                                ('AlterIndexTogether' in content or 
++                                 'Meta' in content or 
++                                 'options=' in content)):
++                                app_name = os.path.basename(os.path.dirname(os.path.dirname(filepath)))
++                                migration_files.append((app_name, filepath))
++                        except Exception as e:
++                            print(f"Error reading {filepath}: {e}")
++    
++    return migration_files
++
++def fix_migration_file(migration_file):
++    """
++    Fix a migration file by converting index_together to indexes.
++    """
++    # Create a backup of the original file
++    backup_file = migration_file + '.bak'
++    os.rename(migration_file, backup_file)
++    
++    try:
++        # Convert index_together to indexes
++        modified_content = convert_index_together_to_indexes(backup_file)
++        
++        # Write the modified content back to the original file
++        with open(migration_file, 'w') as f:
++            f.write(modified_content)
++        
++        print(f"Fixed migration file: {migration_file}")
++        print(f"Backup saved as: {backup_file}")
++        return True
++    except Exception as e:
++        # Restore the original file if something goes wrong
++        os.rename(backup_file, migration_file)
++        print(f"Error fixing migration file {migration_file}: {e}")
++        return False
++
++def main():
++    if len(sys.argv) < 2:
++        print("Usage: python convert_index_together.py <django_project_path>")
++        sys.exit(1)
++    
++    project_path = sys.argv[1]
++    print(f"Searching for migrations with index_together in {project_path}...")
++    
++    migrations = find_index_together_in_migrations(project_path)
++    
++    if not migrations:
++        print("No migrations with index_together found.")
++        return
++    
++    print(f"Found {len(migrations)} migration files with index_together:")
++    
++    # Group migrations by app
++    app_migrations = {}
++    for app_name, filepath in migrations:
++        if app_name not in app_migrations:
++            app_migrations[app_name] = []
++        app_migrations[app_name].append(filepath)
++    
++    # Process each app's migrations
++    for app_name, filepaths in app_migrations.items():
++        print(f"\nProcessing {len(filepaths)} migrations for app '{app_name}':")
++        
++        for filepath in filepaths:
++            print(f"  {filepath}")
++            success = fix_migration_file(filepath)
++            if not success:
++                print(f"  Failed to fix {filepath}")
++    
++    print("\nDone! Remember to run your tests to ensure everything works correctly.")
++    print("You may need to manually adjust some migrations if the automatic conversion wasn't perfect.")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file

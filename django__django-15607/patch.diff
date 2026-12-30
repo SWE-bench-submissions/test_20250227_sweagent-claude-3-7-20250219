@@ -1,0 +1,817 @@
+diff --git a/django/contrib/auth/views.py b/django/contrib/auth/views.py
+index f86debde00..9ad52e6d81 100644
+--- a/django/contrib/auth/views.py
++++ b/django/contrib/auth/views.py
+@@ -164,18 +164,19 @@ class LogoutView(SuccessURLAllowedHostsMixin, TemplateView):
+             self.redirect_field_name in self.request.POST
+             or self.redirect_field_name in self.request.GET
+         ):
+-            next_page = self.request.POST.get(
++            user_next = self.request.POST.get(
+                 self.redirect_field_name, self.request.GET.get(self.redirect_field_name)
+             )
+             url_is_safe = url_has_allowed_host_and_scheme(
+-                url=next_page,
++                url=user_next,
+                 allowed_hosts=self.get_success_url_allowed_hosts(),
+                 require_https=self.request.is_secure(),
+             )
+             # Security check -- Ensure the user-originating redirection URL is
+             # safe.
+-            if not url_is_safe:
+-                next_page = self.request.path
++            if url_is_safe:
++                next_page = user_next
++            # If the URL is not safe, we simply use the already determined next_page value
+         return next_page
+ 
+     def get_context_data(self, **kwargs):
+diff --git a/manual_test.py b/manual_test.py
+new file mode 100644
+index 0000000000..c43aeff294
+--- /dev/null
++++ b/manual_test.py
+@@ -0,0 +1,69 @@
++from django.contrib.auth.views import LogoutView
++from django.http import HttpRequest
++from django.conf import settings
++from urllib.parse import urlencode
++
++# Mock settings
++class MockSettings:
++    LOGOUT_REDIRECT_URL = '/en/'
++
++settings.LOGOUT_REDIRECT_URL = '/en/'
++
++# Create a mock request with an unsafe next parameter
++class MockRequest(HttpRequest):
++    def __init__(self, path, get_params=None, post_params=None):
++        super().__init__()
++        self.path = path
++        self.META = {'HTTP_HOST': 'testserver'}
++        self.GET = get_params or {}
++        self.POST = post_params or {}
++        self.is_secure = lambda: False
++        self.get_host = lambda: 'testserver'
++
++# Test with unsafe next parameter
++print("\nTesting with unsafe next parameter...")
++request = MockRequest('/logout/', {'next': 'http://evil/'})
++logout_view = LogoutView()
++logout_view.request = request
++logout_view.redirect_field_name = 'next'
++logout_view.next_page = None
++logout_view.get_success_url_allowed_hosts = lambda: {'testserver'}
++
++next_page = logout_view.get_next_page()
++print(f"Next page: {next_page}")
++if next_page == '/en/':
++    print("✅ Success: Using LOGOUT_REDIRECT_URL instead of unsafe next")
++else:
++    print("❌ Failure: Not using LOGOUT_REDIRECT_URL")
++
++# Test with safe next parameter
++print("\nTesting with safe next parameter...")
++request = MockRequest('/logout/', {'next': '/'})
++logout_view = LogoutView()
++logout_view.request = request
++logout_view.redirect_field_name = 'next'
++logout_view.next_page = None
++logout_view.get_success_url_allowed_hosts = lambda: {'testserver'}
++
++next_page = logout_view.get_next_page()
++print(f"Next page: {next_page}")
++if next_page == '/':
++    print("✅ Success: Using safe next parameter")
++else:
++    print("❌ Failure: Not using safe next parameter")
++
++# Test without next parameter
++print("\nTesting without next parameter...")
++request = MockRequest('/logout/')
++logout_view = LogoutView()
++logout_view.request = request
++logout_view.redirect_field_name = 'next'
++logout_view.next_page = None
++logout_view.get_success_url_allowed_hosts = lambda: {'testserver'}
++
++next_page = logout_view.get_next_page()
++print(f"Next page: {next_page}")
++if next_page == '/en/':
++    print("✅ Success: Using LOGOUT_REDIRECT_URL")
++else:
++    print("❌ Failure: Not using LOGOUT_REDIRECT_URL")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..04d89a64aa
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,216 @@
++import os
++import sys
++import tempfile
++import time
++import threading
++import requests
++from urllib.parse import urljoin
++
++# Add the Django project to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for the Django project
++project_dir = tempfile.mkdtemp()
++os.chdir(project_dir)
++
++# Create a simple Django project
++with open('manage.py', 'w') as f:
++    f.write('''#!/usr/bin/env python
++import os
++import sys
++
++def main():
++    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'project.settings')
++    try:
++        from django.core.management import execute_from_command_line
++    except ImportError as exc:
++        raise ImportError(
++            "Couldn't import Django. Are you sure it's installed and "
++            "available on your PYTHONPATH environment variable? Did you "
++            "forget to activate a virtual environment?"
++        ) from exc
++    execute_from_command_line(sys.argv)
++
++if __name__ == '__main__':
++    main()
++''')
++
++os.makedirs('project')
++
++with open('project/__init__.py', 'w') as f:
++    f.write('')
++
++with open('project/settings.py', 'w') as f:
++    f.write('''
++import os
++
++BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++
++SECRET_KEY = 'insecure-key-for-test'
++
++DEBUG = True
++
++ALLOWED_HOSTS = ['localhost', '127.0.0.1']
++
++INSTALLED_APPS = [
++    'django.contrib.admin',
++    'django.contrib.auth',
++    'django.contrib.contenttypes',
++    'django.contrib.sessions',
++    'django.contrib.messages',
++    'django.contrib.staticfiles',
++]
++
++MIDDLEWARE = [
++    'django.middleware.security.SecurityMiddleware',
++    'django.contrib.sessions.middleware.SessionMiddleware',
++    'django.middleware.common.CommonMiddleware',
++    'django.middleware.csrf.CsrfViewMiddleware',
++    'django.contrib.auth.middleware.AuthenticationMiddleware',
++    'django.contrib.messages.middleware.MessageMiddleware',
++    'django.middleware.clickjacking.XFrameOptionsMiddleware',
++]
++
++ROOT_URLCONF = 'project.urls'
++
++TEMPLATES = [
++    {
++        'BACKEND': 'django.template.backends.django.DjangoTemplates',
++        'DIRS': [],
++        'APP_DIRS': True,
++        'OPTIONS': {
++            'context_processors': [
++                'django.template.context_processors.debug',
++                'django.template.context_processors.request',
++                'django.contrib.auth.context_processors.auth',
++                'django.contrib.messages.context_processors.messages',
++            ],
++        },
++    },
++]
++
++WSGI_APPLICATION = 'project.wsgi.application'
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
++    }
++}
++
++AUTH_PASSWORD_VALIDATORS = [
++    {
++        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
++    },
++    {
++        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
++    },
++    {
++        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
++    },
++    {
++        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
++    },
++]
++
++LANGUAGE_CODE = 'en-us'
++TIME_ZONE = 'UTC'
++USE_I18N = True
++USE_L10N = True
++USE_TZ = True
++
++STATIC_URL = '/static/'
++
++# Set the LOGOUT_REDIRECT_URL as mentioned in the PR description
++LOGOUT_REDIRECT_URL = '/en/'
++''')
++
++with open('project/urls.py', 'w') as f:
++    f.write('''
++from django.contrib import admin
++from django.urls import path
++from django.http import HttpResponse
++from django.contrib.auth.views import LogoutView
++from django.views.decorators.csrf import csrf_exempt
++
++def home(request):
++    return HttpResponse("Home page")
++
++def en_home(request):
++    return HttpResponse("English home page")
++
++@csrf_exempt
++def logout_form(request):
++    form_html = """
++    <form action="/logout/?next=http://evil/" method="POST">
++        <input type="submit" value="Logout">
++        <input type="hidden" name="csrfmiddlewaretoken" value="dummy">
++    </form>
++    """
++    return HttpResponse(form_html)
++
++urlpatterns = [
++    path('admin/', admin.site.urls),
++    path('', home, name='home'),
++    path('en/', en_home, name='en_home'),
++    path('logout_form/', logout_form, name='logout_form'),
++    path('logout/', LogoutView.as_view(), name='logout'),
++]
++''')
++
++with open('project/wsgi.py', 'w') as f:
++    f.write('''
++import os
++from django.core.wsgi import get_wsgi_application
++os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'project.settings')
++application = get_wsgi_application()
++''')
++
++# Create a superuser for testing
++os.system('python manage.py migrate')
++os.system('echo "from django.contrib.auth.models import User; User.objects.create_superuser(\'admin\', \'admin@example.com\', \'password\')" | python manage.py shell')
++
++# Start the Django development server in a separate thread
++def run_server():
++    os.system('python manage.py runserver 0.0.0.0:8000')
++
++server_thread = threading.Thread(target=run_server)
++server_thread.daemon = True
++server_thread.start()
++
++# Wait for the server to start
++time.sleep(3)
++
++# Create a session and log in
++session = requests.Session()
++login_url = 'http://localhost:8000/admin/login/'
++response = session.get(login_url)
++csrf_token = response.cookies.get('csrftoken')
++
++login_data = {
++    'username': 'admin',
++    'password': 'password',
++    'csrfmiddlewaretoken': csrf_token,
++    'next': '/'
++}
++session.post(login_url, data=login_data, headers={'Referer': login_url})
++
++# Now test the logout with unsafe next parameter
++print("\nTesting logout with unsafe next parameter...")
++logout_url = 'http://localhost:8000/logout/?next=http://evil/'
++response = session.post(logout_url, allow_redirects=False)
++
++print(f"Status code: {response.status_code}")
++print(f"Location header: {response.headers.get('Location')}")
++
++if response.headers.get('Location') == '/logout/':
++    print("\nISSUE DETECTED: There is an unnecessary intermediate redirect to /logout/")
++    print("The next parameter is ignored, but we're redirected to /logout/ first, then to LOGOUT_REDIRECT_URL")
++elif response.headers.get('Location') == '/en/':
++    print("\nNo issue: Direct redirect to LOGOUT_REDIRECT_URL")
++else:
++    print(f"\nUnexpected redirect to: {response.headers.get('Location')}")
++
++# Clean up
++print("\nCleaning up...")
++os.system('pkill -f "python manage.py runserver"')
+\ No newline at end of file
+diff --git a/reproduce_logout_issue.py b/reproduce_logout_issue.py
+new file mode 100644
+index 0000000000..42cf66168b
+--- /dev/null
++++ b/reproduce_logout_issue.py
+@@ -0,0 +1,102 @@
++#!/usr/bin/env python
++import os
++import sys
++import django
++from django.conf import settings
++from django.test.utils import get_runner
++from django.test import TestCase, Client, override_settings
++from django.urls import path
++from django.contrib.auth import get_user_model
++from django.contrib.auth.views import LogoutView
++from django.http import HttpResponse
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='django-insecure-key',
++    ROOT_URLCONF='reproduce_logout_issue',
++    MIDDLEWARE=[
++        'django.middleware.security.SecurityMiddleware',
++        'django.contrib.sessions.middleware.SessionMiddleware',
++        'django.middleware.common.CommonMiddleware',
++        'django.middleware.csrf.CsrfViewMiddleware',
++        'django.contrib.auth.middleware.AuthenticationMiddleware',
++        'django.contrib.messages.middleware.MessageMiddleware',
++    ],
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++        'django.contrib.messages',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'DIRS': [],
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++    LOGOUT_REDIRECT_URL='/en/',  # Setting this as mentioned in the PR description
++)
++
++# Define a simple view for the home page
++def home(request):
++    return HttpResponse("Home page")
++
++# Define URL patterns
++urlpatterns = [
++    path('', home, name='home'),
++    path('en/', home, name='home_en'),
++    path('logout/', LogoutView.as_view(), name='logout'),
++]
++
++django.setup()
++
++class LogoutRedirectTest(TestCase):
++    def setUp(self):
++        # Create a test user
++        User = get_user_model()
++        self.username = 'testuser'
++        self.password = 'testpassword'
++        self.user = User.objects.create_user(username=self.username, password=self.password)
++        
++    def test_logout_redirect(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL with the "unsafe" next parameter
++        print("\nMaking POST request to /logout/?next=http://evil/")
++        response = client.post('/logout/?next=http://evil/', follow=True)
++        
++        # Print the redirect chain to see what's happening
++        print("Redirect chain:", response.redirect_chain)
++        
++        # Check if we're redirected to LOGOUT_REDIRECT_URL directly or if there's an intermediate redirect
++        if len(response.redirect_chain) > 1:
++            print("ISSUE DETECTED: There is an unnecessary intermediate redirect")
++            for i, (url, status) in enumerate(response.redirect_chain):
++                print(f"Redirect {i+1}: {url} (status {status})")
++        else:
++            print("No issue: Direct redirect to LOGOUT_REDIRECT_URL")
++
++if __name__ == '__main__':
++    # Run the test
++    TestRunner = get_runner(settings)
++    test_runner = TestRunner(verbosity=2, interactive=True)
++    failures = test_runner.run_tests(['__main__'])
++    sys.exit(bool(failures))
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..c1bb6eb51c
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,98 @@
++import sys
++from django.conf import settings
++from django.contrib.auth.views import LogoutView
++from django.test import RequestFactory
++from django.contrib.sessions.middleware import SessionMiddleware
++from django.contrib.auth.middleware import AuthenticationMiddleware
++from django.contrib.auth import get_user_model
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='django-insecure-key',
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    LOGOUT_REDIRECT_URL='/en/',
++)
++
++import django
++django.setup()
++
++# Create a request factory
++factory = RequestFactory()
++
++# Create a user
++User = get_user_model()
++user = User.objects.create_user(username='testuser', password='testpassword')
++
++# Test with unsafe next parameter
++print("\nTesting with unsafe next parameter...")
++request = factory.post('/logout/?next=http://evil/')
++middleware = SessionMiddleware(lambda req: None)
++middleware.process_request(request)
++request.session.save()
++
++auth_middleware = AuthenticationMiddleware(lambda req: None)
++auth_middleware.process_request(request)
++request.user = user
++
++logout_view = LogoutView()
++logout_view.request = request
++next_page = logout_view.get_next_page()
++
++print(f"Next page: {next_page}")
++if next_page == '/en/':
++    print("✅ Success: Using LOGOUT_REDIRECT_URL instead of unsafe next")
++else:
++    print("❌ Failure: Not using LOGOUT_REDIRECT_URL")
++
++# Test with safe next parameter
++print("\nTesting with safe next parameter...")
++request = factory.post('/logout/?next=/')
++middleware = SessionMiddleware(lambda req: None)
++middleware.process_request(request)
++request.session.save()
++
++auth_middleware = AuthenticationMiddleware(lambda req: None)
++auth_middleware.process_request(request)
++request.user = user
++
++logout_view = LogoutView()
++logout_view.request = request
++next_page = logout_view.get_next_page()
++
++print(f"Next page: {next_page}")
++if next_page == '/':
++    print("✅ Success: Using safe next parameter")
++else:
++    print("❌ Failure: Not using safe next parameter")
++
++# Test without next parameter
++print("\nTesting without next parameter...")
++request = factory.post('/logout/')
++middleware = SessionMiddleware(lambda req: None)
++middleware.process_request(request)
++request.session.save()
++
++auth_middleware = AuthenticationMiddleware(lambda req: None)
++auth_middleware.process_request(request)
++request.user = user
++
++logout_view = LogoutView()
++logout_view.request = request
++next_page = logout_view.get_next_page()
++
++print(f"Next page: {next_page}")
++if next_page == '/en/':
++    print("✅ Success: Using LOGOUT_REDIRECT_URL")
++else:
++    print("❌ Failure: Not using LOGOUT_REDIRECT_URL")
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..6610e47fc0
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,126 @@
++import os
++import sys
++import django
++from django.conf import settings
++from django.test import TestCase, Client, RequestFactory
++from django.urls import path
++from django.contrib.auth import get_user_model
++from django.contrib.auth.views import LogoutView
++from django.http import HttpResponse
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='django-insecure-key',
++    ROOT_URLCONF=__name__,
++    MIDDLEWARE=[
++        'django.middleware.security.SecurityMiddleware',
++        'django.contrib.sessions.middleware.SessionMiddleware',
++        'django.middleware.common.CommonMiddleware',
++        'django.middleware.csrf.CsrfViewMiddleware',
++        'django.contrib.auth.middleware.AuthenticationMiddleware',
++        'django.contrib.messages.middleware.MessageMiddleware',
++    ],
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++        'django.contrib.messages',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'DIRS': [],
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++    LOGOUT_REDIRECT_URL='/en/',  # Setting this as mentioned in the PR description
++)
++
++# Define a simple view for the home page
++def home(request):
++    return HttpResponse("Home page")
++
++# Define URL patterns
++urlpatterns = [
++    path('', home, name='home'),
++    path('en/', home, name='home_en'),
++    path('logout/', LogoutView.as_view(), name='logout'),
++]
++
++django.setup()
++
++# Create a test case
++class LogoutRedirectTest(TestCase):
++    def setUp(self):
++        # Create a test user
++        User = get_user_model()
++        self.username = 'testuser'
++        self.password = 'testpassword'
++        self.user = User.objects.create_user(username=self.username, password=self.password)
++        
++    def test_logout_with_unsafe_next(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL with the "unsafe" next parameter
++        print("\nTesting logout with unsafe next parameter...")
++        response = client.post('/logout/?next=http://evil/', follow=False)
++        
++        # Check the redirect
++        self.assertEqual(response.status_code, 302)
++        self.assertEqual(response['Location'], '/en/')
++        
++        print("✅ Success: Direct redirect to LOGOUT_REDIRECT_URL")
++        
++    def test_logout_with_safe_next(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL with a "safe" next parameter
++        print("\nTesting logout with safe next parameter...")
++        response = client.post('/logout/?next=/', follow=False)
++        
++        # Check the redirect
++        self.assertEqual(response.status_code, 302)
++        self.assertEqual(response['Location'], '/')
++        
++        print("✅ Success: Redirect to safe next URL")
++        
++    def test_logout_without_next(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL without a next parameter
++        print("\nTesting logout without next parameter...")
++        response = client.post('/logout/', follow=False)
++        
++        # Check the redirect
++        self.assertEqual(response.status_code, 302)
++        self.assertEqual(response['Location'], '/en/')
++        
++        print("✅ Success: Redirect to LOGOUT_REDIRECT_URL")
++
++if __name__ == '__main__':
++    # Run the tests
++    from django.test.runner import DiscoverRunner
++    test_runner = DiscoverRunner(verbosity=2)
++    failures = test_runner.run_tests(['__main__'])
++    sys.exit(bool(failures))
+\ No newline at end of file
+diff --git a/test_logout_view.py b/test_logout_view.py
+new file mode 100644
+index 0000000000..76f7e8c544
+--- /dev/null
++++ b/test_logout_view.py
+@@ -0,0 +1,136 @@
++import os
++import sys
++import django
++from django.conf import settings
++from django.test import TestCase, Client
++from django.urls import path
++from django.contrib.auth import get_user_model
++from django.contrib.auth.views import LogoutView
++from django.http import HttpResponse
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='django-insecure-key',
++    ROOT_URLCONF=__name__,
++    MIDDLEWARE=[
++        'django.middleware.security.SecurityMiddleware',
++        'django.contrib.sessions.middleware.SessionMiddleware',
++        'django.middleware.common.CommonMiddleware',
++        'django.middleware.csrf.CsrfViewMiddleware',
++        'django.contrib.auth.middleware.AuthenticationMiddleware',
++        'django.contrib.messages.middleware.MessageMiddleware',
++    ],
++    INSTALLED_APPS=[
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++        'django.contrib.messages',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'DIRS': [],
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++    LOGOUT_REDIRECT_URL='/en/',  # Setting this as mentioned in the PR description
++)
++
++# Define a simple view for the home page
++def home(request):
++    return HttpResponse("Home page")
++
++# Define URL patterns
++urlpatterns = [
++    path('', home, name='home'),
++    path('en/', home, name='home_en'),
++    path('logout/', LogoutView.as_view(), name='logout'),
++]
++
++django.setup()
++
++# Create a test case
++class LogoutRedirectTest(TestCase):
++    def setUp(self):
++        # Create a test user
++        User = get_user_model()
++        self.username = 'testuser'
++        self.password = 'testpassword'
++        self.user = User.objects.create_user(username=self.username, password=self.password)
++        
++    def test_logout_with_unsafe_next(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL with the "unsafe" next parameter
++        print("\nTesting logout with unsafe next parameter...")
++        response = client.post('/logout/?next=http://evil/', follow=True)
++        
++        # Print the redirect chain
++        print("Redirect chain:", response.redirect_chain)
++        
++        # Check if there's only one redirect (directly to LOGOUT_REDIRECT_URL)
++        if len(response.redirect_chain) == 1 and response.redirect_chain[0][0] == '/en/':
++            print("✅ Success: Direct redirect to LOGOUT_REDIRECT_URL")
++        else:
++            print("❌ Failure: Unexpected redirect chain")
++        
++    def test_logout_with_safe_next(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL with a "safe" next parameter
++        print("\nTesting logout with safe next parameter...")
++        response = client.post('/logout/?next=/', follow=True)
++        
++        # Print the redirect chain
++        print("Redirect chain:", response.redirect_chain)
++        
++        # Check if there's only one redirect (to the safe next URL)
++        if len(response.redirect_chain) == 1 and response.redirect_chain[0][0] == '/':
++            print("✅ Success: Redirect to safe next URL")
++        else:
++            print("❌ Failure: Unexpected redirect chain")
++        
++    def test_logout_without_next(self):
++        # Create a client and log in
++        client = Client()
++        client.login(username=self.username, password=self.password)
++        
++        # Make a POST request to the logout URL without a next parameter
++        print("\nTesting logout without next parameter...")
++        response = client.post('/logout/', follow=True)
++        
++        # Print the redirect chain
++        print("Redirect chain:", response.redirect_chain)
++        
++        # Check if there's only one redirect (to LOGOUT_REDIRECT_URL)
++        if len(response.redirect_chain) == 1 and response.redirect_chain[0][0] == '/en/':
++            print("✅ Success: Redirect to LOGOUT_REDIRECT_URL")
++        else:
++            print("❌ Failure: Unexpected redirect chain")
++
++if __name__ == '__main__':
++    # Run the tests
++    test = LogoutRedirectTest()
++    test.setUp()
++    test.test_logout_with_unsafe_next()
++    test.test_logout_with_safe_next()
++    test.test_logout_without_next()
+\ No newline at end of file

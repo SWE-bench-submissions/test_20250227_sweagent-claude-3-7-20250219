@@ -1,0 +1,61 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index e3b47d173c..4c594eeec6 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1132,11 +1132,23 @@ class BooleanField(Field):
+ class CharField(Field):
+     description = _("String (up to %(max_length)s)")
+ 
++    def _description(self):
++        if self.max_length is None:
++            return _("String (unlimited)")
++        return _("String (up to %(max_length)s)") % {'max_length': self.max_length}
++
++    description = property(_description)
++
+     def __init__(self, *args, db_collation=None, **kwargs):
+         super().__init__(*args, **kwargs)
+         self.db_collation = db_collation
+         if self.max_length is not None:
+             self.validators.append(validators.MaxLengthValidator(self.max_length))
++            
++    def db_type(self, connection):
++        if self.max_length is None:
++            return connection.ops.cast_char_field_without_max_length
++        return super().db_type(connection)
+ 
+     def check(self, **kwargs):
+         databases = kwargs.get("databases") or []
+@@ -1147,15 +1159,7 @@ class CharField(Field):
+         ]
+ 
+     def _check_max_length_attribute(self, **kwargs):
+-        if self.max_length is None:
+-            return [
+-                checks.Error(
+-                    "CharFields must define a 'max_length' attribute.",
+-                    obj=self,
+-                    id="fields.E120",
+-                )
+-            ]
+-        elif (
++        if self.max_length is not None and (
+             not isinstance(self.max_length, int)
+             or isinstance(self.max_length, bool)
+             or self.max_length <= 0
+diff --git a/django/db/models/fields/files.py b/django/db/models/fields/files.py
+index 7a99b12691..062bfcc342 100644
+--- a/django/db/models/fields/files.py
++++ b/django/db/models/fields/files.py
+@@ -255,6 +255,11 @@ class FileField(Field):
+ 
+         kwargs.setdefault("max_length", 100)
+         super().__init__(verbose_name, name, **kwargs)
++        
++    def db_type(self, connection):
++        if self.max_length is None:
++            return connection.ops.cast_char_field_without_max_length
++        return super().db_type(connection)
+ 
+     def check(self, **kwargs):
+         return [

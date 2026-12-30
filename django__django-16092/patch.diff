@@ -1,0 +1,88 @@
+diff --git a/django/core/management/commands/createcachetable.py b/django/core/management/commands/createcachetable.py
+index 65ed1686d2..f7d3ad791d 100644
+--- a/django/core/management/commands/createcachetable.py
++++ b/django/core/management/commands/createcachetable.py
+@@ -81,6 +81,10 @@ class Command(BaseCommand):
+                 f.db_type(connection=connection),
+                 "%sNULL" % ("NOT " if not f.null else ""),
+             ]
++            if f.default != models.fields.NOT_PROVIDED:
++                field_output.append("DEFAULT '%s'" % (f.default,))
++            elif hasattr(f, 'db_default') and f.db_default != models.fields.NOT_PROVIDED:
++                field_output.append("DEFAULT '%s'" % (f.db_default,))
+             if f.primary_key:
+                 field_output.append("PRIMARY KEY")
+             elif f.unique:
+diff --git a/django/core/management/commands/inspectdb.py b/django/core/management/commands/inspectdb.py
+index 3194aecacb..1858dd00d1 100644
+--- a/django/core/management/commands/inspectdb.py
++++ b/django/core/management/commands/inspectdb.py
+@@ -360,6 +360,10 @@ class Command(BaseCommand):
+             else:
+                 field_params["max_digits"] = row.precision
+                 field_params["decimal_places"] = row.scale
++                
++        # Add database default value if it exists
++        if row.default is not None:
++            field_params["db_default"] = row.default
+ 
+         return field_type, field_params, field_notes
+ 
+diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py
+index 6b03450e2f..392ab3c728 100644
+--- a/django/db/backends/base/schema.py
++++ b/django/db/backends/base/schema.py
+@@ -403,7 +403,9 @@ class BaseDatabaseSchemaEditor:
+     @staticmethod
+     def _effective_default(field):
+         # This method allows testing its logic without a connection.
+-        if field.has_default():
++        if field.has_db_default():
++            default = field.get_db_default()
++        elif field.has_default():
+             default = field.get_default()
+         elif not field.null and field.blank and field.empty_strings_allowed:
+             if field.get_internal_type() == "BinaryField":
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 4416898d80..2dc99c05ef 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -202,6 +202,7 @@ class Field(RegisterLookupMixin):
+         validators=(),
+         error_messages=None,
+         db_comment=None,
++        db_default=NOT_PROVIDED,
+     ):
+         self.name = name
+         self.verbose_name = verbose_name  # May be set by set_attributes_from_name
+@@ -212,6 +213,7 @@ class Field(RegisterLookupMixin):
+         self.remote_field = rel
+         self.is_relation = self.remote_field is not None
+         self.default = default
++        self.db_default = db_default
+         self.editable = editable
+         self.serialize = serialize
+         self.unique_for_date = unique_for_date
+@@ -956,10 +958,22 @@ class Field(RegisterLookupMixin):
+     def has_default(self):
+         """Return a boolean of whether this field has a default value."""
+         return self.default is not NOT_PROVIDED
++        
++    def has_db_default(self):
++        """Return a boolean of whether this field has a database default value."""
++        return self.db_default is not NOT_PROVIDED
+ 
+     def get_default(self):
+         """Return the default value for this field."""
+         return self._get_default()
++        
++    def get_db_default(self):
++        """Return the database default value for this field."""
++        if self.has_db_default():
++            if callable(self.db_default):
++                return self.db_default()
++            return self.db_default
++        return None
+ 
+     @cached_property
+     def _get_default(self):

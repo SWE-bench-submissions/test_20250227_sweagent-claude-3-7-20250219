@@ -1,0 +1,29 @@
+diff --git a/django/db/backends/sqlite3/schema.py b/django/db/backends/sqlite3/schema.py
+index 55fdf5fbfe..bcd0777e0e 100644
+--- a/django/db/backends/sqlite3/schema.py
++++ b/django/db/backends/sqlite3/schema.py
+@@ -253,6 +253,12 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+             rename_mapping[old_field.name] = new_field.name
+         # Remove any deleted fields
+         if delete_field:
++            # Drop any indexes on the field before removing it
++            if delete_field.db_index or delete_field.unique:
++                index_names = self._constraint_names(model, [delete_field.column], index=True)
++                for index_name in index_names:
++                    self.execute(self._delete_constraint_sql(self.sql_delete_index, model, index_name))
++            
+             del body[delete_field.name]
+             del mapping[delete_field.column]
+             # Remove any implicit M2M tables
+@@ -414,6 +420,11 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+             and not field.unique
+             and not (field.remote_field and field.db_constraint)
+         ):
++            # Drop any indexes on the field before removing the field
++            if field.db_index or field.unique:
++                index_names = self._constraint_names(model, [field.column], index=True)
++                for index_name in index_names:
++                    self.execute(self._delete_constraint_sql(self.sql_delete_index, model, index_name))
+             super().remove_field(model, field)
+         # For everything else, remake.
+         else:

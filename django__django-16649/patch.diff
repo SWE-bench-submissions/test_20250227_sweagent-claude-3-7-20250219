@@ -1,0 +1,69 @@
+diff --git a/docs/ref/models/querysets.txt b/docs/ref/models/querysets.txt
+index 65fe805b2e..36b0ea8201 100644
+--- a/docs/ref/models/querysets.txt
++++ b/docs/ref/models/querysets.txt
+@@ -269,6 +269,12 @@ to each object in the ``QuerySet`` that is returned.
+ The aggregation functions that are provided by Django are described
+ in `Aggregation Functions`_ below.
+ 
++.. note::
++   Annotations are always appended to the end of the ``SELECT`` list in the query,
++   regardless of where they appear in the query chain. This can affect the behavior
++   of methods like :meth:`union()` when combining querysets with different column
++   orders. See the note in :meth:`union()` for details on how to handle this.
++
+ Annotations specified using keyword arguments will use the keyword as
+ the alias for the annotation. Anonymous arguments will have an alias
+ generated for them based upon the name of the aggregate function and
+@@ -606,6 +612,14 @@ the fields, each dictionary will contain only the field keys/values for the
+ fields you specify. If you don't specify the fields, each dictionary will
+ contain a key and value for every field in the database table.
+ 
++.. note::
++   The order of fields in ``values()`` defines the order of columns in the query's
++   ``SELECT`` clause. However, annotations added with :meth:`annotate()` after
++   ``values()`` are always appended to the end of the ``SELECT`` list, regardless
++   of the order specified in ``values()``. This can affect operations like
++   :meth:`union()` that depend on column order. See the note in :meth:`union()`
++   for details on how to handle this.
++
+ Example:
+ 
+ .. code-block:: pycon
+@@ -989,6 +1003,36 @@ on the resulting ``QuerySet``. Further, databases place restrictions on
+ what operations are allowed in the combined queries. For example, most
+ databases don't allow ``LIMIT`` or ``OFFSET`` in the combined queries.
+ 
++.. admonition:: Annotations and column order in unions
++
++   When using :meth:`annotate()` with :meth:`union()`, be aware that the position of
++   annotated columns in the query can affect the results. Annotations are always
++   appended to the end of the ``SELECT`` list, regardless of where they appear in
++   the query chain.
++
++   For example, when using :meth:`values()` followed by :meth:`annotate()`:
++
++   .. code-block:: pycon
++
++       >>> qs1 = Blog.objects.values('name', 'tagline').annotate(entry_count=Count('entry'))
++       >>> qs2 = Blog.objects.values('tagline', 'name').annotate(entry_count=Count('entry'))
++       >>> qs1.union(qs2)  # This may produce incorrect results
++
++   The column order in the resulting union will be based on the first queryset's
++   column order, but the values from the second queryset will still be in its
++   original order, potentially causing data to be misaligned.
++
++   To ensure correct results when using :meth:`union()` with annotated querysets,
++   make sure the column order is consistent across all querysets. A reliable approach
++   is to use :meth:`annotate()` first, followed by :meth:`values()` with explicit
++   field ordering:
++
++   .. code-block:: pycon
++
++       >>> qs1 = Blog.objects.annotate(entry_count=Count('entry')).values('name', 'tagline', 'entry_count')
++       >>> qs2 = Blog.objects.annotate(entry_count=Count('entry')).values('name', 'tagline', 'entry_count')
++       >>> qs1.union(qs2)  # This will produce correct results
++
+ ``intersection()``
+ ~~~~~~~~~~~~~~~~~~
+ 

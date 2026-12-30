@@ -1,0 +1,27 @@
+diff --git a/django/db/backends/sqlite3/operations.py b/django/db/backends/sqlite3/operations.py
+index 85ad804348..5fe112e931 100644
+--- a/django/db/backends/sqlite3/operations.py
++++ b/django/db/backends/sqlite3/operations.py
+@@ -156,13 +156,20 @@ class DatabaseOperations(BaseDatabaseOperations):
+                 results += self._quote_params_for_last_executed_query(chunk)
+             return results
+ 
+-        sql = "SELECT " + ", ".join(["QUOTE(?)"] * len(params))
++        # Convert large integers to strings to avoid SQLite's INTEGER overflow
++        params_processed = []
++        for param in params:
++            if isinstance(param, int) and (param > 2**63 - 1 or param < -2**63):
++                param = str(param)
++            params_processed.append(param)
++
++        sql = "SELECT " + ", ".join(["QUOTE(?)"] * len(params_processed))
+         # Bypass Django's wrappers and use the underlying sqlite3 connection
+         # to avoid logging this query - it would trigger infinite recursion.
+         cursor = self.connection.connection.cursor()
+         # Native sqlite3 cursors cannot be used as context managers.
+         try:
+-            return cursor.execute(sql, params).fetchone()
++            return cursor.execute(sql, params_processed).fetchone()
+         finally:
+             cursor.close()
+ 

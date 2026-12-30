@@ -1,0 +1,23 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 308073d4de..15bda9116c 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -1169,8 +1169,18 @@ class QuerySet:
+         self._for_write = True
+         query = self.query.chain(sql.UpdateQuery)
+         query.add_update_values(kwargs)
++        
++        # Store the original annotations for reference
++        original_annotations = set(query.annotations.keys())
++        
+         # Clear any annotations so that they won't be present in subqueries.
+         query.annotations = {}
++        
++        # If we have order_by and annotations, we need to check if order_by references annotations
++        if query.order_by and original_annotations:
++            # We'll clear the ordering to avoid FieldError when annotations are referenced
++            # This is safer than trying to determine exactly which order_by items reference annotations
++            query.clear_ordering(force=True)
+         with transaction.mark_for_rollback_on_error(using=self.db):
+             rows = query.get_compiler(self.db).execute_sql(CURSOR)
+         self._result_cache = None

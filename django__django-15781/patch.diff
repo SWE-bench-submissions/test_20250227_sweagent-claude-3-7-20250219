@@ -1,0 +1,93 @@
+diff --git a/django/core/management/__init__.py b/django/core/management/__init__.py
+index 7049e06474..e60bd131dd 100644
+--- a/django/core/management/__init__.py
++++ b/django/core/management/__init__.py
+@@ -20,8 +20,13 @@ from django.core.management.base import (
+     BaseCommand,
+     CommandError,
+     CommandParser,
++    DjangoHelpFormatter,
+     handle_default_options,
+ )
++from django.core.management.formatters import (
++    RawDjangoHelpFormatter,
++    PreservingDjangoHelpFormatter,
++)
+ from django.core.management.color import color_style
+ from django.utils import autoreload
+ 
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index d37d43d5c5..008d819f3b 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -240,10 +240,16 @@ class BaseCommand:
+     ``stealth_options``
+         A tuple of any options the command uses which aren't defined by the
+         argument parser.
++        
++    ``formatter_class``
++        The formatter class to use for help output. Default is DjangoHelpFormatter.
++        To preserve line breaks in help text, use RawDjangoHelpFormatter or
++        PreservingDjangoHelpFormatter from django.core.management.formatters.
+     """
+ 
+     # Metadata about this command.
+     help = ""
++    formatter_class = DjangoHelpFormatter
+ 
+     # Configuration shortcuts that alter various logic.
+     _called_from_command_line = False
+@@ -289,7 +295,7 @@ class BaseCommand:
+         parser = CommandParser(
+             prog="%s %s" % (os.path.basename(prog_name), subcommand),
+             description=self.help or None,
+-            formatter_class=DjangoHelpFormatter,
++            formatter_class=getattr(self, 'formatter_class', DjangoHelpFormatter),
+             missing_args_message=getattr(self, "missing_args_message", None),
+             called_from_command_line=getattr(self, "_called_from_command_line", None),
+             **kwargs,
+diff --git a/django/core/management/formatters.py b/django/core/management/formatters.py
+new file mode 100644
+index 0000000000..2195894d87
+--- /dev/null
++++ b/django/core/management/formatters.py
+@@ -0,0 +1,38 @@
++"""
++Custom formatters for management commands.
++"""
++import textwrap
++from argparse import HelpFormatter, RawDescriptionHelpFormatter
++
++from django.core.management.base import DjangoHelpFormatter
++
++
++class RawDjangoHelpFormatter(DjangoHelpFormatter, RawDescriptionHelpFormatter):
++    """
++    A formatter that preserves line breaks in the help text, while still
++    reordering arguments like DjangoHelpFormatter.
++    
++    This formatter uses the RawDescriptionHelpFormatter from argparse, which
++    preserves line breaks but doesn't handle indentation as nicely as
++    PreservingDjangoHelpFormatter.
++    """
++    # Override the methods from DjangoHelpFormatter to ensure they use
++    # the RawDescriptionHelpFormatter's behavior for text formatting
++    def _fill_text(self, text, width, indent):
++        return RawDescriptionHelpFormatter._fill_text(self, text, width, indent)
++
++
++class PreservingDjangoHelpFormatter(DjangoHelpFormatter):
++    """
++    A formatter that preserves line breaks and indentation in the help text,
++    while still reordering arguments like DjangoHelpFormatter.
++    """
++    def _fill_text(self, text, width, indent):
++        # Preserve line breaks and indentation in the help text
++        lines = text.splitlines()
++        # Remove common leading whitespace
++        if lines:
++            min_indent = min((len(line) - len(line.lstrip())) for line in lines if line.strip())
++            lines = [line[min_indent:] if line.strip() else line for line in lines]
++        # Join lines with proper indentation
++        return '\n'.join(indent + line for line in lines)
+\ No newline at end of file

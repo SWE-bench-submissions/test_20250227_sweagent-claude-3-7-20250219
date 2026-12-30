@@ -1,0 +1,140 @@
+diff --git a/django/utils/functional.py b/django/utils/functional.py
+index 2696dd49c5..8d00a23b58 100644
+--- a/django/utils/functional.py
++++ b/django/utils/functional.py
+@@ -286,7 +286,10 @@ class LazyObject:
+         # override __copy__() and __deepcopy__() as well.
+         self._wrapped = empty
+ 
+-    __getattr__ = new_method_proxy(getattr)
++    def __getattr__(self, name):
++        if self._wrapped is empty:
++            self._setup()
++        return getattr(self._wrapped, name)
+ 
+     def __setattr__(self, name, value):
+         if name == "_wrapped":
+@@ -358,7 +361,11 @@ class LazyObject:
+ 
+     # Need to pretend to be the wrapped class, for the sake of objects that
+     # care about this (especially in equality tests)
+-    __class__ = property(new_method_proxy(operator.attrgetter("__class__")))
++    @property
++    def __class__(self):
++        if self._wrapped is empty:
++            self._setup()
++        return self._wrapped.__class__
+     __eq__ = new_method_proxy(operator.eq)
+     __lt__ = new_method_proxy(operator.lt)
+     __gt__ = new_method_proxy(operator.gt)
+@@ -366,12 +373,104 @@ class LazyObject:
+     __hash__ = new_method_proxy(hash)
+ 
+     # List/Tuple/Dictionary methods support
+-    __getitem__ = new_method_proxy(operator.getitem)
+-    __setitem__ = new_method_proxy(operator.setitem)
+-    __delitem__ = new_method_proxy(operator.delitem)
+-    __iter__ = new_method_proxy(iter)
+-    __len__ = new_method_proxy(len)
+-    __contains__ = new_method_proxy(operator.contains)
++    # Note: Python's hasattr() will return True for special methods like __getitem__
++    # and __iter__ even if the wrapped object doesn't have them, because they are
++    # defined on the LazyObject class. This can lead to errors when trying to use
++    # these methods if the wrapped object doesn't support them.
++    # Use the has_attr() method below instead of hasattr() to check for these methods.
++    def has_attr(self, name):
++        """
++        Custom hasattr implementation that checks if the wrapped object has the attribute.
++        This should be used instead of hasattr for the special methods like __getitem__,
++        __iter__, etc. to avoid errors when the wrapped object doesn't have these methods.
++        
++        Example:
++            if some_variable.has_attr('__getitem__'):
++                value = some_variable['key']
++        """
++        if self._wrapped is empty:
++            self._setup()
++        return hasattr(self._wrapped, name)
++
++    def __getitem__(self, key):
++        if self._wrapped is empty:
++            self._setup()
++        if hasattr(self._wrapped, '__getitem__'):
++            return self._wrapped[key]
++        import warnings
++        warnings.warn(
++            "The wrapped object does not have __getitem__. "
++            "Use has_attr('__getitem__') to check if it exists before using it.",
++            RuntimeWarning, stacklevel=2
++        )
++        raise TypeError("'%s' object is not subscriptable" % type(self._wrapped).__name__)
++
++    def __setitem__(self, key, value):
++        if self._wrapped is empty:
++            self._setup()
++        if hasattr(self._wrapped, '__setitem__'):
++            self._wrapped[key] = value
++        else:
++            import warnings
++            warnings.warn(
++                "The wrapped object does not have __setitem__. "
++                "Use has_attr('__setitem__') to check if it exists before using it.",
++                RuntimeWarning, stacklevel=2
++            )
++            raise TypeError("'%s' object does not support item assignment" % type(self._wrapped).__name__)
++
++    def __delitem__(self, key):
++        if self._wrapped is empty:
++            self._setup()
++        if hasattr(self._wrapped, '__delitem__'):
++            del self._wrapped[key]
++        else:
++            import warnings
++            warnings.warn(
++                "The wrapped object does not have __delitem__. "
++                "Use has_attr('__delitem__') to check if it exists before using it.",
++                RuntimeWarning, stacklevel=2
++            )
++            raise TypeError("'%s' object does not support item deletion" % type(self._wrapped).__name__)
++
++    def __iter__(self):
++        if self._wrapped is empty:
++            self._setup()
++        if hasattr(self._wrapped, '__iter__'):
++            return iter(self._wrapped)
++        import warnings
++        warnings.warn(
++            "The wrapped object does not have __iter__. "
++            "Use has_attr('__iter__') to check if it exists before using it.",
++            RuntimeWarning, stacklevel=2
++        )
++        raise TypeError("'%s' object is not iterable" % type(self._wrapped).__name__)
++
++    def __len__(self):
++        if self._wrapped is empty:
++            self._setup()
++        if hasattr(self._wrapped, '__len__'):
++            return len(self._wrapped)
++        import warnings
++        warnings.warn(
++            "The wrapped object does not have __len__. "
++            "Use has_attr('__len__') to check if it exists before using it.",
++            RuntimeWarning, stacklevel=2
++        )
++        raise TypeError("object of type '%s' has no len()" % type(self._wrapped).__name__)
++
++    def __contains__(self, item):
++        if self._wrapped is empty:
++            self._setup()
++        if hasattr(self._wrapped, '__contains__'):
++            return item in self._wrapped
++        import warnings
++        warnings.warn(
++            "The wrapped object does not have __contains__. "
++            "Use has_attr('__contains__') to check if it exists before using it.",
++            RuntimeWarning, stacklevel=2
++        )
++        raise TypeError("'%s' object is not a container" % type(self._wrapped).__name__)
+ 
+ 
+ def unpickle_lazyobject(wrapped):

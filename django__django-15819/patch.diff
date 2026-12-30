@@ -1,0 +1,55 @@
+diff --git a/django/core/management/commands/inspectdb.py b/django/core/management/commands/inspectdb.py
+index f33bcbdccf..ff04754428 100644
+--- a/django/core/management/commands/inspectdb.py
++++ b/django/core/management/commands/inspectdb.py
+@@ -133,6 +133,36 @@ class Command(BaseCommand):
+                 known_models.append(table2model(table_name))
+                 used_column_names = []  # Holds column names used in the table so far
+                 column_to_field_name = {}  # Maps column names to names of model fields
++                
++                # Track relations by target table to detect duplicates
++                relations_to_table = {}  # Maps target models to list of relation field names
++                
++                # First pass: collect all relations
++                relation_fields = []  # Store relation field data for post-processing
++                for row in table_description:
++                    column_name = row.name
++                    is_relation = column_name in relations
++                    
++                    if is_relation:
++                        ref_db_column, ref_db_table = relations[column_name]
++                        rel_to = (
++                            "self"
++                            if ref_db_table == table_name
++                            else table2model(ref_db_table)
++                        )
++                        
++                        # Normalize column name to get field name
++                        att_name, _, _ = self.normalize_col_name(
++                            column_name, used_column_names.copy(), is_relation
++                        )
++                        
++                        # Record this relation
++                        if rel_to not in relations_to_table:
++                            relations_to_table[rel_to] = []
++                        relations_to_table[rel_to].append(att_name)
++                
++                # Reset for the actual processing
++                used_column_names = []
+                 for row in table_description:
+                     comment_notes = (
+                         []
+@@ -182,6 +212,13 @@ class Command(BaseCommand):
+                             if ref_db_table == table_name
+                             else table2model(ref_db_table)
+                         )
++                        
++                        # This code is no longer needed as we're using our pre-collected data
++                        
++                        # If there are multiple relations to the same model, add related_name
++                        if rel_to in relations_to_table and len(relations_to_table[rel_to]) > 1:
++                            extra_params["related_name"] = f"{att_name}+"
++                        
+                         if rel_to in known_models:
+                             field_type = "%s(%s" % (rel_type, rel_to)
+                         else:

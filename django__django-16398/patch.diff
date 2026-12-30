@@ -1,0 +1,25 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 5423f20f1f..72e596675a 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -1287,11 +1287,19 @@ class SQLCompiler:
+                     from_parent = (
+                         issubclass(model, opts.model) and model is not opts.model
+                     )
++                    # Create a new function that captures the current value of final_field
++                    def make_local_setter(field):
++                        def _local_setter(obj, from_obj):
++                            # Set a reverse fk object when relation is non-empty.
++                            if from_obj:
++                                field.remote_field.set_cached_value(from_obj, obj)
++                        return _local_setter
++                    
+                     klass_info = {
+                         "model": model,
+                         "field": final_field,
+                         "reverse": True,
+-                        "local_setter": local_setter,
++                        "local_setter": make_local_setter(final_field),
+                         "remote_setter": partial(remote_setter, name),
+                         "from_parent": from_parent,
+                     }

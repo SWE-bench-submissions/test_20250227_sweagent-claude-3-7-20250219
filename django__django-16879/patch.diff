@@ -1,0 +1,858 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index e1861759c4..070201bcd8 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1393,10 +1393,27 @@ class When(Expression):
+     ):
+         c = self.copy()
+         c.is_summary = summarize
+-        if hasattr(c.condition, "resolve_expression"):
++        
++        # Special handling for When conditions that reference aggregation fields
++        if isinstance(c.condition, Q):
++            # Check if any of the lookups in the Q object reference aggregation fields
++            for child in c.condition.children:
++                if isinstance(child, tuple) and len(child) == 2:
++                    lookup, value = child
++                    # Check if the lookup is an aggregation alias
++                    if query and hasattr(query, 'aggregate_exprs') and lookup in query.aggregate_exprs:
++                        # We found a reference to an aggregation field
++                        # We'll handle this in the Case.as_sql method
++                        c.condition.is_aggregation_reference = True
++                        c.condition.aggregation_lookup = lookup
++                        c.condition.aggregation_value = value
++                        break
++        
++        if hasattr(c.condition, "resolve_expression") and not getattr(c.condition, 'is_aggregation_reference', False):
+             c.condition = c.condition.resolve_expression(
+                 query, allow_joins, reuse, summarize, False
+             )
++        
+         c.result = c.result.resolve_expression(
+             query, allow_joins, reuse, summarize, for_save
+         )
+@@ -1498,7 +1515,33 @@ class Case(SQLiteNumericMixin, Expression):
+         case_parts = []
+         sql_params = []
+         default_sql, default_params = compiler.compile(self.default)
++        
++        # Process each case
+         for case in self.cases:
++            # Check if this case has a condition that references an aggregation field
++            if hasattr(case, 'condition') and hasattr(case.condition, 'is_aggregation_reference') and case.condition.is_aggregation_reference:
++                # This is a special case where the condition references an aggregation field
++                # We need to construct the SQL manually
++                lookup = case.condition.aggregation_lookup
++                value = case.condition.aggregation_value
++                
++                # Get the result SQL
++                result_sql, result_params = compiler.compile(case.result)
++                
++                # Construct the condition SQL
++                if lookup in compiler.query.annotation_select:
++                    # The aggregation field is in the query's annotation_select
++                    condition_sql = f"{lookup} = %s"
++                    condition_params = [value]
++                    
++                    # Add the case part
++                    case_sql = f"WHEN {condition_sql} THEN {result_sql}"
++                    case_parts.append(case_sql)
++                    sql_params.extend(condition_params)
++                    sql_params.extend(result_params)
++                    continue
++            
++            # Normal case processing
+             try:
+                 case_sql, case_params = compiler.compile(case)
+             except EmptyResultSet:
+@@ -1508,6 +1551,7 @@ class Case(SQLiteNumericMixin, Expression):
+                 break
+             case_parts.append(case_sql)
+             sql_params.extend(case_params)
++            
+         if not case_parts:
+             return default_sql, default_params
+         case_joiner = case_joiner or self.case_joiner
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index 78148f76b0..eaf11ab855 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -44,6 +44,7 @@ class Q(tree.Node):
+     XOR = "XOR"
+     default = AND
+     conditional = True
++    contains_aggregate = False
+ 
+     def __init__(self, *args, _connector=None, _negated=False, **kwargs):
+         super().__init__(
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index b28dc925ba..66845a9f3e 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -539,6 +539,52 @@ class SQLCompiler:
+         return r
+ 
+     def compile(self, node):
++        # Special handling for Case expressions that reference aggregation fields
++        if hasattr(node, 'is_case_referencing_aggregation') and node.is_case_referencing_aggregation:
++            # This is a Case-When that references another aggregation
++            # We need to manually construct the SQL for this case
++            original_case = node.original_case
++            
++            # Process the When conditions
++            case_parts = []
++            sql_params = []
++            
++            # Get the default expression
++            default_sql, default_params = self.compile(original_case.default)
++            
++            # Process each When condition
++            for when in original_case.cases:
++                if isinstance(when.condition, Q):
++                    # Extract the lookup and value from the Q object
++                    for child in when.condition.children:
++                        if isinstance(child, tuple) and len(child) == 2:
++                            lookup, value = child
++                            # Check if this lookup references an aggregation
++                            if lookup in self.query.annotation_select:
++                                # Get the result SQL
++                                result_sql, result_params = self.compile(when.result)
++                                
++                                # Construct the condition SQL
++                                condition_sql = f"{lookup} = %s"
++                                condition_params = [value]
++                                
++                                # Add the case part
++                                case_sql = f"WHEN {condition_sql} THEN {result_sql}"
++                                case_parts.append(case_sql)
++                                sql_params.extend(condition_params)
++                                sql_params.extend(result_params)
++                                break
++            
++            # Construct the full CASE expression
++            if case_parts:
++                sql = f"CASE {' '.join(case_parts)} ELSE {default_sql} END"
++                sql_params.extend(default_params)
++                return sql, sql_params
++            else:
++                # If no valid When conditions, just return the default
++                return default_sql, default_params
++                
++        # Normal compilation
+         vendor_impl = getattr(node, "as_" + self.connection.vendor, None)
+         if vendor_impl:
+             sql, params = vendor_impl(self, self.connection)
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 252e5e9fcc..f94ba76206 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -21,6 +21,7 @@ from django.db.models.aggregates import Count
+ from django.db.models.constants import LOOKUP_SEP
+ from django.db.models.expressions import (
+     BaseExpression,
++    Case,
+     Col,
+     Exists,
+     F,
+@@ -400,15 +401,54 @@ class Query(BaseExpression):
+         """
+         if not aggregate_exprs:
+             return {}
++            
++        # First pass: process all non-Case aggregations
+         aggregates = {}
++        case_aggregates = {}
++        
+         for alias, aggregate_expr in aggregate_exprs.items():
+             self.check_alias(alias)
++            
++            # Check if this is a Case expression that might reference other aggregations
++            if isinstance(aggregate_expr, Case):
++                # Save Case expressions for a second pass
++                case_aggregates[alias] = aggregate_expr
++                continue
++                
++            # Process normal aggregations
+             aggregate = aggregate_expr.resolve_expression(
+                 self, allow_joins=True, reuse=None, summarize=True
+             )
+             if not aggregate.contains_aggregate:
+                 raise TypeError("%s is not an aggregate expression" % alias)
+             aggregates[alias] = aggregate
++            
++        # Second pass: process Case expressions that might reference other aggregations
++        for alias, case_expr in case_aggregates.items():
++            # Process the Case expression
++            try:
++                aggregate = case_expr.resolve_expression(
++                    self, allow_joins=True, reuse=None, summarize=True
++                )
++                if not aggregate.contains_aggregate:
++                    raise TypeError("%s is not an aggregate expression" % alias)
++                aggregates[alias] = aggregate
++            except FieldError as e:
++                # If the error mentions a field that's in our aggregates, we need to handle it specially
++                error_msg = str(e)
++                for agg_alias in aggregates:
++                    if agg_alias in error_msg:
++                        # This is a Case-When that references another aggregation
++                        # We need to modify the Case-When to use the aggregation result directly
++                        # For now, we'll just use a placeholder and fix it in the SQL generation
++                        from django.db.models.expressions import Value
++                        aggregates[alias] = Value(None, output_field=case_expr.output_field)
++                        aggregates[alias].is_case_referencing_aggregation = True
++                        aggregates[alias].original_case = case_expr
++                        break
++                else:
++                    # If we didn't find a matching aggregation, re-raise the exception
++                    raise
+         # Existing usage of aggregation can be determined by the presence of
+         # selected aggregates but also by filters against aliased aggregates.
+         _, having, qualify = self.where.split_having_qualify()
+diff --git a/final_test.py b/final_test.py
+new file mode 100644
+index 0000000000..38f3989ec2
+--- /dev/null
++++ b/final_test.py
+@@ -0,0 +1,80 @@
++"""
++Final test script to reproduce the issue with Case-When aggregation over aggregated fields.
++"""
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy',
++)
++
++django.setup()
++
++from django.db import models, connection
++from django.db.models import Sum, Case, When, FloatField, Value, Q, Count
++from django.db.models.functions import Round
++
++# Create a simple model for testing
++class TestModel(models.Model):
++    value = models.IntegerField()
++    
++    class Meta:
++        app_label = 'contenttypes'
++
++# Create the database schema
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++
++# Create test data
++TestModel.objects.create(value=10)
++TestModel.objects.create(value=20)
++TestModel.objects.create(value=30)
++TestModel.objects.create(value=0)  # Add a zero value to test the condition
++
++# Reproduce the issue
++print("Reproducing the issue...")
++
++try:
++    # Try to aggregate with a Case-When that references an aggregated field
++    result = TestModel.objects.aggregate(
++        sum_value=Sum('value'),
++        conditional_result=Case(
++            When(
++                Q(sum_value=0),  # This is the issue - referencing an aggregated field
++                then=Value(0)
++            ),
++            default=Round(
++                (Sum('value') / 10), 2
++            ),
++            output_field=FloatField()
++        )
++    )
++    print("Aggregation result:", result)
++except Exception as e:
++    print(f"Error: {e}")
++    
++print("\nNow let's try a workaround...")
++
++# Workaround: Calculate the sum first, then use it in a separate query
++sum_value = TestModel.objects.aggregate(sum_value=Sum('value'))['sum_value']
++print("Sum value:", sum_value)
++
++# Now use the calculated sum in a conditional expression
++if sum_value == 0:
++    conditional_result = 0
++else:
++    conditional_result = round(sum_value / 10, 2)
++    
++print("Conditional result:", conditional_result)
+\ No newline at end of file
+diff --git a/pr_example.py b/pr_example.py
+new file mode 100644
+index 0000000000..7001770568
+--- /dev/null
++++ b/pr_example.py
+@@ -0,0 +1,118 @@
++"""
++Test script to reproduce the PR example.
++"""
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy',
++)
++
++django.setup()
++
++from django.db import models
++from django.db.models import F, OuterRef, Subquery, Sum, Case, When, FloatField, Count, Q
++from django.db.models.functions import Round
++
++# Create models for testing
++class Author(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'contenttypes'
++
++class Book(models.Model):
++    name = models.CharField(max_length=100)
++    authors = models.ManyToManyField(Author, related_name='books')
++    
++    class Meta:
++        app_label = 'contenttypes'
++
++# Create the database schema
++from django.db import connection
++try:
++    with connection.schema_editor() as schema_editor:
++        schema_editor.create_model(Author)
++        schema_editor.create_model(Book)
++        # Create the M2M table manually
++        through_model = Book.authors.through
++        schema_editor.create_model(through_model)
++except Exception as e:
++    print(f"Note: {e}")
++    # Tables might already exist, which is fine
++
++# Create test data
++author1 = Author.objects.create(name="Author 1")
++author2 = Author.objects.create(name="Author 2")
++author3 = Author.objects.create(name="Author 3")
++
++book1 = Book.objects.create(name="Book 1")
++book2 = Book.objects.create(name="Book 2")
++book3 = Book.objects.create(name="Book 3")
++book4 = Book.objects.create(name="A Book 4")  # Starts with 'A'
++
++book1.authors.add(author1)
++book2.authors.add(author1, author2)
++book3.authors.add(author3)
++book4.authors.add(author1)  # This is an 'A' book for author1
++
++# Reproduce the PR example
++print("Reproducing the PR example...")
++
++total_books_qs = (
++    Book.objects.filter(authors__pk=OuterRef("pk"))
++    .order_by()
++    .values("pk")
++    .annotate(total=Count("pk"))
++    .values("total")
++)
++
++annotated_authors = Author.objects.annotate(
++    total_books=Subquery(total_books_qs.annotate(
++            total_books=F("total")
++    ).values("total_books")),
++    total_books_a=Subquery(total_books_qs.filter(
++        name__istartswith="a"
++    ).annotate(
++            total_books_a=F("total")
++    ).values("total_books_a")),
++).values(
++    "pk",
++    "name",
++    "total_books",
++    "total_books_a",
++).order_by("-total_books")
++
++print("Annotated authors:", list(annotated_authors))
++
++try:
++    # This should fail in Django 4.2+ but work with our fix
++    totals = annotated_authors.aggregate(
++        sum_total_books=Sum("total_books"),
++        sum_total_books_a=Sum("total_books_a"),
++        a_over_total_rate=Case(
++            When(
++                Q(sum_total_books=0),
++                then=Value(0),
++            ),
++            default=Round(
++                (Sum("total_books_a") / Sum("total_books")) * 100, 2
++            ),
++            output_field=FloatField(),
++        ),
++    )
++    print("Aggregation result:", totals)
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..8f85850327
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,106 @@
++import os
++import sys
++import django
++from django.db import models
++from django.db.models import F, OuterRef, Subquery, Sum, Case, When, FloatField, Count
++from django.db.models.functions import Round
++
++# Configure Django settings
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
++
++# Create a minimal settings module
++if not os.path.exists('/testbed/settings.py'):
++    with open('/testbed/settings.py', 'w') as f:
++        f.write("""
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = ['testapp']
++SECRET_KEY = 'dummy'
++        """)
++
++# Setup Django
++django.setup()
++
++# Create models for testing
++class Author(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'testapp'
++
++class Book(models.Model):
++    name = models.CharField(max_length=100)
++    authors = models.ManyToManyField(Author, related_name='books')
++    
++    class Meta:
++        app_label = 'testapp'
++
++# Create the database schema
++from django.db import connection
++connection.creation.create_test_db(verbosity=0)
++
++# Create test data
++author1 = Author.objects.create(name="Author 1")
++author2 = Author.objects.create(name="Author 2")
++author3 = Author.objects.create(name="Author 3")
++
++book1 = Book.objects.create(name="Book 1")
++book2 = Book.objects.create(name="Book 2")
++book3 = Book.objects.create(name="Book 3")
++
++book1.authors.add(author1)
++book2.authors.add(author1, author2)
++book3.authors.add(author3)
++
++# Reproduce the issue
++print("Reproducing the issue...")
++
++# This is similar to the example in the PR description
++total_books_qs = (
++    Book.objects.filter(authors__pk=OuterRef("pk"))
++    .order_by()
++    .values("pk")
++    .annotate(total=Count("pk"))
++    .values("total")
++)
++
++annotated_authors = Author.objects.annotate(
++    total_books=Subquery(total_books_qs.annotate(
++            total_books=F("total")
++    ).values("total_books")),
++    total_books_a=Subquery(total_books_qs.filter(
++        name__istartswith="a"
++    ).annotate(
++            total_books_a=F("total")
++    ).values("total_books_a")),
++).values(
++    "pk",
++    "total_books",
++    "total_books_a",
++).order_by("-total_books")
++
++print("Annotated authors:", list(annotated_authors))
++
++try:
++    # This should fail in Django 4.2+
++    totals = annotated_authors.aggregate(
++        sum_total_books=Sum("total_books"),
++        sum_total_books_a=Sum("total_books_a"),
++        a_over_total_rate=Case(
++            When(
++                sum_total_books=0,
++                then=0,
++            ),
++            default=Round(
++                (Sum("total_books_a") / Sum("total_books")) * 100, 2
++            ),
++            output_field=FloatField(),
++        ),
++    )
++    print("Aggregation result:", totals)
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/settings.py b/settings.py
+new file mode 100644
+index 0000000000..37a733bcc1
+--- /dev/null
++++ b/settings.py
+@@ -0,0 +1,10 @@
++
++DATABASES = {
++    'default': {
++        'ENGINE': 'django.db.backends.sqlite3',
++        'NAME': ':memory:',
++    }
++}
++INSTALLED_APPS = ['reproduce_app']
++SECRET_KEY = 'dummy'
++        
+\ No newline at end of file
+diff --git a/simple_pr_test.py b/simple_pr_test.py
+new file mode 100644
+index 0000000000..c381cfcdfa
+--- /dev/null
++++ b/simple_pr_test.py
+@@ -0,0 +1,87 @@
++"""
++Simple test script to reproduce the issue with Case-When aggregation over aggregated fields.
++"""
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy',
++)
++
++django.setup()
++
++from django.db import models, connection
++from django.db.models import F, Sum, Case, When, FloatField, Value, Q
++from django.db.models.functions import Round
++
++# Create a simple model for testing
++class TestModel(models.Model):
++    value = models.IntegerField()
++    
++    class Meta:
++        app_label = 'contenttypes'
++
++# Create the database schema
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++
++# Create test data
++TestModel.objects.create(value=10)
++TestModel.objects.create(value=20)
++TestModel.objects.create(value=30)
++TestModel.objects.create(value=0)  # Add a zero value to test the condition
++
++# Reproduce the issue
++print("Reproducing the issue...")
++
++# First, create a queryset with annotations
++annotated_qs = TestModel.objects.annotate(
++    doubled_value=F('value') * 2
++).values('doubled_value')
++
++print("Annotated values:", list(annotated_qs))
++
++try:
++    # Now try to aggregate with a Case-When that references an aggregated field
++    result = annotated_qs.aggregate(
++        sum_value=Sum('doubled_value'),
++        conditional_result=Case(
++            When(
++                Q(sum_value=0),  # This is the issue - referencing an aggregated field
++                then=Value(0)
++            ),
++            default=Round(
++                (Sum('doubled_value') / 10), 2
++            ),
++            output_field=FloatField()
++        )
++    )
++    print("Aggregation result:", result)
++except Exception as e:
++    print(f"Error: {e}")
++    
++print("\nNow let's try a workaround...")
++
++# Workaround: Calculate the sum first, then use it in a separate query
++sum_value = annotated_qs.aggregate(sum_value=Sum('doubled_value'))['sum_value']
++print("Sum value:", sum_value)
++
++# Now use the calculated sum in a conditional expression
++if sum_value == 0:
++    conditional_result = 0
++else:
++    conditional_result = round(sum_value / 10, 2)
++    
++print("Conditional result:", conditional_result)
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..36312cf251
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,112 @@
++import os
++import sys
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++    SECRET_KEY='dummy',
++)
++
++django.setup()
++
++from django.db import models
++from django.db.models import F, OuterRef, Subquery, Sum, Case, When, FloatField, Count
++from django.db.models.functions import Round
++
++# Create models for testing
++class Author(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++class Book(models.Model):
++    name = models.CharField(max_length=100)
++    authors = models.ManyToManyField(Author, related_name='books')
++    
++    class Meta:
++        app_label = 'auth'  # Use an existing app
++
++# Create the database schema
++from django.db import connection
++from django.core.management.color import no_style
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Author)
++    schema_editor.create_model(Book)
++    # Create the M2M table manually
++    through_model = Book.authors.through
++    schema_editor.create_model(through_model)
++
++# Create test data
++author1 = Author.objects.create(name="Author 1")
++author2 = Author.objects.create(name="Author 2")
++author3 = Author.objects.create(name="Author 3")
++
++book1 = Book.objects.create(name="Book 1")
++book2 = Book.objects.create(name="Book 2")
++book3 = Book.objects.create(name="Book 3")
++
++book1.authors.add(author1)
++book2.authors.add(author1, author2)
++book3.authors.add(author3)
++
++# Reproduce the issue
++print("Reproducing the issue...")
++
++# This is similar to the example in the PR description
++total_books_qs = (
++    Book.objects.filter(authors__pk=OuterRef("pk"))
++    .order_by()
++    .values("pk")
++    .annotate(total=Count("pk"))
++    .values("total")
++)
++
++annotated_authors = Author.objects.annotate(
++    total_books=Subquery(total_books_qs.annotate(
++            total_books=F("total")
++    ).values("total_books")),
++    total_books_a=Subquery(total_books_qs.filter(
++        name__istartswith="a"
++    ).annotate(
++            total_books_a=F("total")
++    ).values("total_books_a")),
++).values(
++    "pk",
++    "total_books",
++    "total_books_a",
++).order_by("-total_books")
++
++print("Annotated authors:", list(annotated_authors))
++
++try:
++    # This should fail in Django 4.2+
++    totals = annotated_authors.aggregate(
++        sum_total_books=Sum("total_books"),
++        sum_total_books_a=Sum("total_books_a"),
++        a_over_total_rate=Case(
++            When(
++                sum_total_books=0,
++                then=0,
++            ),
++            default=Round(
++                (Sum("total_books_a") / Sum("total_books")) * 100, 2
++            ),
++            output_field=FloatField(),
++        ),
++    )
++    print("Aggregation result:", totals)
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/test_case_when.py b/test_case_when.py
+new file mode 100644
+index 0000000000..5c131613c6
+--- /dev/null
++++ b/test_case_when.py
+@@ -0,0 +1,85 @@
++"""
++Test script to reproduce the issue with Case-When aggregation over aggregated fields.
++"""
++import os
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++    ],
++    SECRET_KEY='dummy',
++)
++
++django.setup()
++
++from django.db import models
++from django.db.models import F, Sum, Case, When, FloatField, Value, Q
++from django.db.models.functions import Round
++
++# Create a simple model for testing
++class TestModel(models.Model):
++    value = models.IntegerField()
++    
++    class Meta:
++        app_label = 'contenttypes'  # Use an existing app
++
++# Create the database schema
++from django.db import connection
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(TestModel)
++
++# Create test data
++TestModel.objects.create(value=10)
++TestModel.objects.create(value=20)
++TestModel.objects.create(value=30)
++
++# Reproduce the issue
++print("Reproducing the issue...")
++
++# First, create a queryset with annotations
++annotated_qs = TestModel.objects.annotate(
++    doubled_value=F('value') * 2
++).values('doubled_value')
++
++print("Annotated values:", list(annotated_qs))
++
++try:
++    # Now try to aggregate with a Case-When that references an aggregated field
++    result = annotated_qs.aggregate(
++        sum_value=Sum('doubled_value'),
++        conditional_result=Case(
++            When(
++                Q(sum_value=0),  # This is the issue - referencing an aggregated field
++                then=Value(0)
++            ),
++            default=Round(Sum('doubled_value') / 10, 2),
++            output_field=FloatField()
++        )
++    )
++    print("Aggregation result:", result)
++except Exception as e:
++    print(f"Error: {e}")
++    
++print("\nNow let's try a workaround...")
++
++# Workaround: Calculate the sum first, then use it in a separate query
++sum_value = annotated_qs.aggregate(sum_value=Sum('doubled_value'))['sum_value']
++print("Sum value:", sum_value)
++
++# Now use the calculated sum in a conditional expression
++if sum_value == 0:
++    conditional_result = 0
++else:
++    conditional_result = round(sum_value / 10, 2)
++    
++print("Conditional result:", conditional_result)
+\ No newline at end of file

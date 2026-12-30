@@ -1,0 +1,54 @@
+diff --git a/django/contrib/auth/management/commands/createsuperuser.py b/django/contrib/auth/management/commands/createsuperuser.py
+index 5fffa55a22..a8bd211510 100644
+--- a/django/contrib/auth/management/commands/createsuperuser.py
++++ b/django/contrib/auth/management/commands/createsuperuser.py
+@@ -10,7 +10,7 @@ from django.contrib.auth.management import get_default_username
+ from django.contrib.auth.password_validation import validate_password
+ from django.core import exceptions
+ from django.core.management.base import BaseCommand, CommandError
+-from django.db import DEFAULT_DB_ALIAS
++from django.db import DEFAULT_DB_ALIAS, models
+ from django.utils.text import capfirst
+ 
+ 
+@@ -279,15 +279,31 @@ class Command(BaseCommand):
+ 
+     def _validate_username(self, username, verbose_field_name, database):
+         """Validate username. If invalid, return a string error message."""
+-        if self.username_field.unique:
+-            try:
+-                self.UserModel._default_manager.db_manager(database).get_by_natural_key(
+-                    username
+-                )
+-            except self.UserModel.DoesNotExist:
+-                pass
+-            else:
+-                return "Error: That %s is already taken." % verbose_field_name
++        # Check if the field has unique=True
++        has_unique_constraint = self.username_field.unique
++        
++        # Check if there's a UniqueConstraint on the username field
++        if not has_unique_constraint:
++            # Check all constraints, not just those in total_unique_constraints
++            # which excludes conditional constraints
++            for constraint in self.UserModel._meta.constraints:
++                if (isinstance(constraint, models.UniqueConstraint) and
++                    len(constraint.fields) == 1 and 
++                    constraint.fields[0] == self.UserModel.USERNAME_FIELD):
++                    has_unique_constraint = True
++                    break
++        
++        # Always check for existing users with the same username regardless of constraints
++        # This handles both regular unique fields and all types of unique constraints
++        try:
++            self.UserModel._default_manager.db_manager(database).get_by_natural_key(
++                username
++            )
++        except self.UserModel.DoesNotExist:
++            pass
++        else:
++            return "Error: That %s is already taken." % verbose_field_name
++            
+         if not username:
+             return "%s cannot be blank." % capfirst(verbose_field_name)
+         try:

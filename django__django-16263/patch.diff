@@ -1,0 +1,78 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 9735ce10c8..c59f129d94 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -457,6 +457,30 @@ class Query(BaseExpression):
+         # those operations must be done in a subquery so that the query
+         # aggregates on the limit and/or distinct results instead of applying
+         # the distinct and limit after the aggregation.
++        # For count() queries, check if annotations are used in filters or ordering
++        is_count_query = len(added_aggregate_names) == 1 and added_aggregate_names[0] == '__count'
++        
++        if is_count_query and existing_annotations:
++            # Check if annotations are used in filters
++            has_annotation_filter = False
++            if self.where:
++                has_annotation_filter = getattr(self.where, 'contains_aggregate', False)
++            
++            # Check if annotations are used in ordering
++            has_annotation_ordering = False
++            for ordering in self.order_by:
++                if isinstance(ordering, str):
++                    for alias in self.annotations:
++                        if ordering.endswith(alias) or ordering.endswith('-' + alias):
++                            has_annotation_ordering = True
++                            break
++                if has_annotation_ordering:
++                    break
++            
++            # If annotations are not used in filters or ordering, we can skip the subquery
++            annotations_used = has_annotation_filter or has_annotation_ordering
++            existing_annotations = existing_annotations if annotations_used else []
++        
+         if (
+             isinstance(self.group_by, tuple)
+             or self.is_sliced
+@@ -550,6 +574,42 @@ class Query(BaseExpression):
+         Perform a COUNT() query using the current filter constraints.
+         """
+         obj = self.clone()
++        
++        # Check if annotations are used in filters or ordering
++        annotations_used_in_filters = False
++        if obj.where:
++            annotations_used_in_filters = getattr(obj.where, 'contains_aggregate', False)
++        
++        annotations_used_in_ordering = False
++        for ordering in obj.order_by:
++            if isinstance(ordering, str):
++                for alias in obj.annotations:
++                    if ordering.endswith(alias) or ordering.endswith('-' + alias):
++                        annotations_used_in_ordering = True
++                        break
++            if annotations_used_in_ordering:
++                break
++        
++        # If annotations are not used in filters or ordering, clear them
++        if not (annotations_used_in_filters or annotations_used_in_ordering):
++            # Create a new query without annotations
++            new_obj = self.__class__(self.model)
++            # Copy only the necessary attributes
++            new_obj.where = obj.where.clone()
++            new_obj.distinct = obj.distinct
++            new_obj.distinct_fields = obj.distinct_fields
++            new_obj.order_by = obj.order_by
++            new_obj.low_mark, new_obj.high_mark = obj.low_mark, obj.high_mark
++            new_obj.select_for_update = obj.select_for_update
++            new_obj.select_related = obj.select_related
++            new_obj.max_depth = obj.max_depth
++            new_obj.standard_ordering = obj.standard_ordering
++            new_obj.extra = obj.extra
++            new_obj.select = obj.select
++            new_obj.default_cols = obj.default_cols
++            new_obj.group_by = obj.group_by
++            obj = new_obj
++        
+         obj.add_annotation(Count("*"), alias="__count", is_summary=True)
+         return obj.get_aggregation(using, ["__count"])["__count"]
+ 

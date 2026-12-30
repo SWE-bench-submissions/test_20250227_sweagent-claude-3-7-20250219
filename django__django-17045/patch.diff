@@ -1,0 +1,29 @@
+diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py
+index b021673772..ae9f6869dc 100644
+--- a/django/urls/resolvers.py
++++ b/django/urls/resolvers.py
+@@ -329,6 +329,24 @@ class RoutePattern(CheckURLMixin):
+                     id="2_0.W001",
+                 )
+             )
++        
++        # Check for unmatched angle brackets
++        left_brackets = route.count('<')
++        right_brackets = route.count('>')
++        if left_brackets != right_brackets:
++            if left_brackets > right_brackets:
++                message = "Your URL pattern {} has {} unmatched '<' in its route string. "
++                message = message.format(self.describe(), left_brackets - right_brackets)
++            else:
++                message = "Your URL pattern {} has {} unmatched '>' in its route string. "
++                message = message.format(self.describe(), right_brackets - left_brackets)
++            
++            warnings.append(
++                Warning(
++                    message + "This is likely an error in your URL pattern.",
++                    id="urls.W002",
++                )
++            )
+         return warnings
+ 
+     def _compile(self, route):

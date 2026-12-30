@@ -1,0 +1,56 @@
+diff --git a/django/contrib/auth/management/__init__.py b/django/contrib/auth/management/__init__.py
+index 0b5a982617..ec262a576e 100644
+--- a/django/contrib/auth/management/__init__.py
++++ b/django/contrib/auth/management/__init__.py
+@@ -95,15 +95,42 @@ def create_permissions(
+         .values_list("content_type", "codename")
+     )
+ 
+-    perms = [
+-        Permission(codename=codename, name=name, content_type=ct)
+-        for ct, (codename, name) in searched_perms
+-        if (ct.pk, codename) not in all_perms
+-    ]
+-    Permission.objects.using(using).bulk_create(perms)
+-    if verbosity >= 2:
+-        for perm in perms:
+-            print("Adding permission '%s'" % perm)
++    # Create the permissions directly in the database
++    from django.db import connections
++    from django.db.models import Model
++    from django.db.models.base import ModelBase
++    
++    # Get the permission model fields
++    permission_fields = [f.name for f in Permission._meta.fields]
++    
++    # Create a list of permissions to be created
++    permission_objs = []
++    for ct, (codename, name) in searched_perms:
++        if (ct.pk, codename) not in all_perms:
++            # Create a dict with the permission data
++            permission_data = {
++                'content_type_id': ct.pk,
++                'codename': codename,
++                'name': name
++            }
++            permission_objs.append(permission_data)
++    
++    # If there are permissions to create, use a direct SQL approach
++    if permission_objs:
++        # Get the table name for the Permission model
++        permission_table = Permission._meta.db_table
++        
++        # Create the permissions directly in the database
++        with connections[using].cursor() as cursor:
++            for permission_data in permission_objs:
++                cursor.execute(
++                    f"INSERT INTO {permission_table} (content_type_id, codename, name) VALUES (%s, %s, %s)",
++                    [permission_data['content_type_id'], permission_data['codename'], permission_data['name']]
++                )
++                if verbosity >= 2:
++                    print(f"Adding permission '{permission_data['name']}'")
++            
++    # No need to use bulk_create as we've directly inserted the records
+ 
+ 
+ def get_system_username():

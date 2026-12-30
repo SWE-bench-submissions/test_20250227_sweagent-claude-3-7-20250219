@@ -1,0 +1,19 @@
+diff --git a/django/apps/registry.py b/django/apps/registry.py
+index c5ba3a307d..313f3d22f9 100644
+--- a/django/apps/registry.py
++++ b/django/apps/registry.py
+@@ -297,10 +297,12 @@ class Apps:
+             swapped = model._meta.swapped
+             # Is this model swapped out for the model given by to_string?
+             if swapped and swapped.lower() == to_string:
+-                return model._meta.swappable
++                # Return the lowercase version of the swappable setting
++                return model._meta.swappable.lower()
+             # Is this model swappable and the one given by to_string?
+             if model._meta.swappable and model._meta.label_lower == to_string:
+-                return model._meta.swappable
++                # Return the lowercase version of the swappable setting
++                return model._meta.swappable.lower()
+         return None
+ 
+     def set_available_apps(self, available):

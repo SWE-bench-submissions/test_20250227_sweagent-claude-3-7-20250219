@@ -1,0 +1,38 @@
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index abc6f79a15..d906be5c3a 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -70,6 +70,33 @@ class CommandParser(ArgumentParser):
+             super().error(message)
+         else:
+             raise CommandError("Error: %s" % message)
++            
++    def add_subparsers(self, **kwargs):
++        """
++        Custom add_subparsers that ensures the parser class for subparsers
++        is set to CommandParser and that the parent parser's attributes are
++        passed to the subparsers.
++        """
++        # Set the parser class to CommandParser if not specified
++        kwargs.setdefault('parser_class', type(self))
++        
++        # Create a custom _SubParsersAction that will pass the parent parser's attributes to the subparsers
++        class CustomSubParsersAction(argparse._SubParsersAction):
++            def add_parser(self_action, name, **subparser_kwargs):
++                # Pass the parent parser's attributes to the subparser
++                if hasattr(self, 'missing_args_message'):
++                    subparser_kwargs.setdefault('missing_args_message', self.missing_args_message)
++                if hasattr(self, 'called_from_command_line'):
++                    subparser_kwargs.setdefault('called_from_command_line', self.called_from_command_line)
++                
++                # Call the parent method
++                return super(CustomSubParsersAction, self_action).add_parser(name, **subparser_kwargs)
++        
++        # Set the parsers class to our custom class
++        kwargs['action'] = CustomSubParsersAction
++        
++        # Call the parent method
++        return super().add_subparsers(**kwargs)
+ 
+ 
+ def handle_default_options(options):

@@ -1,0 +1,24 @@
+diff --git a/django/forms/formsets.py b/django/forms/formsets.py
+index 3adbc6979a..e0620ea0b6 100644
+--- a/django/forms/formsets.py
++++ b/django/forms/formsets.py
+@@ -39,6 +39,19 @@ class ManagementForm(Form):
+     # POST value of them returned from the client is not checked.
+     MIN_NUM_FORMS = IntegerField(required=False, widget=HiddenInput)
+     MAX_NUM_FORMS = IntegerField(required=False, widget=HiddenInput)
++    
++    # Use div.html template by default to avoid deprecation warnings when the
++    # management form is rendered as a string (e.g., when accessed in a template
++    # or printed). Since management forms only contain hidden inputs, the template
++    # choice doesn't affect the rendered output. This prevents the warning about
++    # default.html template deprecation that would otherwise be raised when
++    # formsets are used, even if the user never explicitly renders forms with
++    # the {{ form }} template syntax.
++    template_name = "django/forms/div.html"
++    template_name_p = "django/forms/p.html"
++    template_name_table = "django/forms/table.html"
++    template_name_ul = "django/forms/ul.html"
++    template_name_div = "django/forms/div.html"
+ 
+     def clean(self):
+         cleaned_data = super().clean()

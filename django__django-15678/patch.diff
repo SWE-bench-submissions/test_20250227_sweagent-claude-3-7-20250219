@@ -1,0 +1,58 @@
+diff --git a/django/contrib/auth/hashers.py b/django/contrib/auth/hashers.py
+index 3cdbaa75b0..b9e9200a0b 100644
+--- a/django/contrib/auth/hashers.py
++++ b/django/contrib/auth/hashers.py
+@@ -17,6 +17,7 @@ from django.utils.crypto import (
+     md5,
+     pbkdf2,
+ )
++from django.utils.deprecation import RemovedInDjango50Warning
+ from django.utils.module_loading import import_string
+ from django.utils.translation import gettext_noop as _
+ 
+@@ -802,11 +803,23 @@ class CryptPasswordHasher(BasePasswordHasher):
+     Password hashing using UNIX crypt (not recommended)
+ 
+     The crypt module is not supported on all platforms.
++
++    .. deprecated:: 4.1
++        This hasher is deprecated and will be removed in Django 5.0.
+     """
+ 
+     algorithm = "crypt"
+     library = "crypt"
+ 
++    def __init__(self, *args, **kwargs):
++        super().__init__(*args, **kwargs)
++        warnings.warn(
++            "django.contrib.auth.hashers.CryptPasswordHasher is deprecated and will be "
++            "removed in Django 5.0.",
++            category=RemovedInDjango50Warning,
++            stacklevel=2,
++        )
++
+     def salt(self):
+         return get_random_string(2)
+ 
+diff --git a/docs/topics/auth/passwords.txt b/docs/topics/auth/passwords.txt
+index 33a57a8be5..b2f135b885 100644
+--- a/docs/topics/auth/passwords.txt
++++ b/docs/topics/auth/passwords.txt
+@@ -439,7 +439,7 @@ The full list of hashers included in Django is::
+         'django.contrib.auth.hashers.MD5PasswordHasher',
+         'django.contrib.auth.hashers.UnsaltedSHA1PasswordHasher',
+         'django.contrib.auth.hashers.UnsaltedMD5PasswordHasher',
+-        'django.contrib.auth.hashers.CryptPasswordHasher',
++        'django.contrib.auth.hashers.CryptPasswordHasher',  # Deprecated in Django 4.1, will be removed in Django 5.0
+     ]
+ 
+ The corresponding algorithm names are:
+@@ -454,7 +454,7 @@ The corresponding algorithm names are:
+ * ``md5``
+ * ``unsalted_sha1``
+ * ``unsalted_md5``
+-* ``crypt``
++* ``crypt`` (Deprecated in Django 4.1, will be removed in Django 5.0)
+ 
+ .. _write-your-own-password-hasher:
+ 

@@ -1,0 +1,36 @@
+diff --git a/django/contrib/auth/backends.py b/django/contrib/auth/backends.py
+index 7cf405713d..82946c084e 100644
+--- a/django/contrib/auth/backends.py
++++ b/django/contrib/auth/backends.py
+@@ -204,9 +204,12 @@ class RemoteUserBackend(ModelBackend):
+             )
+             if created:
+                 user = self.configure_user(request, user)
++            else:
++                user = self.synchronize_user(request, user)
+         else:
+             try:
+                 user = UserModel._default_manager.get_by_natural_key(username)
++                user = self.synchronize_user(request, user)
+             except UserModel.DoesNotExist:
+                 pass
+         return user if self.user_can_authenticate(user) else None
+@@ -227,6 +230,18 @@ class RemoteUserBackend(ModelBackend):
+         By default, return the user unmodified.
+         """
+         return user
++        
++    def synchronize_user(self, request, user):
++        """
++        Synchronize a user with data from the remote user system.
++        
++        This method is called on every authentication for a known user.
++        It can be used to implement data synchronization between the remote user
++        system and the Django user object.
++        
++        By default, return the user unmodified.
++        """
++        return user
+ 
+ 
+ class AllowAllUsersRemoteUserBackend(RemoteUserBackend):

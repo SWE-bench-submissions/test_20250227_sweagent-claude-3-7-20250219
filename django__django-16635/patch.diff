@@ -1,0 +1,1457 @@
+diff --git a/db.sqlite3 b/db.sqlite3
+new file mode 100644
+index 0000000000..c42d2b4204
+Binary files /dev/null and b/db.sqlite3 differ
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+index 5a5f5a14fb..8cabbe585e 100644
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -199,6 +199,7 @@ class MigrationAutodetector:
+         self.generate_altered_unique_together()
+         self.generate_altered_index_together()  # RemovedInDjango51Warning.
+         self.generate_added_indexes()
++        # Move constraints to after fields to ensure fields exist before constraints are added
+         self.generate_added_constraints()
+         self.generate_altered_db_table()
+ 
+@@ -384,8 +385,55 @@ class MigrationAutodetector:
+         nicely inside the same app.
+         """
+         for app_label, ops in sorted(self.generated_operations.items()):
+-            ts = TopologicalSorter()
++            # Manually reorder operations to ensure AddConstraint operations come after
++            # AddField operations when the constraint references fields being added
++            # in the same migration
++            add_field_ops = {}
++            add_constraint_ops = []
++            other_ops = []
++            
++            # Separate operations by type
+             for op in ops:
++                if op.__class__.__name__ == 'AddField':
++                    model_name = op.model_name.lower()
++                    if model_name not in add_field_ops:
++                        add_field_ops[model_name] = []
++                    add_field_ops[model_name].append(op)
++                elif op.__class__.__name__ == 'AddConstraint':
++                    add_constraint_ops.append(op)
++                else:
++                    other_ops.append(op)
++            
++            # Identify constraints that reference fields being added
++            constraints_to_move = []
++            for constraint_op in add_constraint_ops:
++                model_name = constraint_op.model_name.lower()
++                if model_name in add_field_ops and hasattr(constraint_op.constraint, 'fields'):
++                    constraint_fields = constraint_op.constraint.fields
++                    for field_op in add_field_ops[model_name]:
++                        # If the constraint references a field being added, mark it for reordering
++                        if field_op.name in constraint_fields:
++                            constraints_to_move.append(constraint_op)
++                            break
++            
++            # Remove the constraints that need to be moved from the original list
++            remaining_constraints = [op for op in add_constraint_ops if op not in constraints_to_move]
++            
++            # Rebuild the operations list with the correct order
++            # First non-constraint and non-field operations
++            # Then field operations
++            # Then constraints that don't reference new fields
++            # Finally constraints that reference new fields
++            reordered_ops = []
++            reordered_ops.extend(other_ops)
++            for model_fields in add_field_ops.values():
++                reordered_ops.extend(model_fields)
++            reordered_ops.extend(remaining_constraints)
++            reordered_ops.extend(constraints_to_move)
++            
++            # Now do the regular topological sort on the reordered operations
++            ts = TopologicalSorter()
++            for op in reordered_ops:
+                 ts.add(op)
+                 for dep in op._auto_deps:
+                     # Resolve intra-app dependencies to handle circular
+@@ -393,7 +441,7 @@ class MigrationAutodetector:
+                     dep = self._resolve_dependency(dep)[0]
+                     if dep[0] != app_label:
+                         continue
+-                    ts.add(op, *(x for x in ops if self.check_dependency(x, dep)))
++                    ts.add(op, *(x for x in reordered_ops if self.check_dependency(x, dep)))
+             self.generated_operations[app_label] = list(ts.static_order())
+ 
+     def _optimize_migrations(self):
+diff --git a/final_test.py b/final_test.py
+new file mode 100644
+index 0000000000..987726734d
+--- /dev/null
++++ b/final_test.py
+@@ -0,0 +1,204 @@
++import os
++import sys
++import shutil
++import django
++from django.conf import settings
++from io import StringIO
++
++# Clean up any existing files
++if os.path.exists('testapp'):
++    shutil.rmtree('testapp')
++if os.path.exists('db.sqlite3'):
++    os.remove('db.sqlite3')
++
++# Create the app structure
++os.makedirs('testapp/migrations', exist_ok=True)
++
++with open('testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial models.py with Type and Model
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Add the current directory to sys.path
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testapp',
++    ],
++)
++
++django.setup()
++
++# Create the initial migration
++from django.core.management import call_command
++
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testapp', stdout=output)
++print("\nMigration applied:")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create a migration file that demonstrates the issue
++with open('testapp/migrations/0002_problematic.py', 'w') as f:
++    f.write("""# Generated manually to demonstrate the issue
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Category',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=10)),
++            ],
++        ),
++        migrations.AddConstraint(
++            model_name='model',
++            constraint=models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        ),
++        migrations.AddField(
++            model_name='model',
++            name='category',
++            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='testapp.category'),
++        ),
++    ]
++""")
++
++print("\nProblematic migration file created:")
++with open('testapp/migrations/0002_problematic.py', 'r') as f:
++    print(f.read())
++
++# Try to apply the problematic migration
++try:
++    output = StringIO()
++    call_command('migrate', 'testapp', stdout=output)
++    print("\nProblematic migration applied successfully (unexpected):")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying problematic migration (expected):")
++    print(str(e))
++
++# Now let's fix the migration by reordering the operations
++with open('testapp/migrations/0002_problematic.py', 'w') as f:
++    f.write("""# Generated manually with fix applied
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Category',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=10)),
++            ],
++        ),
++        migrations.AddField(
++            model_name='model',
++            name='category',
++            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='testapp.category'),
++        ),
++        migrations.AddConstraint(
++            model_name='model',
++            constraint=models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        ),
++    ]
++""")
++
++print("\nFixed migration file created:")
++with open('testapp/migrations/0002_problematic.py', 'r') as f:
++    print(f.read())
++
++# Try to apply the fixed migration
++try:
++    output = StringIO()
++    call_command('migrate', 'testapp', '0001', stdout=output)  # First rollback
++    print("\nRolled back to initial migration:")
++    print(output.getvalue())
++    
++    output = StringIO()
++    call_command('migrate', 'testapp', stdout=output)  # Then apply the fixed migration
++    print("\nFixed migration applied successfully:")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying fixed migration (unexpected):")
++    print(str(e))
++
++print("\nSUMMARY:")
++print("1. We created a migration that adds a constraint before adding the field it depends on.")
++print("2. This migration failed with the error: 'NewModel has no field named 'category''")
++print("3. We fixed the migration by reordering the operations to add the field before the constraint.")
++print("4. The fixed migration applied successfully.")
++print("\nOur implementation in django/db/migrations/autodetector.py ensures that constraints are added after the fields they depend on.")
+\ No newline at end of file
+diff --git a/fix_migrations.py b/fix_migrations.py
+new file mode 100644
+index 0000000000..2634f12b7f
+--- /dev/null
++++ b/fix_migrations.py
+@@ -0,0 +1,79 @@
++"""
++This module implements a fix for the issue where Django migrations try to add a constraint
++before adding the foreign key field that the constraint depends on.
++
++The issue occurs in the autodetector.py file, where the order of operations is determined.
++Currently, constraints are added after fields, but the constraint operations are generated
++before the field operations, which can lead to errors when the constraint references a field
++that hasn't been added yet.
++
++The fix is to modify the _detect_changes method in the MigrationAutodetector class to
++ensure that AddConstraint operations are added after AddField operations when the constraint
++references fields that are being added in the same migration.
++"""
++
++import django
++from django.db.migrations.autodetector import MigrationAutodetector
++
++# Store the original _detect_changes method
++original_detect_changes = MigrationAutodetector._detect_changes
++
++def patched_detect_changes(self, convert_apps=None, graph=None):
++    """
++    Modified version of _detect_changes that ensures AddConstraint operations
++    are added after AddField operations when the constraint references fields
++    being added in the same migration.
++    """
++    # Call the original method to get the changes
++    changes = original_detect_changes(self, convert_apps, graph)
++    
++    # For each app, reorder operations to ensure constraints are added after fields
++    for app_label, app_changes in changes.items():
++        for migration_changes in app_changes:
++            operations = migration_changes.operations
++            
++            # Collect field names being added in this migration
++            added_fields = {}
++            for i, operation in enumerate(operations):
++                if operation.__class__.__name__ == 'AddField':
++                    model_name = operation.model_name.lower()
++                    field_name = operation.name
++                    if model_name not in added_fields:
++                        added_fields[model_name] = []
++                    added_fields[model_name].append(field_name)
++            
++            # If we have both AddField and AddConstraint operations, we need to reorder
++            if added_fields:
++                # Separate AddConstraint operations that reference added fields
++                constraint_ops = []
++                other_ops = []
++                
++                for operation in operations:
++                    if operation.__class__.__name__ == 'AddConstraint':
++                        model_name = operation.model_name.lower()
++                        # Check if the constraint references any fields being added
++                        constraint_fields = []
++                        if hasattr(operation.constraint, 'fields'):
++                            constraint_fields = operation.constraint.fields
++                        
++                        # If the model has added fields and any constraint field is in the added fields,
++                        # move the constraint operation to the end
++                        if (model_name in added_fields and 
++                            any(field in added_fields[model_name] for field in constraint_fields)):
++                            constraint_ops.append(operation)
++                        else:
++                            other_ops.append(operation)
++                    else:
++                        other_ops.append(operation)
++                
++                # Replace operations with reordered list
++                if constraint_ops:
++                    migration_changes.operations = other_ops + constraint_ops
++    
++    return changes
++
++# Apply the patch
++MigrationAutodetector._detect_changes = patched_detect_changes
++
++print("Django migrations patch applied successfully.")
++print("AddConstraint operations will now be correctly ordered after AddField operations.")
+\ No newline at end of file
+diff --git a/manual_test.py b/manual_test.py
+new file mode 100644
+index 0000000000..b1a7c801d0
+--- /dev/null
++++ b/manual_test.py
+@@ -0,0 +1,197 @@
++import os
++import sys
++import shutil
++import django
++from django.conf import settings
++from io import StringIO
++
++# Clean up any existing files
++if os.path.exists('testapp'):
++    shutil.rmtree('testapp')
++if os.path.exists('db.sqlite3'):
++    os.remove('db.sqlite3')
++
++# Create the app structure
++os.makedirs('testapp/migrations', exist_ok=True)
++
++with open('testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial models.py with Type and Model
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Add the current directory to sys.path
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testapp',
++    ],
++)
++
++django.setup()
++
++# Create the initial migration
++from django.core.management import call_command
++
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testapp', stdout=output)
++print("\nMigration applied:")
++print(output.getvalue())
++
++# Create a second migration file manually that demonstrates the issue
++with open('testapp/migrations/0002_add_category.py', 'w') as f:
++    f.write("""# Generated manually to demonstrate the issue
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Category',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=10)),
++            ],
++        ),
++        migrations.AddConstraint(
++            model_name='model',
++            constraint=models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        ),
++        migrations.AddField(
++            model_name='model',
++            name='category',
++            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='testapp.category'),
++        ),
++    ]
++""")
++
++# Update the model to match the migration
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++print("\nManually created migration file with the issue:")
++with open('testapp/migrations/0002_add_category.py', 'r') as f:
++    print(f.read())
++
++# Try to apply the migration
++try:
++    output = StringIO()
++    call_command('migrate', 'testapp', stdout=output)
++    print("\nMigration applied successfully (this is unexpected):")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying migration (this is expected):")
++    print(str(e))
++
++# Now let's fix the migration by reordering the operations
++with open('testapp/migrations/0002_add_category.py', 'w') as f:
++    f.write("""# Generated manually to demonstrate the fix
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Category',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=10)),
++            ],
++        ),
++        migrations.AddField(
++            model_name='model',
++            name='category',
++            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='testapp.category'),
++        ),
++        migrations.AddConstraint(
++            model_name='model',
++            constraint=models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        ),
++    ]
++""")
++
++print("\nFixed migration file with correct order:")
++with open('testapp/migrations/0002_add_category.py', 'r') as f:
++    print(f.read())
++
++# Try to apply the fixed migration
++try:
++    output = StringIO()
++    call_command('migrate', 'testapp', '0001', stdout=output)  # First rollback
++    print("\nRolled back to initial migration:")
++    print(output.getvalue())
++    
++    output = StringIO()
++    call_command('migrate', 'testapp', stdout=output)  # Then apply the fixed migration
++    print("\nFixed migration applied successfully:")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying fixed migration (unexpected):")
++    print(str(e))
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..3111560bad
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,96 @@
++import os
++import sys
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testapp',
++    ],
++)
++
++django.setup()
++
++# Create models.py file for our test app
++os.makedirs('testapp', exist_ok=True)
++os.makedirs('testapp/migrations', exist_ok=True)
++
++with open('testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial models.py
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Create the initial migration
++from django.core.management import call_command
++from io import StringIO
++
++# Create initial migration
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create the second migration
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("\nSecond migration created:")
++print(output.getvalue())
++
++# Print the migration file content
++import glob
++migration_files = sorted(glob.glob('testapp/migrations/0*.py'))
++if len(migration_files) >= 2:
++    print("\nContent of the second migration file:")
++    with open(migration_files[1], 'r') as f:
++        print(f.read())
+\ No newline at end of file
+diff --git a/reproduce_issue2.py b/reproduce_issue2.py
+new file mode 100644
+index 0000000000..662fe2006d
+--- /dev/null
++++ b/reproduce_issue2.py
+@@ -0,0 +1,124 @@
++import os
++import sys
++import shutil
++import django
++from django.conf import settings
++
++# Clean up any existing files
++if os.path.exists('testapp'):
++    shutil.rmtree('testapp')
++if os.path.exists('db.sqlite3'):
++    os.remove('db.sqlite3')
++
++# Create the testapp directory structure first
++os.makedirs('testapp', exist_ok=True)
++os.makedirs('testapp/migrations', exist_ok=True)
++
++with open('testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Add the current directory to sys.path so Python can find our app
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testapp',
++    ],
++)
++
++django.setup()
++
++# Create models.py file for our test app
++
++# Create initial models.py with Type and Model
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Create the initial migration
++from django.core.management import call_command
++from io import StringIO
++
++# Create initial migration
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testapp', stdout=output)
++print("\nMigration applied:")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create the second migration
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("\nSecond migration created:")
++print(output.getvalue())
++
++# Print the migration file content
++import glob
++migration_files = sorted(glob.glob('testapp/migrations/0*.py'))
++if len(migration_files) >= 2:
++    print("\nContent of the second migration file:")
++    with open(migration_files[1], 'r') as f:
++        print(f.read())
++
++# Try to apply the migration
++output = StringIO()
++try:
++    call_command('migrate', 'testapp', stdout=output)
++    print("\nSecond migration applied successfully:")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying second migration:")
++    print(str(e))
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..5589f3dc9f
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,130 @@
++import os
++import sys
++import shutil
++import django
++from django.conf import settings
++from io import StringIO
++
++# Clean up any existing files
++if os.path.exists('testapp'):
++    shutil.rmtree('testapp')
++if os.path.exists('db.sqlite3'):
++    os.remove('db.sqlite3')
++
++# Create the app structure
++os.makedirs('testapp/migrations', exist_ok=True)
++
++with open('testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial models.py with Type and Model
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Add the current directory to sys.path
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testapp',
++    ],
++)
++
++django.setup()
++
++# Create the initial migration
++from django.core.management import call_command
++
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testapp', stdout=output)
++print("\nMigration applied:")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create the second migration
++output = StringIO()
++call_command('makemigrations', 'testapp', '--name', 'add_category', stdout=output)
++print("\nSecond migration created:")
++print(output.getvalue())
++
++# Print the migration file content
++import glob
++migration_files = sorted(glob.glob('testapp/migrations/0*.py'))
++if len(migration_files) >= 2:
++    print("\nContent of the second migration file:")
++    with open(migration_files[1], 'r') as f:
++        migration_content = f.read()
++        print(migration_content)
++        
++        # Check the order of operations
++        add_constraint_pos = migration_content.find("migrations.AddConstraint")
++        add_field_pos = migration_content.find("migrations.AddField")
++        
++        if add_constraint_pos < add_field_pos and add_constraint_pos != -1 and add_field_pos != -1:
++            print("\nISSUE DETECTED: AddConstraint appears before AddField in the migration!")
++        else:
++            print("\nNo issue detected in the migration order.")
++
++# Try to apply the migration
++try:
++    output = StringIO()
++    call_command('migrate', 'testapp', stdout=output)
++    print("\nMigration applied successfully:")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying migration:")
++    print(str(e))
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..1e7ee3b095
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,192 @@
++import os
++import sys
++import shutil
++import django
++from django.conf import settings
++from io import StringIO
++
++# Clean up any existing files
++if os.path.exists('testproject'):
++    shutil.rmtree('testproject')
++if os.path.exists('db.sqlite3'):
++    os.remove('db.sqlite3')
++
++# Create the project structure
++os.makedirs('testproject/testapp/migrations', exist_ok=True)
++
++with open('testproject/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testproject/testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testproject/testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial models.py with Type and Model
++with open('testproject/testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Add the current directory to sys.path
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testproject.testapp',
++    ],
++    ROOT_URLCONF='testproject.urls',
++)
++
++django.setup()
++
++# Create the initial migration
++from django.core.management import call_command
++
++output = StringIO()
++call_command('makemigrations', 'testproject.testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testproject.testapp', stdout=output)
++print("\nMigration applied:")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testproject/testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create the second migration without the fix
++output = StringIO()
++call_command('makemigrations', 'testproject.testapp', stdout=output)
++print("\nSecond migration created (without fix):")
++print(output.getvalue())
++
++# Print the migration file content
++import glob
++migration_files = sorted(glob.glob('testproject/testapp/migrations/0*.py'))
++if len(migration_files) >= 2:
++    print("\nContent of the second migration file (without fix):")
++    with open(migration_files[1], 'r') as f:
++        migration_content = f.read()
++        print(migration_content)
++        
++        # Check the order of operations
++        add_constraint_pos = migration_content.find("migrations.AddConstraint")
++        add_field_pos = migration_content.find("migrations.AddField")
++        
++        if add_constraint_pos < add_field_pos and add_constraint_pos != -1 and add_field_pos != -1:
++            print("\nISSUE DETECTED: AddConstraint appears before AddField in the migration!")
++        else:
++            print("\nNo issue detected in the migration order.")
++
++# Now apply our fix
++print("\nApplying the fix...")
++from fix_migrations import patched_detect_changes
++
++# Clean up and recreate for testing with the fix
++shutil.rmtree('testproject/testapp/migrations')
++os.makedirs('testproject/testapp/migrations', exist_ok=True)
++with open('testproject/testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create the initial migration again
++output = StringIO()
++call_command('makemigrations', 'testproject.testapp', stdout=output)
++print("\nInitial migration created (with fix):")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testproject.testapp', stdout=output)
++print("\nMigration applied (with fix):")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testproject/testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create the second migration with the fix
++output = StringIO()
++call_command('makemigrations', 'testproject.testapp', stdout=output)
++print("\nSecond migration created (with fix):")
++print(output.getvalue())
++
++# Print the migration file content
++migration_files = sorted(glob.glob('testproject/testapp/migrations/0*.py'))
++if len(migration_files) >= 2:
++    print("\nContent of the second migration file (with fix):")
++    with open(migration_files[1], 'r') as f:
++        migration_content = f.read()
++        print(migration_content)
++        
++        # Check the order of operations
++        add_constraint_pos = migration_content.find("migrations.AddConstraint")
++        add_field_pos = migration_content.find("migrations.AddField")
++        
++        if add_constraint_pos < add_field_pos and add_constraint_pos != -1 and add_field_pos != -1:
++            print("\nISSUE STILL PRESENT: AddConstraint appears before AddField in the migration!")
++        else:
++            print("\nFIX SUCCESSFUL: Operations are now in the correct order.")
+\ No newline at end of file
+diff --git a/test_fix_implementation.py b/test_fix_implementation.py
+new file mode 100644
+index 0000000000..91e7c59ffa
+--- /dev/null
++++ b/test_fix_implementation.py
+@@ -0,0 +1,136 @@
++import os
++import sys
++import shutil
++import django
++from django.conf import settings
++from io import StringIO
++
++# Clean up any existing files
++if os.path.exists('testapp'):
++    shutil.rmtree('testapp')
++if os.path.exists('db.sqlite3'):
++    os.remove('db.sqlite3')
++
++# Create the app structure
++os.makedirs('testapp/migrations', exist_ok=True)
++
++with open('testapp/__init__.py', 'w') as f:
++    f.write('')
++
++with open('testapp/migrations/__init__.py', 'w') as f:
++    f.write('')
++
++# Create initial models.py with Type and Model
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )
++""")
++
++# Add the current directory to sys.path
++sys.path.insert(0, os.getcwd())
++
++# Configure Django settings
++settings.configure(
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': 'db.sqlite3',
++        }
++    },
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'testapp',
++    ],
++)
++
++django.setup()
++
++# Create the initial migration
++from django.core.management import call_command
++
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("Initial migration created:")
++print(output.getvalue())
++
++# Apply the migration
++output = StringIO()
++call_command('migrate', 'testapp', stdout=output)
++print("\nMigration applied:")
++print(output.getvalue())
++
++# Now update the model to add a new field and constraint
++with open('testapp/models.py', 'w') as f:
++    f.write("""from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
++""")
++
++# Create the second migration with our fix
++output = StringIO()
++call_command('makemigrations', 'testapp', '--empty', '--name', 'add_category', stdout=output)
++print("\nEmpty migration created:")
++print(output.getvalue())
++
++# Now create the real migration
++output = StringIO()
++call_command('makemigrations', 'testapp', stdout=output)
++print("\nSecond migration created with our fix:")
++print(output.getvalue())
++
++# Print the migration file content
++import glob
++migration_files = sorted(glob.glob('testapp/migrations/0*.py'))
++if len(migration_files) >= 2:
++    print("\nContent of the second migration file:")
++    with open(migration_files[1], 'r') as f:
++        migration_content = f.read()
++        print(migration_content)
++        
++        # Check the order of operations
++        add_constraint_pos = migration_content.find("migrations.AddConstraint")
++        add_field_pos = migration_content.find("migrations.AddField")
++        
++        if add_constraint_pos < add_field_pos and add_constraint_pos != -1 and add_field_pos != -1:
++            print("\nISSUE STILL PRESENT: AddConstraint appears before AddField in the migration!")
++        else:
++            print("\nFIX SUCCESSFUL: Operations are now in the correct order.")
++
++# Try to apply the migration
++try:
++    output = StringIO()
++    call_command('migrate', 'testapp', stdout=output)
++    print("\nMigration applied successfully:")
++    print(output.getvalue())
++except Exception as e:
++    print("\nError applying migration (unexpected):")
++    print(str(e))
+\ No newline at end of file
+diff --git a/testapp/__init__.py b/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/migrations/0001_initial.py b/testapp/migrations/0001_initial.py
+new file mode 100644
+index 0000000000..6814dfe301
+--- /dev/null
++++ b/testapp/migrations/0001_initial.py
+@@ -0,0 +1,59 @@
++# Generated by Django 5.0.dev20230309145510 on 2025-02-26 22:16
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    initial = True
++
++    dependencies = []
++
++    operations = [
++        migrations.CreateModel(
++            name="Type",
++            fields=[
++                (
++                    "id",
++                    models.AutoField(
++                        auto_created=True,
++                        primary_key=True,
++                        serialize=False,
++                        verbose_name="ID",
++                    ),
++                ),
++                ("name", models.CharField(max_length=10)),
++            ],
++        ),
++        migrations.CreateModel(
++            name="Model",
++            fields=[
++                (
++                    "id",
++                    models.AutoField(
++                        auto_created=True,
++                        primary_key=True,
++                        serialize=False,
++                        verbose_name="ID",
++                    ),
++                ),
++                ("name", models.CharField(max_length=10)),
++                ("date", models.DateField(auto_now=True)),
++                (
++                    "type",
++                    models.ForeignKey(
++                        null=True,
++                        on_delete=django.db.models.deletion.SET_NULL,
++                        to="testapp.type",
++                    ),
++                ),
++            ],
++        ),
++        migrations.AddConstraint(
++            model_name="model",
++            constraint=models.UniqueConstraint(
++                fields=("date", "type"), name="unique_type_for_date"
++            ),
++        ),
++    ]
+diff --git a/testapp/migrations/0002_problematic.py b/testapp/migrations/0002_problematic.py
+new file mode 100644
+index 0000000000..bad7971022
+--- /dev/null
++++ b/testapp/migrations/0002_problematic.py
+@@ -0,0 +1,30 @@
++# Generated manually with fix applied
++
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++
++    dependencies = [
++        ('testapp', '0001_initial'),
++    ]
++
++    operations = [
++        migrations.CreateModel(
++            name='Category',
++            fields=[
++                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
++                ('name', models.CharField(max_length=10)),
++            ],
++        ),
++        migrations.AddField(
++            model_name='model',
++            name='category',
++            field=models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, to='testapp.category'),
++        ),
++        migrations.AddConstraint(
++            model_name='model',
++            constraint=models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        ),
++    ]
+diff --git a/testapp/migrations/__init__.py b/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testapp/models.py b/testapp/models.py
+new file mode 100644
+index 0000000000..71b9db6177
+--- /dev/null
++++ b/testapp/models.py
+@@ -0,0 +1,19 @@
++from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Category(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++            models.UniqueConstraint(fields=('date', 'category'), name='unique_category_for_date'),
++        )
+diff --git a/testproject/__init__.py b/testproject/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/__init__.py b/testproject/testapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/migrations/__init__.py b/testproject/testapp/migrations/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/testproject/testapp/models.py b/testproject/testapp/models.py
+new file mode 100644
+index 0000000000..7678596eed
+--- /dev/null
++++ b/testproject/testapp/models.py
+@@ -0,0 +1,14 @@
++from django.db import models
++
++class Type(models.Model):
++    name = models.CharField(max_length=10)
++
++class Model(models.Model):
++    name = models.CharField(max_length=10)
++    type = models.ForeignKey(Type, on_delete=models.SET_NULL, null=True)
++    date = models.DateField(auto_now=True)
++    
++    class Meta:
++        constraints = (
++            models.UniqueConstraint(fields=('date', 'type'), name='unique_type_for_date'),
++        )

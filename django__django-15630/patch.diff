@@ -1,0 +1,17 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index add7b20ba3..0af1dbb400 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -961,6 +961,12 @@ class Value(SQLiteNumericMixin, Expression):
+ 
+     def __repr__(self):
+         return f"{self.__class__.__name__}({self.value!r})"
++        
++    def get_group_by_cols(self, alias=None):
++        """
++        Don't include raw SQL values in GROUP BY clauses.
++        """
++        return []
+ 
+     def as_sql(self, compiler, connection):
+         connection.ops.check_expression_support(self)

@@ -1,0 +1,181 @@
+diff --git a/form_output.html b/form_output.html
+new file mode 100644
+index 0000000000..f4125c8760
+--- /dev/null
++++ b/form_output.html
+@@ -0,0 +1,10 @@
++<p>
++    <label for="id_duration_required">Duration required:</label>
++    <input type="text" name="duration_required" required id="id_duration_required">
++    
++      <span class="helptext">Help</span>
++    
++    
++      
++    
++  </p>
+\ No newline at end of file
+diff --git a/form_with_errors_output.html b/form_with_errors_output.html
+new file mode 100644
+index 0000000000..8ef5f7b920
+--- /dev/null
++++ b/form_with_errors_output.html
+@@ -0,0 +1,11 @@
++<ul class="errorlist"><li>This field is required.</li></ul>
++  <p>
++    <label for="id_duration_required">Duration required:</label>
++    <input type="text" name="duration_required" required id="id_duration_required">
++    
++      <span class="helptext">Help</span>
++    
++    
++      
++    
++  </p>
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..261dd7ebcf
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,36 @@
++#!/usr/bin/env python3
++import os
++import sys
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='your-secret-key',
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++)
++
++# Initialize Django
++django.setup()
++
++from django import forms
++from django.forms import Form
++
++# Define a simple form with a required field
++class SimpleForm(Form):
++    duration_required = forms.CharField(required=True, help_text="Help")
++
++# Create a form instance
++form = SimpleForm()
++print("Form without errors:")
++print(form.as_p())
++
++# Create a form with errors
++form_with_errors = SimpleForm(data={})
++form_with_errors.is_valid()  # This will add errors to the form
++print("\nForm with errors:")
++print(form_with_errors.as_p())
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..c6906e6c75
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,36 @@
++#!/usr/bin/env python3
++import os
++import sys
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='your-secret-key',
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++    ],
++)
++
++# Initialize Django
++django.setup()
++
++from django import forms
++from django.forms import Form
++
++# Define a simple form with a required field
++class SimpleForm(Form):
++    duration_required = forms.CharField(required=True, help_text="Help")
++
++# Create a form instance
++form = SimpleForm()
++with open('/testbed/form_output.html', 'w') as f:
++    f.write(form.as_p())
++
++# Create a form with errors
++form_with_errors = SimpleForm(data={})
++form_with_errors.is_valid()  # This will add errors to the form
++with open('/testbed/form_with_errors_output.html', 'w') as f:
++    f.write(form_with_errors.as_p())
+\ No newline at end of file
+diff --git a/test_project.py b/test_project.py
+new file mode 100644
+index 0000000000..1f4abcb9a8
+--- /dev/null
++++ b/test_project.py
+@@ -0,0 +1,53 @@
++#!/usr/bin/env python3
++import os
++import sys
++import django
++from django.conf import settings
++from django.template.loader import render_to_string
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    SECRET_KEY='your-secret-key',
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'django.contrib.messages',
++    ],
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'DIRS': [],
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++)
++
++# Initialize Django
++django.setup()
++
++from django import forms
++from django.forms import Form
++
++# Define a simple form with a required field
++class SimpleForm(Form):
++    duration_required = forms.CharField(required=True, help_text="Help")
++
++# Create a form instance
++form = SimpleForm()
++print("Form without errors:")
++print(form.as_p())
++
++# Create a form with errors
++form_with_errors = SimpleForm(data={})
++form_with_errors.is_valid()  # This will add errors to the form
++print("\nForm with errors:")
++print(form_with_errors.as_p())
+\ No newline at end of file

@@ -1,0 +1,16 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 133adb6f3a..7bbf4f8943 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -736,6 +736,11 @@ class Model(AltersData, metaclass=ModelBase):
+         for field in self._meta.related_objects:
+             if field.is_cached(self):
+                 field.delete_cached_value(self)
++                
++        # Clear cached generic foreign keys
++        for field in self._meta.private_fields:
++            if hasattr(field, 'get_cache_name') and field.is_cached(self):
++                field.delete_cached_value(self)
+ 
+         self._state.db = db_instance._state.db
+ 

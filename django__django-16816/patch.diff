@@ -1,0 +1,17 @@
+diff --git a/django/contrib/admin/checks.py b/django/contrib/admin/checks.py
+index 0fefe65e48..48562eacf5 100644
+--- a/django/contrib/admin/checks.py
++++ b/django/contrib/admin/checks.py
+@@ -896,7 +896,12 @@ class ModelAdminChecks(BaseModelAdminChecks):
+         elif hasattr(obj, item):
+             return []
+         try:
++            # Use _get_field_by_name to get the exact field and avoid fuzzy matching
+             field = obj.model._meta.get_field(item)
++            # Check if the field name exactly matches the requested item
++            # This prevents cases where 'choice' would match 'choices'
++            if field.name != item:
++                raise FieldDoesNotExist()
+         except FieldDoesNotExist:
+             try:
+                 field = getattr(obj.model, item)

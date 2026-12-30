@@ -1,0 +1,43 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index c7efa469a8..4d28faf607 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -1051,7 +1051,7 @@ class SQLCompiler:
+         """
+         alias = alias or self.query.get_initial_alias()
+         field, targets, opts, joins, path, transform_function = self.query.setup_joins(
+-            pieces, opts, alias
++            pieces, opts, alias, fail_on_missing=True
+         )
+         alias = joins[-1]
+         return field, targets, alias, joins, path, opts, transform_function
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 12cb390e98..495fedc7aa 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -1738,6 +1738,7 @@ class Query(BaseExpression):
+         can_reuse=None,
+         allow_many=True,
+         reuse_with_filtered_relation=False,
++        fail_on_missing=False,
+     ):
+         """
+         Compute the necessary table joins for the passage through the fields
+@@ -1789,7 +1790,7 @@ class Query(BaseExpression):
+                     names[:pivot],
+                     opts,
+                     allow_many,
+-                    fail_on_missing=True,
++                    fail_on_missing=fail_on_missing,
+                 )
+             except FieldError as exc:
+                 if pivot == 1:
+@@ -2179,7 +2180,7 @@ class Query(BaseExpression):
+                     continue
+                 # names_to_path() validates the lookup. A descriptive
+                 # FieldError will be raise if it's not.
+-                self.names_to_path(item.split(LOOKUP_SEP), self.model._meta)
++                self.names_to_path(item.split(LOOKUP_SEP), self.model._meta, fail_on_missing=True)
+             elif not hasattr(item, "resolve_expression"):
+                 errors.append(item)
+             if getattr(item, "contains_aggregate", False):

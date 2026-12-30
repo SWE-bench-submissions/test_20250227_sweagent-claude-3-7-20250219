@@ -1,0 +1,37 @@
+diff --git a/django/core/management/commands/migrate.py b/django/core/management/commands/migrate.py
+index 1298cfaa30..ffbd701052 100644
+--- a/django/core/management/commands/migrate.py
++++ b/django/core/management/commands/migrate.py
+@@ -242,6 +242,7 @@ class Command(BaseCommand):
+         plan = executor.migration_plan(targets)
+         exit_dry = plan and options["check_unapplied"]
+ 
++        # Print info about the plan
+         if options["plan"]:
+             self.stdout.write("Planned operations:", self.style.MIGRATE_LABEL)
+             if not plan:
+@@ -255,8 +256,24 @@ class Command(BaseCommand):
+             if exit_dry:
+                 sys.exit(1)
+             return
++        
++        # If we're in check mode and have migrations, exit with error code
+         if exit_dry:
+             sys.exit(1)
++        
++        # If we're in check mode and have no migrations, print the info and exit
++        if options["check_unapplied"] and not plan:
++            if self.verbosity >= 1:
++                self.stdout.write(self.style.MIGRATE_HEADING("Operations to perform:"))
++                if target_app_labels_only:
++                    self.stdout.write(
++                        self.style.MIGRATE_LABEL("  Apply all migrations: ")
++                        + (", ".join(sorted({a for a, n in targets})) or "(none)")
++                    )
++                self.stdout.write(self.style.MIGRATE_HEADING("Running migrations:"))
++                self.stdout.write("  No migrations to apply.")
++            return
++            
+         if options["prune"]:
+             return
+ 

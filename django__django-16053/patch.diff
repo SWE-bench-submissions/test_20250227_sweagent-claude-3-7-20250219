@@ -1,0 +1,15 @@
+diff --git a/django/contrib/contenttypes/models.py b/django/contrib/contenttypes/models.py
+index 759a53ce67..a79e35e28d 100644
+--- a/django/contrib/contenttypes/models.py
++++ b/django/contrib/contenttypes/models.py
+@@ -162,7 +162,9 @@ class ContentType(models.Model):
+         model = self.model_class()
+         if not model:
+             return self.model
+-        return "%s | %s" % (model._meta.app_label, model._meta.verbose_name)
++        app_config = model._meta.apps.get_app_config(model._meta.app_label)
++        app_name = getattr(app_config, 'verbose_name', app_config.label)
++        return "%s | %s" % (app_name, model._meta.verbose_name)
+ 
+     def model_class(self):
+         """Return the model class for this type of content."""

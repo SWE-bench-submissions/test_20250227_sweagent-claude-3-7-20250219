@@ -1,0 +1,337 @@
+diff --git a/comprehensive_test.py b/comprehensive_test.py
+new file mode 100644
+index 0000000000..ea47648268
+--- /dev/null
++++ b/comprehensive_test.py
+@@ -0,0 +1,168 @@
++"""
++This script tests all possible scenarios for formfield_callback usage.
++"""
++from django import forms
++from django.db import models
++from django.conf import settings
++import django
++
++# Configure Django settings
++settings.configure(
++    INSTALLED_APPS=[],
++    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
++)
++
++# Initialize Django
++django.setup()
++
++# Create a simple model for testing
++class MyModel(models.Model):
++    active = models.BooleanField()
++    name = models.CharField(max_length=64, blank=True, null=True)
++    
++    class Meta:
++        app_label = 'testapp'
++
++# Callback functions for testing
++def callback_a(field, **kwargs):
++    print(f"callback_a called for field: {field.name}")
++    formfield = field.formfield(**kwargs)
++    formfield.required = True
++    formfield.callback_used = "a"
++    return formfield
++
++def callback_b(field, **kwargs):
++    print(f"callback_b called for field: {field.name}")
++    formfield = field.formfield(**kwargs)
++    formfield.required = True
++    formfield.callback_used = "b"
++    return formfield
++
++def callback_c(field, **kwargs):
++    print(f"callback_c called for field: {field.name}")
++    formfield = field.formfield(**kwargs)
++    formfield.required = True
++    formfield.callback_used = "c"
++    return formfield
++
++# Test case 1: Form with callback in Meta
++class FormWithMetaCallback(forms.ModelForm):
++    class Meta:
++        model = MyModel
++        fields = ['active', 'name']
++        formfield_callback = callback_a
++
++# Test case 2: Form with callback as class attribute
++# We need to define the class and set the callback before the metaclass creates the fields
++def create_form_with_class_callback():
++    class FormWithClassCallback(forms.ModelForm):
++        class Meta:
++            model = MyModel
++            fields = ['active', 'name']
++    
++    # Set the formfield_callback attribute directly on the class
++    FormWithClassCallback.formfield_callback = callback_b
++    
++    # Return a new class that inherits from FormWithClassCallback
++    # This will trigger the metaclass to create new fields using the callback
++    class NewFormWithClassCallback(FormWithClassCallback):
++        pass
++    
++    return NewFormWithClassCallback
++
++FormWithClassCallback = create_form_with_class_callback()
++
++# Print debug info about the class
++print("\nDebug info for FormWithClassCallback:")
++print(f"dir(FormWithClassCallback)={dir(FormWithClassCallback)}")
++print(f"FormWithClassCallback.__dict__={FormWithClassCallback.__dict__}")
++print(f"hasattr(FormWithClassCallback, 'formfield_callback')={hasattr(FormWithClassCallback, 'formfield_callback')}")
++if hasattr(FormWithClassCallback, 'formfield_callback'):
++    print(f"FormWithClassCallback.formfield_callback={FormWithClassCallback.formfield_callback}")
++
++# Test case 3: Form with callback in both places
++def create_form_with_both_callbacks():
++    class FormWithBothCallbacks(forms.ModelForm):
++        class Meta:
++            model = MyModel
++            fields = ['active', 'name']
++            formfield_callback = callback_a
++    
++    # Set the formfield_callback attribute directly on the class
++    FormWithBothCallbacks.formfield_callback = callback_b
++    
++    # Return a new class that inherits from FormWithBothCallbacks
++    # This will trigger the metaclass to create new fields using the callback
++    class NewFormWithBothCallbacks(FormWithBothCallbacks):
++        pass
++    
++    return NewFormWithBothCallbacks
++
++FormWithBothCallbacks = create_form_with_both_callbacks()
++
++# Test case 4: Form with no callback
++class FormWithNoCallback(forms.ModelForm):
++    class Meta:
++        model = MyModel
++        fields = ['active', 'name']
++
++def test_form(form_class, expected_callback, title):
++    print(f"\n{title}")
++    print("=" * len(title))
++    form = form_class()
++    for name, field in form.fields.items():
++        callback_used = getattr(field, 'callback_used', None)
++        print(f"{name}: required={field.required}, callback_used={callback_used}")
++    
++    if callback_used == expected_callback:
++        print(f"✓ Test passed: Used callback {expected_callback} as expected")
++    else:
++        print(f"✗ Test failed: Used callback {callback_used}, expected {expected_callback}")
++
++def test_factory(form_class, factory_callback, expected_callback, title):
++    print(f"\n{title}")
++    print("=" * len(title))
++    
++    # Debug info
++    print(f"DEBUG: form_class.__dict__={form_class.__dict__.keys()}")
++    print(f"DEBUG: hasattr(form_class, 'formfield_callback')={hasattr(form_class, 'formfield_callback')}")
++    if hasattr(form_class, 'formfield_callback'):
++        print(f"DEBUG: form_class.formfield_callback={form_class.formfield_callback}")
++        print(f"DEBUG: type(form_class.formfield_callback)={type(form_class.formfield_callback)}")
++    
++    FactoryForm = forms.modelform_factory(MyModel, form=form_class, formfield_callback=factory_callback)
++    
++    # Debug info
++    print(f"DEBUG: FactoryForm.__dict__={FactoryForm.__dict__.keys()}")
++    print(f"DEBUG: 'formfield_callback' in FactoryForm.__dict__={'formfield_callback' in FactoryForm.__dict__}")
++    if hasattr(FactoryForm, 'formfield_callback'):
++        print(f"DEBUG: FactoryForm.formfield_callback={FactoryForm.formfield_callback}")
++    
++    form = FactoryForm()
++    for name, field in form.fields.items():
++        callback_used = getattr(field, 'callback_used', None)
++        print(f"{name}: required={field.required}, callback_used={callback_used}")
++    
++    if callback_used == expected_callback:
++        print(f"✓ Test passed: Used callback {expected_callback} as expected")
++    else:
++        print(f"✗ Test failed: Used callback {callback_used}, expected {expected_callback}")
++
++# Run the tests
++print("\n=== Testing direct form instantiation ===")
++test_form(FormWithMetaCallback, "a", "Form with callback in Meta")
++test_form(FormWithClassCallback, "b", "Form with callback as class attribute")
++test_form(FormWithBothCallbacks, "b", "Form with callback in both places (class should take precedence)")
++
++print("\n=== Testing modelform_factory with no explicit callback ===")
++test_factory(FormWithMetaCallback, None, "a", "Factory with form that has callback in Meta")
++test_factory(FormWithClassCallback, None, "b", "Factory with form that has callback as class attribute")
++test_factory(FormWithBothCallbacks, None, "b", "Factory with form that has callback in both places")
++
++print("\n=== Testing modelform_factory with explicit callback ===")
++test_factory(FormWithMetaCallback, callback_c, "c", "Factory with explicit callback (should override Meta)")
++test_factory(FormWithClassCallback, callback_c, "c", "Factory with explicit callback (should override class)")
++test_factory(FormWithBothCallbacks, callback_c, "c", "Factory with explicit callback (should override both)")
++test_factory(FormWithNoCallback, callback_c, "c", "Factory with explicit callback (no form callback)")
++
++print("\nAll tests completed.")
+\ No newline at end of file
+diff --git a/django/forms/models.py b/django/forms/models.py
+index 192d9fad94..cb95dac3ee 100644
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -253,19 +253,35 @@ class ModelFormOptions:
+         self.help_texts = getattr(options, "help_texts", None)
+         self.error_messages = getattr(options, "error_messages", None)
+         self.field_classes = getattr(options, "field_classes", None)
++        self.formfield_callback = getattr(options, "formfield_callback", None)
+ 
+ 
+ class ModelFormMetaclass(DeclarativeFieldsMetaclass):
+     def __new__(mcs, name, bases, attrs):
++        # Check for formfield_callback in base classes
+         base_formfield_callback = None
+         for b in bases:
++            # Check for formfield_callback as a class attribute
++            if hasattr(b, "formfield_callback"):
++                base_formfield_callback = b.formfield_callback
++                break
++            # Check for formfield_callback in Meta
+             if hasattr(b, "Meta") and hasattr(b.Meta, "formfield_callback"):
+                 base_formfield_callback = b.Meta.formfield_callback
+                 break
+ 
+-        formfield_callback = attrs.pop("formfield_callback", base_formfield_callback)
++        # Check if there's a Meta class in attrs and if it has formfield_callback
++        meta = attrs.get('Meta')
++        meta_formfield_callback = getattr(meta, 'formfield_callback', None) if meta else None
++        
++        # Use formfield_callback from: 1. attrs, 2. Meta, 3. base class attribute, 4. base class Meta
++        formfield_callback = attrs.pop("formfield_callback", meta_formfield_callback or base_formfield_callback)
+ 
+         new_class = super().__new__(mcs, name, bases, attrs)
++        
++        # Set formfield_callback as a class attribute if it's not None
++        if formfield_callback is not None:
++            new_class.formfield_callback = formfield_callback
+ 
+         if bases == (BaseModelForm,):
+             return new_class
+@@ -636,7 +652,24 @@ def modelform_factory(
+     class_name = model.__name__ + "Form"
+ 
+     # Class attributes for the new form class.
+-    form_class_attrs = {"Meta": Meta, "formfield_callback": formfield_callback}
++    # If formfield_callback is explicitly provided, use it
++    # Otherwise, use the one from the form class if available
++    form_class_attrs = {"Meta": Meta}
++    
++    # Check if formfield_callback is defined on the form class
++    # We need to check both the class and its bases
++    form_callback = None
++    for cls in [form] + list(form.__mro__):
++        if 'formfield_callback' in cls.__dict__:
++            form_callback = cls.__dict__['formfield_callback']
++            break
++    
++    if formfield_callback is not None:
++        # Explicit formfield_callback takes precedence
++        form_class_attrs["formfield_callback"] = formfield_callback
++    elif form_callback is not None:
++        # Use the form's class-level formfield_callback
++        form_class_attrs["formfield_callback"] = form_callback
+ 
+     if getattr(Meta, "fields", None) is None and getattr(Meta, "exclude", None) is None:
+         raise ImproperlyConfigured(
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..bbb3969f27
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,24 @@
++"""
++This script demonstrates the issue with modelform_factory not respecting
++the formfield_callback in the Meta class of the form.
++"""
++
++# Let's look at the relevant code in django/forms/models.py
++
++# In modelform_factory:
++# form_class_attrs = {"Meta": Meta, "formfield_callback": formfield_callback}
++# 
++# This means that the formfield_callback from the Meta class is ignored
++# and overwritten with the one passed to modelform_factory (or None if not provided).
++
++# In ModelFormMetaclass.__new__:
++# formfield_callback = attrs.pop("formfield_callback", base_formfield_callback)
++#
++# This means that the formfield_callback is taken from the class attributes,
++# not from the Meta class.
++
++print("The issue is that in modelform_factory, the formfield_callback from the Meta class is ignored.")
++print("When modelform_factory is called with form=MyForm, it should respect MyForm.Meta.formfield_callback")
++print("but instead it overwrites it with the formfield_callback parameter (which defaults to None).")
++print("\nTo fix this, we need to modify the ModelFormOptions class to include formfield_callback")
++print("and update the modelform_factory function to respect the Meta.formfield_callback when not explicitly provided.")
+\ No newline at end of file
+diff --git a/verify_fix.py b/verify_fix.py
+new file mode 100644
+index 0000000000..6ce9450f49
+--- /dev/null
++++ b/verify_fix.py
+@@ -0,0 +1,57 @@
++"""
++This script verifies that the fix for the formfield_callback issue works correctly.
++"""
++from django import forms
++from django.db import models
++from django.conf import settings
++import django
++
++# Configure Django settings
++settings.configure(
++    INSTALLED_APPS=[],
++    DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}},
++)
++
++# Initialize Django
++django.setup()
++
++# Create a simple model for testing
++class MyModel(models.Model):
++    active = models.BooleanField()
++    name = models.CharField(max_length=64, blank=True, null=True)
++    
++    class Meta:
++        # This is needed to avoid the "no app_label" error
++        app_label = 'testapp'
++
++# Callback function that makes all fields required
++def all_required(field, **kwargs):
++    print(f"all_required called for field: {field.name}")
++    formfield = field.formfield(**kwargs)
++    formfield.required = True
++    return formfield
++
++# Create a form class with the callback in Meta
++class MyForm(forms.ModelForm):
++    class Meta:
++        model = MyModel
++        fields = ['active', 'name']
++        formfield_callback = all_required
++
++# Create a form directly from the class
++print("\nCreating direct form...")
++direct_form = MyForm()
++print("\nDirect form fields:")
++for name, field in direct_form.fields.items():
++    print(f"{name}: required={field.required}")
++
++# Create a form using modelform_factory
++print("\nCreating factory form...")
++FactoryForm = forms.modelform_factory(MyModel, form=MyForm)
++factory_form = FactoryForm()
++print("\nFactory form fields:")
++for name, field in factory_form.fields.items():
++    print(f"{name}: required={field.required}")
++
++print("\nWith the fix, both forms should have required=True for all fields.")
++print("The formfield_callback from Meta is now respected by modelform_factory.")
+\ No newline at end of file

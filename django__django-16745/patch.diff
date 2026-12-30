@@ -1,0 +1,44 @@
+diff --git a/django/core/validators.py b/django/core/validators.py
+index 6c622f5788..98463a1159 100644
+--- a/django/core/validators.py
++++ b/django/core/validators.py
+@@ -397,8 +397,25 @@ class StepValueValidator(BaseValidator):
+     message = _("Ensure this value is a multiple of step size %(limit_value)s.")
+     code = "step_size"
+ 
++    def __init__(self, limit_value, message=None, min_value=None):
++        self.min_value = min_value
++        super().__init__(limit_value, message)
++
+     def compare(self, a, b):
+-        return not math.isclose(math.remainder(a, b), 0, abs_tol=1e-9)
++        # If step_size is 0, any value is valid (or we could raise an error)
++        if b == 0:
++            return False
++            
++        # If min_value is set, we need to check if the value is a multiple of step_size from min_value
++        # Otherwise, we check if it's a multiple of step_size from 0
++        base = self.min_value if self.min_value is not None else 0
++        return not math.isclose(math.remainder(a - base, b), 0, abs_tol=1e-9)
++        
++    def __eq__(self, other):
++        return (
++            super().__eq__(other) and
++            getattr(self, 'min_value', None) == getattr(other, 'min_value', None)
++        )
+ 
+ 
+ @deconstructible
+diff --git a/django/forms/fields.py b/django/forms/fields.py
+index d759da71ab..bae74b3f13 100644
+--- a/django/forms/fields.py
++++ b/django/forms/fields.py
+@@ -316,7 +316,7 @@ class IntegerField(Field):
+         if min_value is not None:
+             self.validators.append(validators.MinValueValidator(min_value))
+         if step_size is not None:
+-            self.validators.append(validators.StepValueValidator(step_size))
++            self.validators.append(validators.StepValueValidator(step_size, min_value=min_value))
+ 
+     def to_python(self, value):
+         """

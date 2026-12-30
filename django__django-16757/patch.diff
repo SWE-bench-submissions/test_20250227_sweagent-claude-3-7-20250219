@@ -1,0 +1,38 @@
+diff --git a/django/contrib/admin/checks.py b/django/contrib/admin/checks.py
+index 27537d9614..536282468b 100644
+--- a/django/contrib/admin/checks.py
++++ b/django/contrib/admin/checks.py
+@@ -891,6 +891,24 @@ class ModelAdminChecks(BaseModelAdminChecks):
+             )
+ 
+     def _check_list_display_item(self, obj, item, label):
++        from django.db.models.fields.related_descriptors import (
++            ReverseManyToOneDescriptor,
++            ManyToManyDescriptor,
++            ReverseOneToOneDescriptor,
++        )
++        
++        # First check if the attribute is a reverse relation
++        if hasattr(obj.model, item):
++            attr = getattr(obj.model, item)
++            if isinstance(attr, (ReverseManyToOneDescriptor, ManyToManyDescriptor, ReverseOneToOneDescriptor)):
++                return [
++                    checks.Error(
++                        "The value of '%s' must not be a reverse relation." % label,
++                        obj=obj.__class__,
++                        id="admin.E110",
++                    )
++                ]
++        
+         if callable(item):
+             return []
+         elif hasattr(obj, item):
+@@ -900,6 +918,8 @@ class ModelAdminChecks(BaseModelAdminChecks):
+         except FieldDoesNotExist:
+             try:
+                 field = getattr(obj.model, item)
++                # This is already checked above
++                pass
+             except AttributeError:
+                 return [
+                     checks.Error(

@@ -1,0 +1,29 @@
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index eb2d35f100..94cd1aebf5 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -97,6 +97,12 @@ class JSONField(CheckFieldDefaultMixin, Field):
+ 
+     def get_internal_type(self):
+         return "JSONField"
++        
++    def get_prep_value(self, value):
++        """Perform preliminary non-db specific value checks and conversions."""
++        if value is None:
++            return value
++        return super().get_prep_value(value)
+ 
+     def get_db_prep_value(self, value, connection, prepared=False):
+         # RemovedInDjango51Warning: When the deprecation ends, replace with:
+@@ -126,6 +132,11 @@ class JSONField(CheckFieldDefaultMixin, Field):
+                 return value
+         elif hasattr(value, "as_sql"):
+             return value
++        
++        # Call get_prep_value if not already prepared
++        if not prepared:
++            value = self.get_prep_value(value)
++            
+         return connection.ops.adapt_json_value(value, self.encoder)
+ 
+     def get_db_prep_save(self, value, connection):

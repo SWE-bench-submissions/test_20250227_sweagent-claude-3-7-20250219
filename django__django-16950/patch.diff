@@ -1,0 +1,1059 @@
+diff --git a/bugapp/__init__.py b/bugapp/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/bugapp/admin.py b/bugapp/admin.py
+new file mode 100644
+index 0000000000..e0dff950d5
+--- /dev/null
++++ b/bugapp/admin.py
+@@ -0,0 +1,11 @@
++from django.contrib import admin
++from .models import Thing, SubThing
++
++class SubThingInline(admin.StackedInline):
++    model = SubThing
++
++@admin.register(Thing)
++class ThingAdmin(admin.ModelAdmin):
++    list_display = ('name',)
++    ordering = ('pkid',)
++    inlines = (SubThingInline,)
+\ No newline at end of file
+diff --git a/bugapp/models.py b/bugapp/models.py
+new file mode 100644
+index 0000000000..6f0819a7b3
+--- /dev/null
++++ b/bugapp/models.py
+@@ -0,0 +1,27 @@
++import uuid
++from django.db import models
++
++class UUIDModel(models.Model):
++    pkid = models.BigAutoField(primary_key=True, editable=False)
++    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
++    
++    class Meta:
++        abstract = True
++
++class Thing(UUIDModel):
++    name = models.CharField(max_length=191)
++    
++    def __str__(self):
++        return self.name
++
++class SubThing(models.Model):
++    name = models.CharField(max_length=191)
++    thing = models.ForeignKey(
++        'Thing',
++        to_field='id',
++        on_delete=models.CASCADE,
++        related_name='subthings',
++    )
++    
++    def __str__(self):
++        return self.name
+\ No newline at end of file
+diff --git a/fix_uuid_default.py b/fix_uuid_default.py
+new file mode 100644
+index 0000000000..ccb749d156
+--- /dev/null
++++ b/fix_uuid_default.py
+@@ -0,0 +1,142 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++)
++
++django.setup()
++
++from django.db import models
++from django.forms.models import inlineformset_factory, BaseInlineFormSet
++
++# Define models
++class UUIDModel(models.Model):
++    pkid = models.AutoField(primary_key=True, editable=False)
++    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
++    
++    class Meta:
++        app_label = 'myapp'
++        abstract = True
++
++class Thing(UUIDModel):
++    name = models.CharField(max_length=191)
++    
++    class Meta:
++        app_label = 'myapp'
++
++class SubThing(models.Model):
++    name = models.CharField(max_length=191)
++    thing = models.ForeignKey(
++        Thing,
++        to_field='id',
++        on_delete=models.CASCADE,
++        related_name='subthings',
++    )
++    
++    class Meta:
++        app_label = 'myapp'
++
++# Create tables
++from django.db import connection
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Thing)
++    schema_editor.create_model(SubThing)
++
++# Create a patched version of BaseInlineFormSet._construct_form
++from django.forms.models import BaseInlineFormSet
++
++original_construct_form = BaseInlineFormSet._construct_form
++
++def patched_construct_form(self, i, **kwargs):
++    form = original_construct_form(self, i, **kwargs)
++    
++    # Get the foreign key value
++    fk_value = self.instance.pk
++    if self.fk.remote_field.field_name != self.fk.remote_field.model._meta.pk.name:
++        # If the foreign key is not to the primary key, get the related field value
++        related_field = self.fk.remote_field.field_name
++        fk_value = getattr(self.instance, related_field)
++        if fk_value is None and not self.instance._state.adding:
++            # If the related field value is None and the instance is not new,
++            # apply the default value if it has one
++            field = self.instance._meta.get_field(related_field)
++            if field.default is not models.NOT_PROVIDED:
++                if callable(field.default):
++                    fk_value = field.default()
++                else:
++                    fk_value = field.default
++                setattr(self.instance, related_field, fk_value)
++        fk_value = getattr(fk_value, "pk", fk_value)
++    
++    # Set the foreign key value on the form instance
++    setattr(form.instance, self.fk.get_attname(), fk_value)
++    return form
++
++# Apply the patch
++BaseInlineFormSet._construct_form = patched_construct_form
++
++# Test the fix
++print("Testing the fix...")
++
++# Create a Thing instance
++thing = Thing.objects.create(name="Test Thing")
++print(f"Created Thing with id={thing.id}")
++
++# Create the inline formset
++SubThingFormSet = inlineformset_factory(
++    Thing, 
++    SubThing, 
++    fields=['name'], 
++    extra=1
++)
++
++# Create a new Thing instance without saving it
++new_thing = Thing(name="New Thing")
++print(f"New Thing instance (not saved) has id={new_thing.id}")
++
++# Set id to None to simulate the issue
++new_thing.id = None
++print(f"After setting id to None: new_thing.id={new_thing.id}")
++
++# Create a formset for the new Thing
++formset = SubThingFormSet(
++    data={
++        'form-TOTAL_FORMS': '1',
++        'form-INITIAL_FORMS': '0',
++        'form-MIN_NUM_FORMS': '0',
++        'form-MAX_NUM_FORMS': '1000',
++        'form-0-name': 'New SubThing',
++        'form-0-id': '',
++    },
++    instance=new_thing,
++    prefix='form'
++)
++
++print("Formset valid:", formset.is_valid())
++
++if formset.is_valid():
++    # Save the new Thing first
++    try:
++        new_thing.save()
++        print(f"Successfully saved new Thing with id={new_thing.id}")
++        
++        # Now save the formset
++        subthings = formset.save()
++        print(f"Created {len(subthings)} SubThing(s)")
++        for subthing in subthings:
++            print(f"SubThing name={subthing.name}, thing_id={subthing.thing_id}")
++    except Exception as e:
++        print(f"Error: {e}")
++else:
++    print("Formset errors:", formset.errors)
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..943be194cd
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,137 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    INSTALLED_APPS=[
++        'django.contrib.admin',
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++        'django.contrib.messages',
++        'django.contrib.staticfiles',
++        'bugapp',
++    ],
++    MIDDLEWARE=[
++        'django.middleware.security.SecurityMiddleware',
++        'django.contrib.sessions.middleware.SessionMiddleware',
++        'django.middleware.common.CommonMiddleware',
++        'django.middleware.csrf.CsrfViewMiddleware',
++        'django.contrib.auth.middleware.AuthenticationMiddleware',
++        'django.contrib.messages.middleware.MessageMiddleware',
++        'django.middleware.clickjacking.XFrameOptionsMiddleware',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    ROOT_URLCONF='reproduce',
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++)
++
++django.setup()
++
++# Import models
++from bugapp.models import Thing, SubThing
++from bugapp.admin import ThingAdmin, SubThingInline
++
++# Create URL patterns
++from django.urls import path
++from django.contrib import admin as admin_site
++
++urlpatterns = [
++    path('admin/', admin_site.site.urls),
++]
++
++# Create tables
++from django.db import connection
++connection.creation.create_test_db(verbosity=0)
++
++# Simulate the admin form submission
++from django.forms.models import inlineformset_factory, modelform_factory
++from django.contrib.admin.options import InlineModelAdmin
++
++# Create a Thing instance
++thing = Thing.objects.create(name="Test Thing")
++print(f"Created Thing with id={thing.id}")
++
++# Create the inline formset
++ThingForm = modelform_factory(Thing, fields=['name'])
++SubThingFormSet = inlineformset_factory(
++    Thing, 
++    SubThing, 
++    fields=['name'], 
++    fk_name='thing',
++    extra=1
++)
++
++# Test creating a Thing with a SubThing
++thing_form = ThingForm(data={'name': 'New Thing'})
++subthing_formset = SubThingFormSet(
++    data={
++        'subthings-TOTAL_FORMS': '1',
++        'subthings-INITIAL_FORMS': '0',
++        'subthings-MIN_NUM_FORMS': '0',
++        'subthings-MAX_NUM_FORMS': '1000',
++        'subthings-0-name': 'New SubThing',
++        'subthings-0-id': '',
++    },
++    instance=Thing()
++)
++
++print("Thing form valid:", thing_form.is_valid())
++print("SubThing formset valid:", subthing_formset.is_valid())
++
++if thing_form.is_valid() and subthing_formset.is_valid():
++    new_thing = thing_form.save()
++    subthing_formset.instance = new_thing
++    subthing_formset.save()
++    print("Successfully created Thing with SubThing")
++else:
++    print("Thing form errors:", thing_form.errors)
++    print("SubThing formset errors:", subthing_formset.errors)
++
++# Now let's try to reproduce the exact issue from the PR description
++# Create a Thing instance
++thing2 = Thing.objects.create(name="Test Thing 2")
++print(f"Created Thing 2 with id={thing2.id}")
++
++# Create the inline formset
++subthing_formset2 = SubThingFormSet(
++    data={
++        'subthings-TOTAL_FORMS': '1',
++        'subthings-INITIAL_FORMS': '0',
++        'subthings-MIN_NUM_FORMS': '0',
++        'subthings-MAX_NUM_FORMS': '1000',
++        'subthings-0-name': 'New SubThing',
++        'subthings-0-id': '',
++    },
++    instance=thing2
++)
++
++print("SubThing formset 2 valid:", subthing_formset2.is_valid())
++
++if subthing_formset2.is_valid():
++    subthing_formset2.save()
++    print("Successfully added SubThing to Thing 2")
++else:
++    print("SubThing formset 2 errors:", subthing_formset2.errors)
+\ No newline at end of file
+diff --git a/reproduce_admin.py b/reproduce_admin.py
+new file mode 100644
+index 0000000000..f241950370
+--- /dev/null
++++ b/reproduce_admin.py
+@@ -0,0 +1,150 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    INSTALLED_APPS=[
++        'django.contrib.admin',
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++        'django.contrib.messages',
++        'django.contrib.staticfiles',
++        'bugapp',
++    ],
++    MIDDLEWARE=[
++        'django.middleware.security.SecurityMiddleware',
++        'django.contrib.sessions.middleware.SessionMiddleware',
++        'django.middleware.common.CommonMiddleware',
++        'django.middleware.csrf.CsrfViewMiddleware',
++        'django.contrib.auth.middleware.AuthenticationMiddleware',
++        'django.contrib.messages.middleware.MessageMiddleware',
++        'django.middleware.clickjacking.XFrameOptionsMiddleware',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    ROOT_URLCONF='reproduce_admin',
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++)
++
++django.setup()
++
++# Import models
++from bugapp.models import Thing, SubThing
++from django.contrib import admin
++from django.contrib.admin.sites import AdminSite
++
++# Create a mock request with a user
++from django.test.client import RequestFactory
++from django.contrib.auth.models import User, Permission
++from django.contrib.contenttypes.models import ContentType
++
++request_factory = RequestFactory()
++request = request_factory.get('/')
++
++# Create a superuser
++User.objects.create_superuser('admin', 'admin@example.com', 'password')
++request.user = User.objects.get(username='admin')
++
++# Create a mock admin site
++class MockAdminSite(AdminSite):
++    pass
++
++admin_site = MockAdminSite()
++
++# Create the admin classes
++class SubThingInline(admin.StackedInline):
++    model = SubThing
++
++class ThingAdmin(admin.ModelAdmin):
++    inlines = [SubThingInline]
++
++# Create tables
++from django.db import connection
++from django.core.management import call_command
++
++# Create all tables
++call_command('migrate', verbosity=0, interactive=False)
++
++# Create a Thing instance
++thing = Thing.objects.create(name="Test Thing")
++print(f"Created Thing with id={thing.id}")
++
++# Initialize the admin
++thing_admin = ThingAdmin(Thing, admin_site)
++inline_admin = SubThingInline(Thing, admin_site)
++
++# Get the formset
++formset_class = inline_admin.get_formset(request, thing)
++print("Formset class:", formset_class)
++
++# Create a formset instance
++formset = formset_class(
++    data={
++        'subthings-TOTAL_FORMS': '1',
++        'subthings-INITIAL_FORMS': '0',
++        'subthings-MIN_NUM_FORMS': '0',
++        'subthings-MAX_NUM_FORMS': '1000',
++        'subthings-0-name': 'New SubThing',
++        'subthings-0-id': '',
++        'subthings-0-thing': str(thing.id),
++    },
++    instance=thing
++)
++
++print("Formset valid:", formset.is_valid())
++
++if formset.is_valid():
++    formset.save()
++    print("Successfully added SubThing to Thing")
++else:
++    print("Formset errors:", formset.errors)
++
++# Now let's try to create a new Thing with a SubThing
++new_thing = Thing()
++new_thing_formset = formset_class(
++    data={
++        'subthings-TOTAL_FORMS': '1',
++        'subthings-INITIAL_FORMS': '0',
++        'subthings-MIN_NUM_FORMS': '0',
++        'subthings-MAX_NUM_FORMS': '1000',
++        'subthings-0-name': 'New SubThing',
++        'subthings-0-id': '',
++    },
++    instance=new_thing
++)
++
++print("New Thing formset valid:", new_thing_formset.is_valid())
++
++if new_thing_formset.is_valid():
++    # Save the new Thing first
++    new_thing.name = "New Thing"
++    new_thing.save()
++    print(f"Created new Thing with id={new_thing.id}")
++    
++    # Now save the formset
++    new_thing_formset.save()
++    print("Successfully added SubThing to new Thing")
++else:
++    print("New Thing formset errors:", new_thing_formset.errors)
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..59ba505de4
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,167 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++from django.db import models
++from django.contrib import admin
++from django.core.management import call_command
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    INSTALLED_APPS=[
++        'django.contrib.admin',
++        'django.contrib.auth',
++        'django.contrib.contenttypes',
++        'django.contrib.sessions',
++        'django.contrib.messages',
++        'django.contrib.staticfiles',
++        'bugapp',
++    ],
++    MIDDLEWARE=[
++        'django.middleware.security.SecurityMiddleware',
++        'django.contrib.sessions.middleware.SessionMiddleware',
++        'django.middleware.common.CommonMiddleware',
++        'django.middleware.csrf.CsrfViewMiddleware',
++        'django.contrib.auth.middleware.AuthenticationMiddleware',
++        'django.contrib.messages.middleware.MessageMiddleware',
++        'django.middleware.clickjacking.XFrameOptionsMiddleware',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++    ROOT_URLCONF='reproduce_issue',
++    TEMPLATES=[
++        {
++            'BACKEND': 'django.template.backends.django.DjangoTemplates',
++            'APP_DIRS': True,
++            'OPTIONS': {
++                'context_processors': [
++                    'django.template.context_processors.debug',
++                    'django.template.context_processors.request',
++                    'django.contrib.auth.context_processors.auth',
++                    'django.contrib.messages.context_processors.messages',
++                ],
++            },
++        },
++    ],
++)
++
++django.setup()
++
++# Define models as described in the PR
++class UUIDModel(models.Model):
++    pkid = models.BigAutoField(primary_key=True, editable=False)
++    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
++    
++    class Meta:
++        abstract = True
++
++class Thing(UUIDModel):
++    name = models.CharField(max_length=191)
++    
++    def __str__(self):
++        return self.name
++
++class SubThing(models.Model):
++    name = models.CharField(max_length=191)
++    thing = models.ForeignKey(
++        'Thing',
++        to_field='id',
++        on_delete=models.CASCADE,
++        related_name='subthings',
++    )
++    
++    def __str__(self):
++        return self.name
++
++# Define admin classes as described in the PR
++class SubThingInline(admin.StackedInline):
++    model = SubThing
++
++@admin.register(Thing)
++class ThingAdmin(admin.ModelAdmin):
++    list_display = ('name',)
++    ordering = ('pkid',)
++    inlines = (SubThingInline,)
++
++# Create URL patterns
++from django.urls import path
++from django.contrib import admin as admin_site
++
++urlpatterns = [
++    path('admin/', admin_site.site.urls),
++]
++
++# Create tables
++from django.db import connection
++connection.creation.create_test_db(verbosity=0)
++
++# Create a Thing instance
++thing = Thing.objects.create(name="Test Thing")
++print(f"Created Thing with id={thing.id}")
++
++# Try to create a SubThing instance through the admin
++from django.test import Client
++from django.contrib.auth.models import User
++
++# Create a superuser
++User.objects.create_superuser('admin', 'admin@example.com', 'password')
++
++# Login and try to add a Thing with a SubThing
++client = Client()
++client.login(username='admin', password='password')
++
++# Get the add form
++response = client.get('/admin/reproduce_issue/thing/add/')
++print(f"Add form status code: {response.status_code}")
++
++# Try to submit the form with a SubThing
++post_data = {
++    'name': 'New Thing',
++    'subthings-TOTAL_FORMS': '1',
++    'subthings-INITIAL_FORMS': '0',
++    'subthings-MIN_NUM_FORMS': '0',
++    'subthings-MAX_NUM_FORMS': '1000',
++    'subthings-0-name': 'New SubThing',
++    'subthings-0-id': '',
++    '_save': 'Save',
++}
++
++response = client.post('/admin/reproduce_issue/thing/add/', post_data)
++print(f"Form submission status code: {response.status_code}")
++
++if response.status_code == 302:  # Redirect after successful save
++    print("Form submitted successfully")
++else:
++    print("Form submission failed")
++    print(response.content.decode('utf-8'))
++
++# Try to edit an existing Thing and add a SubThing
++response = client.get(f'/admin/reproduce_issue/thing/{thing.pkid}/change/')
++print(f"Edit form status code: {response.status_code}")
++
++post_data = {
++    'name': thing.name,
++    'subthings-TOTAL_FORMS': '1',
++    'subthings-INITIAL_FORMS': '0',
++    'subthings-MIN_NUM_FORMS': '0',
++    'subthings-MAX_NUM_FORMS': '1000',
++    'subthings-0-name': 'New SubThing',
++    'subthings-0-id': '',
++    'subthings-0-thing': str(thing.id),
++    '_save': 'Save',
++}
++
++response = client.post(f'/admin/reproduce_issue/thing/{thing.pkid}/change/', post_data)
++print(f"Edit form submission status code: {response.status_code}")
++
++if response.status_code == 302:  # Redirect after successful save
++    print("Edit form submitted successfully")
++else:
++    print("Edit form submission failed")
++    print(response.content.decode('utf-8'))
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..c506fb61df
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,98 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++)
++
++django.setup()
++
++from django.db import models
++from django.forms.models import inlineformset_factory, BaseInlineFormSet
++
++# Define models
++class UUIDModel(models.Model):
++    pkid = models.AutoField(primary_key=True, editable=False)
++    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
++    
++    class Meta:
++        app_label = 'myapp'
++        abstract = True
++
++class Thing(UUIDModel):
++    name = models.CharField(max_length=191)
++    
++    class Meta:
++        app_label = 'myapp'
++
++class SubThing(models.Model):
++    name = models.CharField(max_length=191)
++    thing = models.ForeignKey(
++        Thing,
++        to_field='id',
++        on_delete=models.CASCADE,
++        related_name='subthings',
++    )
++    
++    class Meta:
++        app_label = 'myapp'
++
++# Create tables
++from django.db import connection
++tables = connection.introspection.table_names()
++seen_models = connection.introspection.installed_models(tables)
++
++# Create the tables manually
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Thing)
++    schema_editor.create_model(SubThing)
++
++# Create a Thing instance
++thing = Thing.objects.create(name="Test Thing")
++print(f"Created Thing with id={thing.id}")
++
++# Create the inline formset
++SubThingFormSet = inlineformset_factory(
++    Thing, 
++    SubThing, 
++    fields=['name'], 
++    extra=1
++)
++
++# Create a new Thing instance without saving it
++new_thing = Thing(name="New Thing")
++print(f"New Thing instance (not saved) has id={new_thing.id}")
++
++# Create a formset for the new Thing
++formset = SubThingFormSet(
++    instance=new_thing,
++)
++
++# Print the form fields to see what's happening
++for form in formset.forms:
++    print("Form fields:", form.fields)
++    print("Thing field value:", form['thing'].value())
++    
++# Save the new Thing
++new_thing.save()
++print(f"Saved new Thing with id={new_thing.id}")
++
++# Create a formset for the saved Thing
++formset2 = SubThingFormSet(
++    instance=new_thing,
++)
++
++# Print the form fields again
++for form in formset2.forms:
++    print("Form2 fields:", form.fields)
++    print("Thing field value:", form['thing'].value())
+\ No newline at end of file
+diff --git a/test_uuid_default.py b/test_uuid_default.py
+new file mode 100644
+index 0000000000..324b645555
+--- /dev/null
++++ b/test_uuid_default.py
+@@ -0,0 +1,107 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    INSTALLED_APPS=[
++        'django.contrib.contenttypes',
++        'django.contrib.auth',
++        'test_app',
++    ],
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++)
++
++django.setup()
++
++from django.db import models
++from django.forms.models import inlineformset_factory
++
++# Define models
++class UUIDModel(models.Model):
++    pkid = models.BigAutoField(primary_key=True, editable=False)
++    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
++    
++    class Meta:
++        abstract = True
++
++class Thing(UUIDModel):
++    name = models.CharField(max_length=191)
++    
++    def __str__(self):
++        return self.name
++    
++    class Meta:
++        app_label = 'test_app'
++
++class SubThing(models.Model):
++    name = models.CharField(max_length=191)
++    thing = models.ForeignKey(
++        Thing,
++        to_field='id',
++        on_delete=models.CASCADE,
++        related_name='subthings',
++    )
++    
++    def __str__(self):
++        return self.name
++    
++    class Meta:
++        app_label = 'test_app'
++
++# Create tables
++from django.db import connection
++connection.creation.create_test_db(verbosity=0)
++
++# Create a Thing instance
++thing = Thing.objects.create(name="Test Thing")
++print(f"Created Thing with id={thing.id}")
++
++# Create the inline formset
++SubThingFormSet = inlineformset_factory(
++    Thing, 
++    SubThing, 
++    fields=['name'], 
++    extra=1
++)
++
++# Create a new Thing instance without saving it
++new_thing = Thing(name="New Thing")
++print(f"New Thing instance (not saved) has id={new_thing.id}")
++
++# Create a formset for the new Thing
++formset = SubThingFormSet(
++    data={
++        'form-TOTAL_FORMS': '1',
++        'form-INITIAL_FORMS': '0',
++        'form-MIN_NUM_FORMS': '0',
++        'form-MAX_NUM_FORMS': '1000',
++        'form-0-name': 'New SubThing',
++        'form-0-id': '',
++    },
++    instance=new_thing,
++    prefix='form'
++)
++
++print("Formset valid:", formset.is_valid())
++
++if formset.is_valid():
++    # Save the new Thing first
++    new_thing.save()
++    print(f"Saved new Thing with id={new_thing.id}")
++    
++    # Now save the formset
++    subthings = formset.save()
++    print(f"Created {len(subthings)} SubThing(s)")
++    for subthing in subthings:
++        print(f"SubThing name={subthing.name}, thing_id={subthing.thing_id}")
++else:
++    print("Formset errors:", formset.errors)
+\ No newline at end of file
+diff --git a/uuid_test.py b/uuid_test.py
+new file mode 100644
+index 0000000000..e511aafbe7
+--- /dev/null
++++ b/uuid_test.py
+@@ -0,0 +1,154 @@
++import os
++import sys
++import uuid
++import django
++from django.conf import settings
++
++# Configure Django settings
++settings.configure(
++    DEBUG=True,
++    DATABASES={
++        'default': {
++            'ENGINE': 'django.db.backends.sqlite3',
++            'NAME': ':memory:',
++        }
++    },
++)
++
++django.setup()
++
++from django.db import models
++from django.forms.models import inlineformset_factory, BaseInlineFormSet
++
++# Define models
++class UUIDModel(models.Model):
++    pkid = models.AutoField(primary_key=True, editable=False)
++    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
++    
++    class Meta:
++        app_label = 'myapp'
++        abstract = True
++
++class Thing(UUIDModel):
++    name = models.CharField(max_length=191)
++    
++    class Meta:
++        app_label = 'myapp'
++
++class SubThing(models.Model):
++    name = models.CharField(max_length=191)
++    thing = models.ForeignKey(
++        Thing,
++        to_field='id',
++        on_delete=models.CASCADE,
++        related_name='subthings',
++    )
++    
++    class Meta:
++        app_label = 'myapp'
++
++# Create tables
++from django.db import connection
++with connection.schema_editor() as schema_editor:
++    schema_editor.create_model(Thing)
++    schema_editor.create_model(SubThing)
++
++# Test 1: Direct model creation
++print("Test 1: Direct model creation")
++thing1 = Thing(name="Thing 1")
++print(f"Before save: thing1.id = {thing1.id}")
++thing1.save()
++print(f"After save: thing1.id = {thing1.id}")
++print()
++
++# Test 2: Using a formset
++print("Test 2: Using a formset")
++SubThingFormSet = inlineformset_factory(
++    Thing, 
++    SubThing, 
++    fields=['name'], 
++    extra=1
++)
++
++thing2 = Thing(name="Thing 2")
++print(f"Before formset: thing2.id = {thing2.id}")
++
++formset = SubThingFormSet(instance=thing2)
++print(f"After formset creation: thing2.id = {thing2.id}")
++
++# Manually set id to None to simulate what might be happening
++thing2.id = None
++print(f"After setting id to None: thing2.id = {thing2.id}")
++
++thing2.save()
++print(f"After save: thing2.id = {thing2.id}")
++print()
++
++# Test 3: Using a formset with data
++print("Test 3: Using a formset with data")
++thing3 = Thing(name="Thing 3")
++print(f"Before formset: thing3.id = {thing3.id}")
++
++formset = SubThingFormSet(
++    data={
++        'form-TOTAL_FORMS': '1',
++        'form-INITIAL_FORMS': '0',
++        'form-MIN_NUM_FORMS': '0',
++        'form-MAX_NUM_FORMS': '1000',
++        'form-0-name': 'SubThing 3',
++        'form-0-id': '',
++    },
++    instance=thing3,
++    prefix='form'
++)
++print(f"After formset creation: thing3.id = {thing3.id}")
++
++print("Formset valid:", formset.is_valid())
++if not formset.is_valid():
++    print("Formset errors:", formset.errors)
++
++thing3.save()
++print(f"After save: thing3.id = {thing3.id}")
++
++# Try to save the formset
++try:
++    formset.instance = thing3
++    formset.save()
++    print("Formset saved successfully")
++except Exception as e:
++    print(f"Error saving formset: {e}")
++print()
++
++# Test 4: Using admin's InlineModelAdmin
++print("Test 4: Using admin's InlineModelAdmin")
++from django.contrib.admin.options import InlineModelAdmin
++from django.contrib.admin.sites import AdminSite
++
++class MockRequest:
++    pass
++
++class MockSite(AdminSite):
++    pass
++
++request = MockRequest()
++site = MockSite()
++
++class SubThingInline(InlineModelAdmin):
++    model = SubThing
++    
++inline = SubThingInline(Thing, site)
++
++thing4 = Thing(name="Thing 4")
++print(f"Before get_formset: thing4.id = {thing4.id}")
++
++try:
++    formset_class = inline.get_formset(request, thing4)
++    print(f"After get_formset: thing4.id = {thing4.id}")
++    
++    formset = formset_class(instance=thing4)
++    print(f"After formset creation: thing4.id = {thing4.id}")
++    
++    thing4.save()
++    print(f"After save: thing4.id = {thing4.id}")
++except Exception as e:
++    print(f"Error in Test 4: {e}")
+\ No newline at end of file

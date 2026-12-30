@@ -1,0 +1,129 @@
+diff --git a/django/db/backends/sqlite3/schema.py b/django/db/backends/sqlite3/schema.py
+index b3a2f4282b..5de48ab509 100644
+--- a/django/db/backends/sqlite3/schema.py
++++ b/django/db/backends/sqlite3/schema.py
+@@ -213,9 +213,16 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         # If any of the new or altered fields is introducing a new PK,
+         # remove the old one
+         restore_pk_field = None
+-        if getattr(create_field, "primary_key", False) or (
+-            alter_field and getattr(alter_field[1], "primary_key", False)
+-        ):
++        new_pk_field = None
++        
++        # Check if we're introducing a new primary key
++        if getattr(create_field, "primary_key", False):
++            new_pk_field = create_field
++        elif alter_field and getattr(alter_field[1], "primary_key", False):
++            new_pk_field = alter_field[1]
++            
++        # If we have a new primary key, remove the primary key flag from any existing fields
++        if new_pk_field:
+             for name, field in list(body.items()):
+                 if field.primary_key:
+                     field.primary_key = False
+@@ -350,9 +357,13 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+         for sql in self.deferred_sql:
+             self.execute(sql)
+         self.deferred_sql = []
+-        # Fix any PK-removed field
+-        if restore_pk_field:
++        # Fix any PK-removed field if we're not introducing a new PK
++        if restore_pk_field and not new_pk_field:
+             restore_pk_field.primary_key = True
++            
++        # If we have a new primary key field, make sure it's marked as the primary key
++        if new_pk_field:
++            new_pk_field.primary_key = True
+ 
+     def delete_model(self, model, handle_autom2m=True):
+         if handle_autom2m:
+@@ -447,8 +458,86 @@ class DatabaseSchemaEditor(BaseDatabaseSchemaEditor):
+                     model._meta.db_table, old_field, new_field, new_type
+                 )
+             )
+-        # Alter by remaking table
+-        self._remake_table(model, alter_field=(old_field, new_field))
++        # Special case for primary key changes
++        if old_field.primary_key != new_field.primary_key:
++            # If we're changing the primary key, we need to handle it specially
++            # by creating a new table with the desired schema
++            table_name = model._meta.db_table
++            
++            # Get all fields for the model
++            fields = []
++            for f in model._meta.local_concrete_fields:
++                if f == old_field:
++                    fields.append(new_field)
++                else:
++                    fields.append(f)
++            
++            # Create column definitions
++            column_sqls = []
++            params = []
++            for field in fields:
++                # Skip fields that don't have a database representation
++                if field.db_parameters(connection=self.connection)["type"] is None:
++                    continue
++                
++                definition, field_params = self.column_sql(model, field)
++                if definition is None:
++                    continue
++                
++                # Add primary key designation if needed
++                if field.primary_key:
++                    definition += " PRIMARY KEY"
++                
++                column_sqls.append("%s %s" % (
++                    self.quote_name(field.column),
++                    definition,
++                ))
++                params.extend(field_params)
++            
++            # Create the new table
++            sql = "CREATE TABLE %s (%s)" % (
++                self.quote_name("new__%s" % table_name),
++                ", ".join(column_sqls),
++            )
++            self.execute(sql, params)
++            
++            # Copy data from old table to new table
++            field_names = [f.column for f in fields if f.db_parameters(connection=self.connection)["type"] is not None]
++            quoted_field_names = [self.quote_name(name) for name in field_names]
++            
++            # If we're adding a primary key, we need to handle the case where the new PK might be NULL
++            if not old_field.primary_key and new_field.primary_key:
++                # For SQLite, we can use rowid as the default value for the new primary key
++                self.execute(
++                    "INSERT INTO %s (%s) SELECT rowid, %s FROM %s" % (
++                        self.quote_name("new__%s" % table_name),
++                        ", ".join(quoted_field_names),
++                        ", ".join(quoted_field_names[1:]),  # Skip the first field (the new PK)
++                        self.quote_name(table_name),
++                    )
++                )
++            else:
++                # Normal case - just copy all fields
++                self.execute(
++                    "INSERT INTO %s (%s) SELECT %s FROM %s" % (
++                        self.quote_name("new__%s" % table_name),
++                        ", ".join(quoted_field_names),
++                        ", ".join(quoted_field_names),
++                        self.quote_name(table_name),
++                    )
++                )
++            
++            # Drop the old table
++            self.execute("DROP TABLE %s" % self.quote_name(table_name))
++            
++            # Rename the new table to the original name
++            self.execute("ALTER TABLE %s RENAME TO %s" % (
++                self.quote_name("new__%s" % table_name),
++                self.quote_name(table_name),
++            ))
++        else:
++            # For non-primary key changes, use the standard remake table method
++            self._remake_table(model, alter_field=(old_field, new_field))
+         # Rebuild tables with FKs pointing to this field.
+         if new_field.unique and old_type != new_type:
+             related_models = set()

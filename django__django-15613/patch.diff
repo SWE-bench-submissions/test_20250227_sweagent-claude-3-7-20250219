@@ -1,0 +1,75 @@
+diff --git a/django/contrib/contenttypes/fields.py b/django/contrib/contenttypes/fields.py
+index 193c2f2687..afa46e7106 100644
+--- a/django/contrib/contenttypes/fields.py
++++ b/django/contrib/contenttypes/fields.py
+@@ -236,6 +236,17 @@ class GenericForeignKey(FieldCacheMixin):
+         if rel_obj is None and self.is_cached(instance):
+             return rel_obj
+         if rel_obj is not None:
++            # If we have a cached object but its PK is None (unsaved),
++            # just return it instead of doing a database lookup
++            if rel_obj.pk is None:
++                return rel_obj
++            
++            # If the related object has been saved but the fk_field hasn't been updated,
++            # update it now
++            if rel_obj.pk is not None and pk_val is None:
++                setattr(instance, self.fk_field, rel_obj.pk)
++                pk_val = rel_obj.pk
++                
+             ct_match = (
+                 ct_id == self.get_content_type(obj=rel_obj, using=instance._state.db).id
+             )
+@@ -244,7 +255,7 @@ class GenericForeignKey(FieldCacheMixin):
+                 return rel_obj
+             else:
+                 rel_obj = None
+-        if ct_id is not None:
++        if ct_id is not None and pk_val is not None:
+             ct = self.get_content_type(id=ct_id, using=instance._state.db)
+             try:
+                 rel_obj = ct.get_object_for_this_type(pk=pk_val)
+@@ -259,10 +270,11 @@ class GenericForeignKey(FieldCacheMixin):
+         if value is not None:
+             ct = self.get_content_type(obj=value)
+             fk = value.pk
++            # Always cache the related object, even if it's not saved yet
++            self.set_cached_value(instance, value)
+ 
+         setattr(instance, self.ct_field, ct)
+         setattr(instance, self.fk_field, fk)
+-        self.set_cached_value(instance, value)
+ 
+ 
+ class GenericRel(ForeignObjectRel):
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 556e25510c..d398065e58 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -1098,15 +1098,17 @@ class Model(metaclass=ModelBase):
+                         "related object '%s'." % (operation_name, field.name)
+                     )
+                 elif getattr(self, field.attname) in field.empty_values:
+-                    # Use pk from related object if it has been saved after
+-                    # an assignment.
+-                    setattr(self, field.attname, obj.pk)
+-                # If the relationship's pk/to_field was changed, clear the
+-                # cached relationship.
+-                if getattr(obj, field.target_field.attname) != getattr(
+-                    self, field.attname
+-                ):
+-                    field.delete_cached_value(self)
++                    pass
++        
++        # Also check for unsaved GenericForeignKey objects
++        for field in self._meta.private_fields:
++            if hasattr(field, 'get_cached_value') and field.is_cached(self):
++                obj = field.get_cached_value(self)
++                if obj is not None and obj.pk is None:
++                    raise ValueError(
++                        "%s() prohibited to prevent data loss due to unsaved "
++                        "related object '%s'." % (operation_name, field.name)
++                    )
+ 
+     def delete(self, using=None, keep_parents=False):
+         if self.pk is None:

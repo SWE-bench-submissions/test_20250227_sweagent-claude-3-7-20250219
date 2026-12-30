@@ -1,0 +1,52 @@
+diff --git a/django/template/defaultfilters.py b/django/template/defaultfilters.py
+index d446b54ade..cabd4323c3 100644
+--- a/django/template/defaultfilters.py
++++ b/django/template/defaultfilters.py
+@@ -575,10 +575,12 @@ def dictsortreversed(value, arg):
+ @register.filter(is_safe=False)
+ def first(value):
+     """Return the first item in a list."""
+-    try:
+-        return value[0]
+-    except IndexError:
+-        return ""
++    if value:
++        try:
++            return value[0]
++        except (IndexError, TypeError):
++            return ""
++    return ""
+ 
+ 
+ @register.filter(is_safe=True, needs_autoescape=True)
+@@ -596,10 +598,12 @@ def join(value, arg, autoescape=True):
+ @register.filter(is_safe=True)
+ def last(value):
+     """Return the last item in a list."""
+-    try:
+-        return value[-1]
+-    except IndexError:
+-        return ""
++    if value:
++        try:
++            return value[-1]
++        except (IndexError, TypeError):
++            return ""
++    return ""
+ 
+ 
+ @register.filter(is_safe=False)
+@@ -628,7 +632,12 @@ def length_is(value, arg):
+ @register.filter(is_safe=True)
+ def random(value):
+     """Return a random item from the list."""
+-    return random_module.choice(value)
++    if value:
++        try:
++            return random_module.choice(value)
++        except (IndexError, TypeError):
++            return ""
++    return ""
+ 
+ 
+ @register.filter("slice", is_safe=True)
