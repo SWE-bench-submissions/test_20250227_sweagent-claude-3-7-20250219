@@ -1,0 +1,19 @@
+diff --git a/django/db/models/functions/datetime.py b/django/db/models/functions/datetime.py
+index 6828980733..7a8b1e4927 100644
+--- a/django/db/models/functions/datetime.py
++++ b/django/db/models/functions/datetime.py
+@@ -191,10 +191,13 @@ class TruncBase(TimezoneMixin, Transform):
+ 
+     def as_sql(self, compiler, connection):
+         inner_sql, inner_params = compiler.compile(self.lhs)
++        tzname = self.get_tzname()
+         if isinstance(self.output_field, DateTimeField):
+-            tzname = self.get_tzname()
+             sql = connection.ops.datetime_trunc_sql(self.kind, inner_sql, tzname)
+         elif isinstance(self.output_field, DateField):
++            # Apply timezone conversion for DateField output as well
++            if tzname:
++                inner_sql = connection.ops._convert_field_to_tz(inner_sql, tzname)
+             sql = connection.ops.date_trunc_sql(self.kind, inner_sql)
+         elif isinstance(self.output_field, TimeField):
+             sql = connection.ops.time_trunc_sql(self.kind, inner_sql)

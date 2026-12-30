@@ -1,0 +1,38 @@
+diff --git a/django/core/management/__init__.py b/django/core/management/__init__.py
+index cf6b60c93e..7a87c4dab9 100644
+--- a/django/core/management/__init__.py
++++ b/django/core/management/__init__.py
+@@ -135,15 +135,25 @@ def call_command(command_name, *args, **options):
+         for group in parser._mutually_exclusive_groups
+         for opt in group._group_actions if group.required
+     }
+-    # Any required arguments which are passed in via **options must be passed
++    # Any arguments which are passed in via **options must be passed
+     # to parse_args().
+-    parse_args += [
+-        '{}={}'.format(min(opt.option_strings), arg_options[opt.dest])
+-        for opt in parser_actions if (
+-            opt.dest in options and
+-            (opt.required or opt in mutually_exclusive_required_options)
+-        )
+-    ]
++    for opt in parser_actions:
++        if opt.dest in options:
++            value = arg_options[opt.dest]
++            # Check if this is a boolean flag (store_true or store_false action)
++            is_boolean_flag = (hasattr(opt, 'const') and 
++                              opt.const is not None and 
++                              isinstance(opt.const, bool) and
++                              opt.nargs == 0)
++            
++            if is_boolean_flag and isinstance(value, bool):
++                # For boolean flags, just add the flag name if the value matches the expected value
++                if (opt.const is True and value is True) or (opt.const is False and value is False):
++                    parse_args.append(min(opt.option_strings))
++                # Otherwise, don't include the argument
++            else:
++                # For other actions, use the standard format
++                parse_args.append('{}={}'.format(min(opt.option_strings), value))
+     defaults = parser.parse_args(args=parse_args)
+     defaults = dict(defaults._get_kwargs(), **arg_options)
+     # Raise an error if any unknown options were passed.

@@ -1,0 +1,39 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index a9768919a2..901de1d832 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -421,10 +421,34 @@ class Expression(BaseExpression, Combinable):
+ 
+ _connector_combinators = {
+     connector: [
++        # Standard combinations
+         (fields.IntegerField, fields.DecimalField, fields.DecimalField),
+         (fields.DecimalField, fields.IntegerField, fields.DecimalField),
+         (fields.IntegerField, fields.FloatField, fields.FloatField),
+         (fields.FloatField, fields.IntegerField, fields.FloatField),
++        
++        # AutoField combinations
++        (fields.IntegerField, fields.AutoField, fields.IntegerField),
++        (fields.AutoField, fields.IntegerField, fields.IntegerField),
++        (fields.AutoField, fields.AutoField, fields.IntegerField),
++        (fields.AutoField, fields.DecimalField, fields.DecimalField),
++        (fields.DecimalField, fields.AutoField, fields.DecimalField),
++        (fields.AutoField, fields.FloatField, fields.FloatField),
++        (fields.FloatField, fields.AutoField, fields.FloatField),
++        
++        # BigAutoField combinations
++        (fields.IntegerField, fields.BigIntegerField, fields.BigIntegerField),
++        (fields.BigIntegerField, fields.IntegerField, fields.BigIntegerField),
++        (fields.BigIntegerField, fields.BigAutoField, fields.BigIntegerField),
++        (fields.BigAutoField, fields.BigIntegerField, fields.BigIntegerField),
++        (fields.BigAutoField, fields.BigAutoField, fields.BigIntegerField),
++        
++        # SmallAutoField combinations
++        (fields.IntegerField, fields.SmallIntegerField, fields.IntegerField),
++        (fields.SmallIntegerField, fields.IntegerField, fields.IntegerField),
++        (fields.SmallIntegerField, fields.SmallAutoField, fields.SmallIntegerField),
++        (fields.SmallAutoField, fields.SmallIntegerField, fields.SmallIntegerField),
++        (fields.SmallAutoField, fields.SmallAutoField, fields.SmallIntegerField),
+     ]
+     for connector in (Combinable.ADD, Combinable.SUB, Combinable.MUL, Combinable.DIV)
+ }

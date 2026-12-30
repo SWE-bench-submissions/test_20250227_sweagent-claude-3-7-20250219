@@ -1,0 +1,46 @@
+diff --git a/django/db/migrations/operations/fields.py b/django/db/migrations/operations/fields.py
+index 8e494fd595..fb844fb609 100644
+--- a/django/db/migrations/operations/fields.py
++++ b/django/db/migrations/operations/fields.py
+@@ -347,21 +347,31 @@ class RenameField(FieldOperation):
+         to_model = to_state.apps.get_model(app_label, self.model_name)
+         if self.allow_migrate_model(schema_editor.connection.alias, to_model):
+             from_model = from_state.apps.get_model(app_label, self.model_name)
+-            schema_editor.alter_field(
+-                from_model,
+-                from_model._meta.get_field(self.old_name),
+-                to_model._meta.get_field(self.new_name),
+-            )
++            old_field = from_model._meta.get_field(self.old_name)
++            new_field = to_model._meta.get_field(self.new_name)
++            
++            # If the new field has a db_column that matches the old field's name,
++            # then the database column name doesn't change, so we can skip the rename operation
++            if hasattr(new_field, 'db_column') and new_field.db_column == old_field.name:
++                # No need to rename the column in the database
++                pass
++            else:
++                schema_editor.alter_field(from_model, old_field, new_field)
+ 
+     def database_backwards(self, app_label, schema_editor, from_state, to_state):
+         to_model = to_state.apps.get_model(app_label, self.model_name)
+         if self.allow_migrate_model(schema_editor.connection.alias, to_model):
+             from_model = from_state.apps.get_model(app_label, self.model_name)
+-            schema_editor.alter_field(
+-                from_model,
+-                from_model._meta.get_field(self.new_name),
+-                to_model._meta.get_field(self.old_name),
+-            )
++            old_field = from_model._meta.get_field(self.new_name)
++            new_field = to_model._meta.get_field(self.old_name)
++            
++            # If the old field has a db_column that matches the new field's name,
++            # then the database column name doesn't change, so we can skip the rename operation
++            if hasattr(old_field, 'db_column') and old_field.db_column == new_field.name:
++                # No need to rename the column in the database
++                pass
++            else:
++                schema_editor.alter_field(from_model, old_field, new_field)
+ 
+     def describe(self):
+         return "Rename field %s on %s to %s" % (self.old_name, self.model_name, self.new_name)

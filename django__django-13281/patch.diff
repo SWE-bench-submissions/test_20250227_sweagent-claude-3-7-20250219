@@ -1,0 +1,34 @@
+diff --git a/django/db/models/base.py b/django/db/models/base.py
+index 3792ffb90e..28be3a14c8 100644
+--- a/django/db/models/base.py
++++ b/django/db/models/base.py
+@@ -403,6 +403,29 @@ class ModelState:
+ 
+ class Model(metaclass=ModelBase):
+ 
++    def __copy__(self):
++        """
++        Create a shallow copy of the model instance, with a new _state attribute
++        to avoid sharing the fields_cache between the original and the copy.
++        """
++        obj = type(self)()
++        obj.__dict__ = self.__dict__.copy()
++        
++        # Create a new _state
++        obj._state = ModelState()
++        
++        # Copy all attributes from the original _state
++        # This ensures we don't miss any attributes that might be added in the future
++        for key, value in self._state.__dict__.items():
++            if key == 'fields_cache' and hasattr(value, 'copy'):
++                # Make a copy of fields_cache to avoid sharing
++                obj._state.__dict__[key] = value.copy()
++            else:
++                # Copy other attributes as is
++                obj._state.__dict__[key] = value
++                
++        return obj
++
+     def __init__(self, *args, **kwargs):
+         # Alias some things as locals to avoid repeat global lookups
+         cls = self.__class__

@@ -1,0 +1,17 @@
+diff --git a/django/db/backends/base/base.py b/django/db/backends/base/base.py
+index fcaa4b46e9..342fdd9299 100644
+--- a/django/db/backends/base/base.py
++++ b/django/db/backends/base/base.py
+@@ -632,6 +632,12 @@ class BaseDatabaseWrapper:
+         return self.SchemaEditorClass(self, *args, **kwargs)
+ 
+     def on_commit(self, func):
++        if not callable(func):
++            if func is None:
++                # Silently exit if None is passed
++                return
++            raise TypeError(f"{func!r} object is not callable")
++            
+         if self.in_atomic_block:
+             # Transaction in progress; save for execution on commit.
+             self.run_on_commit.append((set(self.savepoint_ids), func))

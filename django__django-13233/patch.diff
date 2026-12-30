@@ -1,0 +1,29 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 28374272f4..5a496e24f4 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -536,6 +536,9 @@ class Field(RegisterLookupMixin):
+             obj.remote_field = copy.copy(self.remote_field)
+             if hasattr(self.remote_field, 'field') and self.remote_field.field is self:
+                 obj.remote_field.field = obj
++        # Reset the model attribute to None so it will be set correctly when the field
++        # is added to the new model class
++        obj.model = None
+         memodict[id(self)] = obj
+         return obj
+ 
+diff --git a/django/db/models/fields/files.py b/django/db/models/fields/files.py
+index b064202ee3..15150cadd5 100644
+--- a/django/db/models/fields/files.py
++++ b/django/db/models/fields/files.py
+@@ -17,6 +17,10 @@ class FieldFile(File):
+         super().__init__(None, name)
+         self.instance = instance
+         self.field = field
++        # Ensure the field's model attribute points to the instance's class
++        # This is needed because the field might have been inherited from an abstract model
++        if hasattr(instance, '__class__') and field.model is not instance.__class__:
++            field.model = instance.__class__
+         self.storage = field.storage
+         self._committed = True
+ 

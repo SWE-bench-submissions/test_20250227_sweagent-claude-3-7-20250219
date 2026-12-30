@@ -1,0 +1,25 @@
+diff --git a/django/contrib/contenttypes/fields.py b/django/contrib/contenttypes/fields.py
+index 3282fd6d4b..8451131ecd 100644
+--- a/django/contrib/contenttypes/fields.py
++++ b/django/contrib/contenttypes/fields.py
+@@ -39,6 +39,10 @@ class GenericForeignKey(FieldCacheMixin):
+     one_to_one = False
+     related_model = None
+     remote_field = None
++    
++    # Add empty_strings_allowed and null attributes for compatibility with EmptyFieldListFilter
++    empty_strings_allowed = False
++    null = True  # GenericForeignKey always allows null values
+ 
+     def __init__(self, ct_field='content_type', fk_field='object_id', for_concrete_model=True):
+         self.ct_field = ct_field
+@@ -494,6 +498,9 @@ class ReverseGenericManyToOneDescriptor(ReverseManyToOneDescriptor):
+ 
+     ``post.comments`` is a ReverseGenericManyToOneDescriptor instance.
+     """
++    # Add empty_strings_allowed and null attributes for compatibility with EmptyFieldListFilter
++    empty_strings_allowed = False
++    null = True
+ 
+     @cached_property
+     def related_manager_cls(self):

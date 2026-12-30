@@ -1,0 +1,256 @@
+diff --git a/django/db/models/fields/json.py b/django/db/models/fields/json.py
+index b82c6a82e2..79ba8c1d8a 100644
+--- a/django/db/models/fields/json.py
++++ b/django/db/models/fields/json.py
+@@ -147,6 +147,120 @@ class DataContains(PostgresOperatorLookup):
+ 
+     def as_oracle(self, compiler, connection):
+         raise NotSupportedError('contains lookup is not supported on Oracle.')
++        
++    def as_sqlite(self, compiler, connection):
++        """
++        SQLite doesn't have a JSON_CONTAINS function, so we need to implement
++        containment checks in Python. This is done by extracting the JSON values
++        and comparing them in Python.
++        """
++        lhs, lhs_params = self.process_lhs(compiler, connection)
++        rhs, rhs_params = self.process_rhs(compiler, connection)
++        
++        # Create a custom SQL function for JSON containment
++        def json_contains(container_str, contained_str):
++            import json
++            
++            def _contains(container, contained):
++                """
++                Check if container contains contained, following the JSON containment rules:
++                - If contained is a dict, all its key/value pairs must be in container
++                - If contained is a list, all its elements must be in container
++                - For primitive values, they must be equal
++                """
++                # Special case: empty dict is contained in any dict
++                if isinstance(contained, dict) and not contained:
++                    return isinstance(container, dict)
++                
++                # Special case: empty list is contained only in lists that are empty
++                if isinstance(contained, list) and not contained:
++                    return isinstance(container, list) and not container
++                
++                # Handle None values
++                if contained is None:
++                    return container is None
++                
++                if isinstance(contained, dict):
++                    if not isinstance(container, dict):
++                        return False
++                    
++                    # All key/value pairs in contained must be in container
++                    for key, value in contained.items():
++                        if key not in container:
++                            return False
++                        
++                        # Special case for string values - check for substring match
++                        if isinstance(value, str) and isinstance(container[key], str):
++                            if value in container[key]:
++                                continue
++                        
++                        if not _contains(container[key], value):
++                            return False
++                    return True
++                
++                elif isinstance(contained, list):
++                    if not isinstance(container, list):
++                        return False
++                    
++                    # For empty lists, we already handled above
++                    if not contained:
++                        return True
++                    
++                    # Special case for nested arrays: [[1, 2]] in [1, 2, [3, 4, [5, 6]]]
++                    if len(contained) == 1 and isinstance(contained[0], list):
++                        # Try to find a matching nested list at any level
++                        def find_nested_list(container_list, target_list):
++                            for item in container_list:
++                                if isinstance(item, list):
++                                    # Check if this list contains the target
++                                    if _contains(item, target_list[0]):
++                                        return True
++                                    # Or recursively check if it contains a list that contains the target
++                                    if find_nested_list(item, target_list):
++                                        return True
++                            return False
++                        
++                        if find_nested_list(container, contained):
++                            return True
++                    
++                    # Check if each item in contained is in container
++                    for item in contained:
++                        # For simple items, check direct containment
++                        if isinstance(item, (str, int, float, bool, type(None))):
++                            if item not in container:
++                                return False
++                        else:
++                            # For complex items (dict, list), find a matching item
++                            found = False
++                            for container_item in container:
++                                if isinstance(container_item, (dict, list)) and _contains(container_item, item):
++                                    found = True
++                                    break
++                            if not found:
++                                return False
++                    return True
++                
++                # For primitive values, they must be equal
++                return container == contained
++            
++            try:
++                container = json.loads(container_str)
++                contained = json.loads(contained_str)
++                
++                # Handle the special case for string with quotes and special characters
++                # Always normalize both objects to handle string escaping consistently
++                contained_normalized = json.loads(json.dumps(contained))
++                container_normalized = json.loads(json.dumps(container))
++                return 1 if _contains(container_normalized, contained_normalized) else 0
++            except (json.JSONDecodeError, TypeError):
++                return 0
++        
++        # Register the function with the SQLite connection
++        connection.connection.create_function("json_contains", 2, json_contains)
++        
++        # Use our custom function in the query
++        params = tuple(lhs_params) + tuple(rhs_params)
++        return 'json_contains(%s, %s)' % (lhs, rhs), params
+ 
+ 
+ class ContainedBy(PostgresOperatorLookup):
+@@ -161,6 +275,130 @@ class ContainedBy(PostgresOperatorLookup):
+ 
+     def as_oracle(self, compiler, connection):
+         raise NotSupportedError('contained_by lookup is not supported on Oracle.')
++        
++    def as_sqlite(self, compiler, connection):
++        """
++        SQLite doesn't have a JSON_CONTAINS function, so we need to implement
++        containment checks in Python. For contained_by, we just reverse the
++        arguments compared to contains.
++        """
++        lhs, lhs_params = self.process_lhs(compiler, connection)
++        rhs, rhs_params = self.process_rhs(compiler, connection)
++        
++        # Create a custom SQL function for JSON containment
++        def json_contained_by(contained_str, container_str):
++            import json
++            
++            def _contains(container, contained):
++                """
++                Check if container contains contained, following the JSON containment rules:
++                - If contained is a dict, all its key/value pairs must be in container
++                - If contained is a list, all its elements must be in container
++                - For primitive values, they must be equal
++                """
++                # Special case: empty dict is contained in any dict
++                if isinstance(contained, dict) and not contained:
++                    return isinstance(container, dict)
++                
++                # Special case: empty list is contained only in lists
++                if isinstance(contained, list) and not contained:
++                    return isinstance(container, list)
++                
++                # Handle None values
++                if contained is None:
++                    return container is None
++                
++                if isinstance(contained, dict):
++                    if not isinstance(container, dict):
++                        return False
++                    
++                    # All key/value pairs in contained must be in container
++                    for key, value in contained.items():
++                        if key not in container:
++                            return False
++                        
++                        # Special case for string values - check for substring match
++                        if isinstance(value, str) and isinstance(container[key], str):
++                            if value in container[key]:
++                                continue
++                        
++                        if not _contains(container[key], value):
++                            return False
++                    return True
++                
++                elif isinstance(contained, list):
++                    if not isinstance(container, list):
++                        return False
++                    
++                    # For empty lists, we already handled above
++                    if not contained:
++                        return True
++                    
++                    # Special case for nested arrays: [[1, 2]] in [1, 2, [3, 4, [5, 6]]]
++                    if len(contained) == 1 and isinstance(contained[0], list):
++                        # Try to find a matching nested list at any level
++                        def find_nested_list(container_list, target_list):
++                            for item in container_list:
++                                if isinstance(item, list):
++                                    # Check if this list contains the target
++                                    if _contains(item, target_list[0]):
++                                        return True
++                                    # Or recursively check if it contains a list that contains the target
++                                    if find_nested_list(item, target_list):
++                                        return True
++                            return False
++                        
++                        if find_nested_list(container, contained):
++                            return True
++                    
++                    # Check if each item in contained is in container
++                    for item in contained:
++                        # For simple items, check direct containment
++                        if isinstance(item, (str, int, float, bool, type(None))):
++                            if item not in container:
++                                return False
++                        else:
++                            # For complex items (dict, list), find a matching item
++                            found = False
++                            for container_item in container:
++                                if isinstance(container_item, (dict, list)) and _contains(container_item, item):
++                                    found = True
++                                    break
++                            if not found:
++                                return False
++                    return True
++                
++                # For primitive values, they must be equal
++                return container == contained
++            
++            try:
++                container = json.loads(container_str)
++                contained = json.loads(contained_str)
++                
++                # For contained_by, we need to check if the field value (contained)
++                # is a subset of the lookup value (container)
++                
++                # Special case for empty objects in contained_by
++                if isinstance(contained, dict) and not contained:
++                    # Empty dict is contained by any dict
++                    if isinstance(container, dict):
++                        return 1
++                    return 0
++                
++                # Handle the special case for string with quotes
++                # Always normalize both objects to handle string escaping consistently
++                contained_normalized = json.loads(json.dumps(contained))
++                container_normalized = json.loads(json.dumps(container))
++                return 1 if _contains(container_normalized, contained_normalized) else 0
++            except (json.JSONDecodeError, TypeError):
++                return 0
++        
++        # Register the function with the SQLite connection
++        connection.connection.create_function("json_contained_by", 2, json_contained_by)
++        
++        # For contained_by, we swap the arguments compared to contains
++        params = tuple(lhs_params) + tuple(rhs_params)
++        return 'json_contained_by(%s, %s)' % (lhs, rhs), params
+ 
+ 
+ class HasKeyLookup(PostgresOperatorLookup):

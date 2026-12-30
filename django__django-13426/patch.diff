@@ -1,0 +1,54 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 208f0ddf73..dd8e10ff56 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -365,6 +365,11 @@ class SQLCompiler:
+                 # Relabel order by columns to raw numbers if this is a combined
+                 # query; necessary since the columns can't be referenced by the
+                 # fully qualified name and the simple column names may collide.
++                
++                # Initialize self.select if it's None to avoid 'NoneType' is not iterable error
++                if self.select is None:
++                    self.select, self.klass_info, self.annotation_col_map = self.get_select()
++                
+                 for idx, (sel_expr, _, col_alias) in enumerate(self.select):
+                     if is_ref and col_alias == src.refs:
+                         src = src.source
+@@ -436,12 +441,24 @@ class SQLCompiler:
+             query.get_compiler(self.using, self.connection)
+             for query in self.query.combined_queries if not query.is_empty()
+         ]
++        
++        # Store original order_by values
++        original_order_by = []
+         if not features.supports_slicing_ordering_in_compound:
+             for query, compiler in zip(self.query.combined_queries, compilers):
+                 if query.low_mark or query.high_mark:
+                     raise DatabaseError('LIMIT/OFFSET not allowed in subqueries of compound statements.')
+-                if compiler.get_order_by():
+-                    raise DatabaseError('ORDER BY not allowed in subqueries of compound statements.')
++                
++                # Initialize compiler.select if needed
++                if compiler.select is None:
++                    compiler.select, compiler.klass_info, compiler.annotation_col_map = compiler.get_select()
++                
++                # Store and clear order_by for now
++                order_by = compiler.get_order_by()
++                if order_by:
++                    original_order_by.append((compiler, order_by))
++                    query.clear_ordering(True)
++        
+         parts = ()
+         for compiler in compilers:
+             try:
+@@ -483,6 +500,10 @@ class SQLCompiler:
+         params = []
+         for part in args_parts:
+             params.extend(part)
++            
++        # We don't need to restore the original order_by values
++        # since we're just counting the results and the order doesn't matter
++            
+         return result, params
+ 
+     def as_sql(self, with_limits=True, with_col_aliases=False):

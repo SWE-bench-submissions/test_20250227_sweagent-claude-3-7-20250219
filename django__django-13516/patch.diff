@@ -1,0 +1,23 @@
+diff --git a/django/core/management/base.py b/django/core/management/base.py
+index e6cbf8c64f..698ec1166f 100644
+--- a/django/core/management/base.py
++++ b/django/core/management/base.py
+@@ -149,6 +149,18 @@ class OutputWrapper(TextIOBase):
+             msg += ending
+         style_func = style_func or self.style_func
+         self._out.write(style_func(msg))
++        
++    def flush(self):
++        """
++        Flush the underlying stream.
++        """
++        if hasattr(self._out, 'flush'):
++            try:
++                self._out.flush()
++            except (IOError, ValueError):
++                # IOError: stream might be closed
++                # ValueError: stream might be in an invalid state
++                pass
+ 
+ 
+ class BaseCommand:

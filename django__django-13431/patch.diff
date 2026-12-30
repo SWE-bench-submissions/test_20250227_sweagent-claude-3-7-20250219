@@ -1,0 +1,35 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 4648daf395..8778856ba2 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -464,6 +464,14 @@ class Query(BaseExpression):
+ 
+             relabels = {t: 'subquery' for t in inner_query.alias_map}
+             relabels[None] = 'subquery'
++            
++            # Create a mapping from original field names to annotated field names
++            # This will be used to replace field references in aggregation expressions
++            field_map = {}
++            for alias, expression in inner_query.annotations.items():
++                if not expression.is_summary and hasattr(expression, 'name'):
++                    field_map[expression.name] = alias
++            
+             # Remove any aggregates marked for reduction from the subquery
+             # and move them to the outer AggregateQuery.
+             col_cnt = 0
+@@ -471,6 +479,15 @@ class Query(BaseExpression):
+                 annotation_select_mask = inner_query.annotation_select_mask
+                 if expression.is_summary:
+                     expression, col_cnt = inner_query.rewrite_cols(expression, col_cnt)
++                    
++                    # Replace field references in the expression with annotated field references
++                    # This ensures that when we reference a field that has been annotated,
++                    # we use the annotated name in the outer query
++                    if hasattr(expression, 'get_source_expressions'):
++                        for source_expr in expression.get_source_expressions():
++                            if hasattr(source_expr, 'name') and source_expr.name in field_map:
++                                source_expr.name = field_map[source_expr.name]
++                    
+                     outer_query.annotations[alias] = expression.relabeled_clone(relabels)
+                     del inner_query.annotations[alias]
+                     annotation_select_mask.remove(alias)

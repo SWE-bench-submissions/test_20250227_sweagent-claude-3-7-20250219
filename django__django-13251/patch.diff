@@ -1,0 +1,30 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 07d6ffd4ca..9188b86491 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -939,6 +939,12 @@ class QuerySet:
+         set.
+         """
+         self._not_support_combined_queries('filter')
++        
++        # Handle the case where 'negate' is a field name in kwargs
++        # to avoid conflict with the 'negate' parameter in _filter_or_exclude
++        if 'negate' in kwargs:
++            kwargs['negate__exact'] = kwargs.pop('negate')
++            
+         return self._filter_or_exclude(False, *args, **kwargs)
+ 
+     def exclude(self, *args, **kwargs):
+@@ -947,6 +953,12 @@ class QuerySet:
+         set.
+         """
+         self._not_support_combined_queries('exclude')
++        
++        # Handle the case where 'negate' is a field name in kwargs
++        # to avoid conflict with the 'negate' parameter in _filter_or_exclude
++        if 'negate' in kwargs:
++            kwargs['negate__exact'] = kwargs.pop('negate')
++            
+         return self._filter_or_exclude(True, *args, **kwargs)
+ 
+     def _filter_or_exclude(self, negate, *args, **kwargs):

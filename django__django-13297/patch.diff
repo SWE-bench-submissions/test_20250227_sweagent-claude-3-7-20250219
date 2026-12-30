@@ -1,0 +1,16 @@
+diff --git a/django/views/generic/base.py b/django/views/generic/base.py
+index ea5baca08d..1b3422fc04 100644
+--- a/django/views/generic/base.py
++++ b/django/views/generic/base.py
+@@ -177,7 +177,10 @@ def _wrap_url_kwargs_with_deprecation_warning(url_kwargs):
+                 'view.kwargs instead.' % key,
+                 RemovedInDjango40Warning, stacklevel=2,
+             )
+-            return value
++            # Ensure the value is properly converted to a string when used in database queries
++            if isinstance(value, str):
++                return value
++            return str(value) if value is not None else value
+         context_kwargs[key] = access_value
+     return context_kwargs
+ 

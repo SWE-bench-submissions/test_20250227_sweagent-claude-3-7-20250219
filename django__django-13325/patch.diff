@@ -1,0 +1,156 @@
+diff --git a/django/core/cache/backends/base.py b/django/core/cache/backends/base.py
+index f360f4f57a..9a930ad3b9 100644
+--- a/django/core/cache/backends/base.py
++++ b/django/core/cache/backends/base.py
+@@ -118,6 +118,8 @@ class BaseCache:
+         Fetch a given key from the cache. If the key does not exist, return
+         default, which itself defaults to None.
+         """
++        if not key:
++            warnings.warn("Cache key cannot be empty", CacheKeyWarning)
+         raise NotImplementedError('subclasses of BaseCache must provide a get() method')
+ 
+     def set(self, key, value, timeout=DEFAULT_TIMEOUT, version=None):
+@@ -125,6 +127,8 @@ class BaseCache:
+         Set a value in the cache. If timeout is given, use that timeout for the
+         key; otherwise use the default cache timeout.
+         """
++        if not key:
++            warnings.warn("Cache key cannot be empty", CacheKeyWarning)
+         raise NotImplementedError('subclasses of BaseCache must provide a set() method')
+ 
+     def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
+@@ -132,6 +136,8 @@ class BaseCache:
+         Update the key's expiry time using timeout. Return True if successful
+         or False if the key does not exist.
+         """
++        if not key:
++            warnings.warn("Cache key cannot be empty", CacheKeyWarning)
+         raise NotImplementedError('subclasses of BaseCache must provide a touch() method')
+ 
+     def delete(self, key, version=None):
+@@ -139,6 +145,8 @@ class BaseCache:
+         Delete a key from the cache and return whether it succeeded, failing
+         silently.
+         """
++        if not key:
++            warnings.warn("Cache key cannot be empty", CacheKeyWarning)
+         raise NotImplementedError('subclasses of BaseCache must provide a delete() method')
+ 
+     def get_many(self, keys, version=None):
+@@ -246,6 +254,8 @@ class BaseCache:
+         backend. This encourages (but does not force) writing backend-portable
+         cache code.
+         """
++        if not key:
++            warnings.warn("Cache key cannot be empty", CacheKeyWarning)
+         for warning in memcache_key_warnings(key):
+             warnings.warn(warning, CacheKeyWarning)
+ 
+diff --git a/django/core/cache/backends/locmem.py b/django/core/cache/backends/locmem.py
+index 2573d14497..97a17cab5f 100644
+--- a/django/core/cache/backends/locmem.py
++++ b/django/core/cache/backends/locmem.py
+@@ -58,7 +58,10 @@ class LocMemCache(BaseCache):
+             self._set(key, pickled, timeout)
+ 
+     def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
++        if not key:
++            warnings.warn("Cache key cannot be empty", CacheKeyWarning)
+         key = self.make_key(key, version=version)
++        self.validate_key(key)
+         with self._lock:
+             if self._has_expired(key):
+                 return False
+diff --git a/django/core/cache/backends/memcached.py b/django/core/cache/backends/memcached.py
+index 245366c799..1349207d15 100644
+--- a/django/core/cache/backends/memcached.py
++++ b/django/core/cache/backends/memcached.py
+@@ -68,11 +68,15 @@ class BaseMemcachedCache(BaseCache):
+         return self._cache.add(key, value, self.get_backend_timeout(timeout))
+ 
+     def get(self, key, default=None, version=None):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
+         self.validate_key(key)
+         return self._cache.get(key, default)
+ 
+     def set(self, key, value, timeout=DEFAULT_TIMEOUT, version=None):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
+         self.validate_key(key)
+         if not self._cache.set(key, value, self.get_backend_timeout(timeout)):
+@@ -80,10 +84,15 @@ class BaseMemcachedCache(BaseCache):
+             self._cache.delete(key)
+ 
+     def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
++        self.validate_key(key)
+         return bool(self._cache.touch(key, self.get_backend_timeout(timeout)))
+ 
+     def delete(self, key, version=None):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
+         self.validate_key(key)
+         return bool(self._cache.delete(key))
+@@ -145,12 +154,21 @@ class BaseMemcachedCache(BaseCache):
+         return [original_keys[k] for k in failed_keys]
+ 
+     def delete_many(self, keys, version=None):
+-        self._cache.delete_multi(self.make_key(key, version=version) for key in keys)
++        keys_to_delete = []
++        for key in keys:
++            if not key:
++                raise InvalidCacheKey("Cache key cannot be empty")
++            key = self.make_key(key, version=version)
++            self.validate_key(key)
++            keys_to_delete.append(key)
++        self._cache.delete_multi(keys_to_delete)
+ 
+     def clear(self):
+         self._cache.flush_all()
+ 
+     def validate_key(self, key):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         for warning in memcache_key_warnings(key):
+             raise InvalidCacheKey(warning)
+ 
+@@ -172,7 +190,10 @@ class MemcachedCache(BaseMemcachedCache):
+         return self._client
+ 
+     def get(self, key, default=None, version=None):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
++        self.validate_key(key)
+         val = self._cache.get(key)
+         # python-memcached doesn't support default values in get().
+         # https://github.com/linsomniac/python-memcached/issues/159
+@@ -185,7 +206,10 @@ class MemcachedCache(BaseMemcachedCache):
+         # python-memcached's delete() returns True when key doesn't exist.
+         # https://github.com/linsomniac/python-memcached/issues/170
+         # Call _deletetouch() without the NOT_FOUND in expected results.
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
++        self.validate_key(key)
+         return bool(self._cache._deletetouch([b'DELETED'], 'delete', key))
+ 
+ 
+@@ -200,7 +224,10 @@ class PyLibMCCache(BaseMemcachedCache):
+         return self._lib.Client(self._servers, **self._options)
+ 
+     def touch(self, key, timeout=DEFAULT_TIMEOUT, version=None):
++        if not key:
++            raise InvalidCacheKey("Cache key cannot be empty")
+         key = self.make_key(key, version=version)
++        self.validate_key(key)
+         if timeout == 0:
+             return self._cache.delete(key)
+         return self._cache.touch(key, self.get_backend_timeout(timeout))

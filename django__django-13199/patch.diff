@@ -1,0 +1,44 @@
+diff --git a/django/http/response.py b/django/http/response.py
+index c33feb97c4..ae8f1d8fef 100644
+--- a/django/http/response.py
++++ b/django/http/response.py
+@@ -210,11 +210,38 @@ class HttpResponseBase:
+         return self.set_cookie(key, value, **kwargs)
+ 
+     def delete_cookie(self, key, path='/', domain=None):
++        """
++        Delete a cookie. Fails silently if the key doesn't exist.
++        
++        Due to browser behavior, the cookie will be deleted only if the path and
++        domain match the cookie's attributes exactly. If the cookie was set with
++        a specific path and/or domain, the same path and/or domain must be
++        specified when deleting the cookie.
++        
++        Also preserves the cookie's samesite attribute if it was set.
++        """
+         # Most browsers ignore the Set-Cookie header if the cookie name starts
+         # with __Host- or __Secure- and the cookie doesn't use the secure flag.
+         secure = key.startswith(('__Secure-', '__Host-'))
++        
++        # Use the session cookie settings for secure, httponly, and samesite
++        # This ensures that cookies set with these attributes will maintain them when deleted
++        if not secure and hasattr(settings, 'SESSION_COOKIE_SECURE'):
++            secure = secure or settings.SESSION_COOKIE_SECURE
++            
++        httponly = None
++        if hasattr(settings, 'SESSION_COOKIE_HTTPONLY'):
++            httponly = settings.SESSION_COOKIE_HTTPONLY
++            
++        samesite = None
++        if hasattr(settings, 'SESSION_COOKIE_SAMESITE'):
++            samesite = settings.SESSION_COOKIE_SAMESITE
++        
+         self.set_cookie(
+-            key, max_age=0, path=path, domain=domain, secure=secure,
++            key, max_age=0, path=path, domain=domain, 
++            secure=secure,
++            httponly=httponly,
++            samesite=samesite,
+             expires='Thu, 01 Jan 1970 00:00:00 GMT',
+         )
+ 

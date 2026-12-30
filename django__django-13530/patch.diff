@@ -1,0 +1,16 @@
+diff --git a/django/contrib/postgres/aggregates/mixins.py b/django/contrib/postgres/aggregates/mixins.py
+index 2ab9052467..909823ec4f 100644
+--- a/django/contrib/postgres/aggregates/mixins.py
++++ b/django/contrib/postgres/aggregates/mixins.py
+@@ -24,7 +24,10 @@ class OrderableAggMixin:
+             ordering_params = []
+             ordering_expr_sql = []
+             for expr in self.ordering:
+-                expr_sql, expr_params = expr.as_sql(compiler, connection)
++                if hasattr(expr, 'as_' + connection.vendor) and connection.vendor == 'postgresql':
++                    expr_sql, expr_params = getattr(expr, 'as_' + connection.vendor)(compiler, connection)
++                else:
++                    expr_sql, expr_params = expr.as_sql(compiler, connection)
+                 ordering_expr_sql.append(expr_sql)
+                 ordering_params.extend(expr_params)
+             sql, sql_params = super().as_sql(compiler, connection, ordering=(

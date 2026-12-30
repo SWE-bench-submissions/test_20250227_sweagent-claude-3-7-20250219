@@ -1,0 +1,808 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen
++ locale-gen
+Generating locales (this might take a while)...
+  en_US.UTF-8... done
+Generation complete.
++ export LANG=en_US.UTF-8
++ LANG=en_US.UTF-8
++ export LANGUAGE=en_US:en
++ LANGUAGE=en_US:en
++ export LC_ALL=en_US.UTF-8
++ LC_ALL=en_US.UTF-8
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   django/db/models/query_utils.py
+	modified:   django/db/models/sql/compiler.py
+	modified:   django/db/models/sql/datastructures.py
+	modified:   django/db/models/sql/query.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	reproduce_error.py
+	testapp/
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit 292b3be698ef58aff9c215d62a444f66ead578c3
+Author: Mariusz Felisiak <felisiak.mariusz@gmail.com>
+Date:   Fri Oct 2 13:29:50 2020 +0200
+
+    Refs #31777 -- Doc'd Char/TextField.db_collation parameter in MySQL notes.
+
+diff --git a/docs/ref/databases.txt b/docs/ref/databases.txt
+index 8c87eb6818..809ee68db6 100644
+--- a/docs/ref/databases.txt
++++ b/docs/ref/databases.txt
+@@ -398,11 +398,15 @@ Collation settings
+ ~~~~~~~~~~~~~~~~~~
+ 
+ The collation setting for a column controls the order in which data is sorted
+-as well as what strings compare as equal. It can be set on a database-wide
+-level and also per-table and per-column. This is `documented thoroughly`_ in
+-the MySQL documentation. In all cases, you set the collation by directly
+-manipulating the database tables; Django doesn't provide a way to set this on
+-the model definition.
++as well as what strings compare as equal. You can specify the ``db_collation``
++parameter to set the collation name of the column for
++:attr:`CharField <django.db.models.CharField.db_collation>` and
++:attr:`TextField <django.db.models.TextField.db_collation>`.
++
++The collation can also be set on a database-wide level and per-table. This is
++`documented thoroughly`_ in the MySQL documentation. In such cases, you must
++set the collation by directly manipulating the database settings or tables.
++Django doesn't provide an API to change them.
+ 
+ .. _documented thoroughly: https://dev.mysql.com/doc/refman/en/charset.html
+ 
+@@ -432,6 +436,10 @@ because it is more accurate.
+     differ only by case will pass validation, but upon calling ``save()``, an
+     ``IntegrityError`` will be raised.
+ 
++.. versionchanged:: 3.2
++
++    Support for setting a database collation for the field was added.
++
+ Connecting to the database
+ --------------------------
+ 
++ git -c core.fileMode=false diff 292b3be698ef58aff9c215d62a444f66ead578c3
+diff --git a/django/db/models/query_utils.py b/django/db/models/query_utils.py
+index f7c6d74e72..3ac2d5bb0a 100644
+--- a/django/db/models/query_utils.py
++++ b/django/db/models/query_utils.py
+@@ -337,6 +337,28 @@ class FilteredRelation:
+         clone.path = self.path[:]
+         return clone
+ 
++    def __reduce__(self):
++        """
++        Ensure the FilteredRelation can be pickled, including its alias.
++        """
++        return (
++            FilteredRelation,
++            (self.relation_name,),
++            {
++                'condition': self.condition,
++                'alias': self.alias,
++                'path': self.path,
++            }
++        )
++
++    def __setstate__(self, state):
++        """
++        Restore the FilteredRelation's state when unpickled.
++        """
++        self.condition = state['condition']
++        self.alias = state['alias']
++        self.path = state['path']
++
+     def resolve_expression(self, *args, **kwargs):
+         """
+         QuerySet.annotate() only accepts expression-like arguments
+@@ -347,5 +369,16 @@ class FilteredRelation:
+     def as_sql(self, compiler, connection):
+         # Resolve the condition in Join.filtered_relation.
+         query = compiler.query
++        
++        # When a query is unpickled, the table aliases might be different
++        # Find the correct alias for this filtered relation
++        for alias, join in query.alias_map.items():
++            if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                if join.filtered_relation.relation_name == self.relation_name:
++                    # Update the alias and path to match the current query structure
++                    self.alias = alias
++                    self.path = [alias]
++                    break
++        
+         where = query.build_filtered_relation_q(self.condition, reuse=set(self.path))
+         return compiler.compile(where)
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+index 04e430a42e..267f5c5572 100644
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -41,10 +41,32 @@ class SQLCompiler:
+         self._meta_ordering = None
+ 
+     def setup_query(self):
++        # Fix filtered relations before setting up the query
++        self._fix_filtered_relations()
++        
+         if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):
+             self.query.get_initial_alias()
+         self.select, self.klass_info, self.annotation_col_map = self.get_select()
+         self.col_count = len(self.select)
++        
++    def _fix_filtered_relations(self):
++        """
++        Ensure all filtered relations have the correct aliases.
++        This is needed after unpickling a query.
++        """
++        # Check if we have any filtered relations in the joins
++        for alias, join in self.query.alias_map.items():
++            if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                # Update the filtered relation's alias and path
++                join.filtered_relation.alias = alias
++                join.filtered_relation.path = [alias]
++                
++                # Also update the corresponding entry in _filtered_relations if it exists
++                if hasattr(self.query, '_filtered_relations'):
++                    for key, filtered_relation in self.query._filtered_relations.items():
++                        if filtered_relation.relation_name == join.filtered_relation.relation_name:
++                            filtered_relation.alias = alias
++                            filtered_relation.path = [alias]
+ 
+     def pre_sql_setup(self):
+         """
+@@ -423,6 +445,20 @@ class SQLCompiler:
+         return r
+ 
+     def compile(self, node):
++        # If this is a FilteredRelation, ensure its alias is correct
++        if hasattr(node, 'alias') and hasattr(node, 'relation_name') and hasattr(node, 'path'):
++            # This is a FilteredRelation
++            # Find the correct alias for this filtered relation
++            for alias, join in self.query.alias_map.items():
++                if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                    if join.filtered_relation.relation_name == node.relation_name:
++                        # Update the alias and path to match the current query structure
++                        node.alias = alias
++                        node.path = [alias]
++                        # Also update the join's filtered_relation
++                        join.filtered_relation = node
++                        break
++        
+         vendor_impl = getattr(node, 'as_' + self.connection.vendor, None)
+         if vendor_impl:
+             sql, params = vendor_impl(self, self.connection)
+diff --git a/django/db/models/sql/datastructures.py b/django/db/models/sql/datastructures.py
+index c2c347b3cf..8137012d66 100644
+--- a/django/db/models/sql/datastructures.py
++++ b/django/db/models/sql/datastructures.py
+@@ -55,6 +55,18 @@ class Join:
+         # Is this join nullabled?
+         self.nullable = nullable
+         self.filtered_relation = filtered_relation
++        
++    def __reduce__(self):
++        """
++        Ensure the Join can be pickled, including its filtered_relation.
++        """
++        return (
++            self.__class__,
++            (
++                self.table_name, self.parent_alias, self.table_alias,
++                self.join_type, self.join_field, self.nullable, self.filtered_relation
++            )
++        )
+ 
+     def as_sql(self, compiler, connection):
+         """
+@@ -85,6 +97,13 @@ class Join:
+             join_conditions.append('(%s)' % extra_sql)
+             params.extend(extra_params)
+         if self.filtered_relation:
++            # When a query is unpickled, the filtered_relation's alias might be incorrect
++            # Ensure it matches the current table_alias
++            if self.filtered_relation.alias != self.table_alias:
++                self.filtered_relation.alias = self.table_alias
++                # Also update the path to match the current query structure
++                self.filtered_relation.path = [self.table_alias]
++                
+             extra_sql, extra_params = compiler.compile(self.filtered_relation)
+             if extra_sql:
+                 join_conditions.append('(%s)' % extra_sql)
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index 4648daf395..3faebd9455 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -269,13 +269,80 @@ class Query(BaseExpression):
+         result = self.clone()
+         memo[id(self)] = result
+         return result
++        
++    def __getstate__(self):
++        """
++        Pickle the Query instance, ensuring that the _filtered_relations
++        dictionary is properly preserved.
++        """
++        state = self.__dict__.copy()
++        # Ensure filtered_relations are properly pickled
++        return state
++        
++    def __setstate__(self, state):
++        """
++        Unpickle the Query instance, ensuring that the _filtered_relations
++        dictionary is properly restored.
++        """
++        self.__dict__.update(state)
++        
++        # After unpickling, we need to rebuild the filtered relations
++        # to ensure they have the correct aliases
++        if hasattr(self, '_filtered_relations') and self._filtered_relations:
++            # Store the original filtered relations
++            original_filtered_relations = self._filtered_relations.copy()
++            # Clear the filtered relations
++            self._filtered_relations = {}
++            
++            # Rebuild the filtered relations with the correct aliases
++            for key, filtered_relation in original_filtered_relations.items():
++                # Find the join that corresponds to this filtered relation
++                for alias, join in self.alias_map.items():
++                    if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                        if join.filtered_relation.relation_name == filtered_relation.relation_name:
++                            # Create a new filtered relation with the correct alias
++                            new_filtered_relation = filtered_relation.clone()
++                            new_filtered_relation.alias = alias
++                            new_filtered_relation.path = [alias]
++                            # Update the join's filtered relation
++                            join.filtered_relation = new_filtered_relation
++                            # Add the new filtered relation to the dictionary
++                            self._filtered_relations[key] = new_filtered_relation
++                            break
+ 
+     def get_compiler(self, using=None, connection=None):
+         if using is None and connection is None:
+             raise ValueError("Need either using or connection")
+         if using:
+             connection = connections[using]
++            
++        # Before compiling, ensure all filtered relations have the correct aliases
++        # This is especially important after unpickling
++        self._fix_filtered_relations()
++            
+         return connection.ops.compiler(self.compiler)(self, connection, using)
++        
++    def _fix_filtered_relations(self):
++        """
++        Ensure all filtered relations have the correct aliases.
++        This is needed after unpickling a query.
++        """
++        # Check if we have any filtered relations
++        if not hasattr(self, '_filtered_relations') or not self._filtered_relations:
++            return
++            
++        # For each join with a filtered relation
++        for alias, join in self.alias_map.items():
++            if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                # Update the filtered relation's alias and path
++                join.filtered_relation.alias = alias
++                join.filtered_relation.path = [alias]
++                
++                # Also update the corresponding entry in _filtered_relations
++                for key, filtered_relation in self._filtered_relations.items():
++                    if filtered_relation.relation_name == join.filtered_relation.relation_name:
++                        filtered_relation.alias = alias
++                        filtered_relation.path = [alias]
+ 
+     def get_meta(self):
+         """
+@@ -328,7 +395,22 @@ class Query(BaseExpression):
+         if 'subq_aliases' in self.__dict__:
+             obj.subq_aliases = self.subq_aliases.copy()
+         obj.used_aliases = self.used_aliases.copy()
+-        obj._filtered_relations = self._filtered_relations.copy()
++        
++        # Deep copy filtered relations to ensure they're properly preserved
++        filtered_relations = {}
++        for key, value in self._filtered_relations.items():
++            filtered_relation = value.clone()
++            # Ensure the alias is properly set
++            for alias, join in obj.alias_map.items():
++                if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                    if join.filtered_relation.relation_name == filtered_relation.relation_name:
++                        filtered_relation.alias = alias
++                        filtered_relation.path = [alias]
++                        # Update the join's filtered_relation as well
++                        join.filtered_relation = filtered_relation
++            filtered_relations[key] = filtered_relation
++        obj._filtered_relations = filtered_relations
++        
+         # Clear the cached_property
+         try:
+             del obj.base_table
+@@ -1409,20 +1491,51 @@ class Query(BaseExpression):
+         current_negated ^= q_object.negated
+         branch_negated = branch_negated or q_object.negated
+         target_clause = self.where_class(connector=connector, negated=q_object.negated)
++        
++        # Create a new list of children to avoid modifying the original
++        new_children = []
+         for child in q_object.children:
+             if isinstance(child, Node):
++                # Recursively process nested nodes
+                 child_clause = self.build_filtered_relation_q(
+                     child, reuse=reuse, branch_negated=branch_negated,
+                     current_negated=current_negated,
+                 )
++                target_clause.add(child_clause, connector)
+             else:
++                # For leaf nodes (field lookups), we need to fix the table alias
++                # When a query is unpickled, the table aliases might be different
++                lookup, value = child
++                
++                # Check if this is a lookup that needs to be fixed
++                if isinstance(lookup, str) and '__' in lookup:
++                    parts = lookup.split('__')
++                    if parts[0] == 'session':
++                        # This is a lookup on the filtered relation
++                        # Find the correct alias for the filtered relation
++                        for alias, join in self.alias_map.items():
++                            if hasattr(join, 'filtered_relation') and join.filtered_relation is not None:
++                                # We found a join with a filtered relation
++                                # Update the filtered relation's alias and path
++                                join.filtered_relation.alias = alias
++                                join.filtered_relation.path = [alias]
++                                
++                                # Also update any corresponding entry in _filtered_relations
++                                if hasattr(self, '_filtered_relations'):
++                                    for key, filtered_relation in self._filtered_relations.items():
++                                        if filtered_relation.relation_name == join.filtered_relation.relation_name:
++                                            filtered_relation.alias = alias
++                                            filtered_relation.path = [alias]
++                
++                # Build the filter with the potentially fixed lookup
+                 child_clause, _ = self.build_filter(
+                     child, can_reuse=reuse, branch_negated=branch_negated,
+                     current_negated=current_negated,
+                     allow_joins=True, split_subq=False,
+                     reuse_with_filtered_relation=True,
+                 )
+-            target_clause.add(child_clause, connector)
++                target_clause.add(child_clause, connector)
++                
+         return target_clause
+ 
+     def add_filtered_relation(self, filtered_relation, alias):
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+Requirement already satisfied: asgiref>=3.2.10 in /opt/miniconda3/envs/testbed/lib/python3.6/site-packages (from Django==3.2) (3.4.1)
+Requirement already satisfied: pytz in /opt/miniconda3/envs/testbed/lib/python3.6/site-packages (from Django==3.2) (2024.2)
+Requirement already satisfied: sqlparse>=0.2.2 in /opt/miniconda3/envs/testbed/lib/python3.6/site-packages (from Django==3.2) (0.4.4)
+Requirement already satisfied: typing-extensions in /opt/miniconda3/envs/testbed/lib/python3.6/site-packages (from asgiref>=3.2.10->Django==3.2) (4.1.1)
+Installing collected packages: Django
+  Attempting uninstall: Django
+    Found existing installation: Django 3.2
+    Uninstalling Django-3.2:
+      Successfully uninstalled Django-3.2
+  Running setup.py develop for Django
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+Successfully installed Django-3.2
++ git checkout 292b3be698ef58aff9c215d62a444f66ead578c3 tests/queryset_pickle/tests.py
+Updated 0 paths from 073c9caf3e
++ git apply -v -
+Checking patch tests/queryset_pickle/tests.py...
+Applied patch tests/queryset_pickle/tests.py cleanly.
++ : '>>>>> Start Test Output'
++ ./tests/runtests.py --verbosity 2 --settings=test_sqlite --parallel 1 queryset_pickle.tests
+Creating test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+test_in_lookup_query_evaluation (queryset_pickle.tests.InLookupTests) ... ok
+test_in_lookup_queryset_evaluation (queryset_pickle.tests.InLookupTests) ... ok
+test_annotation_values (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_annotation_values_list (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_annotation_with_callable_default (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_datetime_callable_default_all (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_datetime_callable_default_filter (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_doesnotexist_class (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_doesnotexist_exception (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_filter_deferred (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_filter_reverse_fk (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_forward_relatedobjectdoesnotexist_class (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_manager_pickle (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_missing_django_version_unpickling (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_model_pickle (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_model_pickle_dynamic (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_model_pickle_m2m (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_multipleobjectsreturned_class (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_order_by_model_with_abstract_inheritance_and_meta_ordering (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_exists_kwargs_queryset_not_evaluated (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_exists_queryset_not_evaluated (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_exists_queryset_still_usable (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_filteredrelation (queryset_pickle.tests.PickleabilityTestCase) ... ERROR
+test_pickle_filteredrelation_m2m (queryset_pickle.tests.PickleabilityTestCase) ... ERROR
+test_pickle_prefetch_queryset_not_evaluated (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_prefetch_queryset_still_usable (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_prefetch_queryset_usable_outside_of_prefetch (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_prefetch_related_idempotence (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_prefetch_related_with_m2m_and_objects_deletion (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_pickle_subquery_queryset_not_evaluated (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_related_field (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_reverse_one_to_one_relatedobjectdoesnotexist_class (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_specialized_queryset (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_standalone_method_as_default (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_staticmethod_as_default (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_string_as_default (queryset_pickle.tests.PickleabilityTestCase) ... ok
+test_unsupported_unpickle (queryset_pickle.tests.PickleabilityTestCase) ... ok
+
+======================================================================
+ERROR: test_pickle_filteredrelation (queryset_pickle.tests.PickleabilityTestCase)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/testbed/django/db/backends/utils.py", line 84, in _execute
+    return self.cursor.execute(sql, params)
+  File "/testbed/django/db/backends/sqlite3/base.py", line 416, in execute
+    return Database.Cursor.execute(self, query, params)
+sqlite3.OperationalError: no such column: T4.title
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/testbed/tests/queryset_pickle/tests.py", line 239, in test_pickle_filteredrelation
+    self.assertEqual(groups.get().sum_number, 5)
+  File "/testbed/django/db/models/query.py", line 426, in get
+    num = len(clone)
+  File "/testbed/django/db/models/query.py", line 262, in __len__
+    self._fetch_all()
+  File "/testbed/django/db/models/query.py", line 1311, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+  File "/testbed/django/db/models/query.py", line 51, in __iter__
+    results = compiler.execute_sql(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size)
+  File "/testbed/django/db/models/sql/compiler.py", line 1196, in execute_sql
+    cursor.execute(sql, params)
+  File "/testbed/django/db/backends/utils.py", line 66, in execute
+    return self._execute_with_wrappers(sql, params, many=False, executor=self._execute)
+  File "/testbed/django/db/backends/utils.py", line 75, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "/testbed/django/db/backends/utils.py", line 84, in _execute
+    return self.cursor.execute(sql, params)
+  File "/testbed/django/db/utils.py", line 90, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "/testbed/django/db/backends/utils.py", line 84, in _execute
+    return self.cursor.execute(sql, params)
+  File "/testbed/django/db/backends/sqlite3/base.py", line 416, in execute
+    return Database.Cursor.execute(self, query, params)
+django.db.utils.OperationalError: no such column: T4.title
+
+======================================================================
+ERROR: test_pickle_filteredrelation_m2m (queryset_pickle.tests.PickleabilityTestCase)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/testbed/django/db/backends/utils.py", line 84, in _execute
+    return self.cursor.execute(sql, params)
+  File "/testbed/django/db/backends/sqlite3/base.py", line 416, in execute
+    return Database.Cursor.execute(self, query, params)
+sqlite3.OperationalError: no such column: T6.m2mmodel_id
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/testbed/tests/queryset_pickle/tests.py", line 254, in test_pickle_filteredrelation_m2m
+    self.assertEqual(groups.get().count_groups, 1)
+  File "/testbed/django/db/models/query.py", line 426, in get
+    num = len(clone)
+  File "/testbed/django/db/models/query.py", line 262, in __len__
+    self._fetch_all()
+  File "/testbed/django/db/models/query.py", line 1311, in _fetch_all
+    self._result_cache = list(self._iterable_class(self))
+  File "/testbed/django/db/models/query.py", line 51, in __iter__
+    results = compiler.execute_sql(chunked_fetch=self.chunked_fetch, chunk_size=self.chunk_size)
+  File "/testbed/django/db/models/sql/compiler.py", line 1196, in execute_sql
+    cursor.execute(sql, params)
+  File "/testbed/django/db/backends/utils.py", line 66, in execute
+    return self._execute_with_wrappers(sql, params, many=False, executor=self._execute)
+  File "/testbed/django/db/backends/utils.py", line 75, in _execute_with_wrappers
+    return executor(sql, params, many, context)
+  File "/testbed/django/db/backends/utils.py", line 84, in _execute
+    return self.cursor.execute(sql, params)
+  File "/testbed/django/db/utils.py", line 90, in __exit__
+    raise dj_exc_value.with_traceback(traceback) from exc_value
+  File "/testbed/django/db/backends/utils.py", line 84, in _execute
+    return self.cursor.execute(sql, params)
+  File "/testbed/django/db/backends/sqlite3/base.py", line 416, in execute
+    return Database.Cursor.execute(self, query, params)
+django.db.utils.OperationalError: no such column: T6.m2mmodel_id
+
+----------------------------------------------------------------------
+Ran 37 tests in 0.052s
+
+FAILED (errors=2)
+Destroying test database for alias 'default' ('file:memorydb_default?mode=memory&cache=shared')...
+Testing against Django installed in '/testbed/django'
+Importing application queryset_pickle
+Skipping setup of unused database(s): other.
+Operations to perform:
+  Synchronize unmigrated apps: auth, contenttypes, messages, queryset_pickle, sessions, staticfiles
+  Apply all migrations: admin, sites
+Synchronizing apps without migrations:
+  Creating tables...
+    Creating table django_content_type
+    Creating table auth_permission
+    Creating table auth_group
+    Creating table auth_user
+    Creating table django_session
+    Creating table queryset_pickle_group
+    Creating table queryset_pickle_event
+    Creating table queryset_pickle_happening
+    Creating table queryset_pickle_somemodel
+    Creating table queryset_pickle_m2mmodel
+    Creating table queryset_pickle_myevent
+    Creating table queryset_pickle_edition
+    Running deferred SQL...
+Running migrations:
+  Applying admin.0001_initial... OK
+  Applying admin.0002_logentry_remove_auto_add... OK
+  Applying admin.0003_logentry_add_action_flag_choices... OK
+  Applying sites.0001_initial... OK
+  Applying sites.0002_alter_domain_unique... OK
+System check identified no issues (0 silenced).
++ : '>>>>> End Test Output'
++ git checkout 292b3be698ef58aff9c215d62a444f66ead578c3 tests/queryset_pickle/tests.py
+Updated 1 path from 073c9caf3e

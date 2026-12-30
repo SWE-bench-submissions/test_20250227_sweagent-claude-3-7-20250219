@@ -1,0 +1,79 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 67ffe7f000..a2aff2f0ab 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -8,6 +8,7 @@ import warnings
+ from collections import namedtuple
+ from functools import lru_cache
+ from itertools import chain
++import copyreg
+ 
+ import django
+ from django.conf import settings
+@@ -33,6 +34,34 @@ MAX_GET_RESULTS = 21
+ # The maximum number of items to display in a QuerySet.__repr__
+ REPR_OUTPUT_SIZE = 20
+ 
++# Define a Row class at the module level to make it pickleable
++class Row(tuple):
++    """
++    A row returned by QuerySet.values_list(named=True).
++    """
++    # This class is a more memory-efficient version of namedtuple
++    # that still allows attribute access to fields.
++    
++    def __new__(cls, values, field_names):
++        return tuple.__new__(cls, values)
++    
++    def __init__(self, values, field_names):
++        self._fields = field_names
++    
++    def __getattr__(self, name):
++        try:
++            index = self._fields.index(name)
++        except ValueError:
++            raise AttributeError(f"'{self.__class__.__name__}' object has no attribute '{name}'")
++        return self[index]
++    
++    def __reduce__(self):
++        # For pickling support
++        return (Row, (tuple(self), self._fields))
++    
++    def __repr__(self):
++        return f"Row({', '.join(f'{name}={value!r}' for name, value in zip(self._fields, self))})"
++
+ 
+ class BaseIterable:
+     def __init__(self, queryset, chunked_fetch=False, chunk_size=GET_ITERATOR_CHUNK_SIZE):
+@@ -145,16 +174,9 @@ class ValuesListIterable(BaseIterable):
+ class NamedValuesListIterable(ValuesListIterable):
+     """
+     Iterable returned by QuerySet.values_list(named=True) that yields a
+-    namedtuple for each row.
++    Row object for each row.
+     """
+ 
+-    @staticmethod
+-    @lru_cache()
+-    def create_namedtuple_class(*names):
+-        # Cache namedtuple() with @lru_cache() since it's too slow to be
+-        # called for every QuerySet evaluation.
+-        return namedtuple('Row', names)
+-
+     def __iter__(self):
+         queryset = self.queryset
+         if queryset._fields:
+@@ -162,10 +184,10 @@ class NamedValuesListIterable(ValuesListIterable):
+         else:
+             query = queryset.query
+             names = [*query.extra_select, *query.values_select, *query.annotation_select]
+-        tuple_class = self.create_namedtuple_class(*names)
+-        new = tuple.__new__
++        
++        # Create a new Row instance for each row
+         for row in super().__iter__():
+-            yield new(tuple_class, row)
++            yield Row(row, names)
+ 
+ 
+ class FlatValuesListIterable(BaseIterable):

@@ -1,0 +1,142 @@
+diff --git a/django/db/models/query.py b/django/db/models/query.py
+index 8d888447cd..4444972f8a 100644
+--- a/django/db/models/query.py
++++ b/django/db/models/query.py
+@@ -416,27 +416,117 @@ class QuerySet:
+         Perform the query and return a single object matching the given
+         keyword arguments.
+         """
+-        clone = self._chain() if self.query.combinator else self.filter(*args, **kwargs)
+-        if self.query.can_filter() and not self.query.distinct_fields:
+-            clone = clone.order_by()
+-        limit = None
+-        if not clone.query.select_for_update or connections[clone.db].features.supports_select_for_update_with_limit:
+-            limit = MAX_GET_RESULTS
+-            clone.query.set_limits(high=limit)
+-        num = len(clone)
+-        if num == 1:
+-            return clone._result_cache[0]
+-        if not num:
+-            raise self.model.DoesNotExist(
+-                "%s matching query does not exist." %
+-                self.model._meta.object_name
+-            )
+-        raise self.model.MultipleObjectsReturned(
+-            'get() returned more than one %s -- it returned %s!' % (
+-                self.model._meta.object_name,
+-                num if not limit or num < limit else 'more than %s' % (limit - 1),
++        if self.query.combinator and (args or kwargs):
++            # For combinators (union, difference, intersection), we need to evaluate
++            # the QuerySet first and then filter the results in Python
++            self._fetch_all()
++            
++            # Filter the results in Python
++            filtered_results = []
++            
++            # Handle simple equality lookups
++            for obj in self._result_cache:
++                match = True
++                for key, value in kwargs.items():
++                    # Handle lookups with operators (like id__gt)
++                    lookup_parts = key.split(LOOKUP_SEP)
++                    field_name = lookup_parts[0]
++                    
++                    # Get the field value
++                    try:
++                        field_value = getattr(obj, field_name)
++                    except (AttributeError, TypeError):
++                        match = False
++                        break
++                    
++                    # Handle different lookup types
++                    if len(lookup_parts) > 1:
++                        lookup_type = lookup_parts[1]
++                        
++                        if lookup_type == 'gt':
++                            if not (field_value > value):
++                                match = False
++                                break
++                        elif lookup_type == 'gte':
++                            if not (field_value >= value):
++                                match = False
++                                break
++                        elif lookup_type == 'lt':
++                            if not (field_value < value):
++                                match = False
++                                break
++                        elif lookup_type == 'lte':
++                            if not (field_value <= value):
++                                match = False
++                                break
++                        elif lookup_type == 'contains':
++                            if value not in field_value:
++                                match = False
++                                break
++                        elif lookup_type == 'startswith':
++                            if not field_value.startswith(value):
++                                match = False
++                                break
++                        elif lookup_type == 'endswith':
++                            if not field_value.endswith(value):
++                                match = False
++                                break
++                        elif lookup_type == 'in':
++                            if field_value not in value:
++                                match = False
++                                break
++                        else:
++                            # For unsupported lookup types, just do equality check
++                            if field_value != value:
++                                match = False
++                                break
++                    else:
++                        # Simple equality check
++                        if field_value != value:
++                            match = False
++                            break
++                
++                if match:
++                    filtered_results.append(obj)
++            
++            # Check the number of filtered results directly
++            if len(filtered_results) == 0:
++                raise self.model.DoesNotExist(
++                    "%s matching query does not exist." %
++                    self.model._meta.object_name
++                )
++            elif len(filtered_results) > 1:
++                raise self.model.MultipleObjectsReturned(
++                    'get() returned more than one %s -- it returned %s!' % (
++                        self.model._meta.object_name,
++                        len(filtered_results),
++                    )
++                )
++            else:
++                return filtered_results[0]
++        else:
++            clone = self.filter(*args, **kwargs) if not self.query.combinator else self._chain()
++            
++            if self.query.can_filter() and not self.query.distinct_fields:
++                clone = clone.order_by()
++            limit = None
++            if not clone.query.select_for_update or connections[clone.db].features.supports_select_for_update_with_limit:
++                limit = MAX_GET_RESULTS
++                clone.query.set_limits(high=limit)
++            num = len(clone)
++            if num == 1:
++                return clone._result_cache[0]
++            if not num:
++                raise self.model.DoesNotExist(
++                    "%s matching query does not exist." %
++                    self.model._meta.object_name
++                )
++            raise self.model.MultipleObjectsReturned(
++                'get() returned more than one %s -- it returned %s!' % (
++                    self.model._meta.object_name,
++                    num if not limit or num < limit else 'more than %s' % (limit - 1),
++                )
+             )
+-        )
+ 
+     def create(self, **kwargs):
+         """

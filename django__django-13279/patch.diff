@@ -1,0 +1,32 @@
+diff --git a/django/contrib/sessions/backends/base.py b/django/contrib/sessions/backends/base.py
+index b5453160a5..4e4b173386 100644
+--- a/django/contrib/sessions/backends/base.py
++++ b/django/contrib/sessions/backends/base.py
+@@ -107,7 +107,26 @@ class SessionBase:
+         return salted_hmac(key_salt, value).hexdigest()
+ 
+     def encode(self, session_dict):
+-        "Return the given session dictionary serialized and encoded as a string."
++        """
++        Return the given session dictionary serialized and encoded as a string.
++        
++        When DEFAULT_HASHING_ALGORITHM is set to 'sha1', use the legacy encode method
++        to ensure compatibility during the transition to Django 3.1. This allows
++        running multiple instances of the same project with different Django versions.
++        """
++        if settings.DEFAULT_HASHING_ALGORITHM == 'sha1':
++            try:
++                # Use legacy encode method for compatibility
++                serializer = self.serializer()
++                serialized = serializer.dumps(session_dict)
++                hash_value = self._hash(serialized)
++                legacy_encoded = hash_value.encode() + b':' + serialized
++                return base64.b64encode(legacy_encoded).decode('ascii')
++            except Exception:
++                # Fall back to the new method if there's any error
++                pass
++        
++        # Use the new method (Django 3.1+)
+         return signing.dumps(
+             session_dict, salt=self.key_salt, serializer=self.serializer,
+             compress=True,

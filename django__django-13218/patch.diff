@@ -1,0 +1,19 @@
+diff --git a/django/utils/module_loading.py b/django/utils/module_loading.py
+index df8e65098d..b1b82d84ce 100644
+--- a/django/utils/module_loading.py
++++ b/django/utils/module_loading.py
+@@ -83,12 +83,11 @@ def module_dir(module):
+     """
+     Find the name of the directory that contains a module, if possible.
+ 
+-    Raise ValueError otherwise, e.g. for namespace packages that are split
+-    over several directories.
++    For namespace packages, return the first path in __path__.
+     """
+     # Convert to list because _NamespacePath does not support indexing.
+     paths = list(getattr(module, '__path__', []))
+-    if len(paths) == 1:
++    if paths:
+         return paths[0]
+     else:
+         filename = getattr(module, '__file__', None)

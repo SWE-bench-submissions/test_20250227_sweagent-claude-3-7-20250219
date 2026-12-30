@@ -1,0 +1,24 @@
+diff --git a/django/templatetags/i18n.py b/django/templatetags/i18n.py
+index d0fda0797e..5fa854e243 100644
+--- a/django/templatetags/i18n.py
++++ b/django/templatetags/i18n.py
+@@ -137,11 +137,17 @@ class BlockTranslateNode(Node):
+             count = self.counter.resolve(context)
+             context[self.countervar] = count
+             plural, plural_vars = self.render_token_list(self.plural)
++            # Convert count to int to ensure compatibility with gettext
++            # This handles cases where count is a string or SafeString from filters like floatformat
++            try:
++                count_int = int(count)
++            except (ValueError, TypeError):
++                count_int = 0
+             if message_context:
+                 result = translation.npgettext(message_context, singular,
+-                                               plural, count)
++                                               plural, count_int)
+             else:
+-                result = translation.ngettext(singular, plural, count)
++                result = translation.ngettext(singular, plural, count_int)
+             vars.extend(plural_vars)
+         else:
+             if message_context:

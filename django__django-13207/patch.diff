@@ -1,0 +1,272 @@
+diff --git a/django/contrib/postgres/__init__.py b/django/contrib/postgres/__init__.py
+index e69de29bb2..01dd6b35e3 100644
+--- a/django/contrib/postgres/__init__.py
++++ b/django/contrib/postgres/__init__.py
+@@ -0,0 +1,3 @@
++"""
++PostgreSQL-specific extensions for Django.
++"""
+\ No newline at end of file
+diff --git a/django/contrib/postgres/collations.py b/django/contrib/postgres/collations.py
+new file mode 100644
+index 0000000000..945c85470e
+--- /dev/null
++++ b/django/contrib/postgres/collations.py
+@@ -0,0 +1,19 @@
++"""
++PostgreSQL custom collation support.
++
++This module provides support for creating and using custom collations in PostgreSQL.
++"""
++from django.db.models.expressions import Func, Value
++
++
++class Collation:
++    """
++    Represent a PostgreSQL collation for use in the ORM.
++
++    This class allows referencing a collation by name in queries.
++    """
++    def __init__(self, name):
++        self.name = name
++
++    def __str__(self):
++        return self.name
+\ No newline at end of file
+diff --git a/django/contrib/postgres/operations.py b/django/contrib/postgres/operations.py
+index 7c28bc48ce..bae433becb 100644
+--- a/django/contrib/postgres/operations.py
++++ b/django/contrib/postgres/operations.py
+@@ -164,3 +164,79 @@ class RemoveIndexConcurrently(NotInTransactionMixin, RemoveIndex):
+             to_model_state = to_state.models[app_label, self.model_name_lower]
+             index = to_model_state.get_index_by_name(self.name)
+             schema_editor.add_index(model, index, concurrently=True)
++
++
++class CreateCollation(Operation):
++    """
++    Creates a custom collation in PostgreSQL.
++    
++    Supports both deterministic and nondeterministic collations.
++    """
++    reversible = True
++
++    def __init__(self, name, locale, provider='libc', deterministic=True, **options):
++        self.name = name
++        self.locale = locale
++        self.provider = provider
++        self.deterministic = deterministic
++        self.options = options
++
++    def state_forwards(self, app_label, state):
++        # This operation doesn't affect Django's state
++        pass
++
++    def database_forwards(self, app_label, schema_editor, from_state, to_state):
++        if (
++            schema_editor.connection.vendor != 'postgresql' or
++            not router.allow_migrate(schema_editor.connection.alias, app_label)
++        ):
++            return
++
++        # Check if the collation already exists
++        with schema_editor.connection.cursor() as cursor:
++            cursor.execute(
++                "SELECT 1 FROM pg_collation WHERE collname = %s",
++                [self.name],
++            )
++            if cursor.fetchone():
++                return
++
++        # Build the SQL command
++        sql = ["CREATE COLLATION IF NOT EXISTS"]
++        sql.append(schema_editor.quote_name(self.name))
++        
++        # Add provider and locale
++        sql.append("(PROVIDER = %s, LOCALE = '%s'" % (self.provider, self.locale))
++        
++        # Add deterministic option if PostgreSQL 12+
++        if schema_editor.connection.features.is_postgresql_12:
++            sql.append(", DETERMINISTIC = %s" % ('true' if self.deterministic else 'false'))
++        
++        # Add any additional options
++        for key, value in self.options.items():
++            if key.lower() == 'strength' and self.provider.lower() == 'icu':
++                # Special handling for ICU strength parameter
++                sql.append(", STRENGTH = %s" % value)
++            else:
++                sql.append(", %s = %s" % (key.upper(), value))
++        
++        sql.append(")")
++        
++        # Execute the SQL
++        schema_editor.execute(" ".join(sql))
++
++    def database_backwards(self, app_label, schema_editor, from_state, to_state):
++        if not router.allow_migrate(schema_editor.connection.alias, app_label):
++            return
++        
++        # Drop the collation if it exists
++        schema_editor.execute(
++            "DROP COLLATION IF EXISTS %s" % schema_editor.quote_name(self.name)
++        )
++
++    def describe(self):
++        return "Create collation %s" % self.name
++
++    @property
++    def migration_name_fragment(self):
++        return "create_collation_%s" % self.name
+diff --git a/django/db/models/functions/comparison.py b/django/db/models/functions/comparison.py
+index c1b7754610..641b571817 100644
+--- a/django/db/models/functions/comparison.py
++++ b/django/db/models/functions/comparison.py
+@@ -82,9 +82,15 @@ class Collate(Func):
+     collation_re = _lazy_re_compile(r'^[\w\-]+$')
+ 
+     def __init__(self, expression, collation):
+-        if not (collation and self.collation_re.match(collation)):
+-            raise ValueError('Invalid collation name: %r.' % collation)
+-        self.collation = collation
++        # Handle Collation objects from django.contrib.postgres.collations
++        if hasattr(collation, '__str__'):
++            collation_name = str(collation)
++        else:
++            collation_name = collation
++            
++        if not (collation_name and self.collation_re.match(collation_name)):
++            raise ValueError('Invalid collation name: %r.' % collation_name)
++        self.collation = collation_name
+         super().__init__(expression)
+ 
+     def as_sql(self, compiler, connection, **extra_context):
+diff --git a/docs/custom_collations.md b/docs/custom_collations.md
+new file mode 100644
+index 0000000000..e81ca1647c
+--- /dev/null
++++ b/docs/custom_collations.md
+@@ -0,0 +1,123 @@
++# Custom Collations in Django
++
++This document explains how to use custom collations in Django with PostgreSQL.
++
++## Introduction
++
++PostgreSQL supports custom collations, which allow you to control how text is sorted and compared. Since PostgreSQL 12, nondeterministic collations are recommended over the older case-insensitive (CI) fields.
++
++Django now provides a way to create and use custom collations in your models and queries.
++
++## Creating Custom Collations
++
++You can create custom collations using migrations:
++
++```python
++from django.contrib.postgres.operations import CreateCollation
++from django.db import migrations
++
++class Migration(migrations.Migration):
++    operations = [
++        CreateCollation(
++            name='case_insensitive',
++            locale='und-x-icu',
++            provider='icu',
++            deterministic=False,
++            strength=1,  # Primary strength - case insensitive
++        ),
++        CreateCollation(
++            name='accent_insensitive',
++            locale='und-x-icu',
++            provider='icu',
++            deterministic=False,
++            strength=2,  # Secondary strength - accent insensitive
++        ),
++        CreateCollation(
++            name='swedish_ci',
++            locale='sv-x-icu',
++            provider='icu',
++            deterministic=False,
++        ),
++    ]
++```
++
++### Parameters for CreateCollation
++
++- `name`: The name of the collation (required)
++- `locale`: The locale for the collation (required)
++- `provider`: The collation provider (default: 'libc')
++  - Common values: 'libc', 'icu'
++- `deterministic`: Whether the collation is deterministic (default: True)
++  - Set to False for nondeterministic collations (recommended for case-insensitive collations)
++- Additional options can be passed as keyword arguments
++  - For ICU provider, you can use `strength` to control case and accent sensitivity:
++    - `strength=1`: Case-insensitive
++    - `strength=2`: Case-sensitive but accent-insensitive
++    - `strength=3`: Case and accent sensitive (default)
++
++## Using Custom Collations in Queries
++
++Once you've created a collation, you can use it in your queries:
++
++```python
++from django.contrib.postgres.collations import Collation
++from django.db.models.functions import Collate
++
++# Create a Collation object
++case_insensitive = Collation('case_insensitive')
++
++# Use it in a query
++Person.objects.annotate(
++    name_ci=Collate('name', case_insensitive)
++).filter(name_ci='john')
++```
++
++### Examples
++
++#### Case-insensitive filtering
++
++```python
++case_insensitive = Collation('case_insensitive')
++Person.objects.annotate(
++    name_ci=Collate('name', case_insensitive)
++).filter(name_ci='john')  # Will match 'John', 'JOHN', etc.
++```
++
++#### Accent-insensitive filtering
++
++```python
++accent_insensitive = Collation('accent_insensitive')
++Person.objects.annotate(
++    name_ai=Collate('name', accent_insensitive)
++).filter(name_ai='jose')  # Will match 'José', etc.
++```
++
++#### Language-specific sorting
++
++```python
++swedish_ci = Collation('swedish_ci')
++Person.objects.annotate(
++    name_sv=Collate('name', swedish_ci)
++).order_by('name_sv')  # Will sort according to Swedish rules
++```
++
++#### Case-insensitive grouping
++
++```python
++case_insensitive = Collation('case_insensitive')
++Person.objects.annotate(
++    name_ci=Collate('name', case_insensitive)
++).values('name_ci').annotate(count=Count('id'))
++```
++
++## Requirements
++
++- PostgreSQL 9.1 or later
++- For nondeterministic collations: PostgreSQL 12 or later
++- For ICU collations: PostgreSQL with ICU support
++
++## Notes
++
++- Nondeterministic collations are only available in PostgreSQL 12 and later
++- ICU collations require PostgreSQL to be compiled with ICU support
++- The exact behavior of collations may vary depending on the PostgreSQL version and configuration
+\ No newline at end of file

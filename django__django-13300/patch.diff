@@ -1,0 +1,20 @@
+diff --git a/django/db/models/expressions.py b/django/db/models/expressions.py
+index 5b5a0ae4aa..7abb64047b 100644
+--- a/django/db/models/expressions.py
++++ b/django/db/models/expressions.py
+@@ -1157,7 +1157,14 @@ class Exists(Subquery):
+         return clone
+ 
+     def as_sql(self, compiler, connection, template=None, **extra_context):
+-        sql, params = super().as_sql(compiler, connection, template, **extra_context)
++        # Optimize the query to use SELECT 1 instead of selecting all fields
++        clone = self.copy()
++        # Clear the select clause and add a simple "1" value
++        clone.query.clear_select_clause()
++        clone.query.add_extra({'a': 1}, None, None, None, None, None)
++        clone.query.set_extra_mask(['a'])
++        
++        sql, params = super(Exists, clone).as_sql(compiler, connection, template, **extra_context)
+         if self.negated:
+             sql = 'NOT {}'.format(sql)
+         return sql, params

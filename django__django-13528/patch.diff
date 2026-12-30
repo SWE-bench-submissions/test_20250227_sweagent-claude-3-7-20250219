@@ -1,0 +1,15 @@
+diff --git a/django/contrib/humanize/templatetags/humanize.py b/django/contrib/humanize/templatetags/humanize.py
+index 753a0d9fe1..e5e20015d5 100644
+--- a/django/contrib/humanize/templatetags/humanize.py
++++ b/django/contrib/humanize/templatetags/humanize.py
+@@ -67,6 +67,10 @@ def intcomma(value, use_l10n=True):
+             if not isinstance(value, (float, Decimal)):
+                 value = int(value)
+         except (TypeError, ValueError):
++            # If the value is already a string, it might have been formatted by floatformat
++            # Just return it as is, since it's already formatted
++            if isinstance(value, str):
++                return value
+             return intcomma(value, False)
+         else:
+             return number_format(value, use_l10n=True, force_grouping=True)

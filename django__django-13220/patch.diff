@@ -1,0 +1,73 @@
+diff --git a/django/core/exceptions.py b/django/core/exceptions.py
+index dc084b8692..267937fc09 100644
+--- a/django/core/exceptions.py
++++ b/django/core/exceptions.py
+@@ -140,6 +140,68 @@ class ValidationError(Exception):
+             self.code = code
+             self.params = params
+             self.error_list = [self]
++            
++    def __eq__(self, other):
++        if not isinstance(other, ValidationError):
++            return NotImplemented
++            
++        # Compare ValidationErrors with error_dict
++        if hasattr(self, 'error_dict') and hasattr(other, 'error_dict'):
++            if set(self.error_dict) != set(other.error_dict):
++                return False
++                
++            # Compare error lists for each field, ignoring order
++            for field in self.error_dict:
++                # Get messages from both error lists
++                self_messages = self._get_message_strings_from_list(self.error_dict[field])
++                other_messages = self._get_message_strings_from_list(other.error_dict[field])
++                
++                # Compare sorted messages
++                if sorted(self_messages) != sorted(other_messages):
++                    return False
++            return True
++            
++        # Compare ValidationErrors with error_list
++        elif hasattr(self, 'error_list') and hasattr(other, 'error_list'):
++            # Get messages from both error lists
++            self_messages = self._get_message_strings_from_list(self.error_list)
++            other_messages = self._get_message_strings_from_list(other.error_list)
++            
++            # Compare sorted messages
++            return sorted(self_messages) == sorted(other_messages)
++            
++        # Compare simple ValidationErrors
++        elif hasattr(self, 'message') and hasattr(other, 'message'):
++            return (
++                self.message == other.message and
++                self.code == other.code and
++                self.params == other.params
++            )
++            
++        # Different types of ValidationErrors are not equal
++        return False
++        
++    def _get_message_strings_from_list(self, error_list):
++        """
++        Helper method to extract message strings from a list of ValidationError objects.
++        This handles nested ValidationErrors correctly.
++        
++        The returned strings include the error code to ensure that errors with
++        the same message but different codes are not considered equal.
++        """
++        messages = []
++        for error in error_list:
++            if hasattr(error, 'message'):
++                message = error.message
++                if error.params:
++                    message %= error.params
++                # Include the code in the message string to differentiate errors with
++                # the same message but different codes
++                code_suffix = f":{error.code}" if error.code else ""
++                messages.append(f"{message}{code_suffix}")
++            elif hasattr(error, 'messages'):
++                messages.extend(error.messages)
++        return messages
+ 
+     @property
+     def message_dict(self):

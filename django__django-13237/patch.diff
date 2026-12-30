@@ -1,0 +1,36 @@
+diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py
+index d988fca903..d4cb840e2c 100644
+--- a/django/db/backends/base/schema.py
++++ b/django/db/backends/base/schema.py
+@@ -1038,9 +1038,30 @@ class BaseDatabaseSchemaEditor:
+ 
+     def _field_should_be_altered(self, old_field, new_field):
+         # Don't alter when changing only a field name.
++        # Don't alter when adding db_column that matches the column name.
++        old_field_dec = old_field.deconstruct()
++        new_field_dec = new_field.deconstruct()
++        
++        # Check if the only difference is adding a db_column that matches the column name
++        if (old_field.column == new_field.column and 
++                old_field_dec[1] == new_field_dec[1] and  # Same field type
++                old_field_dec[2] == new_field_dec[2] and  # Same positional args
++                set(old_field_dec[3].keys()) != set(new_field_dec[3].keys()) and  # Different kwargs keys
++                'db_column' in new_field_dec[3] and  # db_column in new field
++                'db_column' not in old_field_dec[3] and  # db_column not in old field
++                new_field_dec[3]['db_column'] == old_field.column):  # db_column matches column name
++            # The only difference is adding a db_column that matches the column name
++            # Create a copy of the new field's kwargs without db_column
++            new_kwargs = dict(new_field_dec[3])
++            del new_kwargs['db_column']
++            
++            # If the rest of the kwargs are the same, this is a no-op change
++            if old_field_dec[3] == new_kwargs:
++                return False
++        
+         return (
+             old_field.column != new_field.column or
+-            old_field.deconstruct()[1:] != new_field.deconstruct()[1:]
++            old_field_dec[1:] != new_field_dec[1:]
+         )
+ 
+     def _field_should_be_indexed(self, model, field):
