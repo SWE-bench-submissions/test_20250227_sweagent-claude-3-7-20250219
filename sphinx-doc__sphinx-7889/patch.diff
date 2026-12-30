@@ -1,0 +1,46 @@
+diff --git a/sphinx/ext/autodoc/mock.py b/sphinx/ext/autodoc/mock.py
+index 98a3a3a96..9405eb3ef 100644
+--- a/sphinx/ext/autodoc/mock.py
++++ b/sphinx/ext/autodoc/mock.py
+@@ -14,7 +14,7 @@ import sys
+ from importlib.abc import Loader, MetaPathFinder
+ from importlib.machinery import ModuleSpec
+ from types import FunctionType, MethodType, ModuleType
+-from typing import Any, Generator, Iterator, List, Sequence, Tuple, Union
++from typing import Any, Generator, Iterator, List, Sequence, Tuple, Union, cast
+ 
+ from sphinx.util import logging
+ 
+@@ -68,12 +68,29 @@ class _MockObject:
+         return self.__display_name__
+ 
+ 
+-def _make_subclass(name: str, module: str, superclass: Any = _MockObject,
++def _make_subclass(name: Any, module: str, superclass: Any = _MockObject,
+                    attributes: Any = None) -> Any:
+-    attrs = {'__module__': module, '__display_name__': module + '.' + name}
++    # Handle TypeVar objects or other non-string types for name
++    if isinstance(name, str):
++        name_str = name
++    else:
++        # Convert non-string objects to string representation
++        try:
++            name_str = str(name)
++        except Exception:
++            # Fallback in case str() raises an exception
++            name_str = f"Unknown_{id(name)}"
++    
++    # Create display name and module attributes
++    attrs = {'__module__': module, '__display_name__': module + '.' + name_str}
+     attrs.update(attributes or {})
+ 
+-    return type(name, (superclass,), attrs)
++    # Use name_str for the type name as well
++    # Ensure the name is a valid Python identifier
++    if not name_str.isidentifier():
++        name_str = f"Mock_{id(name)}"
++        
++    return type(name_str, (superclass,), attrs)
+ 
+ 
+ class _MockModule(ModuleType):

@@ -1,0 +1,140 @@
+diff --git a/sphinx/domains/std.py b/sphinx/domains/std.py
+index 39f67b54e..dcfd6d23a 100644
+--- a/sphinx/domains/std.py
++++ b/sphinx/domains/std.py
+@@ -611,8 +611,8 @@ class StandardDomain(Domain):
+     dangling_warnings = {
+         'term': 'term not in glossary: %(target)s',
+         'ref':  'undefined label: %(target)s (if the link has no caption '
+-                'the label must precede a section header)',
+-        'numref':  'undefined label: %(target)s',
++                'the label must precede a section header or a figure must have a caption)',
++        'numref':  'undefined label: %(target)s (figures without captions need a caption to be referenced)',
+         'keyword': 'unknown keyword: %(target)s',
+         'doc': 'unknown document: %(target)s',
+         'option': 'unknown option: %(target)s',
+@@ -852,11 +852,32 @@ class StandardDomain(Domain):
+         try:
+             fignumber = self.get_fignumber(env, builder, figtype, docname, target_node)
+             if fignumber is None:
+-                return contnode
++                # For figures without captions, we can still generate a number
++                if figtype == 'figure' and not any(isinstance(child, nodes.caption) 
++                                                 for child in target_node.children):
++                    # Try to get the figure number even for uncaptioned figures
++                    fignumber = env.toc_fignumbers.get(figtype, {}).get(docname, {}).get(labelid)
++                    if fignumber is None:
++                        logger.warning(__("no number is assigned for %s: %s (figures without captions need a caption to be referenced with numref)"), 
++                                      figtype, labelid, location=node)
++                        return contnode
++                else:
++                    return contnode
++            
+         except ValueError:
+-            logger.warning(__("no number is assigned for %s: %s"), figtype, labelid,
+-                           location=node)
+-            return contnode
++            # For figures without captions, we can still generate a number
++            if figtype == 'figure' and not any(isinstance(child, nodes.caption) 
++                                             for child in target_node.children):
++                # Try to get the figure number even for uncaptioned figures
++                fignumber = env.toc_fignumbers.get(figtype, {}).get(docname, {}).get(labelid)
++                if fignumber is None:
++                    logger.warning(__("no number is assigned for %s: %s (figures without captions need a caption to be referenced with numref)"), 
++                                  figtype, labelid, location=node)
++                    return contnode
++            else:
++                logger.warning(__("no number is assigned for %s: %s"), figtype, labelid,
++                              location=node)
++                return contnode
+ 
+         try:
+             if node['refexplicit']:
+@@ -865,8 +886,18 @@ class StandardDomain(Domain):
+                 title = env.config.numfig_format.get(figtype, '')
+ 
+             if figname is None and '{name}' in title:
+-                logger.warning(__('the link has no caption: %s'), title, location=node)
+-                return contnode
++                # For figures without captions, we can still reference them with a format that doesn't use {name}
++                if figtype == 'figure' and not any(isinstance(child, nodes.caption) 
++                                                  for child in target_node.children):
++                    # Use a format without {name} for uncaptioned figures
++                    if '{number}' in title:
++                        title = title.replace('{name}', '').replace('{number}', '{number}')
++                    else:
++                        # For old style format
++                        title = title
++                else:
++                    logger.warning(__('the link has no caption: %s'), title, location=node)
++                    return contnode
+             else:
+                 fignum = '.'.join(map(str, fignumber))
+                 if '{name}' in title or 'number' in title:
+diff --git a/sphinx/writers/html.py b/sphinx/writers/html.py
+index 8813c2d12..b05e75357 100644
+--- a/sphinx/writers/html.py
++++ b/sphinx/writers/html.py
+@@ -467,6 +467,17 @@ class HTMLTranslator(SphinxTranslator, BaseTranslator):
+ 
+     def depart_caption(self, node: Element) -> None:
+         self.body.append('</span>')
++        
++    def depart_figure(self, node: Element) -> None:
++        # Add an empty caption for figures without a caption to make them referenceable in HTML
++        if node.get('ids') and not any(isinstance(child, nodes.caption) for child in node):
++            # Only add the empty caption if the figure has an ID (is referenced)
++            # This handles the case where a figure is referenced but has no caption
++            self.body.append('<div class="caption">')
++            # Add the figure number
++            self.add_fignumber(node)
++            self.body.append('</div>')
++        super().depart_figure(node)
+ 
+         # append permalink if available
+         if isinstance(node.parent, nodes.container) and node.parent.get('literal_block'):
+diff --git a/sphinx/writers/html5.py b/sphinx/writers/html5.py
+index 4ceeaafdf..ec00cdb8a 100644
+--- a/sphinx/writers/html5.py
++++ b/sphinx/writers/html5.py
+@@ -419,6 +419,17 @@ class HTML5Translator(SphinxTranslator, BaseTranslator):
+ 
+     def depart_caption(self, node: Element) -> None:
+         self.body.append('</span>')
++        
++    def depart_figure(self, node: Element) -> None:
++        # Add an empty caption for figures without a caption to make them referenceable in HTML
++        if node.get('ids') and not any(isinstance(child, nodes.caption) for child in node):
++            # Only add the empty caption if the figure has an ID (is referenced)
++            # This handles the case where a figure is referenced but has no caption
++            self.body.append('<figcaption>')
++            # Add the figure number
++            self.add_fignumber(node)
++            self.body.append('</figcaption>')
++        super().depart_figure(node)
+ 
+         # append permalink if available
+         if isinstance(node.parent, nodes.container) and node.parent.get('literal_block'):
+diff --git a/sphinx/writers/latex.py b/sphinx/writers/latex.py
+index b77202951..e7a38609a 100644
+--- a/sphinx/writers/latex.py
++++ b/sphinx/writers/latex.py
+@@ -1328,6 +1328,18 @@ class LaTeXTranslator(SphinxTranslator):
+             self.context.append('\\end{figure}\n')
+ 
+     def depart_figure(self, node: Element) -> None:
++        # Add an empty caption for figures without a caption to make them referenceable in LaTeX
++        if node.get('ids') and not any(isinstance(child, nodes.caption) for child in node):
++            # Only add the empty caption if the figure has an ID (is referenced)
++            # This handles the case where a figure is referenced but has no caption
++            if self.in_minipage:
++                self.body.append('\\captionof{figure}{}')
++            else:
++                self.body.append('\\caption{}')
++            # Add the labels for the figure
++            labels = self.hypertarget_to(node)
++            self.body.append(labels)
++        
+         self.body.append(self.context.pop())
+ 
+     def visit_caption(self, node: Element) -> None:

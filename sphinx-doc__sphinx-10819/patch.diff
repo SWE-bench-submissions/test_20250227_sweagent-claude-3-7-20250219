@@ -1,0 +1,113 @@
+diff --git a/sphinx/search/__init__.py b/sphinx/search/__init__.py
+index eea262d82..3f0e821b1 100644
+--- a/sphinx/search/__init__.py
++++ b/sphinx/search/__init__.py
+@@ -14,6 +14,7 @@ from docutils.nodes import Element, Node
+ from sphinx import addnodes, package_dir
+ from sphinx.deprecation import RemovedInSphinx70Warning
+ from sphinx.environment import BuildEnvironment
++from sphinx.util import split_into
+ 
+ 
+ class SearchLanguage:
+@@ -185,6 +186,7 @@ class WordCollector(nodes.NodeVisitor):
+         self.found_words: List[str] = []
+         self.found_titles: List[Tuple[str, str]] = []
+         self.found_title_words: List[str] = []
++        self.found_index_entries: List[Tuple[str, str]] = []  # (term, target_id)
+         self.lang = lang
+ 
+     def is_meta_keywords(self, node: Element) -> bool:
+@@ -201,6 +203,36 @@ class WordCollector(nodes.NodeVisitor):
+     def dispatch_visit(self, node: Node) -> None:
+         if isinstance(node, nodes.comment):
+             raise nodes.SkipNode
++        elif isinstance(node, addnodes.index):
++            # Process index entries
++            for entry_type, value, target_id, main, _ in node['entries']:
++                if entry_type == 'single':
++                    # Handle single entries (most common case)
++                    try:
++                        parts = split_into(2, 'single', value)
++                        entry = parts[0]
++                        # Add the main entry
++                        self.found_index_entries.append((entry, target_id))
++                        # Add subentry if it exists
++                        if len(parts) > 1:
++                            self.found_index_entries.append((parts[1], target_id))
++                    except ValueError:
++                        # If splitting fails, just use the whole value
++                        self.found_index_entries.append((value, target_id))
++                elif entry_type in ('pair', 'triple', 'see', 'seealso'):
++                    # For pair, triple, see, and seealso entries, add each part
++                    try:
++                        if entry_type == 'pair':
++                            parts = split_into(2, 'pair', value)
++                        elif entry_type == 'triple':
++                            parts = split_into(3, 'triple', value)
++                        elif entry_type in ('see', 'seealso'):
++                            parts = split_into(2, 'see', value)
++                        for part in parts:
++                            self.found_index_entries.append((part, target_id))
++                    except ValueError:
++                        # If splitting fails, just use the whole value
++                        self.found_index_entries.append((value, target_id))
+         elif isinstance(node, nodes.raw):
+             if 'html' in node.get('format', '').split():
+                 # Some people might put content in raw HTML that should be searched,
+@@ -413,6 +445,11 @@ class IndexBuilder:
+ 
+         visitor = WordCollector(doctree, self.lang)
+         doctree.walk(visitor)
++        
++        # Store the visitor for testing/debugging purposes
++        if not hasattr(self, '_visitors'):
++            self._visitors = {}
++        self._visitors[docname] = visitor
+ 
+         # memoize self.lang.stem
+         def stem(word: str) -> str:
+@@ -432,6 +469,26 @@ class IndexBuilder:
+             elif _filter(word): # stemmer must not remove words from search index
+                 self._title_mapping.setdefault(word, set()).add(docname)
+ 
++        # Process index entries - add them to title_mapping to give them higher priority
++        for term, target_id in visitor.found_index_entries:
++            # Always add the exact term regardless of filtering
++            # This ensures that even short terms like "as" and "for" are indexed
++            self._title_mapping.setdefault(term, set()).add(docname)
++            
++            # Add the stemmed version too
++            stemmed_term = stem(term)
++            self._title_mapping.setdefault(stemmed_term, set()).add(docname)
++            
++            # Process each word in the term
++            for word in self.lang.split(term):
++                # Always add the word regardless of filtering
++                self._title_mapping.setdefault(word, set()).add(docname)
++                
++                # Add the stemmed version if it passes the filter
++                stemmed_word = stem(word)
++                if stemmed_word != word:  # Only add if stemming actually changed something
++                    self._title_mapping.setdefault(stemmed_word, set()).add(docname)
++
+         for word in visitor.found_words:
+             stemmed_word = stem(word)
+             # again, stemmer must not remove words from search index
+@@ -441,6 +498,16 @@ class IndexBuilder:
+             if _filter(stemmed_word) and not already_indexed:
+                 self._mapping.setdefault(stemmed_word, set()).add(docname)
+ 
++    def _visitor_for_docname(self, docname: str) -> Optional[WordCollector]:
++        """Return the WordCollector visitor for a specific docname.
++        
++        This is primarily used for testing and debugging.
++        """
++        # This is a helper method for testing, not used in normal operation
++        if not hasattr(self, '_visitors'):
++            return None
++        return self._visitors.get(docname)
++        
+     def context_for_searchtool(self) -> Dict[str, Any]:
+         if self.lang.js_splitter_code:
+             js_splitter_code = self.lang.js_splitter_code

@@ -1,0 +1,33 @@
+diff --git a/sklearn/neighbors/tests/test_nca.py b/sklearn/neighbors/tests/test_nca.py
+index 2397af5bc..19893b5ef 100644
+--- a/sklearn/neighbors/tests/test_nca.py
++++ b/sklearn/neighbors/tests/test_nca.py
+@@ -129,7 +129,7 @@ def test_params_validation():
+     # TypeError
+     assert_raises(TypeError, NCA(max_iter='21').fit, X, y)
+     assert_raises(TypeError, NCA(verbose='true').fit, X, y)
+-    assert_raises(TypeError, NCA(tol=1).fit, X, y)
++    # No longer testing tol=1 as we now allow integers for float parameters
+     assert_raises(TypeError, NCA(n_components='invalid').fit, X, y)
+     assert_raises(TypeError, NCA(warm_start=1).fit, X, y)
+ 
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index 8747844e5..55524c2ab 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -972,7 +972,14 @@ def check_scalar(x, name, target_type, min_val=None, max_val=None):
+         If the parameter's value violates the given bounds.
+     """
+ 
+-    if not isinstance(x, target_type):
++    # For integers, allow numpy integer types as well
++    if target_type is int and isinstance(x, numbers.Integral):
++        pass
++    # For floats, allow integers as well (they can be converted to float)
++    elif target_type is float and isinstance(x, numbers.Real):
++        pass
++    # Otherwise, check the exact type
++    elif not isinstance(x, target_type):
+         raise TypeError('`{}` must be an instance of {}, not {}.'
+                         .format(name, target_type, type(x)))
+ 

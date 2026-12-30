@@ -1,0 +1,68 @@
+diff --git a/sphinx/builders/gettext.py b/sphinx/builders/gettext.py
+index 8e30762e9..f21bf2c38 100644
+--- a/sphinx/builders/gettext.py
++++ b/sphinx/builders/gettext.py
+@@ -316,7 +316,11 @@ class MessageCatalogBuilder(I18nBuilder):
+ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_builder(MessageCatalogBuilder)
+ 
+-    app.add_config_value('gettext_compact', True, 'gettext')
++    # gettext_compact can be:
++    # - True: group by top-level directory
++    # - False: one catalog per document
++    # - 'single': one catalog for all documents
++    app.add_config_value('gettext_compact', True, 'gettext', [bool, str])
+     app.add_config_value('gettext_location', True, 'gettext')
+     app.add_config_value('gettext_uuid', False, 'gettext')
+     app.add_config_value('gettext_auto_build', True, 'env')
+diff --git a/sphinx/util/i18n.py b/sphinx/util/i18n.py
+index 2177fc7b7..6180a1c23 100644
+--- a/sphinx/util/i18n.py
++++ b/sphinx/util/i18n.py
+@@ -117,10 +117,21 @@ class CatalogRepository:
+             yield CatalogInfo(basedir, domain, self.encoding)
+ 
+ 
+-def find_catalog(docname: str, compaction: bool) -> str:
++def find_catalog(docname: str, compaction) -> str:
++    """Convert docname to domain for catalogs (deprecated version).
++    
++    :param docname: The docname to convert.
++    :param compaction: The value of the gettext_compact setting.
++                      If True, return the first directory name.
++                      If False, return the docname unchanged.
++                      If 'single', return 'messages' for all docnames to create a single
++                      message catalog for the entire documentation.
++    """
+     warnings.warn('find_catalog() is deprecated.',
+                   RemovedInSphinx40Warning, stacklevel=2)
+-    if compaction:
++    if compaction == 'single':
++        ret = 'messages'
++    elif compaction:
+         ret = docname.split(SEP, 1)[0]
+     else:
+         ret = docname
+@@ -128,9 +139,19 @@ def find_catalog(docname: str, compaction: bool) -> str:
+     return ret
+ 
+ 
+-def docname_to_domain(docname: str, compation: bool) -> str:
+-    """Convert docname to domain for catalogs."""
+-    if compation:
++def docname_to_domain(docname: str, compation) -> str:
++    """Convert docname to domain for catalogs.
++    
++    :param docname: The docname to convert.
++    :param compation: The value of the gettext_compact setting.
++                     If True, return the first directory name.
++                     If False, return the docname unchanged.
++                     If 'single', return 'messages' for all docnames to create a single
++                     message catalog for the entire documentation.
++    """
++    if compation == 'single':
++        return 'messages'
++    elif compation:
+         return docname.split(SEP, 1)[0]
+     else:
+         return docname

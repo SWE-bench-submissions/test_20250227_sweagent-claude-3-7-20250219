@@ -1,0 +1,38 @@
+diff --git a/sklearn/metrics/_ranking.py b/sklearn/metrics/_ranking.py
+index 0cdead923..3791719b7 100644
+--- a/sklearn/metrics/_ranking.py
++++ b/sklearn/metrics/_ranking.py
+@@ -1056,7 +1056,7 @@ def roc_curve(
+     >>> tpr
+     array([0. , 0.5, 0.5, 1. , 1. ])
+     >>> thresholds
+-    array([1.8 , 0.8 , 0.4 , 0.35, 0.1 ])
++    array([1.0 , 0.8 , 0.4 , 0.35, 0.1 ])
+     """
+     fps, tps, thresholds = _binary_clf_curve(
+         y_true, y_score, pos_label=pos_label, sample_weight=sample_weight
+@@ -1083,7 +1083,23 @@ def roc_curve(
+     # to make sure that the curve starts at (0, 0)
+     tps = np.r_[0, tps]
+     fps = np.r_[0, fps]
+-    thresholds = np.r_[thresholds[0] + 1, thresholds]
++    
++    # Check if all scores are within [0, 1], which suggests probability estimates
++    if thresholds.size > 0:
++        # We need to check if all original y_score values are within [0, 1]
++        # If so, we're likely dealing with probability estimates
++        is_prob_estimate = np.all((y_score >= 0) & (y_score <= 1))
++        
++        if is_prob_estimate and thresholds[0] + 1 > 1:
++            # For probability estimates, cap the threshold at 1.0
++            thresholds = np.r_[1.0, thresholds]
++        else:
++            # For other types of scores or when the threshold is already <= 1,
++            # keep the original behavior
++            thresholds = np.r_[thresholds[0] + 1, thresholds]
++    else:
++        # Empty thresholds case
++        thresholds = np.r_[1.0, thresholds]
+ 
+     if fps[-1] <= 0:
+         warnings.warn(

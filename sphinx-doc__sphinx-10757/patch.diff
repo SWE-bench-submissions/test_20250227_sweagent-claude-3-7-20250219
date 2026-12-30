@@ -1,0 +1,298 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index 3a964db02..92b5e44f2 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -528,6 +528,32 @@ class HyperlinkCollector(SphinxPostTransform):
+                 uri_info = Hyperlink(uri, self.env.docname, lineno)
+                 if uri not in hyperlinks:
+                     hyperlinks[uri] = uri_info
++                    
++        # raw nodes with url option
++        for rawnode in self.document.findall(nodes.raw):
++            # Check for our custom raw_url attribute first (from our patched raw directive)
++            if 'raw_url' in rawnode:
++                uri = rawnode['raw_url']
++                if uri and '://' in uri:
++                    newuri = self.app.emit_firstresult('linkcheck-process-uri', uri)
++                    if newuri:
++                        uri = newuri
++
++                    lineno = get_node_line(rawnode)
++                    uri_info = Hyperlink(uri, self.env.docname, lineno)
++                    if uri not in hyperlinks:
++                        hyperlinks[uri] = uri_info
++            # Fallback to checking the source attribute (for backward compatibility)
++            elif 'source' in rawnode and '://' in rawnode['source']:
++                uri = rawnode['source']
++                newuri = self.app.emit_firstresult('linkcheck-process-uri', uri)
++                if newuri:
++                    uri = newuri
++
++                lineno = get_node_line(rawnode)
++                uri_info = Hyperlink(uri, self.env.docname, lineno)
++                if uri not in hyperlinks:
++                    hyperlinks[uri] = uri_info
+ 
+ 
+ def rewrite_github_anchor(app: Sphinx, uri: str) -> Optional[str]:
+diff --git a/sphinx/directives/__init__.py b/sphinx/directives/__init__.py
+index 7ed0a6e17..5d17886cd 100644
+--- a/sphinx/directives/__init__.py
++++ b/sphinx/directives/__init__.py
+@@ -276,6 +276,10 @@ def setup(app: "Sphinx") -> Dict[str, Any]:
+     # new, more consistent, name
+     directives.register_directive('object', ObjectDescription)
+ 
++    # Import and setup our patched raw directive
++    from sphinx.directives.raw import setup as setup_raw
++    setup_raw(app)
++
+     app.add_event('object-description-transform')
+ 
+     return {
+diff --git a/sphinx/directives/raw.py b/sphinx/directives/raw.py
+new file mode 100644
+index 000000000..09523dbe6
+--- /dev/null
++++ b/sphinx/directives/raw.py
+@@ -0,0 +1,44 @@
++"""
++Patch for the raw directive to store the URL in the document tree.
++"""
++
++from docutils.parsers.rst.directives.misc import Raw as OriginalRaw
++from docutils import nodes
++from typing import Any, Dict, List, Tuple
++
++from sphinx.application import Sphinx
++
++
++class Raw(OriginalRaw):
++    """
++    Enhanced version of the raw directive that stores the URL in the document tree.
++    """
++    
++    def run(self) -> List[nodes.Node]:
++        # Call the original run method
++        raw_nodes = super().run()
++        
++        # If the URL option was used, store it in a custom attribute
++        if 'url' in self.options and raw_nodes:
++            for node in raw_nodes:
++                if isinstance(node, nodes.raw):
++                    # Store the original URL in a custom attribute
++                    node['raw_url'] = self.options['url']
++        
++        return raw_nodes
++
++
++def setup(app: Sphinx) -> Dict[str, Any]:
++    """
++    Setup the patched raw directive.
++    """
++    from docutils.parsers.rst import directives
++    
++    # Register our patched version of the raw directive
++    directives.register_directive('raw', Raw)
++    
++    return {
++        'version': '1.0',
++        'parallel_read_safe': True,
++        'parallel_write_safe': True,
++    }
+\ No newline at end of file
+diff --git a/sphinx/ext/linkcheck_raw.py b/sphinx/ext/linkcheck_raw.py
+new file mode 100644
+index 000000000..c49c2fb95
+--- /dev/null
++++ b/sphinx/ext/linkcheck_raw.py
+@@ -0,0 +1,69 @@
++"""
++Extension to check URLs in raw directives.
++"""
++
++import re
++from typing import Any, Dict, List, Set, cast
++
++from docutils import nodes
++
++from sphinx.application import Sphinx
++from sphinx.builders.linkcheck import Hyperlink, CheckExternalLinksBuilder
++from sphinx.util import logging
++from sphinx.util.nodes import get_node_line
++
++logger = logging.getLogger(__name__)
++
++
++def extract_raw_urls(app: Sphinx, doctree: nodes.document, docname: str) -> None:
++    """
++    Extract URLs from raw directives in the source file and add them to the hyperlinks.
++    """
++    # Get the builder
++    if not isinstance(app.builder, CheckExternalLinksBuilder):
++        return
++    
++    builder = cast(CheckExternalLinksBuilder, app.builder)
++    hyperlinks = builder.hyperlinks
++    
++    # Get the source file
++    source_file = app.env.doc2path(docname)
++    try:
++        with open(source_file, 'r') as f:
++            content = f.read()
++            
++            # Find all raw directives with URL options
++            raw_url_pattern = r'.. raw:: \w+\s+:url: (\S+)'
++            matches = re.findall(raw_url_pattern, content)
++            
++            # Add the URLs to the hyperlinks
++            for url in matches:
++                # Try to find the line number
++                line_pattern = f':url: {re.escape(url)}'
++                line_match = re.search(line_pattern, content)
++                if line_match:
++                    # Count newlines up to the match
++                    lineno = content[:line_match.start()].count('\n') + 1
++                else:
++                    lineno = 0
++                
++                # Create a hyperlink
++                uri_info = Hyperlink(url, docname, lineno)
++                if url not in hyperlinks:
++                    hyperlinks[url] = uri_info
++                    logger.debug(f"Added raw directive URL to check: {url}")
++    except Exception as e:
++        logger.warning(f"Error extracting raw URLs from {source_file}: {e}")
++
++
++def setup(app: Sphinx) -> Dict[str, Any]:
++    """
++    Setup the extension.
++    """
++    app.connect('doctree-resolved', extract_raw_urls)
++    
++    return {
++        'version': '1.0',
++        'parallel_read_safe': True,
++        'parallel_write_safe': True,
++    }
+\ No newline at end of file
+diff --git a/sphinx/parsers.py b/sphinx/parsers.py
+index ff1f8e2cf..d8b5cda5d 100644
+--- a/sphinx/parsers.py
++++ b/sphinx/parsers.py
+@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Type, Union
+ import docutils.parsers
+ import docutils.parsers.rst
+ from docutils import nodes
+-from docutils.parsers.rst import states
++from docutils.parsers.rst import directives, states
++from docutils.parsers.rst.directives.misc import Raw as OriginalRaw
+ from docutils.statemachine import StringList
+ from docutils.transforms import Transform
+ from docutils.transforms.universal import SmartQuotes
+@@ -84,8 +85,33 @@ class RSTParser(docutils.parsers.rst.Parser, Parser):
+         append_epilog(content, self.config.rst_epilog)
+ 
+ 
++class PatchedRaw(OriginalRaw):
++    """
++    Enhanced version of the raw directive that stores the URL in the document tree.
++    """
++    
++    def run(self) -> List[nodes.Node]:
++        # Store the URL option if present
++        url = self.options.get('url')
++        
++        # Call the original run method
++        raw_nodes = super().run()
++        
++        # If the URL option was used, store it in a custom attribute
++        if url and raw_nodes:
++            for node in raw_nodes:
++                if isinstance(node, nodes.raw):
++                    # Store the original URL in a custom attribute
++                    node['raw_url'] = url
++        
++        return raw_nodes
++
++
+ def setup(app: "Sphinx") -> Dict[str, Any]:
+     app.add_source_parser(RSTParser)
++    
++    # Register our patched version of the raw directive
++    docutils.parsers.rst.directives.register_directive('raw', PatchedRaw)
+ 
+     return {
+         'version': 'builtin',
+diff --git a/sphinx/transforms/post_transforms/__init__.py b/sphinx/transforms/post_transforms/__init__.py
+index 94a162963..7e08e279c 100644
+--- a/sphinx/transforms/post_transforms/__init__.py
++++ b/sphinx/transforms/post_transforms/__init__.py
+@@ -265,6 +265,10 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_post_transform(OnlyNodeTransform)
+     app.add_post_transform(SigElementFallbackTransform)
+     app.add_post_transform(PropagateDescDomain)
++    
++    # Import and setup our raw URL extractor
++    from sphinx.transforms.post_transforms.raw_url import setup as setup_raw_url
++    setup_raw_url(app)
+ 
+     return {
+         'version': 'builtin',
+diff --git a/sphinx/transforms/post_transforms/raw_url.py b/sphinx/transforms/post_transforms/raw_url.py
+new file mode 100644
+index 000000000..dbc77d253
+--- /dev/null
++++ b/sphinx/transforms/post_transforms/raw_url.py
+@@ -0,0 +1,49 @@
++"""
++A post-transform to extract URLs from raw directives.
++"""
++
++from typing import Any, Dict, List, Set, cast
++
++from docutils import nodes
++from docutils.nodes import Element, Node
++
++from sphinx.application import Sphinx
++from sphinx.transforms.post_transforms import SphinxPostTransform
++from sphinx.util import logging
++
++logger = logging.getLogger(__name__)
++
++
++class RawUrlExtractor(SphinxPostTransform):
++    """
++    Extract URLs from raw directives and store them as a custom attribute.
++    """
++    
++    default_priority = 500  # Run before HyperlinkCollector (800)
++    
++    def run(self, **kwargs: Any) -> None:
++        """
++        Find all raw nodes and extract URLs from their source attributes.
++        """
++        # Find all raw nodes in the document
++        for node in self.document.findall(nodes.raw):
++            source = node.get('source', '')
++            
++            # Check if the source is a URL
++            if source and '://' in source:
++                # Store the URL in a custom attribute
++                node['raw_url'] = source
++                logger.debug(f"Found raw directive with URL: {source}")
++
++
++def setup(app: Sphinx) -> Dict[str, Any]:
++    """
++    Setup the raw URL extractor.
++    """
++    app.add_post_transform(RawUrlExtractor)
++    
++    return {
++        'version': '1.0',
++        'parallel_read_safe': True,
++        'parallel_write_safe': True,
++    }
+\ No newline at end of file

@@ -1,0 +1,86 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index 1b7b56eee..c6fea5612 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -276,6 +276,9 @@ class HyperlinkAvailabilityCheckWorker(Thread):
+         self.allowed_redirects = config.linkcheck_allowed_redirects
+         self.retries: int = config.linkcheck_retries
+         self.rate_limit_timeout = config.linkcheck_rate_limit_timeout
++        
++        # Store the list of domains to ignore anchor checking
++        self.anchors_ignore_domains = getattr(config, 'linkcheck_anchors_ignore_domains', [])
+ 
+         self.user_agent = config.user_agent
+         self.tls_verify = config.tls_verify
+@@ -362,15 +365,23 @@ class HyperlinkAvailabilityCheckWorker(Thread):
+     def _check_uri(self, uri: str, hyperlink: Hyperlink) -> tuple[str, str, int]:
+         req_url, delimiter, anchor = uri.partition('#')
+         if delimiter and anchor:
++            # Check if the anchor should be ignored based on patterns
+             for rex in self.anchors_ignore:
+                 if rex.match(anchor):
+                     anchor = ''
+                     break
+             else:
++                # Check if the URL should have its anchors ignored
+                 for rex in self.anchors_ignore_for_url:
+                     if rex.match(req_url):
+                         anchor = ''
+                         break
++                else:
++                    # Check if the domain is in the ignore list
++                    parsed_url = urlsplit(req_url)
++                    hostname = parsed_url.netloc.lower()
++                    if any(domain in hostname for domain in self.anchors_ignore_domains):
++                        anchor = ''
+ 
+         # handle non-ASCII URIs
+         try:
+@@ -530,7 +541,30 @@ def _get_request_headers(
+ def contains_anchor(response: Response, anchor: str) -> bool:
+     """Determine if an anchor is contained within an HTTP response."""
+ 
+-    parser = AnchorCheckParser(unquote(anchor))
++    # Special case for GitHub URLs and similar sites with dynamic anchor generation
++    url = str(response.url)
++    parsed_url = urlsplit(url)
++    hostname = parsed_url.netloc.lower()
++    
++    # Default list of domains that use dynamic anchor generation and should be skipped
++    dynamic_anchor_domains = [
++        'github.com',
++        'github.io',
++        'gitlab.com',
++        'bitbucket.org',
++        'readthedocs.io',
++        'readthedocs.org'
++    ]
++    
++    # Skip anchor checking for domains in the default list
++    if any(domain in hostname for domain in dynamic_anchor_domains) and anchor:
++        # These sites use JavaScript to generate anchors or have complex anchor rules
++        # that are difficult to check with a simple parser
++        return True
++
++    # Ensure the anchor is unquoted exactly once
++    unquoted_anchor = unquote(anchor)
++    parser = AnchorCheckParser(unquoted_anchor)
+     # Read file in chunks. If we find a matching anchor, we break
+     # the loop early in hopes not to have to download the whole thing.
+     for chunk in response.iter_content(chunk_size=4096, decode_unicode=True):
+@@ -555,6 +589,7 @@ class AnchorCheckParser(HTMLParser):
+ 
+     def handle_starttag(self, tag: Any, attrs: Any) -> None:
+         for key, value in attrs:
++            # Check for standard HTML anchors (id and name attributes)
+             if key in ('id', 'name') and value == self.search_anchor:
+                 self.found = True
+                 break
+@@ -611,6 +646,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
+     app.add_config_value('linkcheck_allowed_redirects', {}, False)
+     app.add_config_value('linkcheck_auth', [], False)
+     app.add_config_value('linkcheck_request_headers', {}, False)
++    app.add_config_value('linkcheck_anchors_ignore_domains', [], False)
+     app.add_config_value('linkcheck_retries', 1, False)
+     app.add_config_value('linkcheck_timeout', None, False, [int, float])
+     app.add_config_value('linkcheck_workers', 5, False)

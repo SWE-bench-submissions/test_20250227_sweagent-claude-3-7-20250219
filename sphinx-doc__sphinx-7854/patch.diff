@@ -1,0 +1,140 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index 1783db491..3b0334dfb 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -4747,6 +4747,25 @@ class DefinitionParser(BaseParser):
+     )
+ 
+     _prefix_keys = ('class', 'struct', 'enum', 'union', 'typename')
++    
++    def __init__(self, definition: str, *,
++                 location: Union[nodes.Node, Tuple[str, int]],
++                 config: "Config") -> None:
++        # Strip GNU style attributes from the beginning of the definition
++        definition = self._strip_gnu_attributes(definition)
++        super().__init__(definition, location=location, config=config)
++    
++    def _strip_gnu_attributes(self, definition: str) -> str:
++        """Strip GNU style attributes from the beginning of the definition."""
++        import re
++        # Use a more robust pattern with non-greedy matching and proper handling of nested parentheses
++        pattern = r'__attribute__\s*\(\s*\(((?:[^()]|(?:\([^()]*\)))*)\)\s*\)\s*'
++        # Keep replacing until no more matches are found
++        prev_definition = None
++        while prev_definition != definition:
++            prev_definition = definition
++            definition = re.sub(pattern, '', definition)
++        return definition
+ 
+     @property
+     def language(self) -> str:
+@@ -6052,6 +6071,16 @@ class DefinitionParser(BaseParser):
+                 raise Exception('Internal error, unknown outer "%s".' % outer)
+             if outer != 'operatorCast':
+                 assert named
++                
++        # Handle GNU style attributes at the beginning of the declaration
++        attrs = []
++        while True:
++            attr = self._parse_attribute()
++            if attr is None:
++                break
++            attrs.append(attr)
++            self.skip_ws()
++                
+         if outer in ('type', 'function'):
+             # We allow type objects to just be a name.
+             # Some functions don't have normal return types: constructors,
+@@ -6061,6 +6090,10 @@ class DefinitionParser(BaseParser):
+             # first try without the type
+             try:
+                 declSpecs = self._parse_decl_specs(outer=outer, typed=False)
++                # Add the attributes to the declaration specs
++                if attrs:
++                    declSpecs.leftSpecs.attrs.extend(attrs)
++                    declSpecs.allSpecs.attrs.extend(attrs)
+                 decl = self._parse_declarator(named=True, paramMode=outer,
+                                               typed=False)
+                 self.assert_end(allowSemicolon=True)
+@@ -6075,6 +6108,10 @@ class DefinitionParser(BaseParser):
+                 self.pos = startPos
+                 try:
+                     declSpecs = self._parse_decl_specs(outer=outer)
++                    # Add the attributes to the declaration specs
++                    if attrs:
++                        declSpecs.leftSpecs.attrs.extend(attrs)
++                        declSpecs.allSpecs.attrs.extend(attrs)
+                     decl = self._parse_declarator(named=True, paramMode=outer)
+                 except DefinitionError as exTyped:
+                     self.pos = startPos
+@@ -6105,6 +6142,10 @@ class DefinitionParser(BaseParser):
+                         self.pos = startPos
+                         typed = True
+                         declSpecs = self._parse_decl_specs(outer=outer, typed=typed)
++                        # Add the attributes to the declaration specs
++                        if attrs:
++                            declSpecs.leftSpecs.attrs.extend(attrs)
++                            declSpecs.allSpecs.attrs.extend(attrs)
+                         decl = self._parse_declarator(named=True, paramMode=outer,
+                                                       typed=typed)
+         else:
+@@ -6117,6 +6158,10 @@ class DefinitionParser(BaseParser):
+             elif outer == 'templateParam':
+                 named = 'single'
+             declSpecs = self._parse_decl_specs(outer=outer)
++            # Add the attributes to the declaration specs
++            if attrs:
++                declSpecs.leftSpecs.attrs.extend(attrs)
++                declSpecs.allSpecs.attrs.extend(attrs)
+             decl = self._parse_declarator(named=named, paramMode=paramMode)
+         return ASTType(declSpecs, decl)
+ 
+diff --git a/sphinx/util/cfamily.py b/sphinx/util/cfamily.py
+index edccf96a7..b2b7b532f 100644
+--- a/sphinx/util/cfamily.py
++++ b/sphinx/util/cfamily.py
+@@ -156,7 +156,10 @@ class ASTGnuAttribute(ASTBaseBase):
+         res = [self.name]
+         if self.args:
+             res.append('(')
+-            res.append(transform(self.args))
++            if isinstance(self.args, list):
++                res.append(', '.join(str(arg) for arg in self.args))
++            else:
++                res.append(transform(self.args))
+             res.append(')')
+         return ''.join(res)
+ 
+@@ -417,9 +420,29 @@ class BaseParser:
+                     name = self.matched_text
+                     self.skip_ws()
+                     if self.skip_string_and_ws('('):
+-                        self.fail('Parameterized GNU style attribute not yet supported.')
+-                    attrs.append(ASTGnuAttribute(name, None))
+-                    # TODO: parse arguments for the attribute
++                        # Parse the attribute arguments
++                        args = []
++                        while 1:
++                            self.skip_ws()
++                            if self.skip_string_and_ws(')'):
++                                break
++                            # Parse a single argument
++                            if self.match(identifier_re) or self.match(integer_literal_re):
++                                args.append(self.matched_text)
++                            else:
++                                # If we can't parse the argument, just capture until the next comma or closing paren
++                                arg_start = self.pos
++                                while self.pos < self.end and self.definition[self.pos] not in ',)':
++                                    self.pos += 1
++                                if self.pos > arg_start:
++                                    args.append(self.definition[arg_start:self.pos])
++                            
++                            if not self.skip_string_and_ws(','):
++                                break
++                        
++                        attrs.append(ASTGnuAttribute(name, args))
++                    else:
++                        attrs.append(ASTGnuAttribute(name, None))
+                 if self.skip_string_and_ws(','):
+                     continue
+                 elif self.skip_string_and_ws(')'):

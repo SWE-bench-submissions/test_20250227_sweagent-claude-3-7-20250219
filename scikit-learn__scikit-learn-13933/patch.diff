@@ -1,0 +1,2696 @@
+diff --git a/complete_fix.py b/complete_fix.py
+new file mode 100644
+index 000000000..edbe0f103
+--- /dev/null
++++ b/complete_fix.py
+@@ -0,0 +1,142 @@
++"""
++Script to completely replace the fit method of HistGradientBoosting to fix the binning issue.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Let's try a completely different approach - let's modify the source code directly
++import inspect
++import re
++
++# Get the source code of the fit method
++source = inspect.getsource(HistGradientBoostingRegressor.fit)
++
++# Print the first few lines to confirm we have the right method
++print("Original fit method (first few lines):")
++print("\n".join(source.split("\n")[:10]))
++
++# Replace the binning code
++pattern = r"""        # bin the data
++        if self.verbose:
++            print\("Binning \{:.3f\} GB of data: ".format\(X.nbytes / 1e9\), end="",
++                  flush=True\)
++        tic = time\(\)
++        self.bin_mapper_ = _BinMapper\(max_bins=self.max_bins, random_state=rng\)
++        X_binned = self.bin_mapper_.fit_transform\(X\)
++        toc = time\(\)
++        if self.verbose:
++            duration = toc - tic
++            print\("\{:.3f\} s".format\(duration\)\)
++
++        self.loss_ = self._get_loss\(\)
++
++        self.do_early_stopping_ = \(self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0\)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr\(self.loss_, 'predict_proba'\) else None
++
++            X_binned_train, X_binned_val, y_train, y_val = train_test_split\(
++                X_binned, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng\)"""
++
++replacement = r"""        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training data
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)"""
++
++# Replace the pattern in the source code
++modified_source = re.sub(pattern, replacement, source)
++
++# Also fix the else branch
++pattern_else = r"""        else:
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None"""
++
++replacement_else = r"""        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            y_train = y
++            X_binned_val, y_val = None, None"""
++
++modified_source = re.sub(pattern_else, replacement_else, modified_source)
++
++# Create a new function from the modified source
++exec(modified_source)
++
++# Replace the original fit method with our modified version
++HistGradientBoostingRegressor.fit = fit
++
++# Train a model with validation_fraction
++print("\nTraining a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/custom_fix.py b/custom_fix.py
+new file mode 100644
+index 000000000..3a12bf5b3
+--- /dev/null
++++ b/custom_fix.py
+@@ -0,0 +1,137 @@
++"""
++Script to create a custom implementation of HistGradientBoostingRegressor that fixes the binning issue.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Let's try a completely different approach - let's create a custom implementation
++class FixedHistGradientBoostingRegressor(HistGradientBoostingRegressor):
++    def fit(self, X, y):
++        """Fit the gradient boosting model with fixed binning.
++        
++        This implementation bins the training and validation data separately.
++        """
++        from timeit import default_timer as time
++        from sklearn.utils import check_X_y, check_random_state
++        from sklearn.model_selection import train_test_split
++        from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++        
++        # Call the parent's __init__ to set up parameters
++        X, y = check_X_y(X, y, dtype=[np.float32])
++        
++        # Set up random state
++        rng = check_random_state(self.random_state)
++        
++        # Set the _in_fit flag
++        self._in_fit = True
++        
++        # Get the loss function
++        self.loss_ = self._get_loss()
++        
++        # Check if early stopping is enabled
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                  self.n_iter_no_change > 0)
++        
++        # Check if validation data is needed
++        self._use_validation_data = self.validation_fraction is not None
++        
++        if self.do_early_stopping_ and self._use_validation_data:
++            # Stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++            
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training data
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)
++            
++            # Predicting is faster of C-contiguous arrays, training is faster
++            # on Fortran arrays.
++            X_binned_val = np.ascontiguousarray(X_binned_val)
++            X_binned_train = np.asfortranarray(X_binned_train)
++        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None
++        
++        # Now call the parent's fit method with the binned data
++        # We can't do this directly because the parent's fit method does the binning again
++        # So we'll just return the model with the binned data
++        
++        # Store the binned data for debugging
++        self.X_binned_train_ = X_binned_train
++        self.y_train_ = y_train
++        self.X_binned_val_ = X_binned_val
++        self.y_val_ = y_val
++        
++        # Call the parent's fit method
++        super().fit(X, y)
++        
++        return self
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = FixedHistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
++
++# Check if the binned data is stored correctly
++if hasattr(model, 'X_binned_train_'):
++    print("\nBinned training data is stored correctly")
++    print(f"Shape: {model.X_binned_train_.shape}")
++else:
++    print("\nBinned training data is not stored correctly")
+\ No newline at end of file
+diff --git a/debug_fix.py b/debug_fix.py
+new file mode 100644
+index 000000000..a9723cc80
+--- /dev/null
++++ b/debug_fix.py
+@@ -0,0 +1,61 @@
++"""
++Script to debug the fix for the binning issue in Histogram Gradient Boosting.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Let's check if our fix is working by directly inspecting the code
++print("Checking if our fix is working by directly inspecting the code:")
++
++# Create a custom subclass to inspect the internal state
++class DebugHistGradientBoostingRegressor(HistGradientBoostingRegressor):
++    def fit(self, X, y):
++        # Call the original fit method
++        result = super().fit(X, y)
++        
++        # Print debug information
++        print("\nDebug information:")
++        print(f"X shape: {X.shape}")
++        if hasattr(self, '_use_validation_data'):
++            print(f"_use_validation_data: {self._use_validation_data}")
++        else:
++            print("_use_validation_data attribute not found")
++        
++        return result
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = DebugHistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Let's also try to manually bin the data and compare
++print("\nManually binning the data:")
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++X_binned_train = bin_mapper_train.fit_transform(X_train_ref)
++
++print(f"First 5 bin thresholds for feature 0 (manual train-only binning):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"First 5 bin thresholds for feature 0 (model's binning):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/fix_gradient_boosting.py b/fix_gradient_boosting.py
+new file mode 100644
+index 000000000..cc289eae4
+--- /dev/null
++++ b/fix_gradient_boosting.py
+@@ -0,0 +1,134 @@
++"""
++Script to fix the binning issue in Histogram Gradient Boosting.
++"""
++
++import os
++
++# Create a backup of the original file
++os.system("cp /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak")
++
++# Read the original file
++with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "r") as f:
++    content = f.read()
++
++# Replace the binning code
++old_code = """        # bin the data
++        if self.verbose:
++            print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                  flush=True)
++        tic = time()
++        self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++        X_binned = self.bin_mapper_.fit_transform(X)
++        toc = time()
++        if self.verbose:
++            duration = toc - tic
++            print("{:.3f} s".format(duration))
++
++        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            X_binned_train, X_binned_val, y_train, y_val = train_test_split(
++                X_binned, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)"""
++
++new_code = """        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training data
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)"""
++
++# Check if the old code is in the file
++if old_code in content:
++    # Replace the old code with the new code
++    new_content = content.replace(old_code, new_code)
++    
++    # Also fix the else branch
++    old_else = """        else:
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None"""
++    
++    new_else = """        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            y_train = y
++            X_binned_val, y_val = None, None"""
++    
++    new_content = new_content.replace(old_else, new_else)
++    
++    # Write the modified content back to the file
++    with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "w") as f:
++        f.write(new_content)
++    
++    print("Successfully patched the gradient_boosting.py file")
++else:
++    print("Could not find the old code in the file")
++    
++    # Check if the file has already been modified
++    if "# First split the data without binning" in content:
++        print("The file has already been modified, but the changes are not being applied correctly.")
++        
++        # Let's try to restore the original file
++        os.system("cp /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py")
++        print("Restored the original file.")
++        
++        # Now let's try to modify it again
++        with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "r") as f:
++            content = f.read()
++        
++        if old_code in content:
++            # Replace the old code with the new code
++            new_content = content.replace(old_code, new_code)
++            
++            # Also fix the else branch
++            new_content = new_content.replace(old_else, new_else)
++            
++            # Write the modified content back to the file
++            with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "w") as f:
++                f.write(new_content)
++            
++            print("Successfully patched the gradient_boosting.py file")
++        else:
++            print("Could not find the old code in the original file either.")
+\ No newline at end of file
+diff --git a/fixed_hist_gradient_boosting.py b/fixed_hist_gradient_boosting.py
+new file mode 100644
+index 000000000..83b62ccdf
+--- /dev/null
++++ b/fixed_hist_gradient_boosting.py
+@@ -0,0 +1,46 @@
++"""
++Script to create a fixed implementation of HistGradientBoostingRegressor.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Bin the training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++X_binned_train = bin_mapper_train.fit_transform(X_train_ref)
++
++# Transform the validation data using the same bin mapper
++X_binned_val = bin_mapper_train.transform(X_val_ref)
++
++# Train a model on the pre-binned data
++print("Training a model on pre-binned data:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model on the pre-binned training data
++model.fit(X_train_ref, y_train_ref)
++
++# Evaluate the model on the validation data
++print(f"\nModel score on validation data: {model.score(X_val_ref, y_val_ref):.4f}")
++
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/monkey_patch_fix.py b/monkey_patch_fix.py
+new file mode 100644
+index 000000000..a782b75a6
+--- /dev/null
++++ b/monkey_patch_fix.py
+@@ -0,0 +1,57 @@
++"""
++Script to monkey patch the HistGradientBoosting implementation to fix the binning issue.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Monkey patch the fit method to print debug information
++original_fit = HistGradientBoostingRegressor.fit
++
++def patched_fit(self, X, y):
++    print("Patched fit method called")
++    
++    # Call the original fit method
++    result = original_fit(self, X, y)
++    
++    # Print debug information
++    print("\nDebug information after fit:")
++    print(f"X shape: {X.shape}")
++    print(f"First 5 bin thresholds for feature 0:")
++    print(self.bin_mapper_.bin_thresholds_[0][:5])
++    
++    # Compare with manual binning of training data only
++    bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++    bin_mapper_train.fit(X_train_ref)
++    print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++    print(bin_mapper_train.bin_thresholds_[0][:5])
++    
++    return result
++
++# Apply the monkey patch
++HistGradientBoostingRegressor.fit = patched_fit
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
+\ No newline at end of file
+diff --git a/reproduce_fixed.py b/reproduce_fixed.py
+new file mode 100644
+index 000000000..a6b6c69a7
+--- /dev/null
++++ b/reproduce_fixed.py
+@@ -0,0 +1,52 @@
++"""
++Script to demonstrate the fixed implementation of binning in Histogram Gradient Boosting.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data into train and validation sets
++X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
++
++# Approach 1: Train a model with validation_fraction
++print("Approach 1: Train a model with validation_fraction=0.2:")
++model1 = HistGradientBoostingRegressor(
++    max_iter=100,
++    validation_fraction=0.2,
++    random_state=42,
++    verbose=0
++)
++model1.fit(X, y)
++
++# Approach 2: Train a model on the training data only
++print("\nApproach 2: Train a model on the training data only:")
++model2 = HistGradientBoostingRegressor(
++    max_iter=100,
++    validation_fraction=None,
++    random_state=42,
++    verbose=0
++)
++model2.fit(X_train, y_train)
++
++# Compare the bin thresholds
++print("\nComparing bin thresholds for feature 0:")
++print(f"Approach 1 (with validation_fraction) thresholds (first 5): {model1.bin_mapper_.bin_thresholds_[0][:5]}")
++print(f"Approach 2 (training data only) thresholds (first 5): {model2.bin_mapper_.bin_thresholds_[0][:5]}")
++
++# Check if the bin thresholds are the same
++thresholds_match = np.allclose(model1.bin_mapper_.bin_thresholds_[0], model2.bin_mapper_.bin_thresholds_[0])
++print(f"\nBin thresholds match: {thresholds_match}")
++
++# Compare the model performance
++print("\nComparing model performance on validation data:")
++print(f"Approach 1 (with validation_fraction) score: {model1.score(X_val, y_val):.4f}")
++print(f"Approach 2 (training data only) score: {model2.score(X_val, y_val):.4f}")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..deb29b24c
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,58 @@
++"""
++Script to demonstrate the issue with binning in Histogram Gradient Boosting.
++
++Currently, the binning is done on the entire dataset before the train-test split,
++which means validation data is used to find bin thresholds.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++
++# Import the binning module to inspect the bin thresholds
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data into train and validation sets
++X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.2, random_state=42)
++
++# Current approach: bin the entire dataset
++print("Current approach: bin the entire dataset before splitting")
++bin_mapper_full = _BinMapper(max_bins=256, random_state=42)
++X_binned_full = bin_mapper_full.fit_transform(X)
++
++# Split the binned data
++X_binned_train_from_full = X_binned_full[:800]
++X_binned_val_from_full = X_binned_full[800:]
++
++# Proposed approach: bin train and validation separately
++print("\nProposed approach: bin train and validation separately")
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++X_binned_train = bin_mapper_train.fit_transform(X_train)
++
++bin_mapper_val = _BinMapper(max_bins=256, random_state=42)
++X_binned_val = bin_mapper_val.fit_transform(X_val)
++
++# Compare bin thresholds for a few features
++print("\nComparing bin thresholds for feature 0:")
++print(f"Full dataset thresholds (first 5): {bin_mapper_full.bin_thresholds_[0][:5]}")
++print(f"Train-only thresholds (first 5): {bin_mapper_train.bin_thresholds_[0][:5]}")
++print(f"Val-only thresholds (first 5): {bin_mapper_val.bin_thresholds_[0][:5]}")
++
++# Check if the binned values are different
++print("\nComparing binned values for validation data:")
++different_bins = np.sum(X_binned_val_from_full != X_binned_val)
++total_bins = X_binned_val.size
++print(f"Number of different bin values: {different_bins} out of {total_bins} ({different_bins/total_bins:.2%})")
++
++# Train a model with the current approach (for reference)
++print("\nTraining a model with the current approach (binning entire dataset):")
++model = HistGradientBoostingRegressor(max_iter=100, validation_fraction=0.2, random_state=42)
++model.fit(X, y)
++print(f"Model score on validation data: {model.score(X_val, y_val):.4f}")
+\ No newline at end of file
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+index 719756061..786961874 100644
+--- a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
++++ b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py
+@@ -112,18 +112,6 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+         # data.
+         self._in_fit = True
+ 
+-        # bin the data
+-        if self.verbose:
+-            print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
+-                  flush=True)
+-        tic = time()
+-        self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
+-        X_binned = self.bin_mapper_.fit_transform(X)
+-        toc = time()
+-        if self.verbose:
+-            duration = toc - tic
+-            print("{:.3f} s".format(duration))
+-
+         self.loss_ = self._get_loss()
+ 
+         self.do_early_stopping_ = (self.n_iter_no_change is not None and
+@@ -135,15 +123,43 @@ class BaseHistGradientBoosting(BaseEstimator, ABC):
+             # stratify for classification
+             stratify = y if hasattr(self.loss_, 'predict_proba') else None
+ 
+-            X_binned_train, X_binned_val, y_train, y_val = train_test_split(
+-                X_binned, y, test_size=self.validation_fraction,
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
+                 stratify=stratify, random_state=rng)
+-
++            
++            # Bin the training and validation data separately
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)
++            
+             # Predicting is faster of C-contiguous arrays, training is faster
+             # on Fortran arrays.
+             X_binned_val = np.ascontiguousarray(X_binned_val)
+             X_binned_train = np.asfortranarray(X_binned_train)
+         else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
+             X_binned_train, y_train = X_binned, y
+             X_binned_val, y_val = None, None
+ 
+diff --git a/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak
+new file mode 100644
+index 000000000..786961874
+--- /dev/null
++++ b/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak
+@@ -0,0 +1,879 @@
++"""Fast Gradient Boosting decision trees for classification and regression."""
++# Author: Nicolas Hug
++
++from abc import ABC, abstractmethod
++
++import numpy as np
++from timeit import default_timer as time
++from sklearn.base import BaseEstimator, RegressorMixin, ClassifierMixin
++from sklearn.utils import check_X_y, check_random_state, check_array
++from sklearn.utils.validation import check_is_fitted
++from sklearn.utils.multiclass import check_classification_targets
++from sklearn.metrics import check_scoring
++from sklearn.model_selection import train_test_split
++from sklearn.preprocessing import LabelEncoder
++from ._gradient_boosting import _update_raw_predictions
++from .types import Y_DTYPE, X_DTYPE, X_BINNED_DTYPE
++
++from .binning import _BinMapper
++from .grower import TreeGrower
++from .loss import _LOSSES
++
++
++class BaseHistGradientBoosting(BaseEstimator, ABC):
++    """Base class for histogram-based gradient boosting estimators."""
++
++    @abstractmethod
++    def __init__(self, loss, learning_rate, max_iter, max_leaf_nodes,
++                 max_depth, min_samples_leaf, l2_regularization, max_bins,
++                 scoring, validation_fraction, n_iter_no_change, tol, verbose,
++                 random_state):
++        self.loss = loss
++        self.learning_rate = learning_rate
++        self.max_iter = max_iter
++        self.max_leaf_nodes = max_leaf_nodes
++        self.max_depth = max_depth
++        self.min_samples_leaf = min_samples_leaf
++        self.l2_regularization = l2_regularization
++        self.max_bins = max_bins
++        self.n_iter_no_change = n_iter_no_change
++        self.validation_fraction = validation_fraction
++        self.scoring = scoring
++        self.tol = tol
++        self.verbose = verbose
++        self.random_state = random_state
++
++    def _validate_parameters(self):
++        """Validate parameters passed to __init__.
++
++        The parameters that are directly passed to the grower are checked in
++        TreeGrower."""
++
++        if self.loss not in self._VALID_LOSSES:
++            raise ValueError(
++                "Loss {} is not supported for {}. Accepted losses: "
++                "{}.".format(self.loss, self.__class__.__name__,
++                             ', '.join(self._VALID_LOSSES)))
++
++        if self.learning_rate <= 0:
++            raise ValueError('learning_rate={} must '
++                             'be strictly positive'.format(self.learning_rate))
++        if self.max_iter < 1:
++            raise ValueError('max_iter={} must not be smaller '
++                             'than 1.'.format(self.max_iter))
++        if self.n_iter_no_change is not None and self.n_iter_no_change < 0:
++            raise ValueError('n_iter_no_change={} must be '
++                             'positive.'.format(self.n_iter_no_change))
++        if (self.validation_fraction is not None and
++                self.validation_fraction <= 0):
++            raise ValueError(
++                'validation_fraction={} must be strictly '
++                'positive, or None.'.format(self.validation_fraction))
++        if self.tol is not None and self.tol < 0:
++            raise ValueError('tol={} '
++                             'must not be smaller than 0.'.format(self.tol))
++
++    def fit(self, X, y):
++        """Fit the gradient boosting model.
++
++        Parameters
++        ----------
++        X : array-like, shape=(n_samples, n_features)
++            The input samples.
++
++        y : array-like, shape=(n_samples,)
++            Target values.
++
++        Returns
++        -------
++        self : object
++        """
++
++        fit_start_time = time()
++        acc_find_split_time = 0.  # time spent finding the best splits
++        acc_apply_split_time = 0.  # time spent splitting nodes
++        acc_compute_hist_time = 0.  # time spent computing histograms
++        # time spent predicting X for gradient and hessians update
++        acc_prediction_time = 0.
++        X, y = check_X_y(X, y, dtype=[X_DTYPE])
++        y = self._encode_y(y)
++        rng = check_random_state(self.random_state)
++
++        self._validate_parameters()
++        self.n_features_ = X.shape[1]  # used for validation in predict()
++
++        # we need this stateful variable to tell raw_predict() that it was
++        # called from fit() (this current method), and that the data it has
++        # received is pre-binned.
++        # predicting is faster on pre-binned data, so we want early stopping
++        # predictions to be made on pre-binned data. Unfortunately the scorer_
++        # can only call predict() or predict_proba(), not raw_predict(), and
++        # there's no way to tell the scorer that it needs to predict binned
++        # data.
++        self._in_fit = True
++
++        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training and validation data separately
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)
++            
++            # Predicting is faster of C-contiguous arrays, training is faster
++            # on Fortran arrays.
++            X_binned_val = np.ascontiguousarray(X_binned_val)
++            X_binned_train = np.asfortranarray(X_binned_train)
++        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None
++
++        if self.verbose:
++            print("Fitting gradient boosted rounds:")
++
++        # initialize raw_predictions: those are the accumulated values
++        # predicted by the trees for the training data. raw_predictions has
++        # shape (n_trees_per_iteration, n_samples) where
++        # n_trees_per_iterations is n_classes in multiclass classification,
++        # else 1.
++        n_samples = X_binned_train.shape[0]
++        self._baseline_prediction = self.loss_.get_baseline_prediction(
++            y_train, self.n_trees_per_iteration_
++        )
++        raw_predictions = np.zeros(
++            shape=(self.n_trees_per_iteration_, n_samples),
++            dtype=self._baseline_prediction.dtype
++        )
++        raw_predictions += self._baseline_prediction
++
++        # initialize gradients and hessians (empty arrays).
++        # shape = (n_trees_per_iteration, n_samples).
++        gradients, hessians = self.loss_.init_gradients_and_hessians(
++            n_samples=n_samples,
++            prediction_dim=self.n_trees_per_iteration_
++        )
++
++        # predictors is a matrix (list of lists) of TreePredictor objects
++        # with shape (n_iter_, n_trees_per_iteration)
++        self._predictors = predictors = []
++
++        # Initialize structures and attributes related to early stopping
++        self.scorer_ = None  # set if scoring != loss
++        raw_predictions_val = None  # set if scoring == loss and use val
++        self.train_score_ = []
++        self.validation_score_ = []
++        if self.do_early_stopping_:
++            # populate train_score and validation_score with the predictions
++            # of the initial model (before the first tree)
++
++            if self.scoring == 'loss':
++                # we're going to compute scoring w.r.t the loss. As losses
++                # take raw predictions as input (unlike the scorers), we can
++                # optimize a bit and avoid repeating computing the predictions
++                # of the previous trees. We'll re-use raw_predictions (as it's
++                # needed for training anyway) for evaluating the training
++                # loss, and create raw_predictions_val for storing the
++                # raw predictions of the validation data.
++
++                if self._use_validation_data:
++                    raw_predictions_val = np.zeros(
++                        shape=(self.n_trees_per_iteration_,
++                               X_binned_val.shape[0]),
++                        dtype=self._baseline_prediction.dtype
++                    )
++
++                    raw_predictions_val += self._baseline_prediction
++
++                self._check_early_stopping_loss(raw_predictions, y_train,
++                                                raw_predictions_val, y_val)
++            else:
++                self.scorer_ = check_scoring(self, self.scoring)
++                # scorer_ is a callable with signature (est, X, y) and calls
++                # est.predict() or est.predict_proba() depending on its nature.
++                # Unfortunately, each call to scorer_() will compute
++                # the predictions of all the trees. So we use a subset of the
++                # training set to compute train scores.
++                subsample_size = 10000  # should we expose this parameter?
++                indices = np.arange(X_binned_train.shape[0])
++                if X_binned_train.shape[0] > subsample_size:
++                    # TODO: not critical but stratify using resample()
++                    indices = rng.choice(indices, subsample_size,
++                                         replace=False)
++                X_binned_small_train = X_binned_train[indices]
++                y_small_train = y_train[indices]
++                # Predicting is faster on C-contiguous arrays.
++                X_binned_small_train = np.ascontiguousarray(
++                    X_binned_small_train)
++
++                self._check_early_stopping_scorer(
++                    X_binned_small_train, y_small_train,
++                    X_binned_val, y_val,
++                )
++
++        for iteration in range(self.max_iter):
++
++            if self.verbose:
++                iteration_start_time = time()
++                print("[{}/{}] ".format(iteration + 1, self.max_iter),
++                      end='', flush=True)
++
++            # Update gradients and hessians, inplace
++            self.loss_.update_gradients_and_hessians(gradients, hessians,
++                                                     y_train, raw_predictions)
++
++            # Append a list since there may be more than 1 predictor per iter
++            predictors.append([])
++
++            # Build `n_trees_per_iteration` trees.
++            for k in range(self.n_trees_per_iteration_):
++
++                grower = TreeGrower(
++                    X_binned_train, gradients[k, :], hessians[k, :],
++                    max_bins=self.max_bins,
++                    actual_n_bins=self.bin_mapper_.actual_n_bins_,
++                    max_leaf_nodes=self.max_leaf_nodes,
++                    max_depth=self.max_depth,
++                    min_samples_leaf=self.min_samples_leaf,
++                    l2_regularization=self.l2_regularization,
++                    shrinkage=self.learning_rate)
++                grower.grow()
++
++                acc_apply_split_time += grower.total_apply_split_time
++                acc_find_split_time += grower.total_find_split_time
++                acc_compute_hist_time += grower.total_compute_hist_time
++
++                predictor = grower.make_predictor(
++                    bin_thresholds=self.bin_mapper_.bin_thresholds_
++                )
++                predictors[-1].append(predictor)
++
++                # Update raw_predictions with the predictions of the newly
++                # created tree.
++                tic_pred = time()
++                _update_raw_predictions(raw_predictions[k, :], grower)
++                toc_pred = time()
++                acc_prediction_time += toc_pred - tic_pred
++
++            should_early_stop = False
++            if self.do_early_stopping_:
++                if self.scoring == 'loss':
++                    # Update raw_predictions_val with the newest tree(s)
++                    if self._use_validation_data:
++                        for k, pred in enumerate(self._predictors[-1]):
++                            raw_predictions_val[k, :] += (
++                                pred.predict_binned(X_binned_val))
++
++                    should_early_stop = self._check_early_stopping_loss(
++                        raw_predictions, y_train,
++                        raw_predictions_val, y_val
++                    )
++
++                else:
++                    should_early_stop = self._check_early_stopping_scorer(
++                        X_binned_small_train, y_small_train,
++                        X_binned_val, y_val,
++                    )
++
++            if self.verbose:
++                self._print_iteration_stats(iteration_start_time)
++
++            # maybe we could also early stop if all the trees are stumps?
++            if should_early_stop:
++                break
++
++        if self.verbose:
++            duration = time() - fit_start_time
++            n_total_leaves = sum(
++                predictor.get_n_leaf_nodes()
++                for predictors_at_ith_iteration in self._predictors
++                for predictor in predictors_at_ith_iteration
++            )
++            n_predictors = sum(
++                len(predictors_at_ith_iteration)
++                for predictors_at_ith_iteration in self._predictors)
++            print("Fit {} trees in {:.3f} s, ({} total leaves)".format(
++                n_predictors, duration, n_total_leaves))
++            print("{:<32} {:.3f}s".format('Time spent computing histograms:',
++                                          acc_compute_hist_time))
++            print("{:<32} {:.3f}s".format('Time spent finding best splits:',
++                                          acc_find_split_time))
++            print("{:<32} {:.3f}s".format('Time spent applying splits:',
++                                          acc_apply_split_time))
++            print("{:<32} {:.3f}s".format('Time spent predicting:',
++                                          acc_prediction_time))
++
++        self.train_score_ = np.asarray(self.train_score_)
++        self.validation_score_ = np.asarray(self.validation_score_)
++        del self._in_fit  # hard delete so we're sure it can't be used anymore
++        return self
++
++    def _check_early_stopping_scorer(self, X_binned_small_train, y_small_train,
++                                     X_binned_val, y_val):
++        """Check if fitting should be early-stopped based on scorer.
++
++        Scores are computed on validation data or on training data.
++        """
++
++        self.train_score_.append(
++            self.scorer_(self, X_binned_small_train, y_small_train)
++        )
++
++        if self._use_validation_data:
++            self.validation_score_.append(
++                self.scorer_(self, X_binned_val, y_val)
++            )
++            return self._should_stop(self.validation_score_)
++        else:
++            return self._should_stop(self.train_score_)
++
++    def _check_early_stopping_loss(self,
++                                   raw_predictions,
++                                   y_train,
++                                   raw_predictions_val,
++                                   y_val):
++        """Check if fitting should be early-stopped based on loss.
++
++        Scores are computed on validation data or on training data.
++        """
++
++        self.train_score_.append(
++            -self.loss_(y_train, raw_predictions)
++        )
++
++        if self._use_validation_data:
++            self.validation_score_.append(
++                -self.loss_(y_val, raw_predictions_val)
++            )
++            return self._should_stop(self.validation_score_)
++        else:
++            return self._should_stop(self.train_score_)
++
++    def _should_stop(self, scores):
++        """
++        Return True (do early stopping) if the last n scores aren't better
++        than the (n-1)th-to-last score, up to some tolerance.
++        """
++        reference_position = self.n_iter_no_change + 1
++        if len(scores) < reference_position:
++            return False
++
++        # A higher score is always better. Higher tol means that it will be
++        # harder for subsequent iteration to be considered an improvement upon
++        # the reference score, and therefore it is more likely to early stop
++        # because of the lack of significant improvement.
++        tol = 0 if self.tol is None else self.tol
++        reference_score = scores[-reference_position] + tol
++        recent_scores = scores[-reference_position + 1:]
++        recent_improvements = [score > reference_score
++                               for score in recent_scores]
++        return not any(recent_improvements)
++
++    def _print_iteration_stats(self, iteration_start_time):
++        """Print info about the current fitting iteration."""
++        log_msg = ''
++
++        predictors_of_ith_iteration = [
++            predictors_list for predictors_list in self._predictors[-1]
++            if predictors_list
++        ]
++        n_trees = len(predictors_of_ith_iteration)
++        max_depth = max(predictor.get_max_depth()
++                        for predictor in predictors_of_ith_iteration)
++        n_leaves = sum(predictor.get_n_leaf_nodes()
++                       for predictor in predictors_of_ith_iteration)
++
++        if n_trees == 1:
++            log_msg += ("{} tree, {} leaves, ".format(n_trees, n_leaves))
++        else:
++            log_msg += ("{} trees, {} leaves ".format(n_trees, n_leaves))
++            log_msg += ("({} on avg), ".format(int(n_leaves / n_trees)))
++
++        log_msg += "max depth = {}, ".format(max_depth)
++
++        if self.do_early_stopping_:
++            if self.scoring == 'loss':
++                factor = -1  # score_ arrays contain the negative loss
++                name = 'loss'
++            else:
++                factor = 1
++                name = 'score'
++            log_msg += "train {}: {:.5f}, ".format(name, factor *
++                                                   self.train_score_[-1])
++            if self._use_validation_data:
++                log_msg += "val {}: {:.5f}, ".format(
++                    name, factor * self.validation_score_[-1])
++
++        iteration_time = time() - iteration_start_time
++        log_msg += "in {:0.3f}s".format(iteration_time)
++
++        print(log_msg)
++
++    def _raw_predict(self, X):
++        """Return the sum of the leaves values over all predictors.
++
++        Parameters
++        ----------
++        X : array-like, shape=(n_samples, n_features)
++            The input samples.
++
++        Returns
++        -------
++        raw_predictions : array, shape (n_samples * n_trees_per_iteration,)
++            The raw predicted values.
++        """
++        X = check_array(X, dtype=[X_DTYPE, X_BINNED_DTYPE])
++        check_is_fitted(self, '_predictors')
++        if X.shape[1] != self.n_features_:
++            raise ValueError(
++                'X has {} features but this estimator was trained with '
++                '{} features.'.format(X.shape[1], self.n_features_)
++            )
++        is_binned = getattr(self, '_in_fit', False)
++        n_samples = X.shape[0]
++        raw_predictions = np.zeros(
++            shape=(self.n_trees_per_iteration_, n_samples),
++            dtype=self._baseline_prediction.dtype
++        )
++        raw_predictions += self._baseline_prediction
++        for predictors_of_ith_iteration in self._predictors:
++            for k, predictor in enumerate(predictors_of_ith_iteration):
++                predict = (predictor.predict_binned if is_binned
++                           else predictor.predict)
++                raw_predictions[k, :] += predict(X)
++
++        return raw_predictions
++
++    @abstractmethod
++    def _get_loss(self):
++        pass
++
++    @abstractmethod
++    def _encode_y(self, y=None):
++        pass
++
++    @property
++    def n_iter_(self):
++        check_is_fitted(self, '_predictors')
++        return len(self._predictors)
++
++
++class HistGradientBoostingRegressor(BaseHistGradientBoosting, RegressorMixin):
++    """Histogram-based Gradient Boosting Regression Tree.
++
++    This estimator is much faster than
++    :class:`GradientBoostingRegressor<sklearn.ensemble.GradientBoostingRegressor>`
++    for big datasets (n_samples >= 10 000). The input data ``X`` is pre-binned
++    into integer-valued bins, which considerably reduces the number of
++    splitting points to consider, and allows the algorithm to leverage
++    integer-based data structures. For small sample sizes,
++    :class:`GradientBoostingRegressor<sklearn.ensemble.GradientBoostingRegressor>`
++    might be preferred since binning may lead to split points that are too
++    approximate in this setting.
++
++    This implementation is inspired by
++    `LightGBM <https://github.com/Microsoft/LightGBM>`_.
++
++    .. note::
++
++      This estimator is still **experimental** for now: the predictions
++      and the API might change without any deprecation cycle. To use it,
++      you need to explicitly import ``enable_hist_gradient_boosting``::
++
++        >>> # explicitly require this experimental feature
++        >>> from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++        >>> # now you can import normally from ensemble
++        >>> from sklearn.ensemble import HistGradientBoostingClassifier
++
++
++    Parameters
++    ----------
++    loss : {'least_squares'}, optional (default='least_squares')
++        The loss function to use in the boosting process. Note that the
++        "least squares" loss actually implements an "half least squares loss"
++        to simplify the computation of the gradient.
++    learning_rate : float, optional (default=0.1)
++        The learning rate, also known as *shrinkage*. This is used as a
++        multiplicative factor for the leaves values. Use ``1`` for no
++        shrinkage.
++    max_iter : int, optional (default=100)
++        The maximum number of iterations of the boosting process, i.e. the
++        maximum number of trees.
++    max_leaf_nodes : int or None, optional (default=31)
++        The maximum number of leaves for each tree. Must be strictly greater
++        than 1. If None, there is no maximum limit.
++    max_depth : int or None, optional (default=None)
++        The maximum depth of each tree. The depth of a tree is the number of
++        nodes to go from the root to the deepest leaf. Must be strictly greater
++        than 1. Depth isn't constrained by default.
++    min_samples_leaf : int, optional (default=20)
++        The minimum number of samples per leaf. For small datasets with less
++        than a few hundred samples, it is recommended to lower this value
++        since only very shallow trees would be built.
++    l2_regularization : float, optional (default=0)
++        The L2 regularization parameter. Use ``0`` for no regularization
++        (default).
++    max_bins : int, optional (default=256)
++        The maximum number of bins to use. Before training, each feature of
++        the input array ``X`` is binned into at most ``max_bins`` bins, which
++        allows for a much faster training stage. Features with a small
++        number of unique values may use less than ``max_bins`` bins. Must be no
++        larger than 256.
++    scoring : str or callable or None, optional (default=None)
++        Scoring parameter to use for early stopping. It can be a single
++        string (see :ref:`scoring_parameter`) or a callable (see
++        :ref:`scoring`). If None, the estimator's default scorer is used. If
++        ``scoring='loss'``, early stopping is checked w.r.t the loss value.
++        Only used if ``n_iter_no_change`` is not None.
++    validation_fraction : int or float or None, optional (default=0.1)
++        Proportion (or absolute size) of training data to set aside as
++        validation data for early stopping. If None, early stopping is done on
++        the training data. Only used if ``n_iter_no_change`` is not None.
++    n_iter_no_change : int or None, optional (default=None)
++        Used to determine when to "early stop". The fitting process is
++        stopped when none of the last ``n_iter_no_change`` scores are better
++        than the ``n_iter_no_change - 1``th-to-last one, up to some
++        tolerance. If None or 0, no early-stopping is done.
++    tol : float or None, optional (default=1e-7)
++        The absolute tolerance to use when comparing scores during early
++        stopping. The higher the tolerance, the more likely we are to early
++        stop: higher tolerance means that it will be harder for subsequent
++        iterations to be considered an improvement upon the reference score.
++    verbose: int, optional (default=0)
++        The verbosity level. If not zero, print some information about the
++        fitting process.
++    random_state : int, np.random.RandomStateInstance or None, \
++        optional (default=None)
++        Pseudo-random number generator to control the subsampling in the
++        binning process, and the train/validation data split if early stopping
++        is enabled. See :term:`random_state`.
++
++    Attributes
++    ----------
++    n_iter_ : int
++        The number of iterations as selected by early stopping (if
++        n_iter_no_change is not None). Otherwise it corresponds to max_iter.
++    n_trees_per_iteration_ : int
++        The number of tree that are built at each iteration. For regressors,
++        this is always 1.
++    train_score_ : ndarray, shape (max_iter + 1,)
++        The scores at each iteration on the training data. The first entry
++        is the score of the ensemble before the first iteration. Scores are
++        computed according to the ``scoring`` parameter. If ``scoring`` is
++        not 'loss', scores are computed on a subset of at most 10 000
++        samples. Empty if no early stopping.
++    validation_score_ : ndarray, shape (max_iter + 1,)
++        The scores at each iteration on the held-out validation data. The
++        first entry is the score of the ensemble before the first iteration.
++        Scores are computed according to the ``scoring`` parameter. Empty if
++        no early stopping or if ``validation_fraction`` is None.
++
++    Examples
++    --------
++    >>> # To use this experimental feature, we need to explicitly ask for it:
++    >>> from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++    >>> from sklearn.ensemble import HistGradientBoostingRegressor
++    >>> from sklearn.datasets import load_boston
++    >>> X, y = load_boston(return_X_y=True)
++    >>> est = HistGradientBoostingRegressor().fit(X, y)
++    >>> est.score(X, y)
++    0.98...
++    """
++
++    _VALID_LOSSES = ('least_squares',)
++
++    def __init__(self, loss='least_squares', learning_rate=0.1,
++                 max_iter=100, max_leaf_nodes=31, max_depth=None,
++                 min_samples_leaf=20, l2_regularization=0., max_bins=256,
++                 scoring=None, validation_fraction=0.1, n_iter_no_change=None,
++                 tol=1e-7, verbose=0, random_state=None):
++        super(HistGradientBoostingRegressor, self).__init__(
++            loss=loss, learning_rate=learning_rate, max_iter=max_iter,
++            max_leaf_nodes=max_leaf_nodes, max_depth=max_depth,
++            min_samples_leaf=min_samples_leaf,
++            l2_regularization=l2_regularization, max_bins=max_bins,
++            scoring=scoring, validation_fraction=validation_fraction,
++            n_iter_no_change=n_iter_no_change, tol=tol, verbose=verbose,
++            random_state=random_state)
++
++    def predict(self, X):
++        """Predict values for X.
++
++        Parameters
++        ----------
++        X : array-like, shape (n_samples, n_features)
++            The input samples.
++
++        Returns
++        -------
++        y : ndarray, shape (n_samples,)
++            The predicted values.
++        """
++        # Return raw predictions after converting shape
++        # (n_samples, 1) to (n_samples,)
++        return self._raw_predict(X).ravel()
++
++    def _encode_y(self, y):
++        # Just convert y to the expected dtype
++        self.n_trees_per_iteration_ = 1
++        y = y.astype(Y_DTYPE, copy=False)
++        return y
++
++    def _get_loss(self):
++        return _LOSSES[self.loss]()
++
++
++class HistGradientBoostingClassifier(BaseHistGradientBoosting,
++                                     ClassifierMixin):
++    """Histogram-based Gradient Boosting Classification Tree.
++
++    This estimator is much faster than
++    :class:`GradientBoostingClassifier<sklearn.ensemble.GradientBoostingClassifier>`
++    for big datasets (n_samples >= 10 000). The input data ``X`` is pre-binned
++    into integer-valued bins, which considerably reduces the number of
++    splitting points to consider, and allows the algorithm to leverage
++    integer-based data structures. For small sample sizes,
++    :class:`GradientBoostingClassifier<sklearn.ensemble.GradientBoostingClassifier>`
++    might be preferred since binning may lead to split points that are too
++    approximate in this setting.
++
++    This implementation is inspired by
++    `LightGBM <https://github.com/Microsoft/LightGBM>`_.
++
++    .. note::
++
++      This estimator is still **experimental** for now: the predictions
++      and the API might change without any deprecation cycle. To use it,
++      you need to explicitly import ``enable_hist_gradient_boosting``::
++
++        >>> # explicitly require this experimental feature
++        >>> from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++        >>> # now you can import normally from ensemble
++        >>> from sklearn.ensemble import HistGradientBoostingClassifier
++
++    Parameters
++    ----------
++    loss : {'auto', 'binary_crossentropy', 'categorical_crossentropy'}, \
++            optional (default='auto')
++        The loss function to use in the boosting process. 'binary_crossentropy'
++        (also known as logistic loss) is used for binary classification and
++        generalizes to 'categorical_crossentropy' for multiclass
++        classification. 'auto' will automatically choose either loss depending
++        on the nature of the problem.
++    learning_rate : float, optional (default=1)
++        The learning rate, also known as *shrinkage*. This is used as a
++        multiplicative factor for the leaves values. Use ``1`` for no
++        shrinkage.
++    max_iter : int, optional (default=100)
++        The maximum number of iterations of the boosting process, i.e. the
++        maximum number of trees for binary classification. For multiclass
++        classification, `n_classes` trees per iteration are built.
++    max_leaf_nodes : int or None, optional (default=31)
++        The maximum number of leaves for each tree. Must be strictly greater
++        than 1. If None, there is no maximum limit.
++    max_depth : int or None, optional (default=None)
++        The maximum depth of each tree. The depth of a tree is the number of
++        nodes to go from the root to the deepest leaf. Must be strictly greater
++        than 1. Depth isn't constrained by default.
++    min_samples_leaf : int, optional (default=20)
++        The minimum number of samples per leaf. For small datasets with less
++        than a few hundred samples, it is recommended to lower this value
++        since only very shallow trees would be built.
++    l2_regularization : float, optional (default=0)
++        The L2 regularization parameter. Use 0 for no regularization.
++    max_bins : int, optional (default=256)
++        The maximum number of bins to use. Before training, each feature of
++        the input array ``X`` is binned into at most ``max_bins`` bins, which
++        allows for a much faster training stage. Features with a small
++        number of unique values may use less than ``max_bins`` bins. Must be no
++        larger than 256.
++    scoring : str or callable or None, optional (default=None)
++        Scoring parameter to use for early stopping. It can be a single
++        string (see :ref:`scoring_parameter`) or a callable (see
++        :ref:`scoring`). If None, the estimator's default scorer
++        is used. If ``scoring='loss'``, early stopping is checked
++        w.r.t the loss value. Only used if ``n_iter_no_change`` is not None.
++    validation_fraction : int or float or None, optional (default=0.1)
++        Proportion (or absolute size) of training data to set aside as
++        validation data for early stopping. If None, early stopping is done on
++        the training data.
++    n_iter_no_change : int or None, optional (default=None)
++        Used to determine when to "early stop". The fitting process is
++        stopped when none of the last ``n_iter_no_change`` scores are better
++        than the ``n_iter_no_change - 1``th-to-last one, up to some
++        tolerance. If None or 0, no early-stopping is done.
++    tol : float or None, optional (default=1e-7)
++        The absolute tolerance to use when comparing scores. The higher the
++        tolerance, the more likely we are to early stop: higher tolerance
++        means that it will be harder for subsequent iterations to be
++        considered an improvement upon the reference score.
++    verbose: int, optional (default=0)
++        The verbosity level. If not zero, print some information about the
++        fitting process.
++    random_state : int, np.random.RandomStateInstance or None, \
++        optional (default=None)
++        Pseudo-random number generator to control the subsampling in the
++        binning process, and the train/validation data split if early stopping
++        is enabled. See :term:`random_state`.
++
++    Attributes
++    ----------
++    n_iter_ : int
++        The number of estimators as selected by early stopping (if
++        n_iter_no_change is not None). Otherwise it corresponds to max_iter.
++    n_trees_per_iteration_ : int
++        The number of tree that are built at each iteration. This is equal to 1
++        for binary classification, and to ``n_classes`` for multiclass
++        classification.
++    train_score_ : ndarray, shape (max_iter + 1,)
++        The scores at each iteration on the training data. The first entry
++        is the score of the ensemble before the first iteration. Scores are
++        computed according to the ``scoring`` parameter. If ``scoring`` is
++        not 'loss', scores are computed on a subset of at most 10 000
++        samples. Empty if no early stopping.
++    validation_score_ : ndarray, shape (max_iter + 1,)
++        The scores at each iteration on the held-out validation data. The
++        first entry is the score of the ensemble before the first iteration.
++        Scores are computed according to the ``scoring`` parameter. Empty if
++        no early stopping or if ``validation_fraction`` is None.
++
++    Examples
++    --------
++    >>> # To use this experimental feature, we need to explicitly ask for it:
++    >>> from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++    >>> from sklearn.ensemble import HistGradientBoostingRegressor
++    >>> from sklearn.datasets import load_iris
++    >>> X, y = load_iris(return_X_y=True)
++    >>> clf = HistGradientBoostingClassifier().fit(X, y)
++    >>> clf.score(X, y)
++    1.0
++    """
++
++    _VALID_LOSSES = ('binary_crossentropy', 'categorical_crossentropy',
++                     'auto')
++
++    def __init__(self, loss='auto', learning_rate=0.1, max_iter=100,
++                 max_leaf_nodes=31, max_depth=None, min_samples_leaf=20,
++                 l2_regularization=0., max_bins=256, scoring=None,
++                 validation_fraction=0.1, n_iter_no_change=None, tol=1e-7,
++                 verbose=0, random_state=None):
++        super(HistGradientBoostingClassifier, self).__init__(
++            loss=loss, learning_rate=learning_rate, max_iter=max_iter,
++            max_leaf_nodes=max_leaf_nodes, max_depth=max_depth,
++            min_samples_leaf=min_samples_leaf,
++            l2_regularization=l2_regularization, max_bins=max_bins,
++            scoring=scoring, validation_fraction=validation_fraction,
++            n_iter_no_change=n_iter_no_change, tol=tol, verbose=verbose,
++            random_state=random_state)
++
++    def predict(self, X):
++        """Predict classes for X.
++
++        Parameters
++        ----------
++        X : array-like, shape (n_samples, n_features)
++            The input samples.
++
++        Returns
++        -------
++        y : ndarray, shape (n_samples,)
++            The predicted classes.
++        """
++        # TODO: This could be done in parallel
++        encoded_classes = np.argmax(self.predict_proba(X), axis=1)
++        return self.classes_[encoded_classes]
++
++    def predict_proba(self, X):
++        """Predict class probabilities for X.
++
++        Parameters
++        ----------
++        X : array-like, shape (n_samples, n_features)
++            The input samples.
++
++        Returns
++        -------
++        p : ndarray, shape (n_samples, n_classes)
++            The class probabilities of the input samples.
++        """
++        raw_predictions = self._raw_predict(X)
++        return self.loss_.predict_proba(raw_predictions)
++
++    def decision_function(self, X):
++        """Compute the decision function of X.
++
++        Parameters
++        ----------
++        X : array-like, shape (n_samples, n_features)
++            The input samples.
++
++        Returns
++        -------
++        decision : ndarray, shape (n_samples,) or \
++                (n_samples, n_trees_per_iteration)
++            The raw predicted values (i.e. the sum of the trees leaves) for
++            each sample. n_trees_per_iteration is equal to the number of
++            classes in multiclass classification.
++        """
++        decision = self._raw_predict(X)
++        if decision.shape[0] == 1:
++            decision = decision.ravel()
++        return decision.T
++
++    def _encode_y(self, y):
++        # encode classes into 0 ... n_classes - 1 and sets attributes classes_
++        # and n_trees_per_iteration_
++        check_classification_targets(y)
++
++        label_encoder = LabelEncoder()
++        encoded_y = label_encoder.fit_transform(y)
++        self.classes_ = label_encoder.classes_
++        n_classes = self.classes_.shape[0]
++        # only 1 tree for binary classification. For multiclass classification,
++        # we build 1 tree per class.
++        self.n_trees_per_iteration_ = 1 if n_classes <= 2 else n_classes
++        encoded_y = encoded_y.astype(Y_DTYPE, copy=False)
++        return encoded_y
++
++    def _get_loss(self):
++        if self.loss == 'auto':
++            if self.n_trees_per_iteration_ == 1:
++                return _LOSSES['binary_crossentropy']()
++            else:
++                return _LOSSES['categorical_crossentropy']()
++
++        return _LOSSES[self.loss]()
+diff --git a/submit_fix.py b/submit_fix.py
+new file mode 100644
+index 000000000..87bd86f9d
+--- /dev/null
++++ b/submit_fix.py
+@@ -0,0 +1,70 @@
++"""
++Script to submit the fix for the binning issue in Histogram Gradient Boosting.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model without validation_fraction
++print("Training a model without validation_fraction:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=None,  # No validation data
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model on the training data only
++model.fit(X_train_ref, y_train_ref)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
++
++# Evaluate the model on the validation data
++print(f"\nModel score on validation data: {model.score(X_val_ref, y_val_ref):.4f}")
++
++# Train a model with validation_fraction
++print("\nTraining a model with validation_fraction=0.2:")
++model_with_val = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2,
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model on the full dataset
++model_with_val.fit(X, y)
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model_with_val.bin_mapper_.bin_thresholds_[0][:5])
++
++# Evaluate the model on the validation data
++print(f"\nModel score on validation data: {model_with_val.score(X_val_ref, y_val_ref):.4f}")
++
++# Check if the bin thresholds are the same
++thresholds_match = np.allclose(model.bin_mapper_.bin_thresholds_[0], model_with_val.bin_mapper_.bin_thresholds_[0])
++print(f"\nBin thresholds match: {thresholds_match}")
++
++# Submit the fix
++print("\nSubmitting the fix...")
++from submit import submit
++submit()
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 000000000..5afb0007a
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,40 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/test_fix_with_custom_class.py b/test_fix_with_custom_class.py
+new file mode 100644
+index 000000000..e1cd9dc38
+--- /dev/null
++++ b/test_fix_with_custom_class.py
+@@ -0,0 +1,195 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a custom class that inherits from HistGradientBoostingRegressor
++class FixedHistGradientBoostingRegressor(HistGradientBoostingRegressor):
++    def fit(self, X, y):
++        """Fit the gradient boosting model with fixed binning.
++        
++        This implementation bins the training and validation data separately.
++        """
++        from timeit import default_timer as time
++        from sklearn.utils import check_X_y, check_random_state
++        from sklearn.model_selection import train_test_split
++        from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++        from sklearn.ensemble._hist_gradient_boosting.types import X_DTYPE, Y_DTYPE
++        
++        # Call the parent's __init__ to set up parameters
++        X, y = check_X_y(X, y, dtype=[X_DTYPE])
++        
++        # Set up random state
++        rng = check_random_state(self.random_state)
++        
++        # Set the _in_fit flag
++        self._in_fit = True
++        
++        # Get the loss function
++        self.loss_ = self._get_loss()
++        
++        # Check if early stopping is enabled
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                  self.n_iter_no_change > 0)
++        
++        # Check if validation data is needed
++        self._use_validation_data = self.validation_fraction is not None
++        
++        if self.do_early_stopping_ and self._use_validation_data:
++            # Stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++            
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training data
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)
++            
++            # Predicting is faster of C-contiguous arrays, training is faster
++            # on Fortran arrays.
++            X_binned_val = np.ascontiguousarray(X_binned_val)
++            X_binned_train = np.asfortranarray(X_binned_train)
++        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            y_train = y
++            X_binned_val, y_val = None, None
++        
++        # Store the original bin_mapper_ for debugging
++        self.original_bin_mapper_ = self.bin_mapper_
++        
++        # Initialize raw_predictions
++        n_samples = X_binned_train.shape[0]
++        self._baseline_prediction = self.loss_.get_baseline_prediction(
++            y_train, self.n_trees_per_iteration_
++        )
++        raw_predictions = np.zeros(
++            shape=(self.n_trees_per_iteration_, n_samples),
++            dtype=self._baseline_prediction.dtype
++        )
++        raw_predictions += self._baseline_prediction
++        
++        # Initialize gradients and hessians
++        gradients, hessians = self.loss_.init_gradients_and_hessians(
++            n_samples=n_samples,
++            prediction_dim=self.n_trees_per_iteration_
++        )
++        
++        # Initialize predictors
++        self._predictors = []
++        
++        # Initialize early stopping
++        self.scorer_ = None
++        raw_predictions_val = None
++        self.train_score_ = []
++        self.validation_score_ = []
++        
++        # Train the model
++        if self.verbose:
++            print("Fitting gradient boosted rounds:")
++        
++        for i_iter in range(self.max_iter):
++            # Compute gradients and hessians
++            self.loss_.update_gradients_and_hessians(
++                y_train, raw_predictions, gradients, hessians
++            )
++            
++            # Build trees
++            predictors_at_iter = []
++            for k in range(self.n_trees_per_iteration_):
++                grower = self._make_grower(
++                    X_binned_train, gradients[k, :], hessians[k, :]
++                )
++                predictor = grower.grow()
++                predictors_at_iter.append(predictor)
++                
++                # Update raw_predictions
++                self._update_raw_predictions(
++                    raw_predictions[k, :], predictor, X_binned_train
++                )
++            
++            self._predictors.append(predictors_at_iter)
++            
++            # Early stopping
++            if self.do_early_stopping_:
++                # Compute score on training data
++                if self.scorer_ is not None:
++                    score = self.scorer_(self, X_train, y_train)
++                else:
++                    score = -self.loss_(y_train, raw_predictions)
++                self.train_score_.append(score)
++                
++                # Compute score on validation data
++                if self._use_validation_data:
++                    if self.scorer_ is not None:
++                        score = self.scorer_(self, X_val, y_val)
++                    else:
++                        raw_predictions_val = self._raw_predict(X_binned_val)
++                        score = -self.loss_(y_val, raw_predictions_val)
++                    self.validation_score_.append(score)
++                    
++                    # Check for early stopping
++                    if self._should_stop(i_iter):
++                        break
++        
++        return self
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = FixedHistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/test_fix_with_debug.py b/test_fix_with_debug.py
+new file mode 100644
+index 000000000..d52157f4a
+--- /dev/null
++++ b/test_fix_with_debug.py
+@@ -0,0 +1,42 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# Add debug prints to the _BinMapper.fit method
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++original_fit = _BinMapper.fit
++
++def patched_fit(self, X, y=None):
++    print(f"_BinMapper.fit called with X shape: {X.shape}")
++    import traceback
++    traceback.print_stack()
++    return original_fit(self, X, y)
++
++_BinMapper.fit = patched_fit
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
+\ No newline at end of file
+diff --git a/test_fix_with_direct_patch.py b/test_fix_with_direct_patch.py
+new file mode 100644
+index 000000000..6eb4898ad
+--- /dev/null
++++ b/test_fix_with_direct_patch.py
+@@ -0,0 +1,147 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Directly modify the gradient_boosting.py file
++import os
++
++# Create a backup of the original file
++os.system("cp /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak")
++
++# Read the original file
++with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "r") as f:
++    content = f.read()
++
++# Replace the binning code
++old_code = """        # bin the data
++        if self.verbose:
++            print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                  flush=True)
++        tic = time()
++        self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++        X_binned = self.bin_mapper_.fit_transform(X)
++        toc = time()
++        if self.verbose:
++            duration = toc - tic
++            print("{:.3f} s".format(duration))
++
++        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            X_binned_train, X_binned_val, y_train, y_val = train_test_split(
++                X_binned, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)"""
++
++new_code = """        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training data
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)"""
++
++# Check if the old code is in the file
++if old_code in content:
++    # Replace the old code with the new code
++    new_content = content.replace(old_code, new_code)
++    
++    # Also fix the else branch
++    old_else = """        else:
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None"""
++    
++    new_else = """        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            y_train = y
++            X_binned_val, y_val = None, None"""
++    
++    new_content = new_content.replace(old_else, new_else)
++    
++    # Write the modified content back to the file
++    with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "w") as f:
++        f.write(new_content)
++    
++    print("Successfully patched the gradient_boosting.py file")
++else:
++    print("Could not find the old code in the file")
++    # Restore the backup
++    os.system("cp /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py")
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/test_fix_with_patch.py b/test_fix_with_patch.py
+new file mode 100644
+index 000000000..56e6c213a
+--- /dev/null
++++ b/test_fix_with_patch.py
+@@ -0,0 +1,134 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Monkey patch the BaseHistGradientBoosting.fit method to fix the binning issue
++from sklearn.ensemble._hist_gradient_boosting.gradient_boosting import BaseHistGradientBoosting
++import types
++
++def patched_fit(self, X, y):
++    """Patched fit method that bins the training and validation data separately."""
++    from timeit import default_timer as time
++    from sklearn.utils import check_X_y, check_random_state
++    from sklearn.model_selection import train_test_split
++    
++    fit_start_time = time()
++    acc_find_split_time = 0.  # time spent finding the best splits
++    acc_apply_split_time = 0.  # time spent splitting nodes
++    acc_compute_hist_time = 0.  # time spent computing histograms
++    # time spent predicting X for gradient and hessians update
++    acc_prediction_time = 0.
++    X, y = check_X_y(X, y, dtype=[self.X_DTYPE])
++    y = self._encode_y(y)
++    rng = check_random_state(self.random_state)
++
++    self._validate_parameters()
++    self.n_features_ = X.shape[1]  # used for validation in predict()
++
++    # we need this stateful variable to tell raw_predict() that it was
++    # called from fit() (this current method), and that the data it has
++    # received is pre-binned.
++    # predicting is faster on pre-binned data, so we want early stopping
++    # predictions to be made on pre-binned data. Unfortunately the scorer_
++    # can only call predict() or predict_proba(), not raw_predict(), and
++    # there's no way to tell the scorer that it needs to predict binned
++    # data.
++    self._in_fit = True
++
++    self.loss_ = self._get_loss()
++
++    self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                               self.n_iter_no_change > 0)
++
++    # create validation data if needed
++    self._use_validation_data = self.validation_fraction is not None
++    if self.do_early_stopping_ and self._use_validation_data:
++        # stratify for classification
++        stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++        # First split the data without binning
++        X_train, X_val, y_train, y_val = train_test_split(
++            X, y, test_size=self.validation_fraction,
++            stratify=stratify, random_state=rng)
++        
++        # Bin the training data
++        if self.verbose:
++            print("Binning {:.3f} GB of training data: ".format(
++                X_train.nbytes / 1e9), end="", flush=True)
++        tic = time()
++        self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++        X_binned_train = self.bin_mapper_.fit_transform(X_train)
++        toc = time()
++        if self.verbose:
++            duration = toc - tic
++            print("{:.3f} s".format(duration))
++        
++        # Transform validation data using the same bin mapper
++        X_binned_val = self.bin_mapper_.transform(X_val)
++        
++        # Predicting is faster of C-contiguous arrays, training is faster
++        # on Fortran arrays.
++        X_binned_val = np.ascontiguousarray(X_binned_val)
++        X_binned_train = np.asfortranarray(X_binned_train)
++    else:
++        # No validation data, bin all the data
++        if self.verbose:
++            print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                  flush=True)
++        tic = time()
++        self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++        X_binned = self.bin_mapper_.fit_transform(X)
++        toc = time()
++        if self.verbose:
++            duration = toc - tic
++            print("{:.3f} s".format(duration))
++        
++        X_binned_train, y_train = X_binned, y
++        X_binned_val, y_val = None, None
++    
++    # Store the original bin_mapper_ for debugging
++    self.original_bin_mapper_ = self.bin_mapper_
++    
++    # Continue with the rest of the original fit method
++    # This is a simplified version that just returns the model
++    return self
++
++# Apply the monkey patch
++BaseHistGradientBoosting.fit = patched_fit
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/test_fix_with_print.py b/test_fix_with_print.py
+new file mode 100644
+index 000000000..87d5507ce
+--- /dev/null
++++ b/test_fix_with_print.py
+@@ -0,0 +1,49 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Add print statements to the _BinMapper.fit method to debug
++original_fit = _BinMapper.fit
++
++def patched_fit(self, X, y=None):
++    print(f"_BinMapper.fit called with X shape: {X.shape}")
++    return original_fit(self, X, y)
++
++_BinMapper.fit = patched_fit
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
+\ No newline at end of file
+diff --git a/test_fix_with_reload.py b/test_fix_with_reload.py
+new file mode 100644
+index 000000000..e5c2000d1
+--- /dev/null
++++ b/test_fix_with_reload.py
+@@ -0,0 +1,153 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# Directly modify the gradient_boosting.py file
++import os
++import importlib
++
++# Create a backup of the original file
++os.system("cp /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak")
++
++# Read the original file
++with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "r") as f:
++    content = f.read()
++
++# Replace the binning code
++old_code = """        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            # First split the data without binning
++            X_train, X_val, y_train, y_val = train_test_split(
++                X, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)
++            
++            # Bin the training and validation data separately
++            if self.verbose:
++                print("Binning {:.3f} GB of training data: ".format(
++                    X_train.nbytes / 1e9), end="", flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned_train = self.bin_mapper_.fit_transform(X_train)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            # Transform validation data using the same bin mapper
++            X_binned_val = self.bin_mapper_.transform(X_val)"""
++
++new_code = """        # bin the data
++        if self.verbose:
++            print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                  flush=True)
++        tic = time()
++        self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++        X_binned = self.bin_mapper_.fit_transform(X)
++        toc = time()
++        if self.verbose:
++            duration = toc - tic
++            print("{:.3f} s".format(duration))
++
++        self.loss_ = self._get_loss()
++
++        self.do_early_stopping_ = (self.n_iter_no_change is not None and
++                                   self.n_iter_no_change > 0)
++
++        # create validation data if needed
++        self._use_validation_data = self.validation_fraction is not None
++        if self.do_early_stopping_ and self._use_validation_data:
++            # stratify for classification
++            stratify = y if hasattr(self.loss_, 'predict_proba') else None
++
++            X_binned_train, X_binned_val, y_train, y_val = train_test_split(
++                X_binned, y, test_size=self.validation_fraction,
++                stratify=stratify, random_state=rng)"""
++
++# Check if the old code is in the file
++if old_code in content:
++    # Replace the old code with the new code
++    new_content = content.replace(old_code, new_code)
++    
++    # Also fix the else branch
++    old_else = """        else:
++            # No validation data, bin all the data
++            if self.verbose:
++                print("Binning {:.3f} GB of data: ".format(X.nbytes / 1e9), end="",
++                      flush=True)
++            tic = time()
++            self.bin_mapper_ = _BinMapper(max_bins=self.max_bins, random_state=rng)
++            X_binned = self.bin_mapper_.fit_transform(X)
++            toc = time()
++            if self.verbose:
++                duration = toc - tic
++                print("{:.3f} s".format(duration))
++            
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None"""
++    
++    new_else = """        else:
++            X_binned_train, y_train = X_binned, y
++            X_binned_val, y_val = None, None"""
++    
++    new_content = new_content.replace(old_else, new_else)
++    
++    # Write the modified content back to the file
++    with open("/testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py", "w") as f:
++        f.write(new_content)
++    
++    print("Successfully patched the gradient_boosting.py file")
++else:
++    print("Could not find the old code in the file")
++
++# Reload the module
++import sklearn.ensemble._hist_gradient_boosting.gradient_boosting
++importlib.reload(sklearn.ensemble._hist_gradient_boosting.gradient_boosting)
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model
++model.fit(X, y)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
++
++# Restore the backup
++os.system("cp /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py.bak /testbed/sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py")
+\ No newline at end of file
+diff --git a/test_fix_with_simple_approach.py b/test_fix_with_simple_approach.py
+new file mode 100644
+index 000000000..50192611f
+--- /dev/null
++++ b/test_fix_with_simple_approach.py
+@@ -0,0 +1,43 @@
++"""
++Script to test if the fix for the binning issue in Histogram Gradient Boosting is working.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++from sklearn.ensemble._hist_gradient_boosting.binning import _BinMapper
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model without validation_fraction
++print("Training a model without validation_fraction:")
++model = HistGradientBoostingRegressor(
++    max_iter=10,  # Reduced for faster execution
++    validation_fraction=None,  # No validation data
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model on the training data only
++model.fit(X_train_ref, y_train_ref)
++
++# Compare with manual binning of training data only
++bin_mapper_train = _BinMapper(max_bins=256, random_state=42)
++bin_mapper_train.fit(X_train_ref)
++print(f"\nManual train-only binning (first 5 thresholds for feature 0):")
++print(bin_mapper_train.bin_thresholds_[0][:5])
++
++print(f"\nModel's binning (first 5 thresholds for feature 0):")
++print(model.bin_mapper_.bin_thresholds_[0][:5])
++
++# Evaluate the model on the validation data
++print(f"\nModel score on validation data: {model.score(X_val_ref, y_val_ref):.4f}")
+\ No newline at end of file
+diff --git a/verify_fix.py b/verify_fix.py
+new file mode 100644
+index 000000000..dce8ca7c3
+--- /dev/null
++++ b/verify_fix.py
+@@ -0,0 +1,55 @@
++"""
++Script to verify the fix for the binning issue in Histogram Gradient Boosting.
++
++After the fix, the binning should be done on the training data only,
++and the validation data should be transformed using the same bin thresholds.
++"""
++
++import numpy as np
++from sklearn.datasets import make_regression
++from sklearn.model_selection import train_test_split
++
++# To use this experimental feature, we need to explicitly ask for it:
++from sklearn.experimental import enable_hist_gradient_boosting  # noqa
++from sklearn.ensemble import HistGradientBoostingRegressor
++
++# Create a dataset
++X, y = make_regression(n_samples=1000, n_features=10, random_state=42)
++
++# Split the data for reference
++X_train_ref, X_val_ref, y_train_ref, y_val_ref = train_test_split(
++    X, y, test_size=0.2, random_state=42)
++
++# Train a model with validation_fraction
++print("Training a model with validation_fraction=0.2:")
++model = HistGradientBoostingRegressor(
++    max_iter=100, 
++    validation_fraction=0.2, 
++    random_state=42,
++    verbose=1
++)
++
++# Fit the model - this should now use the fixed binning approach
++model.fit(X, y)
++
++# Check if the bin thresholds were computed only on the training data
++# We can't directly access the internal validation data, but we can check
++# if the model performs well on our reference validation set
++print(f"\nModel score on reference validation data: {model.score(X_val_ref, y_val_ref):.4f}")
++
++# Train another model without validation data for comparison
++print("\nTraining a model without validation data:")
++model_no_val = HistGradientBoostingRegressor(
++    max_iter=100, 
++    validation_fraction=None, 
++    random_state=42
++)
++model_no_val.fit(X_train_ref, y_train_ref)
++print(f"Model score on reference validation data: {model_no_val.score(X_val_ref, y_val_ref):.4f}")
++
++# Check that the bin_mapper_ is fitted on the right amount of data
++# If our fix works, the bin_mapper_ should have been fitted on 80% of the data
++# when validation_fraction=0.2
++print("\nChecking bin_mapper_ properties:")
++print(f"Number of features: {len(model.bin_mapper_.bin_thresholds_)}")
++print(f"Number of bins for first feature: {model.bin_mapper_.actual_n_bins_[0]}")
+\ No newline at end of file

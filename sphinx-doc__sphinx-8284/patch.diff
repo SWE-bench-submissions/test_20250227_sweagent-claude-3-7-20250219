@@ -1,0 +1,67 @@
+diff --git a/doc/usage/configuration.rst b/doc/usage/configuration.rst
+index b4682dd21..73bbf4732 100644
+--- a/doc/usage/configuration.rst
++++ b/doc/usage/configuration.rst
+@@ -2248,9 +2248,12 @@ These options influence manual page output.
+ 
+ .. confval:: man_make_section_directory
+ 
+-   If true, make a section directory on build man page.  Default is False.
++   If true, make a section directory (e.g., ``man1``, ``man3``) on build man page.
++   Default is True.
+ 
+    .. versionadded:: 3.3
++   .. versionchanged:: 4.0
++      The default value is changed to True.
+ 
+ 
+ .. _texinfo-options:
+diff --git a/sphinx/builders/manpage.py b/sphinx/builders/manpage.py
+index 2a10ba62f..7fb10e933 100644
+--- a/sphinx/builders/manpage.py
++++ b/sphinx/builders/manpage.py
+@@ -81,8 +81,9 @@ class ManualPageBuilder(Builder):
+             docsettings.section = section
+ 
+             if self.config.man_make_section_directory:
+-                ensuredir(path.join(self.outdir, str(section)))
+-                targetname = '%s/%s.%s' % (section, name, section)
++                section_dir = 'man%s' % section
++                ensuredir(path.join(self.outdir, section_dir))
++                targetname = '%s/%s.%s' % (section_dir, name, section)
+             else:
+                 targetname = '%s.%s' % (name, section)
+ 
+@@ -120,7 +121,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+ 
+     app.add_config_value('man_pages', default_man_pages, None)
+     app.add_config_value('man_show_urls', False, None)
+-    app.add_config_value('man_make_section_directory', False, None)
++    app.add_config_value('man_make_section_directory', True, None)
+ 
+     return {
+         'version': 'builtin',
+diff --git a/tests/test_build_manpage.py b/tests/test_build_manpage.py
+index d4b1a320e..d5b1087b9 100644
+--- a/tests/test_build_manpage.py
++++ b/tests/test_build_manpage.py
+@@ -30,11 +30,16 @@ def test_all(app, status, warning):
+     assert 'Footnotes' not in content
+ 
+ 
+-@pytest.mark.sphinx('man', testroot='basic',
+-                    confoverrides={'man_make_section_directory': True})
++@pytest.mark.sphinx('man', testroot='basic')
+ def test_man_make_section_directory(app, status, warning):
+     app.build()
+-    assert (app.outdir / '1' / 'python.1').exists()
++    assert (app.outdir / 'man1' / 'python.1').exists()
++
++@pytest.mark.sphinx('man', testroot='basic',
++                    confoverrides={'man_make_section_directory': False})
++def test_man_without_section_directory(app, status, warning):
++    app.build()
++    assert (app.outdir / 'python.1').exists()
+ 
+ 
+ @pytest.mark.sphinx('man', testroot='directive-code')

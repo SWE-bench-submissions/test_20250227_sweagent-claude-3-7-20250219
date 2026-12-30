@@ -1,0 +1,34 @@
+diff --git a/sklearn/ensemble/gradient_boosting.py b/sklearn/ensemble/gradient_boosting.py
+index ed8622cc8..d932b62eb 100644
+--- a/sklearn/ensemble/gradient_boosting.py
++++ b/sklearn/ensemble/gradient_boosting.py
+@@ -1476,15 +1476,21 @@ class BaseGradientBoosting(BaseEnsemble, metaclass=ABCMeta):
+                 raw_predictions = np.zeros(shape=(X.shape[0], self.loss_.K),
+                                            dtype=np.float64)
+             else:
+-                try:
+-                    self.init_.fit(X, y, sample_weight=sample_weight)
+-                except TypeError:
+-                    if sample_weight_is_none:
++                # For Pipeline, we can't pass sample_weight directly
++                # For other estimators, we can try to pass it
++                if sample_weight_is_none:
++                    self.init_.fit(X, y)
++                else:
++                    try:
++                        self.init_.fit(X, y, sample_weight=sample_weight)
++                    except (TypeError, ValueError):
++                        # If passing sample_weight fails, try without it
++                        import warnings
++                        warnings.warn(
++                            "The initial estimator {} does not support sample weights. "
++                            "Sample weights will be ignored.".format(self.init_.__class__.__name__),
++                            stacklevel=2)
+                         self.init_.fit(X, y)
+-                    else:
+-                        raise ValueError(
+-                            "The initial estimator {} does not support sample "
+-                            "weights.".format(self.init_.__class__.__name__))
+ 
+                 raw_predictions = \
+                     self.loss_.get_init_raw_predictions(X, self.init_)

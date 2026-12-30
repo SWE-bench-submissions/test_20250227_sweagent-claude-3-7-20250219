@@ -1,0 +1,144 @@
+diff --git a/sklearn/linear_model/_bayes.py b/sklearn/linear_model/_bayes.py
+index 7f712b12b..2c97e28a5 100644
+--- a/sklearn/linear_model/_bayes.py
++++ b/sklearn/linear_model/_bayes.py
+@@ -7,6 +7,7 @@ Various bayesian regression
+ 
+ from math import log
+ from numbers import Integral, Real
++import warnings
+ import numpy as np
+ from scipy import linalg
+ 
+@@ -34,6 +35,14 @@ class BayesianRidge(RegressorMixin, LinearModel):
+     ----------
+     n_iter : int, default=300
+         Maximum number of iterations. Should be greater than or equal to 1.
++        
++        .. deprecated:: 1.3
++           `n_iter` is deprecated in 1.3 and will be removed in 1.5.
++           Use `max_iter` instead.
++
++    max_iter : int, default=None
++        Maximum number of iterations. Should be greater than or equal to 1.
++        If None, it defaults to 300.
+ 
+     tol : float, default=1e-3
+         Stop the algorithm if w has converged.
+@@ -163,6 +172,7 @@ class BayesianRidge(RegressorMixin, LinearModel):
+ 
+     _parameter_constraints: dict = {
+         "n_iter": [Interval(Integral, 1, None, closed="left")],
++        "max_iter": [None, Interval(Integral, 1, None, closed="left")],
+         "tol": [Interval(Real, 0, None, closed="neither")],
+         "alpha_1": [Interval(Real, 0, None, closed="left")],
+         "alpha_2": [Interval(Real, 0, None, closed="left")],
+@@ -180,6 +190,7 @@ class BayesianRidge(RegressorMixin, LinearModel):
+         self,
+         *,
+         n_iter=300,
++        max_iter=None,
+         tol=1.0e-3,
+         alpha_1=1.0e-6,
+         alpha_2=1.0e-6,
+@@ -193,6 +204,7 @@ class BayesianRidge(RegressorMixin, LinearModel):
+         verbose=False,
+     ):
+         self.n_iter = n_iter
++        self.max_iter = max_iter
+         self.tol = tol
+         self.alpha_1 = alpha_1
+         self.alpha_2 = alpha_2
+@@ -266,6 +278,17 @@ class BayesianRidge(RegressorMixin, LinearModel):
+         alpha_1 = self.alpha_1
+         alpha_2 = self.alpha_2
+ 
++        # Handle deprecated n_iter parameter
++        if self.max_iter is not None:
++            max_iter = self.max_iter
++        else:
++            max_iter = self.n_iter
++            warnings.warn(
++                "'n_iter' parameter is deprecated in 1.3 and will be removed in 1.5. "
++                "Use 'max_iter' parameter instead.",
++                FutureWarning
++            )
++
+         self.scores_ = list()
+         coef_old_ = None
+ 
+@@ -274,7 +297,7 @@ class BayesianRidge(RegressorMixin, LinearModel):
+         eigen_vals_ = S**2
+ 
+         # Convergence loop of the bayesian ridge regression
+-        for iter_ in range(self.n_iter):
++        for iter_ in range(max_iter):
+ 
+             # update posterior mean coef_ based on alpha_ and lambda_ and
+             # compute corresponding rmse
+@@ -432,6 +455,14 @@ class ARDRegression(RegressorMixin, LinearModel):
+     ----------
+     n_iter : int, default=300
+         Maximum number of iterations.
++        
++        .. deprecated:: 1.3
++           `n_iter` is deprecated in 1.3 and will be removed in 1.5.
++           Use `max_iter` instead.
++
++    max_iter : int, default=None
++        Maximum number of iterations. Should be greater than or equal to 1.
++        If None, it defaults to 300.
+ 
+     tol : float, default=1e-3
+         Stop the algorithm if w has converged.
+@@ -543,6 +574,7 @@ class ARDRegression(RegressorMixin, LinearModel):
+ 
+     _parameter_constraints: dict = {
+         "n_iter": [Interval(Integral, 1, None, closed="left")],
++        "max_iter": [None, Interval(Integral, 1, None, closed="left")],
+         "tol": [Interval(Real, 0, None, closed="left")],
+         "alpha_1": [Interval(Real, 0, None, closed="left")],
+         "alpha_2": [Interval(Real, 0, None, closed="left")],
+@@ -559,6 +591,7 @@ class ARDRegression(RegressorMixin, LinearModel):
+         self,
+         *,
+         n_iter=300,
++        max_iter=None,
+         tol=1.0e-3,
+         alpha_1=1.0e-6,
+         alpha_2=1.0e-6,
+@@ -571,6 +604,7 @@ class ARDRegression(RegressorMixin, LinearModel):
+         verbose=False,
+     ):
+         self.n_iter = n_iter
++        self.max_iter = max_iter
+         self.tol = tol
+         self.fit_intercept = fit_intercept
+         self.alpha_1 = alpha_1
+@@ -626,6 +660,17 @@ class ARDRegression(RegressorMixin, LinearModel):
+         alpha_2 = self.alpha_2
+         verbose = self.verbose
+ 
++        # Handle deprecated n_iter parameter
++        if self.max_iter is not None:
++            max_iter = self.max_iter
++        else:
++            max_iter = self.n_iter
++            warnings.warn(
++                "'n_iter' parameter is deprecated in 1.3 and will be removed in 1.5. "
++                "Use 'max_iter' parameter instead.",
++                FutureWarning
++            )
++
+         # Initialization of the values of the parameters
+         eps = np.finfo(np.float64).eps
+         # Add `eps` in the denominator to omit division by zero if `np.var(y)`
+@@ -648,7 +693,7 @@ class ARDRegression(RegressorMixin, LinearModel):
+             else self._update_sigma_woodbury
+         )
+         # Iterative procedure of ARDRegression
+-        for iter_ in range(self.n_iter):
++        for iter_ in range(max_iter):
+             sigma_ = update_sigma(X, alpha_, lambda_, keep_lambda)
+             coef_ = update_coeff(X, y, coef_, alpha_, keep_lambda, sigma_)
+ 

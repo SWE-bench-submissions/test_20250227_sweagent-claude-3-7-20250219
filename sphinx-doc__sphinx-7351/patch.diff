@@ -1,0 +1,122 @@
+diff --git a/sphinx/application.py b/sphinx/application.py
+index d2fd776ff..b58d0f4c5 100644
+--- a/sphinx/application.py
++++ b/sphinx/application.py
+@@ -269,6 +269,8 @@ class Sphinx:
+ 
+         # create the project
+         self.project = Project(self.srcdir, self.config.source_suffix)
++        # Give the project access to the config object
++        self.project.config = self.config
+         # create the builder
+         self.builder = self.create_builder(buildername)
+         # set up the build environment
+diff --git a/sphinx/config.py b/sphinx/config.py
+index 87007c33d..00021ac4e 100644
+--- a/sphinx/config.py
++++ b/sphinx/config.py
+@@ -112,6 +112,8 @@ class Config:
+ 
+         'master_doc': ('index', 'env', []),
+         'source_suffix': ({'.rst': 'restructuredtext'}, 'env', Any),
++        # List of preferred source_suffix values in order of preference
++        'source_suffix_preference': ([], 'env', []),
+         'source_encoding': ('utf-8-sig', 'env', []),
+         'source_parsers': ({}, 'env', []),
+         'exclude_patterns': ([], 'env', []),
+diff --git a/sphinx/project.py b/sphinx/project.py
+index d63af1fcb..464320c57 100644
+--- a/sphinx/project.py
++++ b/sphinx/project.py
+@@ -84,16 +84,88 @@ class Project:
+ 
+         If *basedir* is True, return as an absolute path.
+         Else, return as a relative path to the source directory.
++
++        When multiple files with the same name but different extensions exist,
++        the behavior depends on:
++        
++        1. If the docname has an explicit extension, that file is used.
++        2. If the config value `source_suffix_preference` is set, it is used
++           to determine the preferred extension.
++        3. Otherwise, the first file found is used and a warning is issued.
+         """
+         docname = docname.replace(SEP, os.path.sep)
+         basename = os.path.join(self.srcdir, docname)
++        
++        # Check if the docname has an explicit extension
+         for suffix in self.source_suffix:
+-            if os.path.isfile(basename + suffix):
++            if docname.endswith(suffix):
++                # If the docname already has a suffix, use it directly
++                if os.path.isfile(basename):
++                    if basedir:
++                        return basename
++                    else:
++                        return docname
++                # If the file with explicit extension doesn't exist, fall back to normal behavior
+                 break
++        
++        # Check for multiple files with the same name but different extensions
++        available_files = []
++        for suffix in self.source_suffix:
++            if os.path.isfile(basename + suffix):
++                available_files.append((suffix, basename + suffix))
++        
++        if len(available_files) > 1:
++            # Multiple files with same name but different extensions found
++            # Check if there's a configuration for extension preference order
++            from sphinx.config import Config
++            config = getattr(self, 'config', None)
++            
++            # If we have a specific extension in the docname, try to use that one
++            requested_suffix = None
++            for suffix in self.source_suffix:
++                if docname.endswith(suffix):
++                    requested_suffix = suffix
++                    break
++            
++            if requested_suffix and any(s == requested_suffix for s, _ in available_files):
++                # Use the explicitly requested suffix if available
++                suffix = requested_suffix
++                logger.debug("Using explicitly requested file with suffix: %s", suffix)
++            elif config and hasattr(config, 'source_suffix_preference'):
++                # Use the preference order from configuration
++                for preferred_suffix in config.source_suffix_preference:
++                    if any(s == preferred_suffix for s, _ in available_files):
++                        suffix = preferred_suffix
++                        break
++                else:
++                    # If no preference matches, use the first available
++                    suffix = available_files[0][0]
++                    logger.warning(
++                        __("Multiple files found for the document %r: %s. Using %s. "
++                           "Set the 'source_suffix_preference' configuration value to "
++                           "explicitly specify the preferred extension."),
++                        docname, 
++                        ", ".join(s for s, _ in available_files),
++                        suffix
++                    )
++            else:
++                # No preference configuration, use the first available and warn
++                suffix = available_files[0][0]
++                logger.warning(
++                    __("Multiple files found for the document %r: %s. Using %s. "
++                       "Set the 'source_suffix_preference' configuration value to "
++                       "explicitly specify the preferred extension."),
++                    docname, 
++                    ", ".join(s for s, _ in available_files),
++                    suffix
++                )
++        elif len(available_files) == 1:
++            # Only one file found, use it
++            suffix = available_files[0][0]
+         else:
+-            # document does not exist
++            # No files found, use the default suffix
+             suffix = list(self.source_suffix)[0]
+-
++        
+         if basedir:
+             return basename + suffix
+         else:

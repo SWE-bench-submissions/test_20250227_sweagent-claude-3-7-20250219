@@ -1,0 +1,60 @@
+diff --git a/sklearn/metrics/cluster/_unsupervised.py b/sklearn/metrics/cluster/_unsupervised.py
+index 3c25330cd..932d409b4 100644
+--- a/sklearn/metrics/cluster/_unsupervised.py
++++ b/sklearn/metrics/cluster/_unsupervised.py
+@@ -9,6 +9,7 @@
+ import functools
+ 
+ import numpy as np
++from scipy import sparse
+ 
+ from ...utils import check_random_state
+ from ...utils import check_X_y
+@@ -131,15 +132,23 @@ def _silhouette_reduce(D_chunk, start, labels, label_freqs):
+     label_freqs : array-like
+         Distribution of cluster labels in ``labels``.
+     """
++    # Get the number of samples in the chunk
++    n_chunk_samples = D_chunk.shape[0]
++    
+     # accumulate distances from each sample to each cluster
+-    clust_dists = np.zeros((len(D_chunk), len(label_freqs)), dtype=D_chunk.dtype)
+-    for i in range(len(D_chunk)):
++    clust_dists = np.zeros((n_chunk_samples, len(label_freqs)), dtype=D_chunk.dtype)
++    for i in range(n_chunk_samples):
++        # Convert sparse matrix row to dense array if needed
++        weights = D_chunk[i]
++        if sparse.issparse(weights):
++            weights = weights.toarray().ravel()
++            
+         clust_dists[i] += np.bincount(
+-            labels, weights=D_chunk[i], minlength=len(label_freqs)
++            labels, weights=weights, minlength=len(label_freqs)
+         )
+ 
+     # intra_index selects intra-cluster distances within clust_dists
+-    intra_index = (np.arange(len(D_chunk)), labels[start : start + len(D_chunk)])
++    intra_index = (np.arange(n_chunk_samples), labels[start : start + n_chunk_samples])
+     # intra_clust_dists are averaged over cluster size outside this function
+     intra_clust_dists = clust_dists[intra_index]
+     # of the remaining distances we normalise and extract the minimum
+@@ -217,11 +226,17 @@ def silhouette_samples(X, labels, *, metric="euclidean", **kwds):
+             "The precomputed distance matrix contains non-zero "
+             "elements on the diagonal. Use np.fill_diagonal(X, 0)."
+         )
++        # Handle sparse matrices differently
++        if sparse.issparse(X):
++            diag = X.diagonal()
++        else:
++            diag = np.diagonal(X)
++            
+         if X.dtype.kind == "f":
+             atol = np.finfo(X.dtype).eps * 100
+-            if np.any(np.abs(np.diagonal(X)) > atol):
++            if np.any(np.abs(diag) > atol):
+                 raise ValueError(error_msg)
+-        elif np.any(np.diagonal(X) != 0):  # integral dtype
++        elif np.any(diag != 0):  # integral dtype
+             raise ValueError(error_msg)
+ 
+     le = LabelEncoder()

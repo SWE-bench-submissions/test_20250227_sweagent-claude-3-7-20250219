@@ -1,0 +1,97 @@
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index dc44ed314..ca399872c 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -191,6 +191,8 @@ class LiteralIncludeReader:
+         self.options = options
+         self.encoding = options.get('encoding', config.source_encoding)
+         self.lineno_start = self.options.get('lineno-start', 1)
++        self._prepend_text = None
++        self._append_text = None
+ 
+         self.parse_options()
+ 
+@@ -220,16 +222,40 @@ class LiteralIncludeReader:
+         if 'diff' in self.options:
+             lines = self.show_diff()
+         else:
+-            filters = [self.pyobject_filter,
+-                       self.start_filter,
+-                       self.end_filter,
+-                       self.lines_filter,
+-                       self.prepend_filter,
+-                       self.append_filter,
+-                       self.dedent_filter]
++            # First apply filters that select the content
++            content_filters = [self.pyobject_filter,
++                              self.start_filter,
++                              self.end_filter,
++                              self.lines_filter]
++            
+             lines = self.read_file(self.filename, location=location)
+-            for func in filters:
++            for func in content_filters:
+                 lines = func(lines, location=location)
++            
++            # Apply dedent if specified
++            if 'dedent' in self.options:
++                dedent_amount = self.options.get('dedent')
++                lines = dedent_lines(lines, dedent_amount, location=location)
++            
++            # Now add prepend/append with the same indentation as the dedented content
++            if 'prepend' in self.options or 'append' in self.options:
++                # Determine the indentation of the first non-empty line
++                indent = ''
++                for line in lines:
++                    if line.strip():
++                        # Extract leading whitespace
++                        indent = line[:len(line) - len(line.lstrip())]
++                        break
++                
++                # Add prepend with proper indentation
++                if 'prepend' in self.options:
++                    prepend = self.options.get('prepend')
++                    lines.insert(0, indent + prepend + '\n')
++                
++                # Add append with proper indentation
++                if 'append' in self.options:
++                    append = self.options.get('append')
++                    lines.append(indent + append + '\n')
+ 
+         return ''.join(lines), len(lines)
+ 
+@@ -343,14 +369,32 @@ class LiteralIncludeReader:
+     def prepend_filter(self, lines: List[str], location: Tuple[str, int] = None) -> List[str]:
+         prepend = self.options.get('prepend')
+         if prepend:
+-            lines.insert(0, prepend + '\n')
++            # Determine the indentation of the first non-empty line
++            indent = ''
++            for line in lines:
++                if line.strip():
++                    # Extract leading whitespace
++                    indent = line[:len(line) - len(line.lstrip())]
++                    break
++            
++            # Add the prepend text with the same indentation as the content
++            lines.insert(0, indent + prepend + '\n')
+ 
+         return lines
+ 
+     def append_filter(self, lines: List[str], location: Tuple[str, int] = None) -> List[str]:
+         append = self.options.get('append')
+         if append:
+-            lines.append(append + '\n')
++            # Determine the indentation of the last non-empty line
++            indent = ''
++            for line in reversed(lines):
++                if line.strip():
++                    # Extract leading whitespace
++                    indent = line[:len(line) - len(line.lstrip())]
++                    break
++            
++            # Add the append text with the same indentation as the content
++            lines.append(indent + append + '\n')
+ 
+         return lines
+ 

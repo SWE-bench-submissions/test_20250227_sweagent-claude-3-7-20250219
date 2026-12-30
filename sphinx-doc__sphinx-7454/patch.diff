@@ -1,0 +1,36 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 893bb0a22..61721e024 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -74,6 +74,11 @@ def _parse_annotation(annotation: str) -> List[Node]:
+         return pending_xref('', nodes.Text(text),
+                             refdomain='py', reftype='class', reftarget=text)
+ 
++    # Special case for None, which should link to the None constant
++    if annotation == 'None':
++        return [pending_xref('', nodes.Text('None'),
++                            refdomain='py', reftype='obj', reftarget='None')]
++
+     def unparse(node: ast.AST) -> List[Node]:
+         if isinstance(node, ast.Attribute):
+             return [nodes.Text("%s.%s" % (unparse(node.value)[0], node.attr))]
+@@ -92,6 +97,10 @@ def _parse_annotation(annotation: str) -> List[Node]:
+         elif isinstance(node, ast.Module):
+             return sum((unparse(e) for e in node.body), [])
+         elif isinstance(node, ast.Name):
++            # Special case for None in AST
++            if node.id == 'None':
++                return [pending_xref('', nodes.Text('None'),
++                                    refdomain='py', reftype='obj', reftarget='None')]
+             return [nodes.Text(node.id)]
+         elif isinstance(node, ast.Subscript):
+             result = unparse(node.value)
+@@ -113,7 +122,7 @@ def _parse_annotation(annotation: str) -> List[Node]:
+         tree = ast_parse(annotation)
+         result = unparse(tree)
+         for i, node in enumerate(result):
+-            if isinstance(node, nodes.Text):
++            if isinstance(node, nodes.Text) and not isinstance(node, pending_xref):
+                 result[i] = make_xref(str(node))
+         return result
+     except SyntaxError:

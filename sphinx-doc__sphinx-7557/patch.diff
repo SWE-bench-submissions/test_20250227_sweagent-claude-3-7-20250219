@@ -1,0 +1,63 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 0434d7850..76f0d3e23 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -697,12 +697,56 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,
+     This tries to obtain the docstring for some kind of objects additionally:
+ 
+     * partial functions
++    * decorated functions/methods (including functools.lru_cache)
+     * inherited docstring
+     """
+     doc = attrgetter(obj, '__doc__', None)
++    
++    # Handle partial functions
+     if ispartial(obj) and doc == obj.__class__.__doc__:
+         return getdoc(obj.func)
+-    elif doc is None and allow_inherited:
++    
++    # Handle decorated methods with no docstring
++    if doc is None and allow_inherited:
++        # Get method name - works for functions, methods, and wrappers like lru_cache
++        method_name = getattr(obj, '__name__', None)
++        
++        # Get qualname - works for functions, methods, and many wrappers
++        qualname = getattr(obj, '__qualname__', '')
++        
++        # Get module - works for most objects
++        module = inspect.getmodule(obj)
++        
++        # If we have a method name, qualname with a dot (indicating it's a class method),
++        # and a module, we can try to find the parent class
++        if method_name and '.' in qualname and module:
++            # Extract the class path from the qualname
++            class_path = qualname.rsplit('.', 1)[0]
++            
++            try:
++                # Navigate to the class through the module
++                cls = module
++                for part in class_path.split('.'):
++                    cls = getattr(cls, part)
++                
++                # If we found a class, check its MRO for the method
++                if inspect.isclass(cls):
++                    # Look through the MRO (skipping the class itself)
++                    for base in inspect.getmro(cls)[1:]:
++                        if base is object:
++                            continue
++                        
++                        # Check if the base class has the method
++                        base_method = getattr(base, method_name, None)
++                        if base_method is not None:
++                            # Get the docstring from the base method
++                            base_doc = attrgetter(base_method, '__doc__', None)
++                            if base_doc is not None:
++                                return base_doc
++            except (AttributeError, TypeError):
++                pass
++        
++        # If we couldn't find a docstring in parent classes, try standard inspect.getdoc
+         doc = inspect.getdoc(obj)
+-
++    
+     return doc

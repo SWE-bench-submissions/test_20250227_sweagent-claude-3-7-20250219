@@ -1,0 +1,103 @@
+diff --git a/sklearn/pipeline.py b/sklearn/pipeline.py
+index a58979142..0b32cf350 100644
+--- a/sklearn/pipeline.py
++++ b/sklearn/pipeline.py
+@@ -699,8 +699,8 @@ def make_pipeline(*steps, **kwargs):
+     return Pipeline(_name_estimators(steps), memory=memory, verbose=verbose)
+ 
+ 
+-def _transform_one(transformer, X, y, weight, **fit_params):
+-    res = transformer.transform(X)
++def _transform_one(transformer, X, y, weight, message_clsname='', message=None, **transform_params):
++    res = transformer.transform(X, **transform_params)
+     # if we have a weight for this transformer, multiply output
+     if weight is None:
+         return res
+@@ -876,7 +876,7 @@ class FeatureUnion(TransformerMixin, _BaseComposition):
+                                   trans.get_feature_names()])
+         return feature_names
+ 
+-    def fit(self, X, y=None):
++    def fit(self, X, y=None, **fit_params):
+         """Fit all transformers using X.
+ 
+         Parameters
+@@ -886,13 +886,18 @@ class FeatureUnion(TransformerMixin, _BaseComposition):
+ 
+         y : array-like, shape (n_samples, ...), optional
+             Targets for supervised learning.
++            
++        **fit_params : dict of string -> object
++            Parameters passed to the ``fit`` method of each transformer, where
++            each parameter name is prefixed such that parameter ``p`` for transformer
++            ``t`` has key ``t__p``.
+ 
+         Returns
+         -------
+         self : FeatureUnion
+             This estimator
+         """
+-        transformers = self._parallel_func(X, y, {}, _fit_one)
++        transformers = self._parallel_func(X, y, fit_params, _fit_one)
+         if not transformers:
+             # All transformers are None
+             return self
+@@ -936,26 +941,44 @@ class FeatureUnion(TransformerMixin, _BaseComposition):
+             return None
+         return '(step %d of %d) Processing %s' % (idx, total, name)
+ 
+-    def _parallel_func(self, X, y, fit_params, func):
++    def _parallel_func(self, X, y, params, func):
+         """Runs func in parallel on X and y"""
+         self.transformer_list = list(self.transformer_list)
+         self._validate_transformers()
+         transformers = list(self._iter())
++        
++        # Extract parameters for each transformer
++        transformer_params = {}
++        for name, _, _ in transformers:
++            transformer_params[name] = {}
++            
++        for key, value in params.items():
++            if '__' not in key:
++                # Non-transformer parameter
++                continue
++            transformer_name, param_name = key.split('__', 1)
++            if transformer_name in transformer_params:
++                transformer_params[transformer_name][param_name] = value
+ 
+         return Parallel(n_jobs=self.n_jobs)(delayed(func)(
+             transformer, X, y, weight,
+             message_clsname='FeatureUnion',
+             message=self._log_message(name, idx, len(transformers)),
+-            **fit_params) for idx, (name, transformer,
++            **transformer_params[name]) for idx, (name, transformer,
+                                     weight) in enumerate(transformers, 1))
+ 
+-    def transform(self, X):
++    def transform(self, X, **transform_params):
+         """Transform X separately by each transformer, concatenate results.
+ 
+         Parameters
+         ----------
+         X : iterable or array-like, depending on transformers
+             Input data to be transformed.
++            
++        **transform_params : dict of string -> object
++            Parameters to the ``transform`` method of each transformer, where
++            each parameter name is prefixed such that parameter ``p`` for transformer
++            ``t`` has key ``t__p``.
+ 
+         Returns
+         -------
+@@ -963,9 +986,7 @@ class FeatureUnion(TransformerMixin, _BaseComposition):
+             hstack of results of transformers. sum_n_components is the
+             sum of n_components (output dimension) over transformers.
+         """
+-        Xs = Parallel(n_jobs=self.n_jobs)(
+-            delayed(_transform_one)(trans, X, None, weight)
+-            for name, trans, weight in self._iter())
++        Xs = self._parallel_func(X, None, transform_params, _transform_one)
+         if not Xs:
+             # All transformers are None
+             return np.zeros((X.shape[0], 0))

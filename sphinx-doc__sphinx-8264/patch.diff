@@ -1,0 +1,15 @@
+diff --git a/sphinx/util/typing.py b/sphinx/util/typing.py
+index 4dac3b695..a5e55629b 100644
+--- a/sphinx/util/typing.py
++++ b/sphinx/util/typing.py
+@@ -109,6 +109,10 @@ def _stringify_py37(annotation: Any) -> str:
+         return repr(annotation)
+ 
+     if getattr(annotation, '__args__', None):
++        # Handle the case where __args__ is a type object (not iterable)
++        if isinstance(annotation.__args__, type):
++            return '%s[%s]' % (qualname, stringify(annotation.__args__))
++        
+         if qualname == 'Union':
+             if len(annotation.__args__) > 1 and annotation.__args__[-1] is NoneType:
+                 if len(annotation.__args__) > 2:

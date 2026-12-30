@@ -1,0 +1,176 @@
+diff --git a/sklearn/metrics/pairwise.py b/sklearn/metrics/pairwise.py
+index 5f87d880c..fac21762e 100644
+--- a/sklearn/metrics/pairwise.py
++++ b/sklearn/metrics/pairwise.py
+@@ -224,6 +224,23 @@ def euclidean_distances(X, Y=None, Y_norm_squared=None, squared=False,
+     """
+     X, Y = check_pairwise_arrays(X, Y)
+ 
++    # If X or Y is float32, the output will be float32. Otherwise, output will be float64.
++    # This is different from the previous version, which always returns float64.
++    dtype = X.dtype
++    if dtype == np.float32 and (Y is None or Y.dtype == np.float32):
++        # For float32 inputs, we compute the distances in blocks to avoid numerical
++        # precision issues. We use float64 for the computation, then cast back to float32.
++        return _euclidean_distances_upcast(X, Y, Y_norm_squared, squared, X_norm_squared)
++    else:
++        # Original implementation for float64 or other dtypes
++        return _euclidean_distances_default(X, Y, Y_norm_squared, squared, X_norm_squared)
++
++
++def _euclidean_distances_default(X, Y=None, Y_norm_squared=None, squared=False,
++                                X_norm_squared=None):
++    """
++    Original implementation of euclidean_distances that works well for float64 inputs.
++    """
+     if X_norm_squared is not None:
+         XX = check_array(X_norm_squared)
+         if XX.shape == (1, X.shape[0]):
+@@ -259,6 +276,147 @@ def euclidean_distances(X, Y=None, Y_norm_squared=None, squared=False,
+     return distances if squared else np.sqrt(distances, out=distances)
+ 
+ 
++def _euclidean_distances_upcast(X, Y=None, Y_norm_squared=None, squared=False,
++                               X_norm_squared=None):
++    """
++    Implementation of euclidean_distances that upcasts float32 inputs to float64
++    for computation, then downcasts the results back to float32.
++    
++    This implementation uses block-wise computation to limit memory usage.
++    """
++    # Maximum additional memory to use in bytes (10MB)
++    MAX_ADDITIONAL_MEM = 10 * 1024 * 1024
++    
++    n_samples_X = X.shape[0]
++    
++    if Y is None:
++        Y = X
++    
++    n_samples_Y = Y.shape[0]
++    
++    # Initialize the output array with the correct dtype (float32)
++    distances = np.zeros((n_samples_X, n_samples_Y), dtype=X.dtype)
++    
++    # Compute the optimal block size based on the available memory
++    # We need to store blocks of X, Y, XX, YY, and the result in float64
++    # Each float64 value takes 8 bytes
++    bytes_per_float64 = 8
++    
++    # Compute the size of a square block that would use half of the allowed memory
++    # (leaving room for other temporary arrays)
++    block_size = int(np.sqrt(MAX_ADDITIONAL_MEM / (5 * bytes_per_float64)))
++    
++    # Ensure block size is at least 1
++    block_size = max(1, block_size)
++    
++    # For small matrices, just do the computation directly with the full matrices
++    # This is more accurate for small matrices and avoids the overhead of blocking
++    if n_samples_X * n_samples_Y * X.shape[1] * bytes_per_float64 < MAX_ADDITIONAL_MEM:
++        # Convert everything to float64 for the computation
++        X_64 = X.astype(np.float64)
++        Y_64 = Y.astype(np.float64)
++        
++        # Compute norms in float64
++        if X_norm_squared is None:
++            X_norm_squared_64 = row_norms(X_64, squared=True)[:, np.newaxis]
++        else:
++            X_norm_squared_64 = check_array(X_norm_squared).astype(np.float64)
++            if X_norm_squared_64.shape == (1, X.shape[0]):
++                X_norm_squared_64 = X_norm_squared_64.T
++            elif X_norm_squared_64.shape != (X.shape[0], 1):
++                raise ValueError("Incompatible dimensions for X and X_norm_squared")
++        
++        if X is Y:
++            Y_norm_squared_64 = X_norm_squared_64.T
++        elif Y_norm_squared is not None:
++            Y_norm_squared_64 = np.atleast_2d(Y_norm_squared).astype(np.float64)
++            if Y_norm_squared_64.shape != (1, Y.shape[0]):
++                raise ValueError("Incompatible dimensions for Y and Y_norm_squared")
++        else:
++            Y_norm_squared_64 = row_norms(Y_64, squared=True)[np.newaxis, :]
++        
++        # Compute distances in float64
++        distances_64 = -2 * np.dot(X_64, Y_64.T)
++        distances_64 += X_norm_squared_64
++        distances_64 += Y_norm_squared_64
++        
++        # Ensure non-negative distances
++        np.maximum(distances_64, 0, out=distances_64)
++        
++        # Set diagonal to zero if X is Y
++        if X is Y:
++            np.fill_diagonal(distances_64, 0)
++        
++        # Apply square root if needed
++        if not squared:
++            np.sqrt(distances_64, out=distances_64)
++        
++        # Cast back to original dtype
++        return distances_64.astype(X.dtype)
++    
++    # For larger matrices, use block-wise computation
++    # Precompute X_norm_squared if not provided
++    if X_norm_squared is None:
++        X_norm_squared_full = row_norms(X, squared=True)
++    else:
++        X_norm_squared_full = check_array(X_norm_squared).ravel()
++    
++    # Precompute Y_norm_squared if not provided
++    if Y_norm_squared is None:
++        Y_norm_squared_full = row_norms(Y, squared=True) if Y is not X else X_norm_squared_full
++    else:
++        Y_norm_squared_full = check_array(Y_norm_squared).ravel()
++    
++    # Process the distance matrix in blocks
++    for i in range(0, n_samples_X, block_size):
++        # Determine the end of the current block for X
++        i_end = min(i + block_size, n_samples_X)
++        
++        # Extract the current block of X and upcast to float64
++        X_block = X[i:i_end].astype(np.float64)
++        
++        # Extract the corresponding norms and upcast to float64
++        X_norm_squared_block = X_norm_squared_full[i:i_end].astype(np.float64)[:, np.newaxis]
++        
++        for j in range(0, n_samples_Y, block_size):
++            # Determine the end of the current block for Y
++            j_end = min(j + block_size, n_samples_Y)
++            
++            # Extract the current block of Y and upcast to float64
++            Y_block = Y[j:j_end].astype(np.float64)
++            
++            # Extract the corresponding norms and upcast to float64
++            Y_norm_squared_block = Y_norm_squared_full[j:j_end].astype(np.float64)[np.newaxis, :]
++            
++            # Compute the dot product for the current blocks
++            dot_product = np.dot(X_block, Y_block.T)
++            
++            # Compute the distances for the current blocks using the formula:
++            # dist(x, y) = sqrt(dot(x, x) - 2 * dot(x, y) + dot(y, y))
++            dist_block = X_norm_squared_block - 2 * dot_product + Y_norm_squared_block
++            
++            # Ensure non-negative distances (could be negative due to numerical errors)
++            np.maximum(dist_block, 0, out=dist_block)
++            
++            # If X is Y and we're computing the diagonal block, ensure zeros on the diagonal
++            if X is Y and i == j:
++                # Set diagonal elements to zero
++                np.fill_diagonal(dist_block, 0.0)
++            
++            # Apply square root if not squared distances
++            if not squared:
++                np.sqrt(dist_block, out=dist_block)
++            
++            # Store the result in the output array, downcasting to the original dtype
++            distances[i:i_end, j:j_end] = dist_block.astype(X.dtype)
++            
++            # If X is Y, copy the upper triangle to the lower triangle for symmetry
++            if X is Y and i != j:
++                distances[j:j_end, i:i_end] = distances[i:i_end, j:j_end].T
++    
++    return distances
++
++
+ def _argmin_min_reduce(dist, start):
+     indices = dist.argmin(axis=1)
+     values = dist[np.arange(dist.shape[0]), indices]

@@ -1,0 +1,24 @@
+diff --git a/sphinx/texinputs/sphinxlatexadmonitions.sty b/sphinx/texinputs/sphinxlatexadmonitions.sty
+index fa2d3d83a..a770a7351 100644
+--- a/sphinx/texinputs/sphinxlatexadmonitions.sty
++++ b/sphinx/texinputs/sphinxlatexadmonitions.sty
+@@ -34,7 +34,18 @@
+ }
+ 
+ % Some are quite plain
+-\newenvironment{sphinxseealso}[1]{\sphinxstrong{#1:}\par\nopagebreak}{}
++% For French typography, we need a space before the colon
++\newenvironment{sphinxseealso}[1]{%
++  \begingroup
++  \def\sphinxseealsocolon{:}%
++  \iflanguage{french}{\def\sphinxseealsocolon{ :}}{}%
++  \iflanguage{francais}{\def\sphinxseealsocolon{ :}}{}%
++  \iflanguage{frenchb}{\def\sphinxseealsocolon{ :}}{}%
++  \iflanguage{acadian}{\def\sphinxseealsocolon{ :}}{}%
++  \sphinxstrong{#1\sphinxseealsocolon}%
++  \endgroup
++  \par\nopagebreak
++}{}
+ 
+ % This \dimen register is a legacy relic from Sphinx 1.5 which is used now
+ % only for sphinxlightbox.  It is set in the sphinxadmonition environment.

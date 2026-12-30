@@ -1,0 +1,38 @@
+diff --git a/sklearn/preprocessing/_encoders.py b/sklearn/preprocessing/_encoders.py
+index 6c3df0f22..3193cfb38 100644
+--- a/sklearn/preprocessing/_encoders.py
++++ b/sklearn/preprocessing/_encoders.py
+@@ -79,9 +79,31 @@ class _BaseEncoder(BaseEstimator, TransformerMixin):
+     def _fit(self, X, handle_unknown='error'):
+         X_list, n_samples, n_features = self._check_X(X)
+ 
+-        if self._categories != 'auto':
++        if not isinstance(self._categories, str) or self._categories != 'auto':
+             if len(self._categories) != n_features:
+-                raise ValueError("Shape mismatch: if n_values is an array,"
++                # Try to detect if user passed a single list of categories
++                # instead of a list of lists of categories
++                if n_features == 1:
++                    # Check if categories is a list/tuple of strings/numbers
++                    if isinstance(self._categories, (list, tuple)) and len(self._categories) > 0:
++                        if isinstance(self._categories[0], (str, numbers.Number)):
++                            raise ValueError(
++                                "You passed 'categories' as a single list when a list of "
++                                "lists is expected. For a single feature, use "
++                                "categories=[[...]].")
++                    
++                    # Check if categories is a numpy array of strings/numbers
++                    elif isinstance(self._categories, np.ndarray):
++                        if self._categories.ndim == 1:
++                            # Check dtype kind: U=unicode, S=string, i=integer, f=float
++                            if self._categories.dtype.kind in 'USif':
++                                raise ValueError(
++                                    "You passed 'categories' as a single array when a list of "
++                                    "arrays is expected. For a single feature, use "
++                                    "categories=[array([...])].")
++                
++                # Default error message
++                raise ValueError("Shape mismatch: if categories is an array,"
+                                  " it has to be of shape (n_features,).")
+ 
+         self.categories_ = []

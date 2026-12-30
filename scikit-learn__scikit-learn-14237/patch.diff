@@ -1,0 +1,60 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index 165a9f343..9f17a4890 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -307,9 +307,19 @@ boolean mask array or callable
+         cols = []
+         for columns in self._columns:
+             cols.extend(_get_column_indices(X, columns))
+-        remaining_idx = sorted(list(set(range(n_columns)) - set(cols))) or None
+-
+-        self._remainder = ('remainder', self.remainder, remaining_idx)
++        
++        # For DataFrames, store column names instead of indices for remainder
++        if hasattr(X, 'columns'):
++            all_columns = list(X.columns)
++            selected_cols = [all_columns[i] for i in cols]
++            remaining_cols = [col for col in all_columns if col not in selected_cols]
++            if not remaining_cols:
++                remaining_cols = None
++            self._remainder = ('remainder', self.remainder, remaining_cols)
++        else:
++            # For non-DataFrame inputs, keep using indices
++            remaining_idx = sorted(list(set(range(n_columns)) - set(cols))) or None
++            self._remainder = ('remainder', self.remainder, remaining_idx)
+ 
+     @property
+     def named_transformers_(self):
+@@ -404,7 +414,7 @@ boolean mask array or callable
+             return Parallel(n_jobs=self.n_jobs)(
+                 delayed(func)(
+                     transformer=clone(trans) if not fitted else trans,
+-                    X=safe_indexing(X, column, axis=1),
++                    X=self._get_column_subset(X, column),
+                     y=y,
+                     weight=weight,
+                     message_clsname='ColumnTransformer',
+@@ -416,6 +426,23 @@ boolean mask array or callable
+                 raise ValueError(_ERR_MSG_1DCOLUMN)
+             else:
+                 raise
++                
++    def _get_column_subset(self, X, column_spec):
++        """
++        Get feature column subset from input data X.
++        
++        Handles both column indices and column names for DataFrames.
++        For column names, uses the column names directly, rather than
++        converting to indices first.
++        """
++        if hasattr(X, 'columns') and column_spec is not None and len(column_spec) > 0:
++            if all(isinstance(col, str) for col in column_spec):
++                # If all column specifications are strings and we have a DataFrame,
++                # use the column names directly
++                return X[column_spec]
++        
++        # Fall back to safe_indexing for all other cases
++        return safe_indexing(X, column_spec, axis=1)
+ 
+     def fit(self, X, y=None):
+         """Fit all transformers using X.

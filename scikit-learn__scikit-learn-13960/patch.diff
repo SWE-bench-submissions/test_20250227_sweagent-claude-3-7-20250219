@@ -1,0 +1,84 @@
+diff --git a/sklearn/decomposition/incremental_pca.py b/sklearn/decomposition/incremental_pca.py
+index 33dc7217e..b7bc530d8 100644
+--- a/sklearn/decomposition/incremental_pca.py
++++ b/sklearn/decomposition/incremental_pca.py
+@@ -6,9 +6,11 @@
+ 
+ import numpy as np
+ from scipy import linalg
++from scipy import sparse as sp
+ 
+ from .base import _BasePCA
+ from ..utils import check_array, gen_batches
++from ..utils.validation import check_is_fitted
+ from ..utils.extmath import svd_flip, _incremental_mean_and_var
+ 
+ 
+@@ -188,7 +190,8 @@ class IncrementalPCA(_BasePCA):
+         self.singular_values_ = None
+         self.noise_variance_ = None
+ 
+-        X = check_array(X, copy=self.copy, dtype=[np.float64, np.float32])
++        X = check_array(X, accept_sparse=['csr', 'csc', 'dok', 'lil'], 
++                       copy=self.copy, dtype=[np.float64, np.float32])
+         n_samples, n_features = X.shape
+ 
+         if self.batch_size is None:
+@@ -198,7 +201,7 @@ class IncrementalPCA(_BasePCA):
+ 
+         for batch in gen_batches(n_samples, self.batch_size_,
+                                  min_batch_size=self.n_components or 0):
+-            self.partial_fit(X[batch], check_input=False)
++            self.partial_fit(X[batch], check_input=True)
+ 
+         return self
+ 
+@@ -221,7 +224,13 @@ class IncrementalPCA(_BasePCA):
+             Returns the instance itself.
+         """
+         if check_input:
+-            X = check_array(X, copy=self.copy, dtype=[np.float64, np.float32])
++            X = check_array(X, accept_sparse=['csr', 'csc', 'dok', 'lil'], 
++                           copy=self.copy, dtype=[np.float64, np.float32])
++        
++        # Convert sparse matrix to dense if needed
++        if sp.issparse(X):
++            X = X.toarray()
++            
+         n_samples, n_features = X.shape
+         if not hasattr(self, 'components_'):
+             self.components_ = None
+@@ -295,3 +304,33 @@ class IncrementalPCA(_BasePCA):
+         else:
+             self.noise_variance_ = 0.
+         return self
++        
++    def transform(self, X):
++        """Apply dimensionality reduction to X.
++
++        X is projected on the first principal components previously extracted
++        from a training set.
++
++        Parameters
++        ----------
++        X : array-like, shape (n_samples, n_features)
++            New data, where n_samples is the number of samples
++            and n_features is the number of features.
++
++        Returns
++        -------
++        X_new : array-like, shape (n_samples, n_components)
++        """
++        check_is_fitted(self, ['mean_', 'components_'], all_or_any=all)
++
++        X = check_array(X, accept_sparse=['csr', 'csc', 'dok', 'lil'])
++        
++        if sp.issparse(X):
++            X = X.toarray()
++            
++        if self.mean_ is not None:
++            X = X - self.mean_
++        X_transformed = np.dot(X, self.components_.T)
++        if self.whiten:
++            X_transformed /= np.sqrt(self.explained_variance_)
++        return X_transformed

@@ -1,0 +1,169 @@
+diff --git a/sklearn/metrics/pairwise.py b/sklearn/metrics/pairwise.py
+index a9eec86fa..1ecab6ebd 100644
+--- a/sklearn/metrics/pairwise.py
++++ b/sklearn/metrics/pairwise.py
+@@ -15,6 +15,7 @@ import warnings
+ 
+ import numpy as np
+ from scipy.spatial import distance
++from scipy.spatial.distance import cdist
+ from scipy.sparse import csr_matrix
+ from scipy.sparse import issparse
+ 
+@@ -264,23 +265,78 @@ def euclidean_distances(X, Y=None, Y_norm_squared=None, squared=False,
+     else:
+         YY = row_norms(Y, squared=True)[np.newaxis, :]
+ 
++    # For float32 inputs, we need to be extra careful about numerical precision
+     if X.dtype == np.float32:
+-        # To minimize precision issues with float32, we compute the distance
+-        # matrix on chunks of X and Y upcast to float64
+-        distances = _euclidean_distances_upcast(X, XX, Y, YY)
++        # Convert to float64 for all computations to avoid numerical issues
++        X_64 = X.astype(np.float64)
++        Y_64 = Y.astype(np.float64) if Y is not X else X_64
++        
++        # For sparse matrices, use the original algorithm with float64 precision
++        if issparse(X) or issparse(Y):
++            if XX is None:
++                XX_64 = row_norms(X_64, squared=True)[:, np.newaxis]
++            else:
++                XX_64 = XX.astype(np.float64)
++                
++            if X is Y and XX is not None:
++                YY_64 = XX_64.T
++            elif YY is None:
++                YY_64 = row_norms(Y_64, squared=True)[np.newaxis, :]
++            else:
++                YY_64 = YY.astype(np.float64)
++                
++            distances = -2 * safe_sparse_dot(X_64, Y_64.T, dense_output=True)
++            distances += XX_64
++            distances += YY_64
++            np.maximum(distances, 0, out=distances)
++            
++            if not squared:
++                distances = np.sqrt(distances)
++        else:
++            # For dense matrices, use a direct approach for better numerical stability
++            # Compute row norms in float64 precision
++            XX_64 = np.sum(X_64 * X_64, axis=1)[:, np.newaxis]
++            if X is Y:
++                YY_64 = XX_64.T
++            else:
++                YY_64 = np.sum(Y_64 * Y_64, axis=1)[np.newaxis, :]
++            
++            # Compute dot product
++            dot_product = np.dot(X_64, Y_64.T)
++            
++            # Compute distances using the formula: ||x - y||^2 = ||x||^2 + ||y||^2 - 2*x·y
++            distances = XX_64 - 2 * dot_product + YY_64
++            
++            # Ensure no negative values due to numerical errors
++            np.maximum(distances, 0, out=distances)
++            
++            # Apply sqrt if not squared distances
++            if not squared:
++                distances = np.sqrt(distances)
++        
++        # Ensure that distances between vectors and themselves are set to 0.0
++        if X is Y:
++            np.fill_diagonal(distances, 0)
++        
++        # Convert back to float32 to maintain backward compatibility
++        return distances.astype(np.float32, copy=False)
+     else:
+-        # if dtype is already float64, no need to chunk and upcast
+-        distances = - 2 * safe_sparse_dot(X, Y.T, dense_output=True)
++        # Original code path for float64 inputs
++        distances = -2 * safe_sparse_dot(X, Y.T, dense_output=True)
+         distances += XX
+         distances += YY
+-    np.maximum(distances, 0, out=distances)
++        np.maximum(distances, 0, out=distances)
+ 
+-    # Ensure that distances between vectors and themselves are set to 0.0.
+-    # This may not be the case due to floating point rounding errors.
+-    if X is Y:
+-        np.fill_diagonal(distances, 0)
++        # Ensure that distances between vectors and themselves are set to 0.0.
++        # This may not be the case due to floating point rounding errors.
++        if X is Y:
++            np.fill_diagonal(distances, 0)
+ 
+-    return distances if squared else np.sqrt(distances, out=distances)
++        # Apply sqrt if not squared distances
++        if not squared:
++            distances = np.sqrt(distances, out=distances)
++        
++        return distances
+ 
+ 
+ def _euclidean_distances_upcast(X, XX=None, Y=None, YY=None):
+@@ -296,7 +352,8 @@ def _euclidean_distances_upcast(X, XX=None, Y=None, YY=None):
+     n_samples_Y = Y.shape[0]
+     n_features = X.shape[1]
+ 
+-    distances = np.empty((n_samples_X, n_samples_Y), dtype=np.float32)
++    # Use float64 for the output distances to avoid potential overflow issues
++    distances = np.empty((n_samples_X, n_samples_Y), dtype=np.float64)
+ 
+     x_density = X.nnz / np.prod(X.shape) if issparse(X) else 1
+     y_density = Y.nnz / np.prod(Y.shape) if issparse(Y) else 1
+@@ -321,31 +378,44 @@ def _euclidean_distances_upcast(X, XX=None, Y=None, YY=None):
+     x_batches = gen_batches(X.shape[0], batch_size)
+     y_batches = gen_batches(Y.shape[0], batch_size)
+ 
++    # Compute all norms in advance in float64 precision
++    if XX is None:
++        XX_full = row_norms(X.astype(np.float64), squared=True)[:, np.newaxis]
++    else:
++        XX_full = XX
++
++    if X is Y and XX is not None:
++        # shortcut in the common case euclidean_distances(X, X)
++        YY_full = XX_full.T
++    elif YY is None:
++        YY_full = row_norms(Y.astype(np.float64), squared=True)[np.newaxis, :]
++    else:
++        YY_full = YY
++
+     for i, x_slice in enumerate(x_batches):
++        # Always use float64 for computation to avoid overflow
+         X_chunk = X[x_slice].astype(np.float64)
+-        if XX is None:
+-            XX_chunk = row_norms(X_chunk, squared=True)[:, np.newaxis]
+-        else:
+-            XX_chunk = XX[x_slice]
++        XX_chunk = XX_full[x_slice]
+ 
+         for j, y_slice in enumerate(y_batches):
+             if X is Y and j < i:
+                 # when X is Y the distance matrix is symmetric so we only need
+                 # to compute half of it.
+-                d = distances[y_slice, x_slice].T
+-
++                distances[x_slice, y_slice] = distances[y_slice, x_slice].T
+             else:
+                 Y_chunk = Y[y_slice].astype(np.float64)
+-                if YY is None:
+-                    YY_chunk = row_norms(Y_chunk, squared=True)[np.newaxis, :]
+-                else:
+-                    YY_chunk = YY[:, y_slice]
++                YY_chunk = YY_full[:, y_slice]
+ 
++                # Compute distances in float64 precision
+                 d = -2 * safe_sparse_dot(X_chunk, Y_chunk.T, dense_output=True)
+                 d += XX_chunk
+                 d += YY_chunk
+-
+-            distances[x_slice, y_slice] = d.astype(np.float32, copy=False)
++                
++                # Ensure no negative values due to numerical errors
++                np.maximum(d, 0, out=d)
++                
++                # Store the result
++                distances[x_slice, y_slice] = d
+ 
+     return distances
+ 

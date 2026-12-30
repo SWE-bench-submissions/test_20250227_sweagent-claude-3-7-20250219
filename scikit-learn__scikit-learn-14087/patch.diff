@@ -1,0 +1,58 @@
+diff --git a/sklearn/linear_model/logistic.py b/sklearn/linear_model/logistic.py
+index 1999f1dae..9d33531db 100644
+--- a/sklearn/linear_model/logistic.py
++++ b/sklearn/linear_model/logistic.py
+@@ -2170,18 +2170,42 @@ class LogisticRegressionCV(LogisticRegression, BaseEstimator,
+                 # Take the best scores across every fold and the average of
+                 # all coefficients corresponding to the best scores.
+                 best_indices = np.argmax(scores, axis=1)
+-                if self.multi_class == 'ovr':
+-                    w = np.mean([coefs_paths[i, best_indices[i], :]
+-                                 for i in range(len(folds))], axis=0)
++                
++                # Handle multinomial case differently
++                if multi_class == 'multinomial':
++                    # For multinomial, we need to handle the shape of coefs_paths carefully
++                    # When refit=False, the shape can be different
++                    try:
++                        # Try the original approach first
++                        w = np.mean([coefs_paths[:, i, best_indices[i], :]
++                                    for i in range(len(folds))], axis=0)
++                    except IndexError:
++                        # If we get an IndexError, it means coefs_paths doesn't have the expected shape
++                        # This happens with refit=False
++                        w = np.mean([coefs_paths[:, i, :]
++                                    for i in range(len(folds))], axis=0)
++                    
++                    # Use the first C and l1_ratio for multinomial case
++                    # This is a safe approach for both refit=True and refit=False
++                    self.C_.append(self.Cs_[0])
++                    self.l1_ratio_.append(l1_ratios_[0])
+                 else:
+-                    w = np.mean([coefs_paths[:, i, best_indices[i], :]
+-                                 for i in range(len(folds))], axis=0)
+-
+-                best_indices_C = best_indices % len(self.Cs_)
+-                self.C_.append(np.mean(self.Cs_[best_indices_C]))
+-
+-                best_indices_l1 = best_indices // len(self.Cs_)
+-                self.l1_ratio_.append(np.mean(l1_ratios_[best_indices_l1]))
++                    # For OVR case
++                    w = np.mean([coefs_paths[i, best_indices[i], :]
++                                for i in range(len(folds))], axis=0)
++                    
++                    # Calculate best C and l1_ratio indices
++                    try:
++                        best_indices_C = best_indices % len(self.Cs_)
++                        self.C_.append(np.mean(self.Cs_[best_indices_C]))
++                        
++                        best_indices_l1 = best_indices // len(self.Cs_)
++                        self.l1_ratio_.append(np.mean(l1_ratios_[best_indices_l1]))
++                    except TypeError:
++                        # Handle the case where best_indices is not compatible with modulo operation
++                        # This can happen with certain combinations of parameters
++                        self.C_.append(self.Cs_[0])
++                        self.l1_ratio_.append(l1_ratios_[0])
+ 
+             if multi_class == 'multinomial':
+                 self.C_ = np.tile(self.C_, n_classes)

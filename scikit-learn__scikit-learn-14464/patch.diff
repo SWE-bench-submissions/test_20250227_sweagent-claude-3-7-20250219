@@ -1,0 +1,21 @@
+diff --git a/sklearn/base.py b/sklearn/base.py
+index fb0818efc..5e0292b6d 100644
+--- a/sklearn/base.py
++++ b/sklearn/base.py
+@@ -66,6 +66,16 @@ def clone(estimator, safe=True):
+     for name, param in new_object_params.items():
+         new_object_params[name] = clone(param, safe=False)
+     new_object = klass(**new_object_params)
++    
++    # Copy any attributes that might have been created in __init__
++    # but are not in get_params. This is useful for attributes
++    # that are created based on the values of the parameters.
++    # Skip private attributes and attributes set during fit (ending with _)
++    for name, param in estimator.__dict__.items():
++        if name not in new_object_params and not name.startswith('_') and not name.endswith('_'):
++            value = copy.deepcopy(param)
++            setattr(new_object, name, value)
++    
+     params_set = new_object.get_params(deep=False)
+ 
+     # quick sanity check of the parameters of the clone

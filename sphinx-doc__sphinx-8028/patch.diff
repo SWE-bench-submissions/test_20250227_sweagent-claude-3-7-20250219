@@ -1,0 +1,77 @@
+diff --git a/sphinx/ext/autosummary/__init__.py b/sphinx/ext/autosummary/__init__.py
+index 350604387..f722bb4c5 100644
+--- a/sphinx/ext/autosummary/__init__.py
++++ b/sphinx/ext/autosummary/__init__.py
+@@ -308,6 +308,28 @@ class Autosummary(SphinxDirective):
+                 logger.warning(__('autosummary: failed to import %s'), name,
+                                location=self.get_source_info())
+                 continue
++                
++            # Handle instance attributes
++            from sphinx.ext.autodoc import INSTANCEATTR
++            if obj is INSTANCEATTR:
++                # For instance attributes, we need to get the documentation from the class's __init__ method
++                attr_name = name.split('.')[-1]
++                docstring = None
++                
++                # Try to find the docstring in __init__
++                if hasattr(parent, '__init__'):
++                    init_method = parent.__init__
++                    if init_method.__doc__:
++                        # Look for the attribute in the docstring
++                        import re
++                        pattern = r'^\s*#:\s*(.*?)\s*$'
++                        if init_method.__doc__:
++                            for line in init_method.__doc__.splitlines():
++                                if line.strip().startswith('self.' + attr_name):
++                                    match = re.search(pattern, line)
++                                    if match:
++                                        docstring = match.group(1)
++                                        break
+ 
+             self.bridge.result = StringList()  # initialize for each documenter
+             full_name = real_name
+@@ -615,6 +637,22 @@ def import_by_name(name: str, prefixes: List[str] = [None]) -> Tuple[str, Any, A
+             return prefixed_name, obj, parent, modname
+         except ImportError:
+             tried.append(prefixed_name)
++            
++            # Handle instance attributes (e.g., Class.attribute)
++            if '.' in prefixed_name:
++                try:
++                    parts = prefixed_name.split('.')
++                    parent_name = '.'.join(parts[:-1])
++                    attr_name = parts[-1]
++                    
++                    parent_obj, parent_parent, parent_modname = _import_by_name(parent_name)
++                    if hasattr(parent_obj, '__init__'):
++                        # Check if it's an instance attribute documented in __init__
++                        from sphinx.ext.autodoc import INSTANCEATTR
++                        return prefixed_name, INSTANCEATTR, parent_obj, parent_modname
++                except (ImportError, AttributeError):
++                    pass
++                    
+     raise ImportError('no module named %s' % ' or '.join(tried))
+ 
+ 
+diff --git a/sphinx/ext/autosummary/generate.py b/sphinx/ext/autosummary/generate.py
+index c1b50de57..1c3f91517 100644
+--- a/sphinx/ext/autosummary/generate.py
++++ b/sphinx/ext/autosummary/generate.py
+@@ -233,7 +233,15 @@ def generate_autosummary_content(name: str, obj: Any, parent: Any,
+                                  imported_members: bool, app: Any,
+                                  recursive: bool, context: Dict,
+                                  modname: str = None, qualname: str = None) -> str:
+-    doc = get_documenter(app, obj, parent)
++    from sphinx.ext.autodoc import INSTANCEATTR
++    
++    # Handle instance attributes
++    if obj is INSTANCEATTR:
++        # For instance attributes, we need to use the AttributeDocumenter
++        from sphinx.ext.autodoc import AttributeDocumenter
++        doc = AttributeDocumenter
++    else:
++        doc = get_documenter(app, obj, parent)
+ 
+     def skip_member(obj: Any, name: str, objtype: str) -> bool:
+         try:

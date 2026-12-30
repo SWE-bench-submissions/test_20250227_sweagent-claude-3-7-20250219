@@ -1,0 +1,78 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index b3daa06f1..3bf10b757 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -392,15 +392,41 @@ class GoogleDocstring:
+         lines = []
+         for _name, _type, _desc in fields:
+             _desc = self._strip_empty(_desc)
+-            if any(_desc):
+-                _desc = self._fix_field_desc(_desc)
+-                field = ':%s %s: ' % (field_role, _name)
+-                lines.extend(self._format_block(field, _desc))
++            
++            # Handle multiple parameter names (comma-separated)
++            if ',' in _name:
++                # Process each parameter individually for the param role
++                names = [name.strip() for name in _name.split(',')]
++                
++                # Add description only to the first parameter to avoid duplication
++                if any(_desc):
++                    _desc = self._fix_field_desc(_desc)
++                    field = ':%s %s: ' % (field_role, names[0])
++                    lines.extend(self._format_block(field, _desc))
++                    
++                    # Add empty descriptions for the other parameters
++                    for name in names[1:]:
++                        lines.append(':%s %s: See %s' % (field_role, name, names[0]))
++                else:
++                    for name in names:
++                        lines.append(':%s %s:' % (field_role, name))
++                
++                # Add type information for each parameter
++                if _type:
++                    for name in names:
++                        lines.append(':%s %s: %s' % (type_role, name, _type))
+             else:
+-                lines.append(':%s %s:' % (field_role, _name))
++                # Handle single parameter (original behavior)
++                if any(_desc):
++                    _desc = self._fix_field_desc(_desc)
++                    field = ':%s %s: ' % (field_role, _name)
++                    lines.extend(self._format_block(field, _desc))
++                else:
++                    lines.append(':%s %s:' % (field_role, _name))
+ 
+-            if _type:
+-                lines.append(':%s %s: %s' % (type_role, _name, _type))
++                if _type:
++                    lines.append(':%s %s: %s' % (type_role, _name, _type))
++        
+         return lines + ['']
+ 
+     def _format_field(self, _name: str, _type: str, _desc: List[str]) -> List[str]:
+@@ -409,10 +435,21 @@ class GoogleDocstring:
+         separator = ' -- ' if has_desc else ''
+         if _name:
+             if _type:
+-                if '`' in _type:
+-                    field = '**%s** (%s)%s' % (_name, _type, separator)
++                # Handle multiple parameter names (comma-separated)
++                if ',' in _name:
++                    # Format as a list item with parameter names and type
++                    names = [name.strip() for name in _name.split(',')]
++                    formatted_names = ', '.join(['**%s**' % name for name in names])
++                    if '`' in _type:
++                        field = '%s (%s)%s' % (formatted_names, _type, separator)
++                    else:
++                        field = '%s (*%s*)%s' % (formatted_names, _type, separator)
+                 else:
+-                    field = '**%s** (*%s*)%s' % (_name, _type, separator)
++                    # Single parameter
++                    if '`' in _type:
++                        field = '**%s** (%s)%s' % (_name, _type, separator)
++                    else:
++                        field = '**%s** (*%s*)%s' % (_name, _type, separator)
+             else:
+                 field = '**%s**%s' % (_name, separator)
+         elif _type:

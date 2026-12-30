@@ -1,0 +1,134 @@
+diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py
+index 2583448d5..ab04e0521 100644
+--- a/sphinx/pycode/ast.py
++++ b/sphinx/pycode/ast.py
+@@ -44,18 +44,72 @@ OPERATORS = {
+ }  # type: Dict[Type[ast.AST], str]
+ 
+ 
++import tokenize
++from io import BytesIO
++
++def detect_number_format(code):
++    """Detect the format of numeric literals in the code."""
++    formats = {}
++    
++    # Tokenize the code to find numeric literals
++    try:
++        tokens = tokenize.tokenize(BytesIO(code.encode('utf-8')).readline)
++        for token in tokens:
++            if token.type == tokenize.NUMBER:
++                # Check if it's a hex, binary, or octal number
++                if token.string.startswith(('0x', '0X')):
++                    # Store the original string to preserve case
++                    formats[token.start] = ('hex', int(token.string, 16), token.string)
++                elif token.string.startswith(('0b', '0B')):
++                    formats[token.start] = ('bin', int(token.string, 2), token.string)
++                elif token.string.startswith(('0o', '0O')):
++                    formats[token.start] = ('oct', int(token.string, 8), token.string)
++                elif token.string.startswith('0') and len(token.string) > 1 and token.string[1].isdigit():
++                    # Legacy octal format (0123)
++                    formats[token.start] = ('oct', int(token.string, 8), token.string)
++    except (SyntaxError, tokenize.TokenError):
++        # If tokenization fails, just return empty formats
++        pass
++    
++    return formats
++
+ def parse(code: str, mode: str = 'exec') -> "ast.AST":
+     """Parse the *code* using built-in ast or typed_ast.
+ 
+     This enables "type_comments" feature if possible.
++    Also preserves the original format of numeric literals.
+     """
++    # Detect number formats before parsing
++    formats = detect_number_format(code)
++    
++    # Parse the code
+     try:
+         # type_comments parameter is available on py38+
+-        return ast.parse(code, mode=mode, type_comments=True)  # type: ignore
++        tree = ast.parse(code, mode=mode, type_comments=True)  # type: ignore
+     except TypeError:
+         # fallback to ast module.
+         # typed_ast is used to parse type_comments if installed.
+-        return ast.parse(code, mode=mode)
++        tree = ast.parse(code, mode=mode)
++    
++    # Annotate AST nodes with format information
++    class FormatAnnotator(ast.NodeVisitor):
++        def visit_Num(self, node):
++            if hasattr(node, 'lineno') and hasattr(node, 'col_offset'):
++                pos = (node.lineno, node.col_offset)
++                if pos in formats:
++                    node._format, _, node._original = formats[pos]
++            self.generic_visit(node)
++            
++        # For Python 3.6+
++        def visit_Constant(self, node):
++            if isinstance(node.value, int) and hasattr(node, 'lineno') and hasattr(node, 'col_offset'):
++                pos = (node.lineno, node.col_offset)
++                if pos in formats:
++                    node._format, _, node._original = formats[pos]
++            self.generic_visit(node)
++    
++    FormatAnnotator().visit(tree)
++    return tree
+ 
+ 
+ def unparse(node: Optional[ast.AST]) -> Optional[str]:
+@@ -195,8 +249,18 @@ class _UnparseVisitor(ast.NodeVisitor):
+         def visit_Constant(self, node: ast.Constant) -> str:
+             if node.value is Ellipsis:
+                 return "..."
+-            else:
+-                return repr(node.value)
++            elif isinstance(node.value, int):
++                if hasattr(node, '_original'):
++                    # Use the original string representation
++                    return node._original
++                elif hasattr(node, '_format'):
++                    if node._format == 'hex':
++                        return hex(node.value)
++                    elif node._format == 'bin':
++                        return bin(node.value)
++                    elif node._format == 'oct':
++                        return oct(node.value)
++            return repr(node.value)
+ 
+     if sys.version_info < (3, 8):
+         # these ast nodes were deprecated in python 3.8
+@@ -210,6 +274,18 @@ class _UnparseVisitor(ast.NodeVisitor):
+             return repr(node.value)
+ 
+         def visit_Num(self, node: ast.Num) -> str:
++            # Preserve the original format (hex, octal, binary) if possible
++            if isinstance(node.n, int):
++                if hasattr(node, '_original'):
++                    # Use the original string representation
++                    return node._original
++                elif hasattr(node, '_format'):
++                    if node._format == 'hex':
++                        return hex(node.n)
++                    elif node._format == 'bin':
++                        return bin(node.n)
++                    elif node._format == 'oct':
++                        return oct(node.n)
+             return repr(node.n)
+ 
+         def visit_Str(self, node: ast.Str) -> str:
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 378174993..fcdf64eb2 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -600,7 +600,9 @@ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+ 
+ def signature_from_str(signature: str) -> inspect.Signature:
+     """Create a Signature object from string."""
+-    module = ast.parse('def func' + signature + ': pass')
++    # Use our modified parse function to preserve number formats
++    from sphinx.pycode.ast import parse
++    module = parse('def func' + signature + ': pass')
+     function = cast(ast.FunctionDef, module.body[0])  # type: ignore
+ 
+     return signature_from_ast(function)

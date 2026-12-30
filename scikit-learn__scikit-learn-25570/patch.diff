@@ -1,0 +1,35 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index a26145117..8e48c19e1 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -862,10 +862,30 @@ class ColumnTransformer(TransformerMixin, _BaseComposition):
+                 if not self.verbose_feature_names_out:
+                     return output
+ 
++                # Get all transformer names from fitted transformers
+                 transformer_names = [
+                     t[0] for t in self._iter(fitted=True, replace_strings=True)
+                 ]
+                 feature_names_outs = [X.columns for X in Xs]
++                
++                # Handle case where some transformers have no features
++                # This happens when the number of transformers doesn't match the number of Xs
++                if len(transformer_names) != len(feature_names_outs):
++                    # Get all transformer names without filtering empty columns
++                    all_transformer_names = [
++                        t[0] for t in self._iter(fitted=True, replace_strings=False)
++                    ]
++                    # Filter out transformers with empty columns
++                    valid_indices = []
++                    for i, (name, trans, columns, _) in enumerate(
++                        self._iter(fitted=True, replace_strings=False)
++                    ):
++                        if not _is_empty_column_selection(columns):
++                            valid_indices.append(i)
++                    
++                    # Use only the transformer names that have features
++                    transformer_names = [all_transformer_names[i] for i in valid_indices]
++                
+                 names_out = self._add_prefix_for_feature_names_out(
+                     list(zip(transformer_names, feature_names_outs))
+                 )

@@ -1,0 +1,26 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 978fd5df8..b5233e066 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1261,6 +1261,10 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+                     documenter.objpath = [None]
+                     sigs.append(documenter.format_signature())
+         if overloaded:
++            # Apply autodoc_typehints setting to overloaded functions
++            if self.env.config.autodoc_typehints in ('none', 'description'):
++                kwargs.setdefault('show_annotation', False)
++                
+             __globals__ = safe_getattr(self.object, '__globals__', {})
+             for overload in self.analyzer.overloads.get('.'.join(self.objpath)):
+                 overload = evaluate_signature(overload, __globals__,
+@@ -1905,6 +1909,10 @@ class MethodDocumenter(DocstringSignatureMixin, ClassLevelDocumenter):  # type:
+                     documenter.objpath = [None]
+                     sigs.append(documenter.format_signature())
+         if overloaded:
++            # Apply autodoc_typehints setting to overloaded methods
++            if self.env.config.autodoc_typehints in ('none', 'description'):
++                kwargs.setdefault('show_annotation', False)
++                
+             __globals__ = safe_getattr(self.object, '__globals__', {})
+             for overload in self.analyzer.overloads.get('.'.join(self.objpath)):
+                 overload = evaluate_signature(overload, __globals__,

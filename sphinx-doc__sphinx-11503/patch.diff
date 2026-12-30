@@ -1,0 +1,74 @@
+diff --git a/sphinx/util/requests.py b/sphinx/util/requests.py
+index fb89d1237..da26badf1 100644
+--- a/sphinx/util/requests.py
++++ b/sphinx/util/requests.py
+@@ -2,6 +2,8 @@
+ 
+ from __future__ import annotations
+ 
++import atexit
++import threading
+ import warnings
+ from contextlib import contextmanager
+ from typing import Any, Iterator
+@@ -15,6 +17,28 @@ import sphinx
+ _USER_AGENT = (f'Mozilla/5.0 (X11; Linux x86_64; rv:100.0) Gecko/20100101 Firefox/100.0 '
+                f'Sphinx/{sphinx.__version__}')
+ 
++# Thread-local storage for sessions
++_thread_local = threading.local()
++
++
++def get_session() -> requests.Session:
++    """Get or create a thread-local requests.Session for connection pooling.
++    
++    This ensures that each thread has its own session, which is important for
++    thread safety when making concurrent requests.
++    """
++    if not hasattr(_thread_local, "session"):
++        _thread_local.session = requests.Session()
++    return _thread_local.session
++
++
++# Register a cleanup function to close all sessions at exit
++@atexit.register
++def _cleanup_sessions() -> None:
++    """Close all sessions when the program exits."""
++    if hasattr(_thread_local, "session"):
++        _thread_local.session.close()
++
+ 
+ @contextmanager
+ def ignore_insecure_warning(verify: bool) -> Iterator[None]:
+@@ -43,7 +67,7 @@ def get(url: str,
+         _user_agent: str = '',
+         _tls_info: tuple[bool, str | dict[str, str] | None] = (),  # type: ignore[assignment]
+         **kwargs: Any) -> requests.Response:
+-    """Sends a HEAD request like requests.head().
++    """Sends a GET request using the session.
+ 
+     This sets up User-Agent header and TLS verification automatically."""
+     headers = kwargs.setdefault('headers', {})
+@@ -56,14 +80,14 @@ def get(url: str,
+         verify = kwargs.get('verify', True)
+ 
+     with ignore_insecure_warning(verify):
+-        return requests.get(url, **kwargs)
++        return get_session().get(url, **kwargs)
+ 
+ 
+ def head(url: str,
+          _user_agent: str = '',
+          _tls_info: tuple[bool, str | dict[str, str] | None] = (),  # type: ignore[assignment]
+          **kwargs: Any) -> requests.Response:
+-    """Sends a HEAD request like requests.head().
++    """Sends a HEAD request using the session.
+ 
+     This sets up User-Agent header and TLS verification automatically."""
+     headers = kwargs.setdefault('headers', {})
+@@ -76,4 +100,4 @@ def head(url: str,
+         verify = kwargs.get('verify', True)
+ 
+     with ignore_insecure_warning(verify):
+-        return requests.head(url, **kwargs)
++        return get_session().head(url, **kwargs)

@@ -1,0 +1,19 @@
+diff --git a/sklearn/utils/multiclass.py b/sklearn/utils/multiclass.py
+index 013932899..41b69bc4c 100644
+--- a/sklearn/utils/multiclass.py
++++ b/sklearn/utils/multiclass.py
+@@ -240,8 +240,12 @@ def type_of_target(y):
+         raise ValueError('Expected array-like (array or non-string sequence), '
+                          'got %r' % y)
+ 
+-    sparseseries = (y.__class__.__name__ == 'SparseSeries')
+-    if sparseseries:
++    # Check for Series with sparse dtype
++    if hasattr(y, 'sparse') and hasattr(y.dtype, 'subtype'):
++        # Handle Series with sparse dtype by converting to dense
++        y = y.sparse.to_dense()
++    elif y.__class__.__name__ == 'SparseSeries':
++        # Legacy check for older pandas versions
+         raise ValueError("y cannot be class 'SparseSeries'.")
+ 
+     if is_multilabel(y):

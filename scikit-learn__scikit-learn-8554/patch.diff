@@ -1,0 +1,90 @@
+diff --git a/sklearn/manifold/isomap.py b/sklearn/manifold/isomap.py
+index f64923744..1a944d9dd 100644
+--- a/sklearn/manifold/isomap.py
++++ b/sklearn/manifold/isomap.py
+@@ -100,7 +100,7 @@ class Isomap(BaseEstimator, TransformerMixin):
+         self.n_jobs = n_jobs
+ 
+     def _fit_transform(self, X):
+-        X = check_array(X)
++        X = check_array(X, accept_sparse='csr')
+         self.nbrs_ = NearestNeighbors(n_neighbors=self.n_neighbors,
+                                       algorithm=self.neighbors_algorithm,
+                                       n_jobs=self.n_jobs)
+@@ -203,7 +203,7 @@ class Isomap(BaseEstimator, TransformerMixin):
+         -------
+         X_new : array-like, shape (n_samples, n_components)
+         """
+-        X = check_array(X)
++        X = check_array(X, accept_sparse='csr')
+         distances, indices = self.nbrs_.kneighbors(X, return_distance=True)
+ 
+         # Create the graph of shortest distances from X to self.training_data_
+diff --git a/sklearn/manifold/locally_linear.py b/sklearn/manifold/locally_linear.py
+index 2d3257bf5..a60ccf2a6 100644
+--- a/sklearn/manifold/locally_linear.py
++++ b/sklearn/manifold/locally_linear.py
+@@ -8,6 +8,7 @@ import numpy as np
+ from scipy.linalg import eigh, svd, qr, solve
+ from scipy.sparse import eye, csr_matrix
+ from scipy.sparse.linalg import eigsh
++import scipy.sparse as sp
+ 
+ from ..base import BaseEstimator, TransformerMixin
+ from ..utils import check_random_state, check_array
+@@ -41,7 +42,7 @@ def barycenter_weights(X, Z, reg=1e-3):
+     -----
+     See developers note for more information.
+     """
+-    X = check_array(X, dtype=FLOAT_DTYPES)
++    X = check_array(X, dtype=FLOAT_DTYPES, accept_sparse='csr')
+     Z = check_array(Z, dtype=FLOAT_DTYPES, allow_nd=True)
+ 
+     n_samples, n_neighbors = X.shape[0], Z.shape[1]
+@@ -100,7 +101,14 @@ def barycenter_kneighbors_graph(X, n_neighbors, reg=1e-3, n_jobs=1):
+     X = knn._fit_X
+     n_samples = X.shape[0]
+     ind = knn.kneighbors(X, return_distance=False)[:, 1:]
+-    data = barycenter_weights(X, X[ind], reg=reg)
++    
++    # Convert sparse matrix to dense if necessary for indexing
++    if sp.issparse(X):
++        X_dense = X.toarray()
++        data = barycenter_weights(X_dense, X_dense[ind], reg=reg)
++    else:
++        data = barycenter_weights(X, X[ind], reg=reg)
++        
+     indptr = np.arange(0, n_samples * n_neighbors + 1, n_neighbors)
+     return csr_matrix((data.ravel(), ind.ravel(), indptr),
+                       shape=(n_samples, n_samples))
+@@ -639,7 +647,7 @@ class LocallyLinearEmbedding(BaseEstimator, TransformerMixin):
+                                       n_jobs=self.n_jobs)
+ 
+         random_state = check_random_state(self.random_state)
+-        X = check_array(X, dtype=float)
++        X = check_array(X, dtype=float, accept_sparse='csr')
+         self.nbrs_.fit(X)
+         self.embedding_, self.reconstruction_error_ = \
+             locally_linear_embedding(
+@@ -702,7 +710,7 @@ class LocallyLinearEmbedding(BaseEstimator, TransformerMixin):
+         """
+         check_is_fitted(self, "nbrs_")
+ 
+-        X = check_array(X)
++        X = check_array(X, accept_sparse='csr')
+         ind = self.nbrs_.kneighbors(X, n_neighbors=self.n_neighbors,
+                                     return_distance=False)
+         weights = barycenter_weights(X, self.nbrs_._fit_X[ind],
+diff --git a/sklearn/manifold/spectral_embedding_.py b/sklearn/manifold/spectral_embedding_.py
+index bc367b4e5..5c87b1020 100644
+--- a/sklearn/manifold/spectral_embedding_.py
++++ b/sklearn/manifold/spectral_embedding_.py
+@@ -495,7 +495,7 @@ class SpectralEmbedding(BaseEstimator):
+             Returns the instance itself.
+         """
+ 
+-        X = check_array(X, ensure_min_samples=2, estimator=self)
++        X = check_array(X, ensure_min_samples=2, estimator=self, accept_sparse='csr')
+ 
+         random_state = check_random_state(self.random_state)
+         if isinstance(self.affinity, six.string_types):

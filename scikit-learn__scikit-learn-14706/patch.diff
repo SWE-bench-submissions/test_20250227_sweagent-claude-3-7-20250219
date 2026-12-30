@@ -1,0 +1,121 @@
+diff --git a/sklearn/kernel_approximation.py b/sklearn/kernel_approximation.py
+index e165865c5..37ee7747f 100644
+--- a/sklearn/kernel_approximation.py
++++ b/sklearn/kernel_approximation.py
+@@ -536,12 +536,23 @@ class Nystroem(BaseEstimator, TransformerMixin):
+ 
+         Parameters
+         ----------
+-        X : array-like, shape=(n_samples, n_feature)
+-            Training data.
++        X : array-like, shape=(n_samples, n_feature) or (n_samples, n_samples)
++            Training data. If kernel == 'precomputed', the input should be the
++            kernel matrix.
+         """
+         X = check_array(X, accept_sparse='csr')
+         rnd = check_random_state(self.random_state)
+         n_samples = X.shape[0]
++        
++        # Check if kernel is precomputed and validate input
++        if self.kernel == 'precomputed':
++            if X.shape[0] != X.shape[1]:
++                raise ValueError(
++                    "Precomputed kernel matrix should be square. "
++                    "Input shape is (%d, %d)" % X.shape)
++        
++        # Store the shape of the training data for later use in transform
++        self._n_samples_fit = n_samples
+ 
+         # get basis vectors
+         if self.n_components > n_samples:
+@@ -556,17 +567,25 @@ class Nystroem(BaseEstimator, TransformerMixin):
+         n_components = min(n_samples, n_components)
+         inds = rnd.permutation(n_samples)
+         basis_inds = inds[:n_components]
+-        basis = X[basis_inds]
+-
+-        basis_kernel = pairwise_kernels(basis, metric=self.kernel,
+-                                        filter_params=True,
+-                                        **self._get_kernel_params())
++        
++        if self.kernel == 'precomputed':
++            # For precomputed kernels, X is already the kernel matrix
++            # We need to select both rows and columns
++            basis_kernel = X[basis_inds][:, basis_inds]
++            # We don't need to store the actual components for precomputed kernel
++            # but we store the indices for prediction
++            self.components_ = None
++        else:
++            basis = X[basis_inds]
++            basis_kernel = pairwise_kernels(basis, metric=self.kernel,
++                                            filter_params=True,
++                                            **self._get_kernel_params())
++            self.components_ = basis
+ 
+         # sqrt of kernel matrix on basis vectors
+         U, S, V = svd(basis_kernel)
+         S = np.maximum(S, 1e-12)
+         self.normalization_ = np.dot(U / np.sqrt(S), V)
+-        self.components_ = basis
+         self.component_indices_ = inds
+         return self
+ 
+@@ -578,8 +597,9 @@ class Nystroem(BaseEstimator, TransformerMixin):
+ 
+         Parameters
+         ----------
+-        X : array-like, shape=(n_samples, n_features)
+-            Data to transform.
++        X : array-like, shape=(n_samples, n_features) or (n_samples, n_samples_fit)
++            Data to transform. If kernel == 'precomputed', the input should be the
++            kernel matrix between the test data and the training data.
+ 
+         Returns
+         -------
+@@ -589,11 +609,24 @@ class Nystroem(BaseEstimator, TransformerMixin):
+         check_is_fitted(self)
+         X = check_array(X, accept_sparse='csr')
+ 
+-        kernel_params = self._get_kernel_params()
+-        embedded = pairwise_kernels(X, self.components_,
+-                                    metric=self.kernel,
+-                                    filter_params=True,
+-                                    **kernel_params)
++        if self.kernel == 'precomputed':
++            # For precomputed kernels, X is already the kernel matrix
++            # Check that the kernel matrix has the correct dimensions
++            if X.shape[1] != self._n_samples_fit:
++                raise ValueError(
++                    "Precomputed kernel matrix has invalid shape. "
++                    "Expected (%d, %d), got (%d, %d)" % 
++                    (X.shape[0], self._n_samples_fit, X.shape[0], X.shape[1]))
++            
++            # We need to select the columns corresponding to the basis vectors
++            n_components = min(self.n_components, len(self.component_indices_))
++            embedded = X[:, self.component_indices_[:n_components]]
++        else:
++            kernel_params = self._get_kernel_params()
++            embedded = pairwise_kernels(X, self.components_,
++                                        metric=self.kernel,
++                                        filter_params=True,
++                                        **kernel_params)
+         return np.dot(embedded, self.normalization_.T)
+ 
+     def _get_kernel_params(self):
+@@ -601,9 +634,13 @@ class Nystroem(BaseEstimator, TransformerMixin):
+         if params is None:
+             params = {}
+         if not callable(self.kernel):
+-            for param in (KERNEL_PARAMS[self.kernel]):
+-                if getattr(self, param) is not None:
+-                    params[param] = getattr(self, param)
++            if self.kernel == 'precomputed':
++                # No parameters needed for precomputed kernels
++                pass
++            else:
++                for param in (KERNEL_PARAMS[self.kernel]):
++                    if getattr(self, param) is not None:
++                        params[param] = getattr(self, param)
+         else:
+             if (self.gamma is not None or
+                     self.coef0 is not None or

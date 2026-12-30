@@ -1,0 +1,873 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..dcdc6b734
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,41 @@
++#!/usr/bin/env python3
++"""
++Script to reproduce the issue with Python domain IDs.
++"""
++
++from docutils import nodes
++from sphinx.domains.python import PyObject
++from sphinx.util.nodes import make_id as original_make_id
++from sphinx.domains.python import make_id as python_make_id
++from sphinx.environment import BuildEnvironment
++from docutils.frontend import OptionParser
++from docutils.utils import new_document
++
++# Create a minimal environment and document
++settings = OptionParser().get_default_values()
++document = new_document('test', settings)
++env = BuildEnvironment()
++env.app = None
++env.doctreedir = '/tmp'
++env.srcdir = '/tmp'
++
++# Test function name with underscores
++function_name = "example_python_function"
++
++# Generate ID using original make_id
++original_id = original_make_id(env, document, 'py', function_name)
++
++# Generate ID using our new Python domain make_id
++python_id = python_make_id(env, document, 'py', function_name)
++
++print(f"Function name: {function_name}")
++print(f"Original make_id result: {original_id}")
++print(f"Python domain make_id result: {python_id}")
++
++# Show how docutils.nodes.make_id handles the function name directly
++docutils_id = nodes.make_id(function_name)
++print(f"Docutils make_id result: {docutils_id}")
++
++# Show how docutils.nodes.make_id handles the function name with prefix
++docutils_id_with_prefix = nodes.make_id(f"py-{function_name}")
++print(f"Docutils make_id with prefix result: {docutils_id_with_prefix}")
+\ No newline at end of file
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 072bbe02f..061881410 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -46,6 +46,9 @@ if False:
+ logger = logging.getLogger(__name__)
+ 
+ 
++
++
++
+ # REs for Python signatures
+ py_sig_re = re.compile(
+     r'''^ ([\w.]*\.)?            # class name(s)
+@@ -370,7 +373,17 @@ class PyObject(ObjectDescription):
+                              signode: desc_signature) -> None:
+         modname = self.options.get('module', self.env.ref_context.get('py:module'))
+         fullname = (modname + '.' if modname else '') + name_cls[0]
+-        node_id = make_id(self.env, self.state.document, modname or '', name_cls[0])
++        
++        # Create a custom ID that preserves underscores for Python domain
++        if modname:
++            node_id = f"{modname}-{name_cls[0]}"
++        else:
++            node_id = name_cls[0]
++            
++        # Make sure the ID is unique
++        while node_id in self.state.document.ids:
++            node_id = f"{node_id}-{self.env.new_serialno(modname or '')}"
++            
+         signode['ids'].append(node_id)
+ 
+         # Assign old styled node_id(fullname) not to break old hyperlinks (if possible)
+@@ -838,7 +851,11 @@ class PyModule(SphinxDirective):
+         ret = []  # type: List[Node]
+         if not noindex:
+             # note module to the domain
+-            node_id = make_id(self.env, self.state.document, 'module', modname)
++            # Create a custom ID that preserves underscores for Python modules
++            node_id = f"module-{modname}"
++            # Make sure the ID is unique
++            while node_id in self.state.document.ids:
++                node_id = f"{node_id}-{self.env.new_serialno('module')}"
+             target = nodes.target('', '', ids=[node_id], ismod=True)
+             self.set_source_info(target)
+ 
+@@ -1215,6 +1232,9 @@ class PythonDomain(Domain):
+             title += _(' (deprecated)')
+         if platform:
+             title += ' (' + platform + ')'
++        # Ensure module IDs preserve underscores
++        # Always use the format "module-{name}" to ensure consistency
++        node_id = f"module-{name}"
+         return make_refnode(builder, fromdocname, docname, node_id, contnode, title)
+ 
+     def get_objects(self) -> Iterator[Tuple[str, str, str, str, str, int]]:
+diff --git a/test_comprehensive.py b/test_comprehensive.py
+new file mode 100644
+index 000000000..af4d86946
+--- /dev/null
++++ b/test_comprehensive.py
+@@ -0,0 +1,127 @@
++#!/usr/bin/env python3
++"""
++Comprehensive test for Python domain IDs.
++"""
++
++import os
++import tempfile
++import shutil
++import re
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with various Python objects that have underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:module:: example_python_module
++
++.. py:function:: example_python_function(foo)
++
++   Some function.
++
++.. py:class:: Example_Python_Class
++
++   Some class.
++
++   .. py:method:: example_method_with_underscores(self, foo)
++
++      Some method.
++
++   .. py:attribute:: example_attribute_with_underscores
++
++      Some attribute.
++
++References
++---------
++
++* Module: :py:mod:`example_python_module`
++* Function: :py:func:`example_python_function`
++* Class: :py:class:`Example_Python_Class`
++* Method: :py:meth:`Example_Python_Class.example_method_with_underscores`
++* Attribute: :py:attr:`Example_Python_Class.example_attribute_with_underscores`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Print the HTML content for debugging
++    print("HTML content:")
++    print(html_content)
++    
++    # Check for IDs with underscores
++    module_id_pattern = r'id="module-example_python_module"'
++    function_id_pattern = r'id="example_python_function"'
++    class_id_pattern = r'id="Example_Python_Class"'
++    method_id_pattern = r'id="Example_Python_Class.example_method_with_underscores"'
++    attr_id_pattern = r'id="Example_Python_Class.example_attribute_with_underscores"'
++    
++    # Check for links with underscores
++    module_link_pattern = r'href="#module-example_python_module"'
++    function_link_pattern = r'href="#example_python_function"'
++    class_link_pattern = r'href="#Example_Python_Class"'
++    method_link_pattern = r'href="#Example_Python_Class.example_method_with_underscores"'
++    attr_link_pattern = r'href="#Example_Python_Class.example_attribute_with_underscores"'
++    
++    # Also check for the module target
++    module_target_pattern = r'<span class="target" id="module-example_python_module"></span>'
++    
++    # Check IDs
++    print("\nChecking IDs:")
++    print(f"Module ID: {'Found' if re.search(module_id_pattern, html_content) else 'Not found'}")
++    print(f"Function ID: {'Found' if re.search(function_id_pattern, html_content) else 'Not found'}")
++    print(f"Class ID: {'Found' if re.search(class_id_pattern, html_content) else 'Not found'}")
++    print(f"Method ID: {'Found' if re.search(method_id_pattern, html_content) else 'Not found'}")
++    print(f"Attribute ID: {'Found' if re.search(attr_id_pattern, html_content) else 'Not found'}")
++    
++    # Check links
++    print("\nChecking links:")
++    print(f"Module link: {'Found' if re.search(module_link_pattern, html_content) else 'Not found'}")
++    print(f"Function link: {'Found' if re.search(function_link_pattern, html_content) else 'Not found'}")
++    print(f"Class link: {'Found' if re.search(class_link_pattern, html_content) else 'Not found'}")
++    print(f"Method link: {'Found' if re.search(method_link_pattern, html_content) else 'Not found'}")
++    print(f"Attribute link: {'Found' if re.search(attr_link_pattern, html_content) else 'Not found'}")
++    
++    # Check module target
++    print("\nChecking module target:")
++    print(f"Module target: {'Found' if re.search(module_target_pattern, html_content) else 'Not found'}")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_function_simple.py b/test_function_simple.py
+new file mode 100644
+index 000000000..41ac3bdf2
+--- /dev/null
++++ b/test_function_simple.py
+@@ -0,0 +1,68 @@
++#!/usr/bin/env python3
++"""
++Simple test for Python function IDs.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with a Python function that has underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:function:: example_python_function(foo)
++
++   Some function.
++
++Reference to :py:func:`example_python_function`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Print the HTML content for debugging
++    print("HTML content:")
++    print(html_content)
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_module_and_function.py b/test_module_and_function.py
+new file mode 100644
+index 000000000..d9d3a57b9
+--- /dev/null
++++ b/test_module_and_function.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++"""
++Test for Python module and function IDs.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with a Python module and function that have underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:module:: example_python_module
++
++   Some module.
++
++.. py:function:: example_python_function(foo)
++
++   Some function.
++
++References
++---------
++
++* Module: :py:mod:`example_python_module`
++* Function: :py:func:`example_python_function`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Print the HTML content for debugging
++    print("HTML content:")
++    print(html_content)
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_module_simple.py b/test_module_simple.py
+new file mode 100644
+index 000000000..4ed15c74c
+--- /dev/null
++++ b/test_module_simple.py
+@@ -0,0 +1,68 @@
++#!/usr/bin/env python3
++"""
++Simple test for Python module IDs.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with a Python module that has underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:module:: example_python_module
++
++   Some module.
++
++Reference to :py:mod:`example_python_module`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Print the HTML content for debugging
++    print("HTML content:")
++    print(html_content)
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_module_target.py b/test_module_target.py
+new file mode 100644
+index 000000000..49a56d384
+--- /dev/null
++++ b/test_module_target.py
+@@ -0,0 +1,91 @@
++#!/usr/bin/env python3
++"""
++Test for Python module target.
++"""
++
++import os
++import tempfile
++import shutil
++import re
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with a Python module
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:module:: example_python_module
++
++References
++---------
++
++* Module: :py:mod:`example_python_module`
++""")
++
++def check_doctree(app, doctree):
++    print('Doctree:')
++    print(doctree.asdom().toprettyxml())
++
++with docutils_namespace():
++    app = Sphinx(
++        source_dir,
++        source_dir,
++        build_dir,
++        build_dir,
++        'html',
++        status=None,
++        warning=None,
++        freshenv=True,
++    )
++    
++    app.connect('doctree-read', check_doctree)
++    
++    app.build()
++
++html_file = os.path.join(build_dir, 'index.html')
++with open(html_file, 'r') as f:
++    html_content = f.read()
++
++print('\nHTML content:')
++print(html_content)
++
++# Check for module target
++module_target_pattern = r'<span class="target" id="module-example_python_module"></span>'
++module_target_match = re.search(module_target_pattern, html_content)
++if module_target_match:
++    print('\nModule target found:')
++    start = max(0, module_target_match.start() - 50)
++    end = min(len(html_content), module_target_match.end() + 50)
++    print(html_content[start:end])
++else:
++    print('\nModule target not found')
++
++# Check for module reference
++module_ref_pattern = r'<code class="xref py py-mod docutils literal notranslate"><span class="pre">example_python_module</span></code>'
++module_ref_match = re.search(module_ref_pattern, html_content)
++if module_ref_match:
++    print('\nModule reference found:')
++    start = max(0, module_ref_match.start() - 50)
++    end = min(len(html_content), module_ref_match.end() + 50)
++    print(html_content[start:end])
++else:
++    print('\nModule reference not found')
++
++shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_other_domains.py b/test_other_domains.py
+new file mode 100644
+index 000000000..f3912d7a7
+--- /dev/null
++++ b/test_other_domains.py
+@@ -0,0 +1,121 @@
++#!/usr/bin/env python3
++"""
++Test script for other domains to ensure they still use dashes in IDs.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with functions from different domains that have underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++Python Domain
++------------
++
++.. py:function:: example_python_function(foo)
++
++   Some Python function.
++
++C Domain
++-------
++
++.. c:function:: example_c_function(int foo)
++
++   Some C function.
++
++C++ Domain
++---------
++
++.. cpp:function:: example_cpp_function(int foo)
++
++   Some C++ function.
++
++JavaScript Domain
++---------------
++
++.. js:function:: example_js_function(foo)
++
++   Some JavaScript function.
++
++References
++---------
++
++Python: :py:func:`example_python_function`
++
++C: :c:func:`example_c_function`
++
++C++: :cpp:func:`example_cpp_function`
++
++JavaScript: :js:func:`example_js_function`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Check Python domain (should use underscores)
++    if 'id="example_python_function"' in html_content:
++        print("SUCCESS: Python domain uses underscores")
++    else:
++        print("FAILURE: Python domain does not use underscores")
++
++    # Check C domain (should use dashes)
++    if 'id="example-c-function"' in html_content:
++        print("SUCCESS: C domain uses dashes")
++    else:
++        print("FAILURE: C domain does not use dashes")
++
++    # Check C++ domain (should use dashes)
++    if 'id="example-cpp-function"' in html_content:
++        print("SUCCESS: C++ domain uses dashes")
++    else:
++        print("FAILURE: C++ domain does not use dashes")
++
++    # Check JavaScript domain (should use dashes)
++    if 'id="example-js-function"' in html_content:
++        print("SUCCESS: JavaScript domain uses dashes")
++    else:
++        print("FAILURE: JavaScript domain does not use dashes")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_python_domain_ids.py b/test_python_domain_ids.py
+new file mode 100644
+index 000000000..0a8b3def7
+--- /dev/null
++++ b/test_python_domain_ids.py
+@@ -0,0 +1,82 @@
++#!/usr/bin/env python3
++"""
++Test script for Python domain IDs.
++This script creates a minimal Sphinx application and tests the ID generation
++for Python functions with underscores in their names.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with a Python function that has underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:function:: example_python_function(foo)
++
++   Some function.
++
++Reference to :py:func:`example_python_function`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Look for the ID in the HTML
++    if 'id="example_python_function"' in html_content:
++        print("SUCCESS: Found ID with underscores in HTML")
++    elif 'id="example-python-function"' in html_content:
++        print("FAILURE: Found ID with dashes in HTML (underscores were converted to dashes)")
++    else:
++        print("FAILURE: Could not find the expected ID in the HTML")
++
++    # Look for the link in the HTML
++    if 'href="#example_python_function"' in html_content:
++        print("SUCCESS: Found link with underscores in HTML")
++    elif 'href="#example-python-function"' in html_content:
++        print("FAILURE: Found link with dashes in HTML (underscores were converted to dashes)")
++    else:
++        print("FAILURE: Could not find the expected link in the HTML")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_python_module_ids.py b/test_python_module_ids.py
+new file mode 100644
+index 000000000..f7927a1cf
+--- /dev/null
++++ b/test_python_module_ids.py
+@@ -0,0 +1,80 @@
++#!/usr/bin/env python3
++"""
++Test script for Python module IDs.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++from sphinx.application import Sphinx
++from sphinx.util.docutils import docutils_namespace
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++source_dir = os.path.join(temp_dir, 'source')
++build_dir = os.path.join(temp_dir, 'build')
++os.makedirs(source_dir)
++
++# Create a minimal conf.py
++with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++    f.write("""
++project = 'Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++""")
++
++# Create a test document with a Python module that has underscores
++with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++    f.write("""
++Test Document
++============
++
++.. py:module:: example_python_module
++
++   Some module.
++
++Reference to :py:mod:`example_python_module`
++""")
++
++try:
++    # Build the documentation
++    with docutils_namespace():
++        app = Sphinx(
++            source_dir,
++            source_dir,
++            build_dir,
++            build_dir,
++            'html',
++            status=None,
++            warning=None,
++            freshenv=True,
++        )
++        app.build()
++
++    # Check the generated HTML file
++    html_file = os.path.join(build_dir, 'index.html')
++    with open(html_file, 'r') as f:
++        html_content = f.read()
++
++    # Look for the ID in the HTML
++    if 'id="module-example_python_module"' in html_content:
++        print("SUCCESS: Found module ID with underscores in HTML")
++    elif 'id="module-example-python-module"' in html_content:
++        print("FAILURE: Found module ID with dashes in HTML (underscores were converted to dashes)")
++    else:
++        print("FAILURE: Could not find the expected module ID in the HTML")
++
++    # Look for the link in the HTML
++    if 'href="#module-example_python_module"' in html_content:
++        print("SUCCESS: Found module link with underscores in HTML")
++    elif 'href="#module-example-python-module"' in html_content:
++        print("FAILURE: Found module link with dashes in HTML (underscores were converted to dashes)")
++    else:
++        print("FAILURE: Could not find the expected module link in the HTML")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file

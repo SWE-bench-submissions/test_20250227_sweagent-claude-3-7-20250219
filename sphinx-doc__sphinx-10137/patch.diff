@@ -1,0 +1,35 @@
+diff --git a/sphinx/ext/extlinks.py b/sphinx/ext/extlinks.py
+index c03cb78ba..1e85dd964 100644
+--- a/sphinx/ext/extlinks.py
++++ b/sphinx/ext/extlinks.py
+@@ -73,10 +73,29 @@ class ExternalLinksChecker(SphinxPostTransform):
+ 
+             match = uri_pattern.match(uri)
+             if match and match.groupdict().get('value'):
++                value = match.groupdict().get('value')
++                
++                # Skip warning if the value contains characters that would make
++                # the extlink not work properly or be confusing to use
++                if any(c in value for c in ['/', '?', '#']):
++                    continue
++                
++                # Skip warning if the URL appears to be a complex path structure
++                # For example, if the base_uri is "https://pypi.org/project/%s/"
++                # and the URI is "https://pypi.org/project/sphinx/",
++                # we should skip the warning because it's a structured path
++                
++                # Simple heuristic: if the base_uri contains a path structure (more than one slash after domain)
++                # and the value is part of that path structure, skip the warning
++                domain_end = base_uri.find('/', 8)  # Find first slash after https://
++                if domain_end != -1:
++                    path_part = base_uri[domain_end:]
++                    if path_part.count('/') > 1 and '%s' in path_part:
++                        continue
++                    
+                 # build a replacement suggestion
+                 msg = __('hardcoded link %r could be replaced by an extlink '
+                          '(try using %r instead)')
+-                value = match.groupdict().get('value')
+                 if uri != title:
+                     replacement = f":{alias}:`{rst.escape(title)} <{value}>`"
+                 else:

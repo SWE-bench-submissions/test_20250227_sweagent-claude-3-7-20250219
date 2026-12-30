@@ -1,0 +1,40 @@
+diff --git a/sphinx/domains/c.py b/sphinx/domains/c.py
+index 532eebe52..6585f5344 100644
+--- a/sphinx/domains/c.py
++++ b/sphinx/domains/c.py
+@@ -3034,6 +3034,15 @@ class DefinitionParser(BaseParser):
+     def _parse_enumerator(self) -> ASTEnumerator:
+         name = self._parse_nested_name()
+         self.skip_ws()
++        
++        # Skip any attributes (like __attribute__((__deprecated__)))
++        # This is the fix for the enum value attribute parsing issue
++        while True:
++            attr = self._parse_attribute()
++            if attr is None:
++                break
++            self.skip_ws()
++            
+         init = None
+         if self.skip_string('='):
+             self.skip_ws()
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index f62a8d06a..162473002 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -6692,6 +6692,15 @@ class DefinitionParser(BaseParser):
+     def _parse_enumerator(self) -> ASTEnumerator:
+         name = self._parse_nested_name()
+         self.skip_ws()
++        
++        # Skip any attributes (like __attribute__((__deprecated__)))
++        # This is the fix for the enum value attribute parsing issue
++        while True:
++            attr = self._parse_attribute()
++            if attr is None:
++                break
++            self.skip_ws()
++            
+         init = None
+         if self.skip_string('='):
+             self.skip_ws()

@@ -1,0 +1,71 @@
+diff --git a/sklearn/utils/fixes.py b/sklearn/utils/fixes.py
+index 53fe56ea6..fd230d3e1 100644
+--- a/sklearn/utils/fixes.py
++++ b/sklearn/utils/fixes.py
+@@ -107,25 +107,59 @@ else:
+ 
+ 
+ # remove when https://github.com/joblib/joblib/issues/1071 is fixed
+-def delayed(function):
+-    """Decorator used to capture the arguments of a function."""
+-
++def delayed(function, *, config=None):
++    """Decorator used to capture the arguments of a function.
++    
++    Parameters
++    ----------
++    function : callable
++        The function to be delayed.
++    config : dict, default=None
++        The configuration to use when calling the function.
++        If None, the current configuration is used.
++    
++    Returns
++    -------
++    delayed_function : callable
++        The decorated function.
++    """
+     @functools.wraps(function)
+     def delayed_function(*args, **kwargs):
+-        return _FuncWrapper(function), args, kwargs
++        return _FuncWrapper(function, config), args, kwargs
+ 
+     return delayed_function
+ 
+ 
+ class _FuncWrapper:
+-    """ "Load the global configuration before calling the function."""
++    """Load the configuration before calling the function."""
+ 
+-    def __init__(self, function):
++    def __init__(self, function, config=None):
+         self.function = function
+-        self.config = get_config()
++        self.config = config if config is not None else get_config()
++        self.defined_config = config is not None
+         update_wrapper(self, self.function)
+ 
+     def __call__(self, *args, **kwargs):
++        # Get the current configuration to check if it matches the stored one
++        current_config = get_config()
++        
++        # Check if the configuration was explicitly provided and warn if it differs
++        # from the current configuration
++        if not self.defined_config and any(
++            current_config.get(key) != self.config.get(key)
++            for key in self.config
++        ):
++            import warnings
++            warnings.warn(
++                "The configuration used when calling the function is different "
++                "from the one used when creating the delayed function. "
++                "This might lead to unexpected behavior. "
++                "To avoid this warning, pass the configuration explicitly to "
++                "delayed: delayed(function, config=get_config()).",
++                UserWarning,
++                stacklevel=2,
++            )
++        
+         with config_context(**self.config):
+             return self.function(*args, **kwargs)
+ 

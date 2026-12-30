@@ -1,0 +1,1625 @@
+diff --git a/debug_doctree.py b/debug_doctree.py
+new file mode 100644
+index 000000000..9d46e3d8b
+--- /dev/null
++++ b/debug_doctree.py
+@@ -0,0 +1,78 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with substitution
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a |var1|
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the MessageCatalogBuilder.write_doc method to print the doctree
++    from sphinx.builders.gettext import MessageCatalogBuilder
++    original_write_doc = MessageCatalogBuilder.write_doc
++    
++    def debug_write_doc(self, docname, doctree):
++        print("\nDebug doctree:")
++        print(f"Docname: {docname}")
++        print(f"Doctree: {doctree}")
++        
++        # Print all nodes with their source and line
++        print("\nAll nodes with source and line:")
++        for node in doctree.traverse():
++            print(f"Node: {node}, source: {getattr(node, 'source', None)}, line: {getattr(node, 'line', None)}")
++        
++        original_write_doc(self, docname, doctree)
++    
++    MessageCatalogBuilder.write_doc = debug_write_doc
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/debug_nodes.py b/debug_nodes.py
+new file mode 100644
+index 000000000..862f75057
+--- /dev/null
++++ b/debug_nodes.py
+@@ -0,0 +1,73 @@
++import os
++import shutil
++import tempfile
++import sys
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the extract_messages function to print debug info
++    from sphinx.util import nodes
++    original_extract_messages = nodes.extract_messages
++    
++    def debug_extract_messages(doctree):
++        print("\nDebug extract_messages:")
++        for node, msg in original_extract_messages(doctree):
++            print(f"Node: {node}, source: {node.source}, line: {node.line}")
++            print(f"Message: {msg}")
++            yield node, msg
++    
++    nodes.extract_messages = debug_extract_messages
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import main as sphinx_build
++    sphinx_build(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/debug_nodes_with_make.py b/debug_nodes_with_make.py
+new file mode 100644
+index 000000000..68bc8f446
+--- /dev/null
++++ b/debug_nodes_with_make.py
+@@ -0,0 +1,75 @@
++import os
++import shutil
++import tempfile
++import sys
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Instead of using a Makefile, let's just use the sphinx-build command directly
++    # with the gettext builder
++    
++    # Monkey patch the extract_messages function to print debug info
++    from sphinx.util import nodes
++    original_extract_messages = nodes.extract_messages
++    
++    def debug_extract_messages(doctree):
++        print("\nDebug extract_messages:")
++        for node, msg in original_extract_messages(doctree):
++            print(f"Node: {node}, source: {node.source}, line: {node.line}")
++            print(f"Message: {msg}")
++            yield node, msg
++    
++    nodes.extract_messages = debug_extract_messages
++    
++    # Run make gettext
++    os.system("make gettext")
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/debug_substitution.py b/debug_substitution.py
+new file mode 100644
+index 000000000..6bb9ee5a6
+--- /dev/null
++++ b/debug_substitution.py
+@@ -0,0 +1,72 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with substitution
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a |var1|
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the append_epilog function to print debug info
++    from sphinx.util import rst
++    original_append_epilog = rst.append_epilog
++    
++    def debug_append_epilog(content, epilog):
++        print("\nDebug append_epilog:")
++        print(f"Content before: {content}")
++        original_append_epilog(content, epilog)
++        print(f"Content after: {content}")
++    
++    rst.append_epilog = debug_append_epilog
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 000000000..390bb536b
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,53 @@
++import os
++import shutil
++import tempfile
++from pathlib import Path
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Run sphinx-build with gettext builder
++    os.chdir(temp_dir)
++    os.system("sphinx-build -b gettext . _build/gettext")
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/reproduce_error_with_local_sphinx.py b/reproduce_error_with_local_sphinx.py
+new file mode 100644
+index 000000000..fe1ab82d2
+--- /dev/null
++++ b/reproduce_error_with_local_sphinx.py
+@@ -0,0 +1,60 @@
++import os
++import shutil
++import tempfile
++import sys
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Run sphinx-build with gettext builder using the local Sphinx
++    os.chdir(temp_dir)
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import main as sphinx_build
++    sphinx_build(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/sphinx/builders/gettext.py b/sphinx/builders/gettext.py
+index 8e30762e9..8d078d4be 100644
+--- a/sphinx/builders/gettext.py
++++ b/sphinx/builders/gettext.py
+@@ -87,7 +87,19 @@ class Catalog:
+         if msg not in self.metadata:  # faster lookup in hash
+             self.messages.append(msg)
+             self.metadata[msg] = []
+-        self.metadata[msg].append((origin.source, origin.line, origin.uid))  # type: ignore
++        
++        # Fix source information for nodes with "<generated>" source
++        source = origin.source
++        line = origin.line
++        if source == '<generated>' and hasattr(origin, 'parent'):
++            # Try to get the source and line from the parent node
++            parent = origin.parent
++            if hasattr(parent, 'source') and parent.source and parent.source != '<generated>':
++                source = parent.source
++                if hasattr(parent, 'line') and parent.line:
++                    line = parent.line
++        
++        self.metadata[msg].append((source, line, origin.uid))  # type: ignore
+ 
+     def __iter__(self) -> Generator[Message, None, None]:
+         for message in self.messages:
+diff --git a/sphinx/util/nodes.py b/sphinx/util/nodes.py
+index 510593757..70328f353 100644
+--- a/sphinx/util/nodes.py
++++ b/sphinx/util/nodes.py
+@@ -154,6 +154,13 @@ def apply_source_workaround(node: Element) -> None:
+         for classifier in reversed(list(node.parent.traverse(nodes.classifier))):
+             node.rawsource = re.sub(r'\s*:\s*%s' % re.escape(classifier.astext()),
+                                     '', node.rawsource)
++        # Fix source if it's "<generated>" by getting it from the parent
++        if getattr(node, 'source', None) == '<generated>':
++            definition_list_item = node.parent
++            if definition_list_item.source and definition_list_item.source != '<generated>':
++                node.source = definition_list_item.source
++                if not node.line and definition_list_item.line:
++                    node.line = definition_list_item.line
+ 
+     # workaround: literal_block under bullet list (#4913)
+     if isinstance(node, nodes.literal_block) and node.source is None:
+@@ -272,7 +279,13 @@ def extract_messages(doctree: Element) -> Iterable[Tuple[Element, str]]:
+         elif isinstance(node, nodes.pending) and is_pending_meta(node):
+             msg = node.details['nodes'][0].rawcontent
+         else:
+-            msg = node.rawsource.replace('\n', ' ').strip()
++            # Check if the node contains substitution references (|name|)
++            rawsource = node.rawsource.replace('\n', ' ').strip()
++            if '|' in rawsource and rawsource != node.astext():
++                # Use the rendered text instead of the raw source
++                msg = node.astext().replace('\n', ' ').strip()
++            else:
++                msg = rawsource
+ 
+         # XXX nodes rendering empty are likely a bug in sphinx.addnodes
+         if msg:
+diff --git a/test_complex_example.py b/test_complex_example.py
+new file mode 100644
+index 000000000..4b690b2a1
+--- /dev/null
++++ b/test_complex_example.py
+@@ -0,0 +1,93 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++.. |var2| replace:: VAR2
++\"\"\"
++""")
++    
++    # Create index.rst with a more complex structure
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++* Item 1
++* Item 2 |var1|
++* Item 3
++
++a
++   b |var2|
++   c
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the MessageCatalogBuilder.write_doc method to print the doctree
++    from sphinx.builders.gettext import MessageCatalogBuilder
++    original_write_doc = MessageCatalogBuilder.write_doc
++    
++    def debug_write_doc(self, docname, doctree):
++        print("\nDebug doctree:")
++        print(f"Docname: {docname}")
++        
++        # Print all nodes with their source and line
++        print("\nAll nodes with source and line:")
++        for node in doctree.traverse():
++            print(f"Node: {node}, source: {getattr(node, 'source', None)}, line: {getattr(node, 'line', None)}")
++        
++        original_write_doc(self, docname, doctree)
++    
++    MessageCatalogBuilder.write_doc = debug_write_doc
++    
++    # Monkey patch the Catalog.add method to print debug info
++    from sphinx.builders.gettext import Catalog
++    original_add = Catalog.add
++    
++    def debug_add(self, msg, origin):
++        print(f"\nCatalog.add: msg={msg}, origin.source={origin.source}, origin.line={origin.line}")
++        original_add(self, msg, origin)
++    
++    Catalog.add = debug_add
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_complex_real_issue.py b/test_complex_real_issue.py
+new file mode 100644
+index 000000000..cbc1bdf78
+--- /dev/null
++++ b/test_complex_real_issue.py
+@@ -0,0 +1,66 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++.. |var2| replace:: VAR2
++\"\"\"
++""")
++    
++    # Create index.rst with a more complex structure
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++* Item 1
++* Item 2 |var1|
++* Item 3
++
++a |var2|
++   b
++   c
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_definition_list.py b/test_definition_list.py
+new file mode 100644
+index 000000000..74496f56e
+--- /dev/null
++++ b/test_definition_list.py
+@@ -0,0 +1,87 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the MessageCatalogBuilder.write_doc method to print the doctree
++    from sphinx.builders.gettext import MessageCatalogBuilder
++    original_write_doc = MessageCatalogBuilder.write_doc
++    
++    def debug_write_doc(self, docname, doctree):
++        print("\nDebug doctree:")
++        print(f"Docname: {docname}")
++        
++        # Print all nodes with their source and line
++        print("\nAll nodes with source and line:")
++        for node in doctree.traverse():
++            print(f"Node: {node}, source: {getattr(node, 'source', None)}, line: {getattr(node, 'line', None)}")
++        
++        original_write_doc(self, docname, doctree)
++    
++    MessageCatalogBuilder.write_doc = debug_write_doc
++    
++    # Monkey patch the Catalog.add method to print debug info
++    from sphinx.builders.gettext import Catalog
++    original_add = Catalog.add
++    
++    def debug_add(self, msg, origin):
++        print(f"\nCatalog.add: msg={msg}, origin.source={origin.source}, origin.line={origin.line}")
++        original_add(self, msg, origin)
++    
++    Catalog.add = debug_add
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_epilog_issue.py b/test_epilog_issue.py
+new file mode 100644
+index 000000000..35e2bd759
+--- /dev/null
++++ b/test_epilog_issue.py
+@@ -0,0 +1,60 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_epilog_with_substitution.py b/test_epilog_with_substitution.py
+new file mode 100644
+index 000000000..b8fcd3e20
+--- /dev/null
++++ b/test_epilog_with_substitution.py
+@@ -0,0 +1,73 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with substitution
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a |var1|
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the extract_messages function to print debug info
++    from sphinx.util import nodes
++    original_extract_messages = nodes.extract_messages
++    
++    def debug_extract_messages(doctree):
++        print("\nDebug extract_messages:")
++        for node, msg in original_extract_messages(doctree):
++            print(f"Node: {node}, source: {node.source}, line: {node.line}")
++            print(f"Message: {msg}")
++            yield node, msg
++    
++    nodes.extract_messages = debug_extract_messages
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_generated_refs.py b/test_generated_refs.py
+new file mode 100644
+index 000000000..2e30615a9
+--- /dev/null
++++ b/test_generated_refs.py
+@@ -0,0 +1,87 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with substitution
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the MessageCatalogBuilder.write_doc method to print the doctree
++    from sphinx.builders.gettext import MessageCatalogBuilder
++    original_write_doc = MessageCatalogBuilder.write_doc
++    
++    def debug_write_doc(self, docname, doctree):
++        print("\nDebug doctree:")
++        print(f"Docname: {docname}")
++        
++        # Print all nodes with their source and line
++        print("\nAll nodes with source and line:")
++        for node in doctree.traverse():
++            print(f"Node: {node}, source: {getattr(node, 'source', None)}, line: {getattr(node, 'line', None)}")
++        
++        original_write_doc(self, docname, doctree)
++    
++    MessageCatalogBuilder.write_doc = debug_write_doc
++    
++    # Monkey patch the Catalog.add method to print debug info
++    from sphinx.builders.gettext import Catalog
++    original_add = Catalog.add
++    
++    def debug_add(self, msg, origin):
++        print(f"\nCatalog.add: msg={msg}, origin.source={origin.source}, origin.line={origin.line}")
++        original_add(self, msg, origin)
++    
++    Catalog.add = debug_add
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_pr_description.py b/test_pr_description.py
+new file mode 100644
+index 000000000..58f4ecea2
+--- /dev/null
++++ b/test_pr_description.py
+@@ -0,0 +1,70 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the Catalog.add method to print debug info
++    from sphinx.builders.gettext import Catalog
++    original_add = Catalog.add
++    
++    def debug_add(self, msg, origin):
++        print(f"\nCatalog.add: msg={msg}, origin.source={origin.source}, origin.line={origin.line}")
++        original_add(self, msg, origin)
++    
++    Catalog.add = debug_add
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_real_issue.py b/test_real_issue.py
+new file mode 100644
+index 000000000..a55959c70
+--- /dev/null
++++ b/test_real_issue.py
+@@ -0,0 +1,60 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_with_broken_source.py b/test_with_broken_source.py
+new file mode 100644
+index 000000000..1c79b5580
+--- /dev/null
++++ b/test_with_broken_source.py
+@@ -0,0 +1,73 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the nodes.Element.copy method to break source information
++    from docutils.nodes import Element
++    original_copy = Element.copy
++    
++    def broken_copy(self):
++        newnode = original_copy(self)
++        if hasattr(newnode, 'tagname') and newnode.tagname == 'term':
++            newnode.source = '<generated>'
++            newnode.line = 1
++        return newnode
++    
++    Element.copy = broken_copy
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_with_catalog_add.py b/test_with_catalog_add.py
+new file mode 100644
+index 000000000..a7e3f56ef
+--- /dev/null
++++ b/test_with_catalog_add.py
+@@ -0,0 +1,74 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the Catalog.add method to print debug info
++    from sphinx.builders.gettext import Catalog
++    original_add = Catalog.add
++    
++    def debug_add(self, msg, origin):
++        print(f"\nCatalog.add: msg={msg}, origin.source={origin.source}, origin.line={origin.line}")
++        # Simulate the issue by changing the source for the "a" message
++        if msg == "a":
++            origin.source = "<generated>"
++            origin.line = 1
++        original_add(self, msg, origin)
++    
++    Catalog.add = debug_add
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_with_definition_list.py b/test_with_definition_list.py
+new file mode 100644
+index 000000000..a506f81ca
+--- /dev/null
++++ b/test_with_definition_list.py
+@@ -0,0 +1,71 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the apply_source_workaround function to print debug info
++    from sphinx.util import nodes
++    original_apply_source_workaround = nodes.apply_source_workaround
++    
++    def debug_apply_source_workaround(node):
++        print(f"\nDebug apply_source_workaround: node={node}, source={getattr(node, 'source', None)}, line={getattr(node, 'line', None)}")
++        original_apply_source_workaround(node)
++        print(f"After apply_source_workaround: node={node}, source={getattr(node, 'source', None)}, line={getattr(node, 'line', None)}")
++    
++    nodes.apply_source_workaround = debug_apply_source_workaround
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_with_local_sphinx.py b/test_with_local_sphinx.py
+new file mode 100644
+index 000000000..a506f81ca
+--- /dev/null
++++ b/test_with_local_sphinx.py
+@@ -0,0 +1,71 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the apply_source_workaround function to print debug info
++    from sphinx.util import nodes
++    original_apply_source_workaround = nodes.apply_source_workaround
++    
++    def debug_apply_source_workaround(node):
++        print(f"\nDebug apply_source_workaround: node={node}, source={getattr(node, 'source', None)}, line={getattr(node, 'line', None)}")
++        original_apply_source_workaround(node)
++        print(f"After apply_source_workaround: node={node}, source={getattr(node, 'source', None)}, line={getattr(node, 'line', None)}")
++    
++    nodes.apply_source_workaround = debug_apply_source_workaround
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_with_make.py b/test_with_make.py
+new file mode 100644
+index 000000000..c1a9fa223
+--- /dev/null
++++ b/test_with_make.py
+@@ -0,0 +1,57 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Use the sphinx-build command directly with the gettext builder
++    os.system("sphinx-build -b gettext . _build/gettext")
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/test_with_modified_source.py b/test_with_modified_source.py
+new file mode 100644
+index 000000000..5c76a14f2
+--- /dev/null
++++ b/test_with_modified_source.py
+@@ -0,0 +1,74 @@
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the local Sphinx to the Python path
++sys.path.insert(0, '/testbed')
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create the necessary files
++    os.makedirs(os.path.join(temp_dir, "_build", "gettext"), exist_ok=True)
++    
++    # Create conf.py with rst_epilog
++    with open(os.path.join(temp_dir, "conf.py"), "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++master_doc = 'index'
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++extensions = []
++
++rst_epilog = \"\"\"
++.. |var1| replace:: VAR1
++\"\"\"
++""")
++    
++    # Create index.rst with a definition list
++    with open(os.path.join(temp_dir, "index.rst"), "w") as f:
++        f.write("""A
++======
++
++a
++   b
++""")
++    
++    # Change to the temp directory
++    os.chdir(temp_dir)
++    
++    # Monkey patch the get_node_source function to return "<generated>" for term nodes
++    from sphinx.util import nodes
++    original_get_node_source = nodes.get_node_source
++    
++    def debug_get_node_source(node):
++        source = original_get_node_source(node)
++        if isinstance(node, nodes.term):
++            print(f"\nDebug get_node_source: node={node}, source={source}")
++            # Simulate the issue by returning "<generated>" for term nodes
++            return "<generated>"
++        return source
++    
++    nodes.get_node_source = debug_get_node_source
++    
++    # Import and use Sphinx directly
++    from sphinx.cmd.build import build_main
++    build_main(["-b", "gettext", ".", "_build/gettext"])
++    
++    # Display the generated pot file
++    pot_file = os.path.join(temp_dir, "_build", "gettext", "index.pot")
++    print("\nContents of index.pot:")
++    with open(pot_file, "r") as f:
++        print(f.read())
++        
++except Exception as e:
++    print(f"Error: {e}")
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"Removed temporary directory: {temp_dir}")
+\ No newline at end of file

@@ -1,0 +1,20 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index 4eddd12b1..1879ab5b4 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -302,6 +302,15 @@ class ColumnTransformer(TransformerMixin, _BaseComposition):
+         )
+         for trans in transformers:
+             _safe_set_output(trans, transform=transform)
++            
++        # Also set output for remainder if it's an estimator
++        if not isinstance(self.remainder, str):
++            try:
++                _safe_set_output(self.remainder, transform=transform)
++            except (AttributeError, ValueError):
++                # If the remainder estimator doesn't support set_output, we'll just continue
++                # This is consistent with how _safe_set_output handles other transformers
++                pass
+ 
+         return self
+ 

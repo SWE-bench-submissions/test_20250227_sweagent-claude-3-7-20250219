@@ -1,0 +1,31 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 39c7de142..06d56f843 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -621,7 +621,25 @@ class PyVariable(PyObject):
+ 
+         typ = self.options.get('type')
+         if typ:
+-            signode += addnodes.desc_annotation(typ, ': ' + typ)
++            annotation = addnodes.desc_annotation(': ', ': ')
++            signode += annotation
++            
++            # Create cross-references for the type
++            # For simple types, create a single cross-reference
++            if not any(c in typ for c in '[](),'):
++                reftype = 'obj' if typ == 'None' else 'class'
++                xref = pending_xref('', nodes.Text(typ),
++                                   refdomain='py', reftype=reftype, reftarget=typ)
++                annotation += xref
++            else:
++                # For complex types, try to parse with _parse_annotation
++                try:
++                    type_nodes = _parse_annotation(typ)
++                    for node in type_nodes:
++                        annotation += node
++                except Exception:
++                    # Fallback to plain text if parsing fails
++                    annotation += nodes.Text(typ)
+ 
+         value = self.options.get('value')
+         if value:

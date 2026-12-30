@@ -1,0 +1,46 @@
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index df193017d..70c5c0528 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -183,6 +183,10 @@ class CodeBlock(SphinxDirective):
+         # literal will be note_implicit_target that is linked from caption and numref.
+         # when options['name'] is provided, it should be primary ID.
+         self.add_name(literal)
++        
++        # Make sure code-blocks without captions but with names can be referenced
++        if 'name' in self.options and not caption:
++            literal['ids'].append(nodes.make_id(self.options['name']))
+ 
+         return [literal]
+ 
+diff --git a/sphinx/domains/std.py b/sphinx/domains/std.py
+index 4bde57930..c69989c6b 100644
+--- a/sphinx/domains/std.py
++++ b/sphinx/domains/std.py
+@@ -1051,6 +1051,10 @@ class StandardDomain(Domain):
+               has_child(node, nodes.literal_block)):
+             # given node is a code-block having caption
+             return 'code-block'
++        elif (isinstance(node, nodes.literal_block) and
++              'ids' in node and node['ids']):
++            # given node is a code-block without caption but with an ID
++            return 'code-block'
+         else:
+             figtype, _ = self.enumerable_nodes.get(node.__class__, (None, None))
+             return figtype
+diff --git a/sphinx/environment/collectors/toctree.py b/sphinx/environment/collectors/toctree.py
+index 14ff4ed74..379f41e3b 100644
+--- a/sphinx/environment/collectors/toctree.py
++++ b/sphinx/environment/collectors/toctree.py
+@@ -223,10 +223,7 @@ class TocTreeCollector(EnvironmentCollector):
+         def get_figtype(node: Node) -> str:
+             for domain in env.domains.values():
+                 figtype = domain.get_enumerable_node_type(node)
+-                if domain.name == 'std' and not domain.get_numfig_title(node):  # type: ignore
+-                    # Skip if uncaptioned node
+-                    continue
+-
++                # Always assign numbers to enumerable nodes, even without captions
+                 if figtype:
+                     return figtype
+ 

@@ -1,0 +1,26 @@
+diff --git a/sklearn/cluster/affinity_propagation_.py b/sklearn/cluster/affinity_propagation_.py
+index 1ee5213e0..74dd51b10 100644
+--- a/sklearn/cluster/affinity_propagation_.py
++++ b/sklearn/cluster/affinity_propagation_.py
+@@ -112,12 +112,20 @@ def affinity_propagation(S, preference=None, convergence_iter=15, max_iter=200,
+         raise ValueError("S must be a square array (shape=%s)" % repr(S.shape))
+ 
+     if preference is None:
+-        preference = np.median(S)
++        # Handle sparse matrices - convert to dense for median calculation
++        if hasattr(S, 'toarray'):
++            preference = np.median(S.toarray())
++        else:
++            preference = np.median(S)
+     if damping < 0.5 or damping >= 1:
+         raise ValueError('damping must be >= 0.5 and < 1')
+ 
+     preference = np.array(preference)
+ 
++    # Convert sparse matrix to dense for the remaining operations
++    if hasattr(S, 'toarray'):
++        S = S.toarray()
++        
+     if (n_samples == 1 or
+             _equal_similarities_and_preferences(S, preference)):
+         # It makes no sense to run the algorithm in this case, so return 1 or

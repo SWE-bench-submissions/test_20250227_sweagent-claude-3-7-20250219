@@ -1,0 +1,103 @@
+diff --git a/sklearn/base.py b/sklearn/base.py
+index d75adb06d..048b376df 100644
+--- a/sklearn/base.py
++++ b/sklearn/base.py
+@@ -179,7 +179,18 @@ class BaseEstimator(object):
+         """
+         out = dict()
+         for key in self._get_param_names():
+-            value = getattr(self, key, None)
++            # Check if the attribute is a property with no setter
++            attr = getattr(type(self), key, None)
++            if isinstance(attr, property) and attr.fset is None:
++                # If it's a property with no setter, look for the private attribute
++                private_key = '_' + key
++                if hasattr(self, private_key):
++                    value = getattr(self, private_key, None)
++                else:
++                    value = getattr(self, key, None)
++            else:
++                value = getattr(self, key, None)
++                
+             if deep and hasattr(value, 'get_params'):
+                 deep_items = value.get_params().items()
+                 out.update((key + '__' + k, val) for k, val in deep_items)
+@@ -215,7 +226,20 @@ class BaseEstimator(object):
+             if delim:
+                 nested_params[key][sub_key] = value
+             else:
+-                setattr(self, key, value)
++                # Check if the attribute is a property with no setter
++                attr = getattr(type(self), key, None)
++                if isinstance(attr, property) and attr.fset is None:
++                    # If it's a property with no setter, try to set the private attribute
++                    private_key = '_' + key
++                    if hasattr(self, private_key):
++                        setattr(self, private_key, value)
++                    else:
++                        raise AttributeError(
++                            f"Can't set parameter '{key}' for estimator {type(self).__name__}. "
++                            f"It's a property with no setter and no corresponding private attribute '_{key}'."
++                        )
++                else:
++                    setattr(self, key, value)
+                 valid_params[key] = value
+ 
+         for key, sub_params in nested_params.items():
+diff --git a/sklearn/utils/estimator_checks.py b/sklearn/utils/estimator_checks.py
+index d25abbe63..4b3c6791a 100644
+--- a/sklearn/utils/estimator_checks.py
++++ b/sklearn/utils/estimator_checks.py
+@@ -1932,20 +1932,47 @@ def check_no_attributes_set_in_init(name, estimator):
+                             type(estimator).__mro__)
+                            for param in params_parent]
+ 
++    # Get all attributes including private ones that might back properties
++    all_attributes = set(vars(estimator))
++    
++    # Add property-backed attributes to the valid attributes
++    for param in init_params:
++        if param != 'self':
++            # Check if the parameter is a property
++            attr = getattr(type(estimator), param, None)
++            if isinstance(attr, property):
++                # If it's a property, the private attribute is also valid
++                private_param = '_' + param
++                if private_param in all_attributes:
++                    parents_init_params.append(private_param)
++
+     # Test for no setting apart from parameters during init
+-    invalid_attr = (set(vars(estimator)) - set(init_params)
++    invalid_attr = (all_attributes - set(init_params)
+                     - set(parents_init_params))
+     assert_false(invalid_attr,
+                  "Estimator %s should not set any attribute apart"
+                  " from parameters during init. Found attributes %s."
+                  % (name, sorted(invalid_attr)))
++    
+     # Ensure that each parameter is set in init
+-    invalid_attr = (set(init_params) - set(vars(estimator))
+-                    - set(["self"]))
+-    assert_false(invalid_attr,
++    # For properties, we need to check if either the property or its backing attribute exists
++    missing_params = []
++    for param in init_params:
++        if param != 'self':
++            # Check if the parameter is a property
++            attr = getattr(type(estimator), param, None)
++            if isinstance(attr, property):
++                # If it's a property, check if either the property or its backing attribute exists
++                private_param = '_' + param
++                if param not in vars(estimator) and private_param not in vars(estimator):
++                    missing_params.append(param)
++            elif param not in vars(estimator):
++                missing_params.append(param)
++    
++    assert_false(missing_params,
+                  "Estimator %s should store all parameters"
+                  " as an attribute during init. Did not find "
+-                 "attributes %s." % (name, sorted(invalid_attr)))
++                 "attributes %s." % (name, sorted(missing_params)))
+ 
+ 
+ @ignore_warnings(category=(DeprecationWarning, FutureWarning))

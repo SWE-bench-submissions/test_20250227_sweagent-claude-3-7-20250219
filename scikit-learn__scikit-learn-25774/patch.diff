@@ -1,0 +1,54 @@
+diff --git a/sklearn/inspection/_partial_dependence.py b/sklearn/inspection/_partial_dependence.py
+index fd87a6bac..362cda700 100644
+--- a/sklearn/inspection/_partial_dependence.py
++++ b/sklearn/inspection/_partial_dependence.py
+@@ -8,6 +8,7 @@
+ from collections.abc import Iterable
+ 
+ import numpy as np
++import pandas as pd
+ from scipy import sparse
+ from scipy.stats.mstats import mquantiles
+ 
+@@ -88,7 +89,27 @@ def _grid_from_X(X, percentiles, is_categorical, grid_resolution):
+ 
+     values = []
+     for feature, is_cat in enumerate(is_categorical):
+-        uniques = np.unique(_safe_indexing(X, feature, axis=1))
++        feature_values = _safe_indexing(X, feature, axis=1)
++        
++        # Filter out NaN values for both categorical and numerical features
++        # Handle both numeric and string/object dtypes
++        if hasattr(feature_values, 'dtype') and np.issubdtype(feature_values.dtype, np.number):
++            # For numeric features, use np.isnan
++            not_nan_mask = ~np.isnan(feature_values)
++        else:
++            # For categorical features, identify NaN values
++            # This handles pandas NA, None, and np.nan in object arrays
++            not_nan_mask = pd.notna(feature_values)
++        
++        feature_values_no_nan = feature_values[not_nan_mask]
++        
++        if len(feature_values_no_nan) == 0:
++            raise ValueError(
++                f"Feature at index {feature} contains only NaN values, "
++                "unable to build the grid."
++            )
++        
++        uniques = np.unique(feature_values_no_nan)
+         if is_cat or uniques.shape[0] < grid_resolution:
+             # Use the unique values either because:
+             # - feature has low resolution use unique values
+@@ -96,8 +117,10 @@ def _grid_from_X(X, percentiles, is_categorical, grid_resolution):
+             axis = uniques
+         else:
+             # create axis based on percentiles and grid resolution
+-            emp_percentiles = mquantiles(
+-                _safe_indexing(X, feature, axis=1), prob=percentiles, axis=0
++            emp_percentiles = np.nanpercentile(
++                feature_values, 
++                [percentiles[0] * 100, percentiles[1] * 100],
++                axis=0
+             )
+             if np.allclose(emp_percentiles[0], emp_percentiles[1]):
+                 raise ValueError(

@@ -1,0 +1,21 @@
+diff --git a/sphinx/ext/autosummary/__init__.py b/sphinx/ext/autosummary/__init__.py
+index 57f775272..eea27ac45 100644
+--- a/sphinx/ext/autosummary/__init__.py
++++ b/sphinx/ext/autosummary/__init__.py
+@@ -110,8 +110,6 @@ def process_autosummary_toc(app: Sphinx, doctree: nodes.document) -> None:
+     """Insert items described in autosummary:: to the TOC tree, but do
+     not generate the toctree:: list.
+     """
+-    warnings.warn('process_autosummary_toc() is deprecated',
+-                  RemovedInSphinx50Warning, stacklevel=2)
+     env = app.builder.env
+     crawled = {}
+ 
+@@ -775,6 +773,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_directive('autosummary', Autosummary)
+     app.add_role('autolink', AutoLink())
+     app.connect('builder-inited', process_generate_options)
++    app.connect('doctree-read', process_autosummary_toc)
+     app.add_config_value('autosummary_context', {}, True)
+     app.add_config_value('autosummary_generate', [], True, [bool])
+     app.add_config_value('autosummary_generate_overwrite', True, False)

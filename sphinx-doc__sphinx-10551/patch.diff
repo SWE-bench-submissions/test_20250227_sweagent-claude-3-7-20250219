@@ -1,0 +1,228 @@
+diff --git a/edge_cases.py b/edge_cases.py
+new file mode 100644
+index 000000000..52e587a5c
+--- /dev/null
++++ b/edge_cases.py
+@@ -0,0 +1,99 @@
++"""
++Script to test edge cases for the negative default parameter values fix.
++"""
++
++import os
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++# Create a simple Python module with a function that has various default parameter values
++module_path = Path(temp_dir) / "example.py"
++module_path.write_text("""
++def function_with_various_defaults(
++    neg_int=-1,
++    neg_float=-42.0,
++    neg_sci=-1.23e-4,
++    neg_with_space= -5,  # intentional space after =
++    pos_int=1,
++    pos_float=42.0,
++    complex_num=-1+2j,
++    text="- not a number",
++    tuple_val=(-1, -2),
++    list_val=[-1, -2],
++    dict_val={"key": -1},
++):
++    \"\"\"
++    A function with various default parameter values.
++    
++    Parameters
++    ----------
++    neg_int : int, default=-1
++        A negative integer.
++    neg_float : float, default=-42.0
++        A negative float.
++    neg_sci : float, default=-1.23e-4
++        A negative number in scientific notation.
++    neg_with_space : int, default=-5
++        A negative number with a space after the equals sign.
++    pos_int : int, default=1
++        A positive integer.
++    pos_float : float, default=42.0
++        A positive float.
++    complex_num : complex, default=-1+2j
++        A complex number with negative real part.
++    text : str, default="- not a number"
++        Text that starts with a minus sign.
++    tuple_val : tuple, default=(-1, -2)
++        A tuple with negative values.
++    list_val : list, default=[-1, -2]
++        A list with negative values.
++    dict_val : dict, default={"key": -1}
++        A dict with negative values.
++    \"\"\"
++    return
++""")
++
++# Create a simple Sphinx project
++conf_path = Path(temp_dir) / "conf.py"
++conf_path.write_text("""
++project = 'Test Project'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.autodoc']
++
++html_theme = 'alabaster'
++""")
++
++# Create an index.rst file that imports and documents the function
++index_path = Path(temp_dir) / "index.rst"
++index_path.write_text("""
++Test Project
++===========
++
++.. autofunction:: example.function_with_various_defaults
++""")
++
++# Build the Sphinx documentation
++os.chdir(temp_dir)
++subprocess.run(["sphinx-build", "-b", "html", ".", "_build/html"], check=True)
++
++# Check the output HTML
++html_path = Path(temp_dir) / "_build/html/index.html"
++html_content = html_path.read_text()
++
++print("\nHTML content snippet:")
++for line in html_content.splitlines():
++    if "default_value" in line:
++        print(line.strip())
++
++# Clean up
++print(f"\nTemporary directory: {temp_dir}")
++print("You can inspect the HTML output in the _build/html directory.")
++print("Remember to delete the temporary directory when done.")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..6ff24ca07
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,69 @@
++"""
++Script to reproduce the issue with negative default parameter values in HTML output.
++"""
++
++import os
++import tempfile
++import shutil
++import subprocess
++from pathlib import Path
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++# Create a simple Python module with a function that has a negative default parameter
++module_path = Path(temp_dir) / "example.py"
++module_path.write_text("""
++def function_with_negative_default(axis=-1, value=-42.0):
++    \"\"\"
++    A function with negative default parameter values.
++    
++    Parameters
++    ----------
++    axis : int, default=-1
++        The axis to operate on.
++    value : float, default=-42.0
++        The value to use.
++    \"\"\"
++    return axis, value
++""")
++
++# Create a simple Sphinx project
++conf_path = Path(temp_dir) / "conf.py"
++conf_path.write_text("""
++project = 'Test Project'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.autodoc']
++
++html_theme = 'alabaster'
++""")
++
++# Create an index.rst file that imports and documents the function
++index_path = Path(temp_dir) / "index.rst"
++index_path.write_text("""
++Test Project
++===========
++
++.. autofunction:: example.function_with_negative_default
++""")
++
++# Build the Sphinx documentation
++os.chdir(temp_dir)
++subprocess.run(["sphinx-build", "-b", "html", ".", "_build/html"], check=True)
++
++# Check the output HTML
++html_path = Path(temp_dir) / "_build/html/index.html"
++html_content = html_path.read_text()
++
++print("\nHTML content snippet:")
++for line in html_content.splitlines():
++    if "default" in line and "-" in line:
++        print(line.strip())
++
++# Clean up
++print(f"\nTemporary directory: {temp_dir}")
++print("You can inspect the HTML output in the _build/html directory.")
++print("Remember to delete the temporary directory when done.")
+\ No newline at end of file
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index a634a51d2..8d2247eaa 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -276,7 +276,23 @@ def _parse_arglist(arglist: str, env: BuildEnvironment = None) -> addnodes.desc_
+                 node += addnodes.desc_sig_space()
+             else:
+                 node += addnodes.desc_sig_operator('', '=')
+-            node += nodes.inline('', param.default, classes=['default_value'],
++            
++            # Fix for negative numbers: ensure there's no space after the minus sign
++            default_str = str(param.default)
++            
++            # Use a more general approach to fix spaces after minus signs
++            # This will handle simple negative numbers, complex types, and complex numbers
++            # But it won't affect strings or other cases where the space is intentional
++            import re
++            
++            # Fix simple negative numbers at the start of the string
++            if default_str.startswith('- ') and default_str[2].isdigit():
++                default_str = '-' + default_str[2:]
++            
++            # Fix negative numbers in complex types (tuples, lists, dicts)
++            default_str = re.sub(r'(\(|\[|:|,|\s)- (\d)', r'\1-\2', default_str)
++            
++            node += nodes.inline('', default_str, classes=['default_value'],
+                                  support_smartquotes=False)
+ 
+         params += node
+diff --git a/sphinx/writers/html5.py b/sphinx/writers/html5.py
+index 9f33f5458..51364740d 100644
+--- a/sphinx/writers/html5.py
++++ b/sphinx/writers/html5.py
+@@ -673,6 +673,12 @@ class HTML5Translator(SphinxTranslator, BaseTranslator):
+ 
+     def depart_note(self, node: Element) -> None:
+         self.depart_admonition(node)
++        
++    def visit_inline(self, node: Element) -> None:
++        self.body.append(self.starttag(node, 'span', ''))
++        
++    def depart_inline(self, node: Element) -> None:
++        self.body.append('</span>')
+ 
+     def visit_warning(self, node: Element) -> None:
+         self.visit_admonition(node, 'warning')

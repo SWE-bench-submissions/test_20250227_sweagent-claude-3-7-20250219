@@ -1,0 +1,192 @@
+diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py
+index 52617e3bc..ead37039c 100644
+--- a/sphinx/pycode/ast.py
++++ b/sphinx/pycode/ast.py
+@@ -83,6 +83,161 @@ def unparse(node: ast.AST) -> str:
+         return "%s[%s]" % (unparse(node.value), unparse(node.slice))
+     elif isinstance(node, ast.Tuple):
+         return ", ".join(unparse(e) for e in node.elts)
++    elif isinstance(node, ast.BinOp):
++        # Handle binary operations like 2**4
++        op_map = {
++            ast.Add: '+',
++            ast.Sub: '-',
++            ast.Mult: '*',
++            ast.Div: '/',
++            ast.FloorDiv: '//',
++            ast.Mod: '%',
++            ast.Pow: '**',
++            ast.LShift: '<<',
++            ast.RShift: '>>',
++            ast.BitOr: '|',
++            ast.BitXor: '^',
++            ast.BitAnd: '&',
++            ast.MatMult: '@',
++        }
++        
++        # Define operator precedence
++        precedence = {
++            ast.Pow: 100,
++            ast.UAdd: 90, ast.USub: 90,  # Unary operators
++            ast.Mult: 80, ast.Div: 80, ast.FloorDiv: 80, ast.Mod: 80, ast.MatMult: 80,
++            ast.Add: 70, ast.Sub: 70,
++            ast.LShift: 60, ast.RShift: 60,
++            ast.BitAnd: 50,
++            ast.BitXor: 40,
++            ast.BitOr: 30,
++        }
++        
++        if type(node.op) in op_map:
++            # Get the string representation of left and right operands
++            left = unparse(node.left)
++            right = unparse(node.right)
++            
++            # Add parentheses if needed based on operator precedence
++            if isinstance(node.left, ast.BinOp) and precedence.get(type(node.left.op), 0) < precedence.get(type(node.op), 0):
++                left = "(%s)" % left
++                
++            if isinstance(node.right, ast.BinOp):
++                # Right associative operators like ** need special handling
++                if type(node.op) == ast.Pow and type(node.right.op) == ast.Pow:
++                    # Don't add parentheses for right-associative power operator: 2**3**4 is valid
++                    pass
++                elif precedence.get(type(node.right.op), 0) <= precedence.get(type(node.op), 0):
++                    right = "(%s)" % right
++            
++            return "%s%s%s" % (left, op_map[type(node.op)], right)
++        else:
++            raise NotImplementedError('Unable to parse binary operator %s' % type(node.op).__name__)
++    elif isinstance(node, ast.Expr):
++        return unparse(node.value)
++    elif isinstance(node, ast.Expression):
++        return unparse(node.body)
++    elif isinstance(node, ast.UnaryOp):
++        op_map = {
++            ast.UAdd: '+',
++            ast.USub: '-',
++            ast.Invert: '~',
++            ast.Not: 'not ',
++        }
++        if type(node.op) in op_map:
++            return "%s%s" % (op_map[type(node.op)], unparse(node.operand))
++        else:
++            raise NotImplementedError('Unable to parse unary operator %s' % type(node.op).__name__)
++    elif isinstance(node, ast.Compare):
++        ops = []
++        left = unparse(node.left)
++        for op, right in zip(node.ops, node.comparators):
++            op_map = {
++                ast.Eq: '==',
++                ast.NotEq: '!=',
++                ast.Lt: '<',
++                ast.LtE: '<=',
++                ast.Gt: '>',
++                ast.GtE: '>=',
++                ast.Is: 'is',
++                ast.IsNot: 'is not',
++                ast.In: 'in',
++                ast.NotIn: 'not in',
++            }
++            if type(op) in op_map:
++                ops.append("%s %s" % (op_map[type(op)], unparse(right)))
++            else:
++                raise NotImplementedError('Unable to parse comparator %s' % type(op).__name__)
++        return "%s %s" % (left, " ".join(ops))
++    elif isinstance(node, ast.BoolOp):
++        op_map = {
++            ast.And: ' and ',
++            ast.Or: ' or ',
++        }
++        if type(node.op) in op_map:
++            return op_map[type(node.op)].join(unparse(v) for v in node.values)
++        else:
++            raise NotImplementedError('Unable to parse boolean operator %s' % type(node.op).__name__)
++    elif isinstance(node, ast.IfExp):
++        return "%s if %s else %s" % (unparse(node.body), unparse(node.test), unparse(node.orelse))
++    elif isinstance(node, ast.JoinedStr):
++        # f-strings
++        return "f" + repr("".join(unparse(v) for v in node.values))
++    elif isinstance(node, ast.FormattedValue):
++        # formatted values inside f-strings
++        return "{%s}" % unparse(node.value)
++    elif isinstance(node, ast.Starred):
++        return "*%s" % unparse(node.value)
++    elif isinstance(node, ast.keyword):
++        return "%s=%s" % (node.arg, unparse(node.value))
++    elif isinstance(node, ast.NamedExpr):
++        return "%s := %s" % (unparse(node.target), unparse(node.value))
++    elif hasattr(ast, 'Constant') and isinstance(node, ast.Constant):
++        # Python 3.8+ - use this instead of the sys.version_info check below
++        return repr(node.value)
++    elif isinstance(node, ast.Await):
++        return "await %s" % unparse(node.value)
++    elif isinstance(node, ast.Yield):
++        if node.value:
++            return "yield %s" % unparse(node.value)
++        else:
++            return "yield"
++    elif isinstance(node, ast.YieldFrom):
++        return "yield from %s" % unparse(node.value)
++    elif isinstance(node, ast.Slice):
++        parts = []
++        if node.lower:
++            parts.append(unparse(node.lower))
++        parts.append(':')
++        if node.upper:
++            parts.append(unparse(node.upper))
++        if node.step:
++            parts.append(':')
++            parts.append(unparse(node.step))
++        return ''.join(parts)
++    elif isinstance(node, ast.ExtSlice):
++        return ', '.join(unparse(dim) for dim in node.dims)
++    elif isinstance(node, ast.DictComp):
++        return "{%s: %s %s}" % (unparse(node.key), unparse(node.value),
++                               ' '.join(unparse(g) for g in node.generators))
++    elif isinstance(node, ast.ListComp):
++        return "[%s %s]" % (unparse(node.elt),
++                           ' '.join(unparse(g) for g in node.generators))
++    elif isinstance(node, ast.SetComp):
++        return "{%s %s}" % (unparse(node.elt),
++                           ' '.join(unparse(g) for g in node.generators))
++    elif isinstance(node, ast.comprehension):
++        result = "for %s in %s" % (unparse(node.target), unparse(node.iter))
++        if node.ifs:
++            result += ' ' + ' '.join('if %s' % unparse(i) for i in node.ifs)
++        return result
++    elif hasattr(ast, 'ParenExpr') and isinstance(node, ast.ParenExpr):  # Python 3.9+
++        return "(%s)" % unparse(node.value)
++    elif isinstance(node, ast.Module):
++        if len(node.body) == 1:
++            return unparse(node.body[0])
++        else:
++            raise NotImplementedError('Cannot unparse module with multiple statements')
+     elif sys.version_info > (3, 6) and isinstance(node, ast.Constant):
+         # this branch should be placed at last
+         return repr(node.value)
+diff --git a/tests/test_pycode_ast.py b/tests/test_pycode_ast.py
+index d195e5c6f..265cb86fe 100644
+--- a/tests/test_pycode_ast.py
++++ b/tests/test_pycode_ast.py
+@@ -32,6 +32,21 @@ from sphinx.pycode import ast
+     ("{1, 2, 3}", "{1, 2, 3}"),                 # Set
+     ("'str'", "'str'"),                         # Str
+     ("(1, 2, 3)", "1, 2, 3"),                   # Tuple
++    ("2**4", "2**4"),                           # Power operation
++    ("1+2", "1+2"),                             # Addition
++    ("5-3", "5-3"),                             # Subtraction
++    ("3*4", "3*4"),                             # Multiplication
++    ("10/2", "10/2"),                           # Division
++    ("10//3", "10//3"),                         # Floor division
++    ("10%3", "10%3"),                           # Modulo
++    ("1<<2", "1<<2"),                           # Left shift
++    ("8>>2", "8>>2"),                           # Right shift
++    ("5|3", "5|3"),                             # Bitwise OR
++    ("5^3", "5^3"),                             # Bitwise XOR
++    ("5&3", "5&3"),                             # Bitwise AND
++    ("1+2*3", "1+2*3"),                         # Mixed operations
++    ("2**3**2", "2**3**2"),                     # Nested power operations
++    ("(1+2)*3", "(1+2)*3"),                     # Operations with parentheses
+ ])
+ def test_unparse(source, expected):
+     module = ast.parse(source)

@@ -1,0 +1,127 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 99bc1bcae..90e20d64b 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -129,7 +129,19 @@ def type_to_xref(target: str, env: BuildEnvironment | None = None,
+ 
+ 
+ def _parse_annotation(annotation: str, env: BuildEnvironment | None) -> list[Node]:
+-    """Parse type annotation."""
++    """Parse type annotation.
++    
++    If python_use_pep604_annotation is enabled (default), this will format:
++    - Union[X, Y, Z] as X | Y | Z
++    - Optional[X] as X | None
++    - Literal["X", "Y", 42] as "X", "Y", 42 (with appropriate syntax highlighting)
++    
++    Note: When using autodoc, the formatting of type annotations is also affected by
++    the autodoc_typehints_format configuration option:
++    - 'short' or 'smart': Uses the PEP 604 syntax for Union and Optional, and removes
++      the Literal wrapper for Literal types
++    - 'fully-qualified': Uses the standard format with fully qualified names
++    """
+     def unparse(node: ast.AST) -> list[Node]:
+         if isinstance(node, ast.Attribute):
+             return [nodes.Text(f"{unparse(node.value)[0]}.{node.attr}")]
+@@ -180,8 +192,14 @@ def _parse_annotation(annotation: str, env: BuildEnvironment | None) -> list[Nod
+         if isinstance(node, ast.Name):
+             return [nodes.Text(node.id)]
+         if isinstance(node, ast.Subscript):
+-            if getattr(node.value, 'id', '') in {'Optional', 'Union'}:
++            # Check if PEP 604 annotation formatting is enabled
++            use_pep604 = env and env.config.python_use_pep604_annotation
++            
++            if use_pep604 and getattr(node.value, 'id', '') in {'Optional', 'Union'}:
+                 return _unparse_pep_604_annotation(node)
++            if use_pep604 and getattr(node.value, 'id', '') == 'Literal':
++                return _unparse_literal_annotation(node)
++                
+             result = unparse(node.value)
+             result.append(addnodes.desc_sig_punctuation('', '['))
+             result.extend(unparse(node.slice))
+@@ -232,6 +250,42 @@ def _parse_annotation(annotation: str, env: BuildEnvironment | None) -> list[Nod
+             flattened.append(nodes.Text('None'))
+ 
+         return flattened
++        
++    def _unparse_literal_annotation(node: ast.Subscript) -> list[Node]:
++        """Parse Literal type annotation to display only the literal values."""
++        subscript = node.slice
++        if isinstance(subscript, ast.Index):
++            # py38 only
++            subscript = subscript.value  # type: ignore[assignment]
++            
++        result: list[Node] = []
++        if isinstance(subscript, ast.Tuple):
++            # Multiple literal values: Literal["value1", "value2", 42]
++            for i, elt in enumerate(subscript.elts):
++                if i > 0:
++                    result.append(addnodes.desc_sig_punctuation('', ','))
++                    result.append(addnodes.desc_sig_space())
++                result.extend(_format_literal_value(elt))
++        else:
++            # Single literal value: Literal["value"]
++            result.extend(_format_literal_value(subscript))
++            
++        return result
++        
++    def _format_literal_value(node: ast.AST) -> list[Node]:
++        """Format a literal value with appropriate syntax highlighting."""
++        if isinstance(node, ast.Constant):
++            if isinstance(node.value, str):
++                return [addnodes.desc_sig_literal_string('', repr(node.value))]
++            elif isinstance(node.value, int):
++                return [addnodes.desc_sig_literal_number('', repr(node.value))]
++            elif isinstance(node.value, bool):
++                return [addnodes.desc_sig_keyword('', repr(node.value))]
++            else:
++                return [nodes.Text(repr(node.value))]
++        else:
++            # For more complex expressions, fall back to the default unparse
++            return unparse(node)
+ 
+     try:
+         tree = ast.parse(annotation, type_comments=True)
+@@ -1511,6 +1565,8 @@ def setup(app: Sphinx) -> dict[str, Any]:
+ 
+     app.add_domain(PythonDomain)
+     app.add_config_value('python_use_unqualified_type_names', False, 'env')
++    app.add_config_value('python_use_pep604_annotation', True, 'env',
++                        'If True, format Union, Optional, and Literal types using PEP 604 syntax')
+     app.connect('object-description-transform', filter_meta_fields)
+     app.connect('missing-reference', builtin_resolver, priority=900)
+ 
+diff --git a/sphinx/util/typing.py b/sphinx/util/typing.py
+index d4e87ef1d..93528a175 100644
+--- a/sphinx/util/typing.py
++++ b/sphinx/util/typing.py
+@@ -224,7 +224,9 @@ def stringify_annotation(
+                      Show the module name and qualified name of the annotation except
+                      the "typing" module.
+                  'smart'
+-                     Show the name of the annotation.
++                     Show the name of the annotation. Also formats Union and Optional
++                     types using PEP 604 syntax (X | Y instead of Union[X, Y]) and
++                     removes the Literal wrapper for Literal types.
+                  'fully-qualified'
+                      Show the module name and qualified name of the annotation.
+     """
+@@ -330,8 +332,16 @@ def stringify_annotation(
+             returns = stringify_annotation(annotation_args[-1], mode)
+             return f'{module_prefix}Callable[[{args}], {returns}]'
+         elif qualname == 'Literal':
+-            args = ', '.join(repr(a) for a in annotation_args)
+-            return f'{module_prefix}Literal[{args}]'
++            # Check if we should use the improved formatting for Literal
++            if mode == 'smart' or (hasattr(annotation, '__module__') and 
++                                  getattr(annotation, '__module__') == 'typing' and 
++                                  mode == 'fully-qualified-except-typing'):
++                # Just show the literal values without the Literal[] wrapper
++                return ', '.join(repr(a) for a in annotation_args)
++            else:
++                # Use the standard format
++                args = ', '.join(repr(a) for a in annotation_args)
++                return f'{module_prefix}Literal[{args}]'
+         elif str(annotation).startswith('typing.Annotated'):  # for py39+
+             return stringify_annotation(annotation_args[0], mode)
+         elif all(is_system_TypeVar(a) for a in annotation_args):

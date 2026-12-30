@@ -1,0 +1,7 @@
+diff --git a/phpmyadmin b/phpmyadmin
+new file mode 160000
+index 000000000..b824f2f49
+--- /dev/null
++++ b/phpmyadmin
+@@ -0,0 +1 @@
++Subproject commit b824f2f4962c0f59a432d391827b861103d71891

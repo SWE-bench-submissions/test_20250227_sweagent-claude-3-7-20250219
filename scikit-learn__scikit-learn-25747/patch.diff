@@ -1,0 +1,89 @@
+diff --git a/sklearn/pipeline.py b/sklearn/pipeline.py
+index 94d9465d7..6b673bdea 100644
+--- a/sklearn/pipeline.py
++++ b/sklearn/pipeline.py
+@@ -1278,10 +1278,29 @@ class FeatureUnion(TransformerMixin, _BaseComposition):
+ 
+     def _hstack(self, Xs):
+         config = _get_output_config("transform", self)
++        pd = check_pandas_support("transform")
++        
++        # Convert Xs to a list if it's a tuple
++        Xs = list(Xs)
++        
++        # Convert pandas Series to DataFrame
++        for i, X in enumerate(Xs):
++            if isinstance(X, pd.Series):
++                Xs[i] = X.to_frame()
++        
+         if config["dense"] == "pandas" and all(hasattr(X, "iloc") for X in Xs):
+-            pd = check_pandas_support("transform")
+             return pd.concat(Xs, axis=1)
+ 
++        # Convert pandas objects to numpy arrays
++        for i, X in enumerate(Xs):
++            if isinstance(X, (pd.Series, pd.DataFrame)):
++                Xs[i] = X.values
++                
++        # Ensure all arrays have 2 dimensions for numpy hstack
++        for i, X in enumerate(Xs):
++            if hasattr(X, "ndim") and X.ndim == 1:
++                Xs[i] = X.reshape(-1, 1)
++                
+         if any(sparse.issparse(f) for f in Xs):
+             Xs = sparse.hstack(Xs).tocsr()
+         else:
+diff --git a/sklearn/utils/_set_output.py b/sklearn/utils/_set_output.py
+index 335773c6a..245af299c 100644
+--- a/sklearn/utils/_set_output.py
++++ b/sklearn/utils/_set_output.py
+@@ -52,11 +52,27 @@ def _wrap_in_pandas_container(
+ 
+     pd = check_pandas_support("Setting output container to 'pandas'")
+ 
+-    if isinstance(data_to_wrap, pd.DataFrame):
++    # Handle pandas Series or DataFrame with different index length
++    if isinstance(data_to_wrap, (pd.Series, pd.DataFrame)):
++        # If the data already has an index, preserve it
++        if isinstance(data_to_wrap, pd.Series):
++            # Convert Series to DataFrame
++            data_to_wrap = data_to_wrap.to_frame()
++            
++        # Only set columns if provided and compatible
+         if columns is not None:
+-            data_to_wrap.columns = columns
+-        if index is not None:
++            try:
++                data_to_wrap.columns = columns
++            except ValueError:
++                # If columns don't match, create a new DataFrame with the right columns
++                if len(data_to_wrap.columns) == 1:
++                    data_to_wrap = pd.DataFrame({columns[0]: data_to_wrap.iloc[:, 0]}, 
++                                               index=data_to_wrap.index)
++        
++        # Only set index if provided and lengths match
++        if index is not None and len(index) == len(data_to_wrap):
+             data_to_wrap.index = index
++            
+         return data_to_wrap
+ 
+     return pd.DataFrame(data_to_wrap, index=index, columns=columns)
+@@ -127,9 +143,17 @@ def _wrap_data_with_container(method, data_to_wrap, original_input, estimator):
+         return data_to_wrap
+ 
+     # dense_config == "pandas"
++    # Don't pass the original index if the shapes don't match
++    original_index = getattr(original_input, "index", None)
++    
++    # For numpy arrays, check if the shape matches the original input
++    if hasattr(data_to_wrap, "shape") and hasattr(original_input, "shape"):
++        if data_to_wrap.shape[0] != original_input.shape[0]:
++            original_index = None
++    
+     return _wrap_in_pandas_container(
+         data_to_wrap=data_to_wrap,
+-        index=getattr(original_input, "index", None),
++        index=original_index,
+         columns=estimator.get_feature_names_out,
+     )
+ 

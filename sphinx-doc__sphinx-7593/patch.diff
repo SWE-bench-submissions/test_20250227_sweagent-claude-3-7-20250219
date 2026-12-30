@@ -1,0 +1,160 @@
+diff --git a/sphinx/writers/html.py b/sphinx/writers/html.py
+index 85eeb4376..8cf8ed1b2 100644
+--- a/sphinx/writers/html.py
++++ b/sphinx/writers/html.py
+@@ -489,10 +489,62 @@ class HTMLTranslator(SphinxTranslator, BaseTranslator):
+         self.body.append('</div></blockquote>\n')
+ 
+     # overwritten
++    def _parse_kbd_keys(self, text):
++        """Parse the content of the kbd role and return a list of key combinations.
++        
++        For example:
++        - "Ctrl+X" -> [["Ctrl", "X"]]
++        - "Ctrl-x Ctrl-f" -> [["Ctrl", "x"], ["Ctrl", "f"]]
++        """
++        # Split by spaces to get key combinations
++        combinations = []
++        for combo in text.split():
++            # Split each combination by common separators (-, +)
++            keys = []
++            for key in re.split(r'[-+]', combo):
++                key = key.strip()
++                if key:
++                    keys.append(key)
++            if keys:
++                combinations.append(keys)
++        return combinations
++    
+     def visit_literal(self, node: Element) -> None:
+         if 'kbd' in node['classes']:
++            # Get the text content
++            text = node.astext()
++            
++            # Parse the key combinations
++            combinations = self._parse_kbd_keys(text)
++            
++            # Start the outer kbd element
+             self.body.append(self.starttag(node, 'kbd', '',
+-                                           CLASS='docutils literal notranslate'))
++                                          CLASS='docutils literal notranslate'))
++            
++            # Add nested kbd elements for each key combination
++            if combinations:
++                for i, combo in enumerate(combinations):
++                    # Add separator between combinations
++                    if i > 0:
++                        self.body.append(' ')
++                    
++                    # Add nested kbd elements for each key in the combination
++                    for j, key in enumerate(combo):
++                        self.body.append('<kbd>')
++                        self.body.append(self.encode(key))
++                        self.body.append('</kbd>')
++                        
++                        # Add separator between keys in a combination
++                        if j < len(combo) - 1:
++                            # Determine the separator to use
++                            if '-' in text and '+' not in text:
++                                self.body.append('-')
++                            else:
++                                self.body.append('+')
++                
++                # Set a flag to skip the usual text processing
++                node['skip_content'] = True
++            
+         else:
+             self.body.append(self.starttag(node, 'code', '',
+                                            CLASS='docutils literal notranslate'))
+@@ -671,6 +723,11 @@ class HTMLTranslator(SphinxTranslator, BaseTranslator):
+ 
+     # overwritten
+     def visit_Text(self, node: Text) -> None:
++        # Skip text content if it's already been processed in visit_literal
++        parent = node.parent
++        if parent and hasattr(parent, 'get') and parent.get('skip_content', False):
++            return
++        
+         text = node.astext()
+         encoded = self.encode(text)
+         if self.protect_literal_text:
+diff --git a/sphinx/writers/html5.py b/sphinx/writers/html5.py
+index 80cedd3bd..8e943191d 100644
+--- a/sphinx/writers/html5.py
++++ b/sphinx/writers/html5.py
+@@ -441,10 +441,62 @@ class HTML5Translator(SphinxTranslator, BaseTranslator):
+         self.body.append('</div></blockquote>\n')
+ 
+     # overwritten
++    def _parse_kbd_keys(self, text):
++        """Parse the content of the kbd role and return a list of key combinations.
++        
++        For example:
++        - "Ctrl+X" -> [["Ctrl", "X"]]
++        - "Ctrl-x Ctrl-f" -> [["Ctrl", "x"], ["Ctrl", "f"]]
++        """
++        # Split by spaces to get key combinations
++        combinations = []
++        for combo in text.split():
++            # Split each combination by common separators (-, +)
++            keys = []
++            for key in re.split(r'[-+]', combo):
++                key = key.strip()
++                if key:
++                    keys.append(key)
++            if keys:
++                combinations.append(keys)
++        return combinations
++    
+     def visit_literal(self, node: Element) -> None:
+         if 'kbd' in node['classes']:
++            # Get the text content
++            text = node.astext()
++            
++            # Parse the key combinations
++            combinations = self._parse_kbd_keys(text)
++            
++            # Start the outer kbd element
+             self.body.append(self.starttag(node, 'kbd', '',
+-                                           CLASS='docutils literal notranslate'))
++                                          CLASS='docutils literal notranslate'))
++            
++            # Add nested kbd elements for each key combination
++            if combinations:
++                for i, combo in enumerate(combinations):
++                    # Add separator between combinations
++                    if i > 0:
++                        self.body.append(' ')
++                    
++                    # Add nested kbd elements for each key in the combination
++                    for j, key in enumerate(combo):
++                        self.body.append('<kbd>')
++                        self.body.append(self.encode(key))
++                        self.body.append('</kbd>')
++                        
++                        # Add separator between keys in a combination
++                        if j < len(combo) - 1:
++                            # Determine the separator to use
++                            if '-' in text and '+' not in text:
++                                self.body.append('-')
++                            else:
++                                self.body.append('+')
++                
++                # Set a flag to skip the usual text processing
++                node['skip_content'] = True
++            
+         else:
+             self.body.append(self.starttag(node, 'code', '',
+                                            CLASS='docutils literal notranslate'))
+@@ -608,6 +660,11 @@ class HTML5Translator(SphinxTranslator, BaseTranslator):
+ 
+     # overwritten
+     def visit_Text(self, node: Text) -> None:
++        # Skip text content if it's already been processed in visit_literal
++        parent = node.parent
++        if parent and hasattr(parent, 'get') and parent.get('skip_content', False):
++            return
++        
+         text = node.astext()
+         encoded = self.encode(text)
+         if self.protect_literal_text:

@@ -1,0 +1,126 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index c0f537776..67b1abfca 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -129,6 +129,10 @@ boolean mask array or callable
+         Boolean flag indicating wether the output of ``transform`` is a
+         sparse matrix or a dense numpy array, which depends on the output
+         of the individual transformers and the `sparse_threshold` keyword.
++        
++    n_features_in_ : int
++        Number of features seen during fit. This corresponds to the total
++        number of columns in the input dataset.
+ 
+     Notes
+     -----
+@@ -315,10 +319,18 @@ boolean mask array or callable
+         cols = []
+         for columns in self._columns:
+             cols.extend(_get_column_indices(X, columns))
++        
++        # Store the indices of columns that are actually used by transformers
++        self._used_columns = sorted(set(cols))
++        
+         remaining_idx = list(set(range(self._n_features)) - set(cols))
+         remaining_idx = sorted(remaining_idx) or None
+ 
+         self._remainder = ('remainder', self.remainder, remaining_idx)
++        
++        # Set n_features_in_ attribute
++        # This represents the number of features seen during fit
++        self.n_features_in_ = self._n_features
+ 
+     @property
+     def named_transformers_(self):
+@@ -519,24 +531,75 @@ boolean mask array or callable
+         check_is_fitted(self, 'transformers_')
+         X = _check_X(X)
+ 
+-        if self._n_features > X.shape[1]:
+-            raise ValueError('Number of features of the input must be equal '
+-                             'to or greater than that of the fitted '
+-                             'transformer. Transformer n_features is {0} '
+-                             'and input n_features is {1}.'
+-                             .format(self._n_features, X.shape[1]))
+-
+-        # No column reordering allowed for named cols combined with remainder
+-        if (self._remainder[2] is not None and
++        # Check if input has at least the columns needed
++        if hasattr(X, 'columns') and hasattr(self, '_df_columns'):
++            # For each transformer, check if the required columns are present
++            missing_columns = set()
++            for _, _, column, _ in self._iter(fitted=True):
++                if column is None:
++                    continue
++                
++                # Handle string column names
++                if isinstance(column, str) and column not in X.columns:
++                    missing_columns.add(column)
++                # Handle lists of column names
++                elif isinstance(column, list):
++                    for col in column:
++                        if isinstance(col, str) and col not in X.columns:
++                            missing_columns.add(col)
++            
++            if missing_columns:
++                raise ValueError(
++                    f"The following columns were missing from the "
++                    f"input: {sorted(missing_columns)}"
++                )
++        elif not hasattr(X, 'columns'):
++            # For non-pandas inputs, check if we have enough columns
++            # Find the maximum column index used by any transformer
++            max_column_idx = -1
++            for _, _, column, _ in self._iter(fitted=True):
++                if column is None:
++                    continue
++                
++                if isinstance(column, (int, np.integer)):
++                    max_column_idx = max(max_column_idx, column)
++                elif isinstance(column, (list, tuple, np.ndarray)):
++                    if len(column) > 0:
++                        int_cols = [col for col in column if isinstance(col, (int, np.integer))]
++                        if int_cols:
++                            max_idx = max(int_cols)
++                            max_column_idx = max(max_column_idx, max_idx)
++                elif isinstance(column, slice):
++                    # Handle slice objects
++                    start, stop, step = column.indices(self._n_features)
++                    if stop > 0:
++                        max_column_idx = max(max_column_idx, stop - 1)
++            
++            if X.shape[1] <= max_column_idx:
++                raise ValueError('Number of features of the input must be at least '
++                                'equal to the maximum column index used during fit. '
++                                f'Expected at least {max_column_idx + 1} features, '
++                                f'got {X.shape[1]} features.')
++
++        # Check for column reordering with remainder
++        # Only raise an error if remainder is used and column reordering would affect the result
++        if (self._remainder[2] is not None and 
++                self.remainder != 'drop' and
+                 hasattr(self, '_df_columns') and
+                 hasattr(X, 'columns')):
+-            n_cols_fit = len(self._df_columns)
+-            n_cols_transform = len(X.columns)
+-            if (n_cols_transform >= n_cols_fit and
+-                    any(X.columns[:n_cols_fit] != self._df_columns)):
+-                raise ValueError('Column ordering must be equal for fit '
+-                                 'and for transform when using the '
+-                                 'remainder keyword')
++            
++            # Check if all original columns are present (in any order)
++            original_cols_present = all(col in X.columns for col in self._df_columns)
++            
++            # If we're using remainder and columns are reordered, we need to check
++            # if the reordering would affect the remainder columns
++            if original_cols_present:
++                # Get the columns that would be in remainder for the new X
++                if len(X.columns) != len(self._df_columns) or set(X.columns) != set(self._df_columns):
++                    # If columns were added or removed, the remainder would be affected
++                    raise ValueError('Column structure must be the same for fit and '
++                                    'transform when using the remainder keyword with '
++                                    'value other than "drop"')
+ 
+         Xs = self._fit_transform(X, None, _transform_one, fitted=True)
+         self._validate_output(Xs)

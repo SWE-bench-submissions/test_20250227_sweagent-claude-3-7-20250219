@@ -1,0 +1,67 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index 29799cb06..b03b83a6d 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -913,19 +913,37 @@ def _token_type(token: str, location: str = None) -> str:
+         )
+         type_ = "literal"
+     elif token.startswith("'") or token.startswith('"'):
+-        logger.warning(
+-            __("malformed string literal (missing closing quote): %s"),
+-            token,
+-            location=location,
+-        )
+-        type_ = "literal"
++        # Check if this is a malformed string literal or part of a type like Literal["default"]
++        # Count the quotes to see if they're balanced
++        single_quotes = token.count("'")
++        double_quotes = token.count('"')
++        
++        if (single_quotes % 2 == 0 and double_quotes % 2 == 0):
++            # Quotes are balanced, treat as an object
++            type_ = "obj"
++        else:
++            logger.warning(
++                __("malformed string literal (missing closing quote): %s"),
++                token,
++                location=location,
++            )
++            type_ = "literal"
+     elif token.endswith("'") or token.endswith('"'):
+-        logger.warning(
+-            __("malformed string literal (missing opening quote): %s"),
+-            token,
+-            location=location,
+-        )
+-        type_ = "literal"
++        # Check if this is a malformed string literal or part of a type like Literal["default"]
++        # Count the quotes to see if they're balanced
++        single_quotes = token.count("'")
++        double_quotes = token.count('"')
++        
++        if (single_quotes % 2 == 0 and double_quotes % 2 == 0):
++            # Quotes are balanced, treat as an object
++            type_ = "obj"
++        else:
++            logger.warning(
++                __("malformed string literal (missing opening quote): %s"),
++                token,
++                location=location,
++            )
++            type_ = "literal"
+     elif token in ("optional", "default"):
+         # default is not a official keyword (yet) but supported by the
+         # reference implementation (numpydoc) and widely used
+@@ -939,6 +957,12 @@ def _token_type(token: str, location: str = None) -> str:
+ 
+ 
+ def _convert_numpy_type_spec(_type: str, location: str = None, translations: dict = {}) -> str:
++    # Special case for types with Literal["..."] to avoid issues with nested quotes
++    if 'Literal[' in _type and ('"' in _type or "'" in _type):
++        # Simple approach: just wrap the whole type in :class:
++        # This avoids the complex parsing issues with nested quotes
++        return f":class:`{_type}`"
++    
+     def convert_obj(obj, translations, default_translation):
+         translation = translations.get(obj, obj)
+ 

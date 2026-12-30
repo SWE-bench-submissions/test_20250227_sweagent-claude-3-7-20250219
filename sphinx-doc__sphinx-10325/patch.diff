@@ -1,0 +1,332 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..d939ea3f1
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,188 @@
++"""
++Script to test the enhanced inherited-members option.
++"""
++
++import os
++import tempfile
++import shutil
++import subprocess
++import sys
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++# Create a Python module with multiple inheritance
++module_path = os.path.join(temp_dir, "example_module.py")
++with open(module_path, "w") as f:
++    f.write("""
++class BaseA:
++    def method_a(self):
++        \"\"\"Method from BaseA\"\"\"
++        pass
++
++class BaseB:
++    def method_b(self):
++        \"\"\"Method from BaseB\"\"\"
++        pass
++
++class BaseC(list):
++    def method_c(self):
++        \"\"\"Method from BaseC\"\"\"
++        pass
++
++class Child(BaseA, BaseB, BaseC):
++    def child_method(self):
++        \"\"\"Child's own method\"\"\"
++        pass
++""")
++
++# Create a conf.py file for Sphinx
++conf_path = os.path.join(temp_dir, "conf.py")
++with open(conf_path, "w") as f:
++    f.write("""
++import sys
++import os
++sys.path.insert(0, os.path.abspath('.'))
++extensions = ['sphinx.ext.autodoc']
++master_doc = 'index'
++project = 'Test'
++copyright = '2023, Test'
++author = 'Test'
++""")
++
++# Create an index.rst file
++index_path = os.path.join(temp_dir, "index.rst")
++with open(index_path, "w") as f:
++    f.write("""
++Test Documentation
++=================
++
++Case 1: Ignoring a single class (list)
++--------------------------------------
++
++.. autoclass:: example_module.Child
++   :members:
++   :undoc-members:
++   :special-members:
++   :inherited-members: list
++
++Case 2: Ignoring multiple classes (BaseB and list)
++-------------------------------------------------
++
++.. autoclass:: example_module.Child
++   :members:
++   :undoc-members:
++   :special-members:
++   :inherited-members: BaseB,list
++
++Case 3: Module with multiple classes inheriting from built-in types
++------------------------------------------------------------------
++
++.. automodule:: example_module
++   :members:
++   :undoc-members:
++   :special-members:
++   :inherited-members: list
++
++""")
++
++# Run Sphinx build
++try:
++    print("Running Sphinx build...")
++    # Use the local sphinx-build from our modified code
++    result = subprocess.run(
++        [sys.executable, "-m", "sphinx", "-b", "html", temp_dir, os.path.join(temp_dir, "_build")],
++        capture_output=True,
++        text=True
++    )
++    print("Sphinx build output:")
++    print(result.stdout)
++    
++    if result.stderr:
++        print("Errors/Warnings:")
++        print(result.stderr)
++    
++    # Check if the build was successful
++    if result.returncode != 0:
++        print("Sphinx build failed!")
++    else:
++        print("Sphinx build succeeded!")
++        
++        # Check the generated HTML
++        with open(os.path.join(temp_dir, "_build", "index.html"), "r") as f:
++            html_content = f.read()
++            
++            # Save the HTML content to a file for inspection
++            with open("/tmp/sphinx_output.html", "w") as f:
++                f.write(html_content)
++            print(f"HTML output saved to /tmp/sphinx_output.html for inspection")
++            
++            # Let's modify our test to be more accurate
++            print("\nChecking the HTML output for expected results:")
++            
++            # Case 1: Check if we're correctly ignoring list methods but showing BaseC's own methods
++            case1_section = html_content.split("Case 1: Ignoring a single class")[1].split("Case 2:")[0]
++            
++            # In Case 1, we should see method_a, method_b, and method_c, but not list methods like append
++            if "method_a" in case1_section:
++                print("✓ Case 1: method_a is present (from BaseA) - CORRECT")
++            else:
++                print("✗ Case 1: method_a is missing (from BaseA) - INCORRECT")
++                
++            if "method_b" in case1_section:
++                print("✓ Case 1: method_b is present (from BaseB) - CORRECT")
++            else:
++                print("✗ Case 1: method_b is missing (from BaseB) - INCORRECT")
++                
++            if "method_c" in case1_section:
++                print("✓ Case 1: method_c is present (from BaseC) - CORRECT")
++            else:
++                print("✗ Case 1: method_c is missing (from BaseC) - INCORRECT")
++                
++            if "append" not in case1_section:
++                print("✓ Case 1: append is not present (from list) - CORRECT")
++            else:
++                print("✗ Case 1: append is present (from list) - INCORRECT")
++            
++            # Case 2: Check if we're correctly ignoring both BaseB and list methods
++            case2_section = html_content.split("Case 2: Ignoring multiple classes")[1].split("Case 3:")[0]
++            
++            # In Case 2, we should only see method_a and method_c, not method_b or list methods
++            if "method_a" in case2_section:
++                print("✓ Case 2: method_a is present (from BaseA) - CORRECT")
++            else:
++                print("✗ Case 2: method_a is missing (from BaseA) - INCORRECT")
++                
++            if "method_b" not in case2_section:
++                print("✓ Case 2: method_b is not present (from BaseB) - CORRECT")
++            else:
++                print("✗ Case 2: method_b is present (from BaseB) - INCORRECT")
++                
++            if "method_c" in case2_section:
++                print("✓ Case 2: method_c is present (from BaseC) - CORRECT")
++            else:
++                print("✗ Case 2: method_c is missing (from BaseC) - INCORRECT")
++                
++            if "append" not in case2_section:
++                print("✓ Case 2: append is not present (from list) - CORRECT")
++            else:
++                print("✗ Case 2: append is present (from list) - INCORRECT")
++            
++            # Case 3: Check if we're correctly handling module-level documentation
++            case3_section = html_content.split("Case 3: Module with multiple classes")[1]
++            
++            # In Case 3, we should see BaseC.method_c but not BaseC.append
++            if "BaseC.method_c" in case3_section:
++                print("✓ Case 3: BaseC.method_c is present - CORRECT")
++            else:
++                print("✗ Case 3: BaseC.method_c is missing - INCORRECT")
++                
++            if "BaseC.append" not in case3_section:
++                print("✓ Case 3: BaseC.append is not present - CORRECT")
++            else:
++                print("✗ Case 3: BaseC.append is present - INCORRECT")
++finally:
++    # Clean up
++    print(f"\nCleaning up temporary directory: {temp_dir}")
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 62631f7ff..1738ec6f0 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -110,9 +110,15 @@ def exclude_members_option(arg: Any) -> Union[object, Set[str]]:
+ 
+ 
+ def inherited_members_option(arg: Any) -> Union[object, Set[str]]:
+-    """Used to convert the :members: option to auto directives."""
++    """Used to convert the :inherited-members: option to auto directives.
++    
++    If arg is a string containing comma-separated class names, it returns a set of those names.
++    These class names will be used to filter out inherited members from those classes.
++    """
+     if arg in (None, True):
+         return 'object'
++    elif isinstance(arg, str) and ',' in arg:
++        return {x.strip() for x in arg.split(',') if x.strip()}
+     else:
+         return arg
+ 
+@@ -680,18 +686,45 @@ class Documenter:
+         ``autodoc-skip-member`` event.
+         """
+         def is_filtered_inherited_member(name: str, obj: Any) -> bool:
+-            if inspect.isclass(self.object):
+-                for cls in self.object.__mro__:
+-                    if cls.__name__ == self.options.inherited_members and cls != self.object:
+-                        # given member is a member of specified *super class*
++            """Check if a member should be filtered out based on inherited-members option.
++            
++            Returns True if the member should be filtered out (not documented).
++            """
++            # If we're not documenting a class, no filtering needed
++            if not inspect.isclass(self.object):
++                return False
++                
++            # If the member is defined in the current class, always include it
++            if name in self.object.__dict__ or name in self.get_attr(self.object, '__annotations__', {}):
++                return False
++                
++            # Find which class this member comes from
++            member_cls = None
++            for cls in self.object.__mro__[1:]:  # Skip the first class (self.object)
++                if (name in cls.__dict__ or 
++                    name in self.get_attr(cls, '__annotations__', {}) or
++                    (isinstance(obj, ObjectMember) and obj.class_ is cls)):
++                    member_cls = cls
++                    break
++                    
++            if member_cls is None:
++                # Couldn't determine which class this member comes from
++                return False
++                
++            # Check if this class should be filtered based on inherited-members option
++            if self.options.inherited_members == 'object':
++                # Original behavior: include all inherited members
++                return False
++            elif isinstance(self.options.inherited_members, set):
++                # New behavior: filter members from specified classes
++                # Check if this class or any of its base classes is in the ignored set
++                for base_cls in member_cls.__mro__:
++                    if base_cls.__name__ in self.options.inherited_members:
+                         return True
+-                    elif name in cls.__dict__:
+-                        return False
+-                    elif name in self.get_attr(cls, '__annotations__', {}):
+-                        return False
+-                    elif isinstance(obj, ObjectMember) and obj.class_ is cls:
+-                        return False
+-
++            elif member_cls.__name__ == self.options.inherited_members:
++                # Original behavior: filter members from a specific class
++                return True
++                
+             return False
+ 
+         ret = []
+@@ -1696,7 +1729,13 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+             self.add_line('   ' + _('Bases: %s') % ', '.join(base_classes), sourcename)
+ 
+     def get_object_members(self, want_all: bool) -> Tuple[bool, ObjectMembers]:
++        """Get the members of the class being documented.
++        
++        This method handles the inherited-members option to filter out members
++        from specified base classes.
++        """
+         members = get_class_members(self.object, self.objpath, self.get_attr)
++        
+         if not want_all:
+             if not self.options.members:
+                 return False, []  # type: ignore
+@@ -1709,9 +1748,42 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+                     logger.warning(__('missing attribute %s in object %s') %
+                                    (name, self.fullname), type='autodoc')
+             return False, selected
+-        elif self.options.inherited_members:
+-            return False, list(members.values())
++        
++        # Handle inherited members
++        if self.options.inherited_members:
++            if self.options.inherited_members == 'object':
++                # Original behavior: include all members
++                return False, list(members.values())
++            else:
++                # Filter members based on their origin class
++                filtered_members = []
++                
++                # Convert string to set if needed
++                ignored_classes = self.options.inherited_members
++                if not isinstance(ignored_classes, set):
++                    ignored_classes = {ignored_classes}
++                
++                for member in members.values():
++                    # Always include members defined in the current class
++                    if member.class_ == self.object:
++                        filtered_members.append(member)
++                        continue
++                    
++                    # Skip members from ignored classes
++                    should_include = True
++                    if member.class_:
++                        # Check if this member's class or any of its base classes is in the ignored set
++                        for base_cls in member.class_.__mro__:
++                            if base_cls.__name__ in ignored_classes:
++                                should_include = False
++                                break
++                    
++                    if should_include:
++                        filtered_members.append(member)
++                
++                return False, filtered_members
+         else:
++            # Default behavior: only include members defined in this class
+             return False, [m for m in members.values() if m.class_ == self.object]
+ 
+     def get_doc(self, ignore: int = None) -> Optional[List[List[str]]]:

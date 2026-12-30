@@ -1,0 +1,62 @@
+diff --git a/sklearn/utils/_param_validation.py b/sklearn/utils/_param_validation.py
+index aa8906071..432e71672 100644
+--- a/sklearn/utils/_param_validation.py
++++ b/sklearn/utils/_param_validation.py
+@@ -73,6 +73,57 @@ def validate_parameter_constraints(parameter_constraints, params, caller_name):
+ 
+         constraints = [make_constraint(constraint) for constraint in constraints]
+ 
++        # Special handling for Integral vs Real constraints
++        # If the parameter value is an integer, prioritize Integral constraints
++        if isinstance(param_val, Integral):
++            integral_constraints = [
++                constraint for constraint in constraints 
++                if isinstance(constraint, Interval) and constraint.type == Integral
++            ]
++            
++            # If there are Integral constraints, check them first
++            if integral_constraints:
++                for constraint in integral_constraints:
++                    if constraint.is_satisfied_by(param_val):
++                        # this constraint is satisfied, no need to check further.
++                        break
++                else:
++                    # No Integral constraint is satisfied, continue with normal validation
++                    # but exclude Real constraints that overlap with Integral constraints
++                    remaining_constraints = [
++                        constraint for constraint in constraints
++                        if not (isinstance(constraint, Interval) and constraint.type == Real)
++                    ]
++                    
++                    for constraint in remaining_constraints:
++                        if constraint.is_satisfied_by(param_val):
++                            # this constraint is satisfied, no need to check further.
++                            break
++                    else:
++                        # No constraint is satisfied, raise with an informative message.
++                        # Ignore constraints that we don't want to expose in the error message,
++                        # i.e. options that are for internal purpose or not officially supported.
++                        visible_constraints = [
++                            constraint for constraint in constraints if not constraint.hidden
++                        ]
++
++                        if len(visible_constraints) == 1:
++                            constraints_str = f"{visible_constraints[0]}"
++                        else:
++                            constraints_str = (
++                                f"{', '.join([str(c) for c in visible_constraints[:-1]])} or"
++                                f" {visible_constraints[-1]}"
++                            )
++
++                        raise InvalidParameterError(
++                            f"The {param_name!r} parameter of {caller_name} must be"
++                            f" {constraints_str}. Got {param_val!r} instead."
++                        )
++                    
++                    # If we get here, a non-Integral constraint was satisfied
++                    continue
++        
++        # Normal validation path for non-integer values or when no special handling was needed
+         for constraint in constraints:
+             if constraint.is_satisfied_by(param_val):
+                 # this constraint is satisfied, no need to check further.

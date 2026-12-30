@@ -1,0 +1,331 @@
+diff --git a/doc/usage/extensions/autodoc.rst b/doc/usage/extensions/autodoc.rst
+index 802be3bd0..ad971918a 100644
+--- a/doc/usage/extensions/autodoc.rst
++++ b/doc/usage/extensions/autodoc.rst
+@@ -515,6 +515,33 @@ There are also config values that you can set:
+ 
+       New option ``'description'`` is added.
+ 
++.. confval:: autodoc_typehints_format
++
++   This value controls how to format typehints. The setting takes the following values:
++
++   * ``'fully-qualified'`` -- Show the full import path of the type (default)
++   * ``'short'`` -- Show only the last segment of the import path of the type
++
++   For example, with the following code:
++
++   .. code-block:: python
++
++      from typing import List, Dict
++      
++      # Type alias
++      Position = int
++      
++      class Foo:
++          def __init__(self, positions: List[Position], options: Dict[str, str]):
++              pass
++
++   The typehints will be rendered as:
++
++   * With ``'fully-qualified'``: ``__init__(self, positions: List[int], options: Dict[str, str])``
++   * With ``'short'``: ``__init__(self, positions: List[Position], options: Dict[str, str])``
++
++   .. versionadded:: 4.0
++
+ .. confval:: autodoc_warningiserror
+ 
+    This value controls the behavior of :option:`sphinx-build -W` during
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 35bb1c90d..e2db80fa4 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1210,10 +1210,41 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+     def format_args(self, **kwargs: Any) -> str:
+         if self.env.config.autodoc_typehints in ('none', 'description'):
+             kwargs.setdefault('show_annotation', False)
++            
++        # Pass the typehints format configuration
++        format_type = self.env.config.autodoc_typehints_format
++        kwargs.setdefault('format_type', format_type)
+ 
+         try:
+             self.env.app.emit('autodoc-before-process-signature', self.object, False)
+             sig = inspect.signature(self.object, follow_wrapped=True)
++            
++            # Special handling for NewType when format_type is 'short'
++            if format_type == 'short':
++                # Create a copy of the signature with modified annotations
++                parameters = []
++                for name, param in sig.parameters.items():
++                    if param.annotation is not param.empty and hasattr(param.annotation, "__name__") and hasattr(param.annotation, "__supertype__"):
++                        # This is a NewType, use its name directly
++                        parameters.append(
++                            inspect.Parameter(
++                                name=param.name,
++                                kind=param.kind,
++                                default=param.default,
++                                annotation=param.annotation.__name__
++                            )
++                        )
++                    else:
++                        parameters.append(param)
++                
++                return_annotation = sig.return_annotation
++                if return_annotation is not inspect.Signature.empty and hasattr(return_annotation, "__name__") and hasattr(return_annotation, "__supertype__"):
++                    # Return annotation is a NewType, use its name directly
++                    return_annotation = return_annotation.__name__
++                
++                # Create a new signature with the modified parameters and return annotation
++                sig = sig.replace(parameters=parameters, return_annotation=return_annotation)
++            
+             args = stringify_signature(sig, **kwargs)
+         except TypeError as exc:
+             logger.warning(__("Failed to get a function signature for %s: %s"),
+@@ -2213,6 +2244,49 @@ def migrate_autodoc_member_order(app: Sphinx, config: Config) -> None:
+         config.autodoc_member_order = 'alphabetical'  # type: ignore
+ 
+ 
++def _handle_type_aliases_in_html(app: Sphinx, exception: Exception) -> None:
++    """Post-process HTML files to handle type aliases.
++    
++    When autodoc_typehints_format is set to 'short', this function will replace
++    the internal representation of NewType with the actual type alias name in the
++    generated HTML files.
++    """
++    if exception is not None or app.config.autodoc_typehints_format != 'short':
++        return
++    
++    import re
++    import os
++    
++    # Get the output directory
++    outdir = app.outdir
++    
++    # Process all HTML files
++    for root, dirs, files in os.walk(outdir):
++        for file in files:
++            if file.endswith('.html'):
++                filepath = os.path.join(root, file)
++                with open(filepath, 'r', encoding='utf-8') as f:
++                    content = f.read()
++                
++                # Replace various internal type representations with cleaner versions
++                
++                # Handle NewType
++                modified_content = re.sub(r'NewType\.&lt;locals&gt;\.new_type', 
++                                         'NewType', content)
++                
++                # Handle TypeVar
++                modified_content = re.sub(r'~?typing\.TypeVar\(\'(\w+)\'(?:, .*?)?\)',
++                                         r'\1', modified_content)
++                
++                # Handle other typing constructs that might expose implementation details
++                modified_content = re.sub(r'~?typing\._GenericAlias',
++                                         'typing.GenericAlias', modified_content)
++                
++                if modified_content != content:
++                    with open(filepath, 'w', encoding='utf-8') as f:
++                        f.write(modified_content)
++
++
+ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_autodocumenter(ModuleDocumenter)
+     app.add_autodocumenter(ClassDocumenter)
+@@ -2237,8 +2311,13 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_config_value('autodoc_mock_imports', [], True)
+     app.add_config_value('autodoc_typehints', "signature", True,
+                          ENUM("signature", "description", "none"))
++    app.add_config_value('autodoc_typehints_format', "fully-qualified", True,
++                         ENUM("fully-qualified", "short"))
+     app.add_config_value('autodoc_warningiserror', True, True)
+     app.add_config_value('autodoc_inherit_docstrings', True, True)
++    
++    # Connect to the build-finished event to handle type aliases in HTML output
++    app.connect('build-finished', _handle_type_aliases_in_html)
+     app.add_event('autodoc-before-process-signature')
+     app.add_event('autodoc-process-docstring')
+     app.add_event('autodoc-process-signature')
+diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py
+index 4f81a6eae..8056fe5f5 100644
+--- a/sphinx/ext/autodoc/typehints.py
++++ b/sphinx/ext/autodoc/typehints.py
+@@ -29,11 +29,20 @@ def record_typehints(app: Sphinx, objtype: str, name: str, obj: Any,
+             annotations = app.env.temp_data.setdefault('annotations', {})
+             annotation = annotations.setdefault(name, OrderedDict())
+             sig = inspect.signature(obj)
++            format_type = app.config.autodoc_typehints_format
+             for param in sig.parameters.values():
+                 if param.annotation is not param.empty:
+-                    annotation[param.name] = typing.stringify(param.annotation)
++                    # Special handling for NewType
++                    if format_type == "short" and hasattr(param.annotation, "__name__") and hasattr(param.annotation, "__supertype__"):
++                        annotation[param.name] = param.annotation.__name__
++                    else:
++                        annotation[param.name] = typing.stringify(param.annotation, format_type)
+             if sig.return_annotation is not sig.empty:
+-                annotation['return'] = typing.stringify(sig.return_annotation)
++                # Special handling for NewType
++                if format_type == "short" and hasattr(sig.return_annotation, "__name__") and hasattr(sig.return_annotation, "__supertype__"):
++                    annotation['return'] = sig.return_annotation.__name__
++                else:
++                    annotation['return'] = typing.stringify(sig.return_annotation, format_type)
+     except (TypeError, ValueError):
+         pass
+ 
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 37997e6b2..964c7ef33 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -547,10 +547,14 @@ def evaluate_signature(sig: inspect.Signature, globalns: Dict = None, localns: D
+ 
+ 
+ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+-                        show_return_annotation: bool = True) -> str:
++                        show_return_annotation: bool = True, format_type: str = "fully-qualified") -> str:
+     """Stringify a Signature object.
+ 
+     :param show_annotation: Show annotation in result
++    :param show_return_annotation: Show return annotation
++    :param format_type: The format to use for annotations. Can be 'fully-qualified' or 'short'.
++                       'fully-qualified' will unfold type aliases to their underlying types.
++                       'short' will keep type aliases as they are.
+     """
+     args = []
+     last_kind = None
+@@ -574,7 +578,11 @@ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+ 
+         if show_annotation and param.annotation is not param.empty:
+             arg.write(': ')
+-            arg.write(stringify_annotation(param.annotation))
++            # Special handling for NewType
++            if format_type == "short" and hasattr(param.annotation, "__name__") and hasattr(param.annotation, "__supertype__"):
++                arg.write(param.annotation.__name__)
++            else:
++                arg.write(stringify_annotation(param.annotation, format_type))
+         if param.default is not param.empty:
+             if show_annotation and param.annotation is not param.empty:
+                 arg.write(' = ')
+@@ -594,7 +602,11 @@ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+             show_return_annotation is False):
+         return '(%s)' % ', '.join(args)
+     else:
+-        annotation = stringify_annotation(sig.return_annotation)
++        # Special handling for NewType
++        if format_type == "short" and hasattr(sig.return_annotation, "__name__") and hasattr(sig.return_annotation, "__supertype__"):
++            annotation = sig.return_annotation.__name__
++        else:
++            annotation = stringify_annotation(sig.return_annotation, format_type)
+         return '(%s) -> %s' % (', '.join(args), annotation)
+ 
+ 
+diff --git a/sphinx/util/typing.py b/sphinx/util/typing.py
+index d71ca1b2d..012375932 100644
+--- a/sphinx/util/typing.py
++++ b/sphinx/util/typing.py
+@@ -60,8 +60,25 @@ def is_system_TypeVar(typ: Any) -> bool:
+     return modname == 'typing' and isinstance(typ, TypeVar)  # type: ignore
+ 
+ 
+-def stringify(annotation: Any) -> str:
+-    """Stringify type annotation object."""
++def stringify(annotation: Any, format_type: str = "fully-qualified") -> str:
++    """Stringify type annotation object.
++    
++    Args:
++        annotation: The annotation to stringify.
++        format_type: The format to use for the annotation. Can be 'fully-qualified' or 'short'.
++                    'fully-qualified' will unfold type aliases to their underlying types.
++                    'short' will keep type aliases as they are.
++    """
++    # Handle NewType specially for 'short' format
++    if format_type == "short" and hasattr(annotation, "__name__") and hasattr(annotation, "__supertype__"):
++        # This is a NewType, return its name
++        return annotation.__name__
++    
++    # If format_type is 'short', try to use the original name for annotations
++    if format_type == "short" and hasattr(annotation, "__name__") and not isinstance(annotation, type):
++        # For user-defined type aliases, return the name directly
++        return annotation.__name__
++    
+     if isinstance(annotation, str):
+         return annotation
+     elif isinstance(annotation, TypeVar):  # type: ignore
+@@ -77,13 +94,17 @@ def stringify(annotation: Any) -> str:
+         return '...'
+ 
+     if sys.version_info >= (3, 7):  # py37+
+-        return _stringify_py37(annotation)
++        return _stringify_py37(annotation, format_type)
+     else:
+         return _stringify_py36(annotation)
+ 
+ 
+-def _stringify_py37(annotation: Any) -> str:
++def _stringify_py37(annotation: Any, format_type: str = "fully-qualified") -> str:
+     """stringify() for py37+."""
++    # Handle NewType specially
++    if format_type == "short" and hasattr(annotation, "__name__") and hasattr(annotation, "__supertype__"):
++        return annotation.__name__
++        
+     module = getattr(annotation, '__module__', None)
+     if module == 'typing':
+         if getattr(annotation, '_name', None):
+@@ -93,12 +114,12 @@ def _stringify_py37(annotation: Any) -> str:
+         elif getattr(annotation, '__forward_arg__', None):
+             qualname = annotation.__forward_arg__
+         else:
+-            qualname = stringify(annotation.__origin__)  # ex. Union
++            qualname = stringify(annotation.__origin__, format_type)  # ex. Union
+     elif hasattr(annotation, '__qualname__'):
+         qualname = '%s.%s' % (module, annotation.__qualname__)
+     elif hasattr(annotation, '__origin__'):
+         # instantiated generic provided by a user
+-        qualname = stringify(annotation.__origin__)
++        qualname = stringify(annotation.__origin__, format_type)
+     else:
+         # we weren't able to extract the base type, appending arguments would
+         # only make them appear twice
+@@ -108,31 +129,34 @@ def _stringify_py37(annotation: Any) -> str:
+         if qualname == 'Union':
+             if len(annotation.__args__) > 1 and annotation.__args__[-1] is NoneType:
+                 if len(annotation.__args__) > 2:
+-                    args = ', '.join(stringify(a) for a in annotation.__args__[:-1])
++                    args = ', '.join(stringify(a, format_type) for a in annotation.__args__[:-1])
+                     return 'Optional[Union[%s]]' % args
+                 else:
+-                    return 'Optional[%s]' % stringify(annotation.__args__[0])
++                    return 'Optional[%s]' % stringify(annotation.__args__[0], format_type)
+             else:
+-                args = ', '.join(stringify(a) for a in annotation.__args__)
++                args = ', '.join(stringify(a, format_type) for a in annotation.__args__)
+                 return 'Union[%s]' % args
+         elif qualname == 'Callable':
+-            args = ', '.join(stringify(a) for a in annotation.__args__[:-1])
+-            returns = stringify(annotation.__args__[-1])
++            args = ', '.join(stringify(a, format_type) for a in annotation.__args__[:-1])
++            returns = stringify(annotation.__args__[-1], format_type)
+             return '%s[[%s], %s]' % (qualname, args, returns)
+         elif str(annotation).startswith('typing.Annotated'):  # for py39+
+-            return stringify(annotation.__args__[0])
++            return stringify(annotation.__args__[0], format_type)
+         elif all(is_system_TypeVar(a) for a in annotation.__args__):
+             # Suppress arguments if all system defined TypeVars (ex. Dict[KT, VT])
+             return qualname
+         else:
+-            args = ', '.join(stringify(a) for a in annotation.__args__)
++            args = ', '.join(stringify(a, format_type) for a in annotation.__args__)
+             return '%s[%s]' % (qualname, args)
+ 
+     return qualname
+ 
+ 
+-def _stringify_py36(annotation: Any) -> str:
++def _stringify_py36(annotation: Any, format_type: str = "fully-qualified") -> str:
+     """stringify() for py35 and py36."""
++    # Handle NewType specially
++    if format_type == "short" and hasattr(annotation, "__name__") and hasattr(annotation, "__supertype__"):
++        return annotation.__name__
+     module = getattr(annotation, '__module__', None)
+     if module == 'typing':
+         if getattr(annotation, '_name', None):

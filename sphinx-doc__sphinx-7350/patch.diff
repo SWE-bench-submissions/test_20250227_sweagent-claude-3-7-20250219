@@ -1,0 +1,143 @@
+diff --git a/sphinx/ext/napoleon/__init__.py b/sphinx/ext/napoleon/__init__.py
+index 10b1ff3a3..771048739 100644
+--- a/sphinx/ext/napoleon/__init__.py
++++ b/sphinx/ext/napoleon/__init__.py
+@@ -365,6 +365,83 @@ def _process_docstring(app: Sphinx, what: str, name: str, obj: Any,
+         .. note:: `lines` is modified *in place*
+ 
+     """
++    # Check if noindex option is set
++    noindex = options and hasattr(options, 'noindex') and options.noindex
++    
++    # If this is a class with noindex, we need to handle attributes specially
++    if what == 'class' and noindex:
++        # Look for Attributes section
++        in_attributes_section = False
++        for i, line in enumerate(lines):
++            if line.strip() == 'Attributes:' or line.strip() == 'Attributes':
++                in_attributes_section = True
++                break
++        
++        # If we found an Attributes section, we need to modify it
++        if in_attributes_section:
++            # Process the docstring normally first
++            result_lines = lines
++            docstring = None  # type: GoogleDocstring
++            if app.config.napoleon_numpy_docstring:
++                docstring = NumpyDocstring(result_lines, app.config, app, what, name,
++                                        obj, options)
++                result_lines = docstring.lines()
++            if app.config.napoleon_google_docstring:
++                docstring = GoogleDocstring(result_lines, app.config, app, what, name,
++                                            obj, options)
++                result_lines = docstring.lines()
++            
++            # Now find and modify any attribute directives or ivar fields
++            modified_lines = []
++            i = 0
++            while i < len(result_lines):
++                line = result_lines[i]
++                if line.strip().startswith('.. attribute::'):
++                    # Add :noindex: option to the attribute directive
++                    modified_lines.append(line)
++                    modified_lines.append('   :noindex:')
++                    i += 1
++                    # Skip until we find a blank line
++                    while i < len(result_lines) and result_lines[i].strip():
++                        modified_lines.append(result_lines[i])
++                        i += 1
++                    # Add the blank line
++                    if i < len(result_lines):
++                        modified_lines.append(result_lines[i])
++                elif line.strip().startswith(':ivar'):
++                    # For ivar fields, we need to convert them to a format that won't be indexed
++                    # Extract the attribute name and description
++                    ivar_match = re.match(r':ivar\s+([^:]+):\s*(.*)', line.strip())
++                    if ivar_match:
++                        attr_name = ivar_match.group(1)
++                        attr_desc = ivar_match.group(2)
++                        
++                        # Get the type if available
++                        attr_type = None
++                        if i + 1 < len(result_lines) and result_lines[i + 1].strip().startswith(':vartype'):
++                            vartype_match = re.match(r':vartype\s+[^:]+:\s*(.*)', result_lines[i + 1].strip())
++                            if vartype_match:
++                                attr_type = vartype_match.group(1)
++                            i += 1  # Skip the vartype line
++                        
++                        # Add as a custom format that won't be indexed
++                        modified_lines.append('**%s**' % attr_name)
++                        if attr_type:
++                            modified_lines.append('   *Type*: %s' % attr_type)
++                        modified_lines.append('   %s' % attr_desc)
++                        modified_lines.append('')
++                    else:
++                        # If we couldn't parse it, just skip it
++                        modified_lines.append(line)
++                    i += 1
++                else:
++                    modified_lines.append(line)
++                i += 1
++            
++            lines[:] = modified_lines
++            return
++    
++    # Normal processing for other cases
+     result_lines = lines
+     docstring = None  # type: GoogleDocstring
+     if app.config.napoleon_numpy_docstring:
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index 7f6ebe478..1500ef092 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -574,24 +574,44 @@ class GoogleDocstring:
+         return lines
+ 
+     def _parse_attributes_section(self, section: str) -> List[str]:
++        # Check if noindex option is set
++        noindex = self._opt and hasattr(self._opt, 'noindex') and self._opt.noindex
++        
+         lines = []
+         for _name, _type, _desc in self._consume_fields():
+             if self._config.napoleon_use_ivar:
+-                _name = self._qualify_name(_name, self._obj)
+-                field = ':ivar %s: ' % _name
+-                lines.extend(self._format_block(field, _desc))
+-                if _type:
+-                    lines.append(':vartype %s: %s' % (_name, _type))
++                if noindex:
++                    # For noindex with ivar, use a custom format that won't be indexed
++                    # Use a definition list format which is simple but effective
++                    _name = self._qualify_name(_name, self._obj)
++                    lines.append('**%s**' % _name)
++                    if _type:
++                        lines.append('   *Type*: %s' % _type)
++                    lines.extend(self._indent(_desc, 3))
++                    lines.append('')
++                else:
++                    # Normal ivar processing
++                    _name = self._qualify_name(_name, self._obj)
++                    field = ':ivar %s: ' % _name
++                    lines.extend(self._format_block(field, _desc))
++                    if _type:
++                        lines.append(':vartype %s: %s' % (_name, _type))
+             else:
++                # For attribute directive
+                 lines.extend(['.. attribute:: ' + _name, ''])
++                # Add :noindex: option if it's set in the autodoc options
++                if noindex:
++                    lines.append('   :noindex:')
+                 fields = self._format_field('', '', _desc)
+                 lines.extend(self._indent(fields, 3))
+                 if _type:
+                     lines.append('')
+                     lines.extend(self._indent([':type: %s' % _type], 3))
+                 lines.append('')
+-        if self._config.napoleon_use_ivar:
++        
++        if self._config.napoleon_use_ivar and not noindex:
+             lines.append('')
++        
+         return lines
+ 
+     def _parse_examples_section(self, section: str) -> List[str]:

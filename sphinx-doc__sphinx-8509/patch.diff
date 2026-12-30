@@ -1,0 +1,103 @@
+diff --git a/doc/latex.rst b/doc/latex.rst
+index 53fe9301a..5c02765cb 100644
+--- a/doc/latex.rst
++++ b/doc/latex.rst
+@@ -173,7 +173,7 @@ Keys that you may want to override include:
+    It is not necessary to install the much larger ``texlive-fonts-extra``
+    package.
+ 
+-   ``'platex'`` (Japanese documents) engine supports individual Cyrillic and
++   ``'platex'`` and ``'uplatex'`` (Japanese documents) engines support individual Cyrillic and
+    Greek letters with no need of extra user set-up.
+ 
+    Default: ``'\\usepackage{times}'`` (or ``''`` when using a Cyrillic script)
+@@ -362,7 +362,7 @@ Keys that don't need to be overridden unless in special cases are:
+    .. versionchanged:: 2.0
+       Detection of ``LGR``, ``T2A``, ``X2`` to trigger support of
+       occasional Greek or Cyrillic (``'pdflatex'`` only, as this support
+-      is provided natively by ``'platex'`` and only requires suitable
++      is provided natively by ``'platex'``/``'uplatex'`` and only requires suitable
+       font with ``'xelatex'/'lualatex'``).
+ 
+    .. versionchanged:: 2.3.0
+@@ -385,7 +385,7 @@ Keys that don't need to be overridden unless in special cases are:
+       will render as :math:`\alpha`.  For wider Unicode support in math
+       input, see the discussion of :confval:`latex_engine`.
+ 
+-   With ``'platex'`` (Japanese),  ``'xelatex'`` or ``'lualatex'``, this
++   With ``'platex'`` or ``'uplatex'`` (Japanese),  ``'xelatex'`` or ``'lualatex'``, this
+    key is ignored.
+ 
+    Default: ``'\\usepackage{textalpha}'`` or ``''`` if ``fontenc`` does not
+@@ -412,7 +412,7 @@ Keys that don't need to be overridden unless in special cases are:
+    .. versionadded:: 1.5
+ 
+    .. versionchanged:: 1.5.2
+-      ``dvipdfm`` option if :confval:`latex_engine` is ``'platex'``.
++      ``dvipdfm`` option if :confval:`latex_engine` is ``'platex'`` or ``'uplatex'``.
+ 
+    .. versionadded:: 1.5.3
+       The :ref:`'sphinxsetup' keys for the margins
+diff --git a/doc/man/sphinx-build.rst b/doc/man/sphinx-build.rst
+index 1ef0e07dc..177562462 100644
+--- a/doc/man/sphinx-build.rst
++++ b/doc/man/sphinx-build.rst
+@@ -102,7 +102,7 @@ Options
+      Build LaTeX files and run them through :program:`pdflatex`, or as per
+      :confval:`latex_engine` setting.
+      If :confval:`language` is set to ``'ja'``, will use automatically
+-     the :program:`platex/dvipdfmx` latex to PDF pipeline.
++     the :program:`uplatex/dvipdfmx` latex to PDF pipeline.
+ 
+    **info**
+      Build Texinfo files and run them through :program:`makeinfo`.
+diff --git a/doc/usage/configuration.rst b/doc/usage/configuration.rst
+index 13dd6623c..3b406e989 100644
+--- a/doc/usage/configuration.rst
++++ b/doc/usage/configuration.rst
+@@ -1903,8 +1903,8 @@ These options influence LaTeX output.
+    * ``'pdflatex'`` -- PDFLaTeX (default)
+    * ``'xelatex'`` -- XeLaTeX
+    * ``'lualatex'`` -- LuaLaTeX
+-   * ``'platex'`` -- pLaTeX (default if :confval:`language` is ``'ja'``)
+-   * ``'uplatex'`` -- upLaTeX (experimental)
++   * ``'platex'`` -- pLaTeX
++   * ``'uplatex'`` -- upLaTeX (default if :confval:`language` is ``'ja'``)
+ 
+    ``'pdflatex'``\ 's support for Unicode characters is limited.
+ 
+@@ -2069,7 +2069,7 @@ These options influence LaTeX output.
+ 
+    __ http://xindy.sourceforge.net/
+ 
+-   - This option is ignored if :confval:`latex_engine` is ``'platex'``
++   - This option is ignored if :confval:`latex_engine` is ``'platex'`` or ``'uplatex'``
+      (Japanese documents; :program:`mendex` replaces :program:`makeindex`
+      then).
+ 
+diff --git a/sphinx/builders/latex/__init__.py b/sphinx/builders/latex/__init__.py
+index f034e552b..5d19d5e7b 100644
+--- a/sphinx/builders/latex/__init__.py
++++ b/sphinx/builders/latex/__init__.py
+@@ -482,7 +482,7 @@ def install_packages_for_ja(app: Sphinx) -> None:
+ def default_latex_engine(config: Config) -> str:
+     """ Better default latex_engine settings for specific languages. """
+     if config.language == 'ja':
+-        return 'platex'
++        return 'uplatex'
+     elif (config.language or '').startswith('zh'):
+         return 'xelatex'
+     elif config.language == 'el':
+diff --git a/sphinx/cmd/make_mode.py b/sphinx/cmd/make_mode.py
+index 8e5392238..36cc4067e 100644
+--- a/sphinx/cmd/make_mode.py
++++ b/sphinx/cmd/make_mode.py
+@@ -37,7 +37,7 @@ BUILDERS = [
+     ("",      "epub",        "to make an epub"),
+     ("",      "latex",       "to make LaTeX files, you can set PAPER=a4 or PAPER=letter"),
+     ("posix", "latexpdf",    "to make LaTeX and PDF files (default pdflatex)"),
+-    ("posix", "latexpdfja",  "to make LaTeX files and run them through platex/dvipdfmx"),
++    ("posix", "latexpdfja",  "to make LaTeX files and run them through uplatex/dvipdfmx"),
+     ("",      "text",        "to make text files"),
+     ("",      "man",         "to make manual pages"),
+     ("",      "texinfo",     "to make Texinfo files"),

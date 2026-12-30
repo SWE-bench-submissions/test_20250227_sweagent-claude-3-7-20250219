@@ -1,0 +1,92 @@
+diff --git a/sklearn/linear_model/bayes.py b/sklearn/linear_model/bayes.py
+index c4ae0a643..fba22edf3 100644
+--- a/sklearn/linear_model/bayes.py
++++ b/sklearn/linear_model/bayes.py
+@@ -15,6 +15,49 @@ from ..base import RegressorMixin
+ from ..utils.extmath import fast_logdet
+ from ..utils import check_X_y
+ 
++# Custom implementation of pinvh with SciPy 1.2.1 behavior
++def _pinvh_scipy_121_behavior(a, check_finite=True):
++    """
++    Compute the (Moore-Penrose) pseudo-inverse of a Hermitian matrix
++    with behavior matching SciPy 1.2.1.
++    
++    In SciPy 1.2.1, the default cutoff value was eps*f where f was 1e6
++    for double precision.
++    """
++    if check_finite:
++        a = np.asarray_chkfinite(a)
++    else:
++        a = np.asarray(a)
++    
++    # Ensure the matrix is Hermitian
++    a = (a + a.conj().T) / 2.0
++    
++    # Compute eigenvalues and eigenvectors
++    s, u = linalg.eigh(a, check_finite=False)
++    
++    # Use the SciPy 1.2.1 behavior for the cutoff
++    t = a.dtype.char.lower()
++    eps = np.finfo(t).eps
++    
++    # In SciPy 1.2.1, the cutoff was eps * f where f was 1e6 for double precision
++    # and 1e3 for single precision
++    if t == 'f':
++        cond = eps * 1e3
++    else:  # double precision (t == 'd')
++        cond = eps * 1e6
++    
++    # For Hermitian matrices, singular values equal abs(eigenvalues)
++    above_cutoff = (abs(s) > cond)
++    
++    # If all eigenvalues are below the cutoff, use the largest one
++    if not np.any(above_cutoff) and len(s) > 0:
++        above_cutoff[np.argmax(abs(s))] = True
++    
++    psigma_diag = 1.0 / s[above_cutoff]
++    u = u[:, above_cutoff]
++    
++    return np.dot(u * psigma_diag, u.conj().T)
++
+ 
+ ###############################################################################
+ # BayesianRidge regression
+@@ -552,20 +595,31 @@ class ARDRegression(LinearModel, RegressorMixin):
+ 
+         # Compute sigma and mu (using Woodbury matrix identity)
+         def update_sigma(X, alpha_, lambda_, keep_lambda, n_samples):
+-            sigma_ = pinvh(np.eye(n_samples) / alpha_ +
+-                           np.dot(X[:, keep_lambda] *
+-                           np.reshape(1. / lambda_[keep_lambda], [1, -1]),
+-                           X[:, keep_lambda].T))
++            """Compute sigma using the Woodbury matrix identity.
++            
++            This implementation ensures consistent behavior across different
++            versions of SciPy by using a custom implementation of pinvh
++            that matches the behavior in SciPy 1.2.1.
++            """
++            # Use our custom implementation that matches SciPy 1.2.1 behavior
++            matrix = np.eye(n_samples) / alpha_ + np.dot(
++                X[:, keep_lambda] * np.reshape(1. / lambda_[keep_lambda], [1, -1]),
++                X[:, keep_lambda].T
++            )
++            
++            sigma_ = _pinvh_scipy_121_behavior(matrix)
+             sigma_ = np.dot(sigma_, X[:, keep_lambda] *
+                             np.reshape(1. / lambda_[keep_lambda], [1, -1]))
+             sigma_ = - np.dot(np.reshape(1. / lambda_[keep_lambda], [-1, 1]) *
+                               X[:, keep_lambda].T, sigma_)
+             sigma_.flat[::(sigma_.shape[1] + 1)] += 1. / lambda_[keep_lambda]
++            
+             return sigma_
+ 
+         def update_coeff(X, y, coef_, alpha_, keep_lambda, sigma_):
+-            coef_[keep_lambda] = alpha_ * np.dot(
+-                sigma_, np.dot(X[:, keep_lambda].T, y))
++            """Update coefficients using the computed sigma matrix."""
++            X_active = X[:, keep_lambda]
++            coef_[keep_lambda] = alpha_ * np.dot(sigma_, np.dot(X_active.T, y))
+             return coef_
+ 
+         # Iterative procedure of ARDRegression

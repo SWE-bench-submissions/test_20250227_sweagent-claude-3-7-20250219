@@ -1,0 +1,52 @@
+diff --git a/sphinx/directives/other.py b/sphinx/directives/other.py
+index 19f7c0a8d..f31615ae8 100644
+--- a/sphinx/directives/other.py
++++ b/sphinx/directives/other.py
+@@ -373,9 +373,47 @@ class Include(BaseInclude, SphinxDirective):
+            self.arguments[0].endswith('>'):
+             # docutils "standard" includes, do not do path processing
+             return super().run()
++        
+         rel_filename, filename = self.env.relfn2path(self.arguments[0])
+         self.arguments[0] = filename
+         self.env.note_included(filename)
++        
++        try:
++            docname = self.env.path2doc(filename)
++            if docname:
++                # Read the file content
++                with open(filename, 'r', encoding=self.options.get('encoding', 
++                          self.state.document.settings.input_encoding)) as f:
++                    content = f.read()
++                
++                # Apply source-read event transformations
++                content_list = [content]
++                self.env.events.emit('source-read', docname, content_list)
++                
++                # If the content was modified, we need to handle it differently
++                if content_list[0] != content:
++                    # For literal includes, we need to create a temporary file with the modified content
++                    import tempfile
++                    import os
++                    
++                    # Create a temporary file with the modified content
++                    with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
++                                                    delete=False, suffix='.rst') as temp:
++                        temp.write(content_list[0])
++                        temp_filename = temp.name
++                    
++                    # Register the temporary file to be deleted when Sphinx exits
++                    import atexit
++                    atexit.register(lambda: os.unlink(temp_filename))
++                    
++                    # Use the temporary file instead
++                    self.arguments[0] = temp_filename
++        except Exception as e:
++            import traceback
++            self.state.document.reporter.warning(
++                f"Error applying source-read event to included file: {e}\n{traceback.format_exc()}")
++        
++        # Get the result from the parent class
+         return super().run()
+ 
+ 

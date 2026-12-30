@@ -1,0 +1,22 @@
+diff --git a/sklearn/feature_selection/_sequential.py b/sklearn/feature_selection/_sequential.py
+index e983c55de..288d8c70e 100644
+--- a/sklearn/feature_selection/_sequential.py
++++ b/sklearn/feature_selection/_sequential.py
+@@ -259,6 +259,17 @@ class SequentialFeatureSelector(SelectorMixin, MetaEstimatorMixin, BaseEstimator
+         if self.tol is not None and self.tol < 0 and self.direction == "forward":
+             raise ValueError("tol must be positive when doing forward selection")
+ 
++        # If cv is an iterable (but not a CV splitter or an int), convert it to a list
++        # to avoid consuming the iterator during feature selection
++        if (hasattr(self.cv, "__iter__") and 
++            not (hasattr(self.cv, "split") or isinstance(self.cv, int))):
++            try:
++                self.cv = list(self.cv)
++            except TypeError:
++                # If cv is not an iterable (e.g., it's a generator without __len__)
++                # we can't convert it to a list, so we'll leave it as is
++                pass
++
+         cloned_estimator = clone(self.estimator)
+ 
+         # the current mask corresponds to the set of features:

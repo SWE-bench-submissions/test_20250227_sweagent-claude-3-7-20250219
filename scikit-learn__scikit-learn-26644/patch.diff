@@ -1,0 +1,50 @@
+diff --git a/sklearn/inspection/_partial_dependence.py b/sklearn/inspection/_partial_dependence.py
+index 59a9212af..2592a9a93 100644
+--- a/sklearn/inspection/_partial_dependence.py
++++ b/sklearn/inspection/_partial_dependence.py
+@@ -430,6 +430,9 @@ def partial_dependence(
+         model output. If `None`, then samples are equally weighted. If
+         `sample_weight` is not `None`, then `method` will be set to `'brute'`.
+         Note that `sample_weight` is ignored for `kind='individual'`.
++        
++        For models fitted with sample weights, it is recommended to provide the
++        same sample weights when computing partial dependence.
+ 
+         .. versionadded:: 1.3
+ 
+diff --git a/sklearn/inspection/_plot/partial_dependence.py b/sklearn/inspection/_plot/partial_dependence.py
+index 46d2c78d7..8e85f4ed8 100644
+--- a/sklearn/inspection/_plot/partial_dependence.py
++++ b/sklearn/inspection/_plot/partial_dependence.py
+@@ -266,6 +266,7 @@ class PartialDependenceDisplay:
+         centered=False,
+         subsample=1000,
+         random_state=None,
++        sample_weight=None,
+     ):
+         """Partial dependence (PD) and individual conditional expectation (ICE) plots.
+ 
+@@ -487,6 +488,15 @@ class PartialDependenceDisplay:
+             Controls the randomness of the selected samples when subsamples is not
+             `None` and `kind` is either `'both'` or `'individual'`.
+             See :term:`Glossary <random_state>` for details.
++            
++        sample_weight : array-like of shape (n_samples,), default=None
++            Sample weights are used to calculate weighted means when averaging the
++            model output. If `None`, then samples are equally weighted. If
++            `sample_weight` is not `None`, then `method` will be set to `'brute'`.
++            Note that `sample_weight` is ignored for `kind='individual'`.
++            
++            For models fitted with sample weights, it is recommended to provide the
++            same sample weights when computing partial dependence.
+ 
+         Returns
+         -------
+@@ -700,6 +710,7 @@ class PartialDependenceDisplay:
+                 grid_resolution=grid_resolution,
+                 percentiles=percentiles,
+                 kind=kind_plot,
++                sample_weight=sample_weight,
+             )
+             for kind_plot, fxs in zip(kind_, features)
+         )

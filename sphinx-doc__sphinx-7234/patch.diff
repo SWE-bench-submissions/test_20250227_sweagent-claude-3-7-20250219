@@ -1,0 +1,117 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 7abd6c879..e988630d8 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -31,7 +31,7 @@ from sphinx.util import inspect
+ from sphinx.util import logging
+ from sphinx.util import rpartition
+ from sphinx.util.docstrings import extract_metadata, prepare_docstring
+-from sphinx.util.inspect import getdoc, object_description, safe_getattr, stringify_signature
++from sphinx.util.inspect import getdoc, issingledispatch, object_description, safe_getattr, stringify_signature
+ from sphinx.util.typing import stringify as stringify_typehint
+ 
+ if False:
+@@ -1045,6 +1045,17 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+         args = args.replace('\\', '\\\\')
+         return args
+ 
++    def get_singledispatch_overloads(self) -> List[Tuple[Any, Any]]:
++        """Get the singledispatch overloads for the function."""
++        if not issingledispatch(self.object):
++            return []
++        
++        overloads = []
++        for typ, func in self.object.registry.items():
++            if typ is not object:  # Skip the default implementation
++                overloads.append((typ, func))
++        return overloads
++
+     def document_members(self, all_members: bool = False) -> None:
+         pass
+ 
+@@ -1054,6 +1065,54 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+ 
+         if inspect.iscoroutinefunction(self.object):
+             self.add_line('   :async:', sourcename)
++    
++    def add_content(self, more_content: Any, no_docstring: bool = False) -> None:
++        """Add content from docstrings, attribute documentation and user."""
++        # set sourcename and add content from attribute documentation
++        sourcename = self.get_sourcename()
++        if self.analyzer:
++            attr_docs = self.analyzer.find_attr_docs()
++            if self.objpath:
++                key = ('.'.join(self.objpath[:-1]), self.objpath[-1])
++                if key in attr_docs:
++                    no_docstring = True
++                    docstrings = [attr_docs[key]]
++                    for i, line in enumerate(self.process_doc(docstrings)):
++                        self.add_line(line, sourcename, i)
++
++        # add content from docstrings
++        if not no_docstring:
++            docstrings = self.get_doc()
++            if not docstrings:
++                # append at least a dummy docstring, so that the event
++                # autodoc-process-docstring is fired and can add some
++                # content if desired
++                docstrings = [['', '']]
++            for i, line in enumerate(self.process_doc(docstrings)):
++                self.add_line(line, sourcename, i)
++
++        # add additional content (e.g. from document-method options)
++        if more_content:
++            for line, src in zip(more_content.data, more_content.items):
++                self.add_line(line, src[0], src[1])
++                
++        # add info about singledispatch overloads
++        overloads = self.get_singledispatch_overloads()
++        if overloads:
++            self.add_line('', sourcename)
++            self.add_line('**Overloaded implementations**:', sourcename)
++            for typ, func in overloads:
++                # Get a more user-friendly type name
++                if hasattr(typ, '__module__') and hasattr(typ, '__qualname__'):
++                    if typ.__module__ == 'builtins':
++                        type_name = typ.__qualname__
++                    else:
++                        type_name = f"{typ.__module__}.{typ.__qualname__}"
++                else:
++                    type_name = object_description(typ)
++                
++                func_name = self.fullname
++                self.add_line(f'* :py:func:`{func_name}` for :py:class:`{type_name}`', sourcename)
+ 
+ 
+ class DecoratorDocumenter(FunctionDocumenter):
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 281ef4493..a9186db20 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -15,12 +15,12 @@ import re
+ import sys
+ import typing
+ import warnings
+-from functools import partial, partialmethod
++from functools import partial, partialmethod, singledispatch
+ from inspect import (  # NOQA
+     Parameter, isclass, ismethod, ismethoddescriptor, isroutine
+ )
+ from io import StringIO
+-from typing import Any, Callable, Mapping, List, Tuple
++from typing import Any, Callable, Dict, Mapping, List, Tuple
+ from typing import cast
+ 
+ from sphinx.deprecation import RemovedInSphinx40Warning, RemovedInSphinx50Warning
+@@ -250,6 +250,11 @@ def isproperty(obj: Any) -> bool:
+     return isinstance(obj, property)
+ 
+ 
++def issingledispatch(obj: Any) -> bool:
++    """Check if the object is a singledispatch function."""
++    return hasattr(obj, 'registry') and hasattr(obj, 'register') and hasattr(obj, 'dispatch')
++
++
+ def safe_getattr(obj: Any, name: str, *defargs: Any) -> Any:
+     """A getattr() that turns all exceptions into AttributeErrors."""
+     try:

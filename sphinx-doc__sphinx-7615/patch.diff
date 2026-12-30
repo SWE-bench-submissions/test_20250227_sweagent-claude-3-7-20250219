@@ -1,0 +1,289 @@
+diff --git a/docutils_test.py b/docutils_test.py
+new file mode 100644
+index 000000000..5b53b442f
+--- /dev/null
++++ b/docutils_test.py
+@@ -0,0 +1,32 @@
++#!/usr/bin/env python3
++"""
++Script to test how docutils handles consecutive backslashes.
++"""
++
++from docutils.core import publish_string
++
++# Create RST content with backslash examples
++rst_content = """
++Backslash Test
++=============
++
++Two \\\\
++
++Three \\\\\\
++
++Four \\\\\\\\
++
++Five \\\\\\\\\\
++
++Six \\\\\\\\\\\\
++"""
++
++# Convert RST to HTML using docutils
++html = publish_string(
++    source=rst_content,
++    writer_name='html',
++    settings_overrides={'output_encoding': 'unicode'}
++)
++
++# Print the HTML
++print(html)
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 000000000..d3ce9d33e
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,78 @@
++#!/usr/bin/env python3
++"""
++Script to reproduce the backslash rendering issue in Sphinx.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create a minimal Sphinx project
++    os.makedirs(os.path.join(temp_dir, "source"), exist_ok=True)
++    
++    # Create conf.py
++    with open(os.path.join(temp_dir, "source", "conf.py"), "w") as f:
++        f.write("""
++project = 'Backslash Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++templates_path = ['_templates']
++exclude_patterns = []
++html_theme = 'alabaster'
++""")
++    
++    # Create index.rst with backslash examples
++    with open(os.path.join(temp_dir, "source", "index.rst"), "w") as f:
++        f.write("""
++Backslash Test
++=============
++
++Two \\\\
++
++Three \\\\\\
++
++Four \\\\\\\\
++
++Five \\\\\\\\\\
++
++Six \\\\\\\\\\\\
++""")
++    
++    # Build the Sphinx project
++    os.chdir(temp_dir)
++    os.system("sphinx-build -b html source build")
++    
++    # Read the generated HTML to see how backslashes are rendered
++    html_file = os.path.join(temp_dir, "build", "index.html")
++    with open(html_file, "r") as f:
++        html_content = f.read()
++    
++    # Extract the relevant part of the HTML
++    import re
++    body_match = re.search(r'<div class="body" role="main">(.*?)</div>', html_content, re.DOTALL)
++    if body_match:
++        body_content = body_match.group(1)
++        print("\nHTML content showing backslash rendering:")
++        print(body_content)
++    else:
++        print("Could not find body content in HTML")
++    
++    # Also print the raw text for comparison
++    print("\nRaw text for comparison:")
++    print("Two \\\\")
++    print("Three \\\\\\")
++    print("Four \\\\\\\\")
++    print("Five \\\\\\\\\\")
++    print("Six \\\\\\\\\\\\")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"\nRemoved temporary directory: {temp_dir}")
+\ No newline at end of file
+diff --git a/sphinx/util/nodes.py.patch b/sphinx/util/nodes.py.patch
+new file mode 100644
+index 000000000..0bd2823e6
+--- /dev/null
++++ b/sphinx/util/nodes.py.patch
+@@ -0,0 +1,27 @@
++--- /testbed/sphinx/util/nodes.py.orig
+++++ /testbed/sphinx/util/nodes.py
++@@ -14,6 +14,7 @@
++ from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, Type, cast
++ 
++ from docutils import nodes
+++from docutils.nodes import unescape
++ from docutils.nodes import Element, Node, system_message
++ from docutils.parsers.rst import roles
++ 
++@@ -25,6 +26,16 @@
++ logger = logging.getLogger(__name__)
++ 
++ 
+++# Patch the Text.astext() method to properly handle consecutive backslashes
+++# This is needed because Sphinx's Text.astext() method doesn't properly handle
+++# consecutive backslashes, which is a bug in Sphinx.
+++original_text_astext = nodes.Text.astext
+++
+++def patched_text_astext(self):
+++    return str(unescape(self, restore_backslashes=True))
+++
+++nodes.Text.astext = patched_text_astext
+++
++ # \x00 means the "<" was backslash-escaped
++ explicit_title_re = re.compile(r'^(.+?)\s*(?<!\x00)<(.*?)>$', re.DOTALL)
++ caption_ref_re = explicit_title_re  # b/w compat alias
+\ No newline at end of file
+diff --git a/sphinx/writers/html.py b/sphinx/writers/html.py
+index 85eeb4376..5d6f90c41 100644
+--- a/sphinx/writers/html.py
++++ b/sphinx/writers/html.py
+@@ -671,8 +671,33 @@ class HTMLTranslator(SphinxTranslator, BaseTranslator):
+ 
+     # overwritten
+     def visit_Text(self, node: Text) -> None:
+-        text = node.astext()
+-        encoded = self.encode(text)
++        # Get the raw text from the node
++        raw_text = str(node)
++        
++        # Process consecutive backslashes according to RST spec
++        # Two backslashes (\\) should render as one backslash (\)
++        # Three backslashes (\\\) should render as one backslash (\)
++        # Four backslashes (\\\\) should render as two backslashes (\\)
++        # Five backslashes (\\\\\) should render as two backslashes (\\)
++        # Six backslashes (\\\\\\) should render as three backslashes (\\\)
++        # And so on...
++        
++        # Use a regular expression to find all consecutive backslashes
++        import re
++        
++        # This function will be called for each match of consecutive backslashes
++        def replace_backslashes(match):
++            backslashes = match.group(0)
++            count = len(backslashes)
++            # Calculate how many backslashes to output (integer division)
++            output_count = count // 2
++            return '\\' * output_count
++        
++        # Replace all consecutive backslashes with the correct number
++        processed_text = re.sub(r'\\{2,}', replace_backslashes, raw_text)
++        
++        # Continue with the original method using the processed text
++        encoded = self.encode(processed_text)
+         if self.protect_literal_text:
+             # moved here from base class's visit_literal to support
+             # more formatting in literal nodes
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 000000000..55cd6ef1e
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,84 @@
++#!/usr/bin/env python3
++"""
++Script to test our fix for the backslash rendering issue in Sphinx.
++"""
++
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create a minimal Sphinx project
++    os.makedirs(os.path.join(temp_dir, "source"), exist_ok=True)
++    
++    # Create conf.py
++    with open(os.path.join(temp_dir, "source", "conf.py"), "w") as f:
++        f.write("""
++project = 'Backslash Test'
++copyright = '2023'
++author = 'Test'
++extensions = []
++templates_path = ['_templates']
++exclude_patterns = []
++html_theme = 'alabaster'
++""")
++    
++    # Create index.rst with backslash examples
++    with open(os.path.join(temp_dir, "source", "index.rst"), "w") as f:
++        f.write("""
++Backslash Test
++=============
++
++Two \\\\
++
++Three \\\\\\
++
++Four \\\\\\\\
++
++Five \\\\\\\\\\
++
++Six \\\\\\\\\\\\
++""")
++    
++    # Build the Sphinx project
++    os.chdir(temp_dir)
++    os.system("sphinx-build -b html source build")
++    
++    # Read the generated HTML to see how backslashes are rendered
++    html_file = os.path.join(temp_dir, "build", "index.html")
++    with open(html_file, "r") as f:
++        html_content = f.read()
++    
++    # Extract the relevant part of the HTML
++    import re
++    body_match = re.search(r'<div class="body" role="main">(.*?)</div>', html_content, re.DOTALL)
++    if body_match:
++        body_content = body_match.group(1)
++        print("\nHTML content showing backslash rendering:")
++        print(body_content)
++        
++        # Check if the fix worked
++        if "Four \\\\" in body_content and "Five \\\\" in body_content and "Six \\\\\\" in body_content:
++            print("\nSUCCESS: The fix worked! Backslashes are now rendered correctly.")
++        else:
++            print("\nFAILURE: The fix did not work. Backslashes are still not rendered correctly.")
++    else:
++        print("Could not find body content in HTML")
++    
++    # Also print the raw text for comparison
++    print("\nRaw text for comparison:")
++    print("Two \\\\")
++    print("Three \\\\\\")
++    print("Four \\\\\\\\ (should render as \\\\)")
++    print("Five \\\\\\\\\\ (should render as \\\\)")
++    print("Six \\\\\\\\\\\\ (should render as \\\\\\)")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
++    print(f"\nRemoved temporary directory: {temp_dir}")
+\ No newline at end of file

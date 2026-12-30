@@ -1,0 +1,33 @@
+diff --git a/sphinx/domains/c.py b/sphinx/domains/c.py
+index 65786b5de..cc0897be0 100644
+--- a/sphinx/domains/c.py
++++ b/sphinx/domains/c.py
+@@ -3012,6 +3012,28 @@ class DefinitionParser(BaseParser):
+             assert False
+         if objectType != 'macro':
+             self.skip_ws()
++            
++            # Handle trailing attributes before looking for semicolon
++            # First, save the current position in case we need to backtrack
++            saved_pos = self.pos
++            
++            # Try to consume all trailing attributes
++            try:
++                while True:
++                    # Try to match id attributes
++                    if self.match(identifier_re):
++                        if self.matched_text in self.id_attributes:
++                            self.pos += len(self.matched_text)
++                            self.skip_ws()
++                            continue
++                    
++                    # If we get here, we didn't match any attribute
++                    break
++            except Exception:
++                # If anything goes wrong, just backtrack
++                self.pos = saved_pos
++            
++            # Now look for the semicolon
+             semicolon = self.skip_string(';')
+         else:
+             semicolon = False

@@ -1,0 +1,14 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index fb167828f..1e48c40c8 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -80,7 +80,8 @@ ModuleEntry = NamedTuple('ModuleEntry', [('docname', str),
+ def type_to_xref(text: str, env: BuildEnvironment = None) -> addnodes.pending_xref:
+     """Convert a type string to a cross reference node."""
+     if text == 'None':
+-        reftype = 'obj'
++        # None is a built-in constant, so it should be treated as a class
++        reftype = 'class'
+     else:
+         reftype = 'class'
+ 

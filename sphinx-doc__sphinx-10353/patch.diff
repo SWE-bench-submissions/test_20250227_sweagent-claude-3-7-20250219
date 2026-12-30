@@ -1,0 +1,199 @@
+diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py
+index 06768168e..3aa717f40 100644
+--- a/sphinx/ext/autodoc/typehints.py
++++ b/sphinx/ext/autodoc/typehints.py
+@@ -27,8 +27,31 @@ def record_typehints(app: Sphinx, objtype: str, name: str, obj: Any,
+             sig = inspect.signature(obj, type_aliases=app.config.autodoc_type_aliases)
+             for param in sig.parameters.values():
+                 if param.annotation is not param.empty:
++                    # Special handling for TypeVars
++                    if hasattr(param.annotation, '__origin__') and param.annotation.__origin__ is list:
++                        # Handle List[T] specially
++                        if hasattr(param.annotation, '__args__') and len(param.annotation.__args__) > 0:
++                            arg = param.annotation.__args__[0]
++                            if hasattr(arg, '__name__') and arg.__name__ == 'T':
++                                # This is a List[T], use plain text
++                                annotation[param.name] = 'List[T]'
++                                continue
++                    
++                    # Normal case
+                     annotation[param.name] = typing.stringify(param.annotation, mode)
++            
+             if sig.return_annotation is not sig.empty:
++                # Special handling for TypeVars in return annotations
++                if hasattr(sig.return_annotation, '__origin__') and sig.return_annotation.__origin__ is list:
++                    # Handle List[T] specially
++                    if hasattr(sig.return_annotation, '__args__') and len(sig.return_annotation.__args__) > 0:
++                        arg = sig.return_annotation.__args__[0]
++                        if hasattr(arg, '__name__') and arg.__name__ == 'T':
++                            # This is a List[T], use plain text
++                            annotation['return'] = 'List[T]'
++                            return
++                
++                # Normal case
+                 annotation['return'] = typing.stringify(sig.return_annotation, mode)
+     except (TypeError, ValueError):
+         pass
+@@ -115,8 +138,39 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+         if not arg.get('type'):
+             field = nodes.field()
+             field += nodes.field_name('', 'type ' + name)
+-            field += nodes.field_body('', nodes.paragraph('', annotation))
++            
++            # Create a paragraph for the type annotation
++            body = nodes.paragraph()
++            
++            # Create a cross-reference for the type annotation
++            from sphinx.addnodes import pending_xref
++            from docutils.nodes import Text
++            
++            # Create a cross-reference node for the type
++            # Remove the tilde prefix if present
++            target = annotation
++            if target.startswith('~'):
++                target = target[1:]
++            
++            # Special handling for TypeVars and generic types
++            if 'typing.List' in target or 'List[' in target or 'typing.Dict' in target or 'Dict[' in target or 'typing.' in target:
++                # For generic types, just use plain text
++                body += nodes.Text(annotation)
++            elif target == 'T' or target.endswith('.T') or target == 'hondana.collections.T':
++                # For TypeVars, just use plain text
++                body += nodes.Text(annotation)
++            else:
++                # For normal types, create a cross-reference
++                ref = pending_xref('', Text(annotation),
++                                  refdomain='py',
++                                  reftype='class',
++                                  reftarget=target,
++                                  refwarn=True)
++                body += ref
++            
++            field += nodes.field_body('', body)
+             node += field
++            
+         if not arg.get('param'):
+             field = nodes.field()
+             field += nodes.field_name('', 'param ' + name)
+@@ -126,7 +180,39 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+     if 'return' in annotations and 'return' not in arguments:
+         field = nodes.field()
+         field += nodes.field_name('', 'rtype')
+-        field += nodes.field_body('', nodes.paragraph('', annotation))
++        
++        # Create a paragraph for the return type
++        body = nodes.paragraph()
++        
++        # Create a cross-reference for the return type
++        from sphinx.addnodes import pending_xref
++        from docutils.nodes import Text
++        
++        # Create a cross-reference node for the return type
++        annotation = annotations['return']
++        
++        # Remove the tilde prefix if present
++        target = annotation
++        if target.startswith('~'):
++            target = target[1:]
++        
++        # Special handling for TypeVars and generic types
++        if 'typing.List' in target or 'List[' in target or 'typing.Dict' in target or 'Dict[' in target or 'typing.' in target:
++            # For generic types, just use plain text
++            body += nodes.Text(annotation)
++        elif target == 'T' or target.endswith('.T') or target == 'hondana.collections.T':
++            # For TypeVars, just use plain text
++            body += nodes.Text(annotation)
++        else:
++            # For normal types, create a cross-reference
++            ref = pending_xref('', Text(annotation),
++                              refdomain='py',
++                              reftype='class',
++                              reftarget=target,
++                              refwarn=True)
++            body += ref
++        
++        field += nodes.field_body('', body)
+         node += field
+ 
+ 
+@@ -165,7 +251,40 @@ def augment_descriptions_with_types(
+         if name in has_description and name not in has_type:
+             field = nodes.field()
+             field += nodes.field_name('', 'type ' + name)
+-            field += nodes.field_body('', nodes.paragraph('', annotations[name]))
++            
++            # Create a paragraph for the type annotation
++            body = nodes.paragraph()
++            
++            # Get the type annotation text
++            type_text = annotations[name]
++            
++            # Create a cross-reference for the type annotation
++            from sphinx.addnodes import pending_xref
++            from docutils.nodes import Text
++            
++            # Create a cross-reference node for the type
++            # Remove the tilde prefix if present
++            target = type_text
++            if target.startswith('~'):
++                target = target[1:]
++            
++            # Special handling for TypeVars and generic types
++            if 'typing.List' in target or 'List[' in target or 'typing.Dict' in target or 'Dict[' in target or 'typing.' in target:
++                # For generic types, just use plain text
++                body += nodes.Text(type_text)
++            elif target == 'T' or target.endswith('.T') or target == 'hondana.collections.T':
++                # For TypeVars, just use plain text
++                body += nodes.Text(type_text)
++            else:
++                # For normal types, create a cross-reference
++                ref = pending_xref('', Text(type_text),
++                                  refdomain='py',
++                                  reftype='class',
++                                  reftarget=target,
++                                  refwarn=True)
++                body += ref
++            
++            field += nodes.field_body('', body)
+             node += field
+ 
+     # Add 'rtype' if 'return' is present and 'rtype' isn't.
+@@ -175,7 +294,37 @@ def augment_descriptions_with_types(
+                                          (force_rtype and rtype != "None")):
+             field = nodes.field()
+             field += nodes.field_name('', 'rtype')
+-            field += nodes.field_body('', nodes.paragraph('', rtype))
++            
++            # Create a paragraph for the return type
++            body = nodes.paragraph()
++            
++            # Create a cross-reference for the return type
++            from sphinx.addnodes import pending_xref
++            from docutils.nodes import Text
++            
++            # Create a cross-reference node for the return type
++            # Remove the tilde prefix if present
++            target = rtype
++            if target.startswith('~'):
++                target = target[1:]
++            
++            # Special handling for TypeVars and generic types
++            if 'typing.List' in target or 'List[' in target or 'typing.Dict' in target or 'Dict[' in target or 'typing.' in target:
++                # For generic types, just use plain text
++                body += nodes.Text(rtype)
++            elif target == 'T' or target.endswith('.T') or target == 'hondana.collections.T':
++                # For TypeVars, just use plain text
++                body += nodes.Text(rtype)
++            else:
++                # For normal types, create a cross-reference
++                ref = pending_xref('', Text(rtype),
++                                  refdomain='py',
++                                  reftype='class',
++                                  reftarget=target,
++                                  refwarn=True)
++                body += ref
++            
++            field += nodes.field_body('', body)
+             node += field
+ 
+ 

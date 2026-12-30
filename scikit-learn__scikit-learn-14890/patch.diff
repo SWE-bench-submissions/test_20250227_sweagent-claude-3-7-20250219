@@ -1,0 +1,27 @@
+diff --git a/sklearn/compose/_target.py b/sklearn/compose/_target.py
+index ce0c76d64..8fac80c35 100644
+--- a/sklearn/compose/_target.py
++++ b/sklearn/compose/_target.py
+@@ -200,7 +200,21 @@ class TransformedTargetRegressor(RegressorMixin, BaseEstimator):
+         if sample_weight is None:
+             self.regressor_.fit(X, y_trans)
+         else:
+-            self.regressor_.fit(X, y_trans, sample_weight=sample_weight)
++            if hasattr(self.regressor_, 'steps'):  # Pipeline case
++                # For Pipeline, we need to pass sample_weight as a fit parameter
++                # with the name: <last_step>__sample_weight
++                last_step = self.regressor_.steps[-1][0]
++                
++                # Handle nested pipelines by checking if the last step is also a pipeline
++                last_estimator = self.regressor_.steps[-1][1]
++                if hasattr(last_estimator, 'steps'):
++                    # For nested pipelines, we need to pass sample_weight to the last step of the inner pipeline
++                    inner_last_step = last_estimator.steps[-1][0]
++                    self.regressor_.fit(X, y_trans, **{f'{last_step}__{inner_last_step}__sample_weight': sample_weight})
++                else:
++                    self.regressor_.fit(X, y_trans, **{f'{last_step}__sample_weight': sample_weight})
++            else:
++                self.regressor_.fit(X, y_trans, sample_weight=sample_weight)
+ 
+         return self
+ 

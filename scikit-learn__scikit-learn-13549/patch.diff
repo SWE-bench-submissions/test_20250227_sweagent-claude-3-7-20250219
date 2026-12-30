@@ -1,0 +1,149 @@
+diff --git a/sklearn/utils/__init__.py b/sklearn/utils/__init__.py
+index 24d626403..e81db91e2 100644
+--- a/sklearn/utils/__init__.py
++++ b/sklearn/utils/__init__.py
+@@ -254,6 +254,10 @@ def resample(*arrays, **options):
+         generator; If None, the random number generator is the RandomState
+         instance used by `np.random`.
+ 
++    stratify : array-like or None (default=None)
++        If not None, data is resampled in a stratified fashion, using this as
++        the class labels.
++
+     Returns
+     -------
+     resampled_arrays : sequence of indexable data-structures
+@@ -300,6 +304,7 @@ def resample(*arrays, **options):
+     random_state = check_random_state(options.pop('random_state', None))
+     replace = options.pop('replace', True)
+     max_n_samples = options.pop('n_samples', None)
++    stratify = options.pop('stratify', None)
+     if options:
+         raise ValueError("Unexpected kw arguments: %r" % options.keys())
+ 
+@@ -318,12 +323,120 @@ def resample(*arrays, **options):
+ 
+     check_consistent_length(*arrays)
+ 
+-    if replace:
+-        indices = random_state.randint(0, n_samples, size=(max_n_samples,))
++    if stratify is not None:
++        # Handle stratification
++        stratify = check_array(stratify, ensure_2d=False, dtype=None)
++        if stratify.ndim == 2:
++            # For multi-label y, map each distinct row to a string repr
++            # using join because str(row) uses an ellipsis if len(row) > 1000
++            stratify = np.array([' '.join(row.astype('str')) for row in stratify])
++            
++        classes, y_indices = np.unique(stratify, return_inverse=True)
++        n_classes = classes.shape[0]
++        
++        if n_classes < 2:
++            raise ValueError("Stratification requires at least two classes.")
++            
++        # Get the class counts
++        class_counts = np.bincount(y_indices)
++        
++        # If we're requesting all samples, just return a shuffled version
++        if max_n_samples == n_samples:
++            indices = np.arange(n_samples)
++            random_state.shuffle(indices)
++        else:
++            # Find the sorted list of instances for each class
++            class_indices = np.split(np.argsort(y_indices, kind='mergesort'),
++                                    np.cumsum(class_counts)[:-1])
++            
++            # Two strategies:
++            # 1. Try to maintain class proportions (default)
++            # 2. If max_n_samples < n_classes, select samples from largest classes
++            
++            if max_n_samples >= n_classes:
++                # Strategy 1: Maintain class proportions
++                class_proportions = class_counts / n_samples
++                samples_per_class = np.zeros(n_classes, dtype=int)
++                
++                # First, allocate samples to maintain proportions as closely as possible
++                remaining_samples = max_n_samples
++                
++                # If using replacement or if we have enough samples, ensure at least 1 per class
++                if replace or max_n_samples >= n_classes:
++                    samples_per_class = np.ones(n_classes, dtype=int)
++                    remaining_samples -= n_classes
++                
++                if remaining_samples > 0:
++                    # Distribute remaining samples proportionally
++                    props_remaining = class_proportions * remaining_samples
++                    # Convert to integer allocations
++                    int_props = np.floor(props_remaining).astype(int)
++                    samples_per_class += int_props
++                    remaining_samples -= int_props.sum()
++                    
++                    # Distribute any remaining samples to classes with largest fractional parts
++                    if remaining_samples > 0:
++                        frac_parts = props_remaining - int_props
++                        indices = np.argsort(frac_parts)[::-1][:remaining_samples]
++                        samples_per_class[indices] += 1
++                
++                # Without replacement, we can't have more samples than available
++                if not replace:
++                    samples_per_class = np.minimum(samples_per_class, class_counts)
++                    
++                    # If we didn't get enough samples, try to take more from other classes
++                    deficit = max_n_samples - samples_per_class.sum()
++                    if deficit > 0:
++                        # Find classes with remaining samples
++                        remaining_per_class = class_counts - samples_per_class
++                        classes_with_remaining = np.where(remaining_per_class > 0)[0]
++                        
++                        if len(classes_with_remaining) > 0:
++                            # Sort by most remaining
++                            sorted_remaining = np.argsort(remaining_per_class[classes_with_remaining])[::-1]
++                            sorted_classes = classes_with_remaining[sorted_remaining]
++                            
++                            # Take additional samples
++                            for i in range(min(deficit, len(sorted_classes))):
++                                cls = sorted_classes[i % len(sorted_classes)]
++                                if remaining_per_class[cls] > 0:
++                                    samples_per_class[cls] += 1
++                                    remaining_per_class[cls] -= 1
++                                    deficit -= 1
++                                    
++                                if deficit == 0:
++                                    break
++            else:
++                # Strategy 2: If max_n_samples < n_classes, select samples from largest classes
++                samples_per_class = np.zeros(n_classes, dtype=int)
++                largest_classes = np.argsort(class_counts)[::-1][:max_n_samples]
++                samples_per_class[largest_classes] = 1
++            
++            # Create indices array
++            indices = []
++            for i in range(n_classes):
++                class_indices_i = class_indices[i]
++                if replace:
++                    # Sample with replacement
++                    indices_i = random_state.choice(
++                        class_indices_i, size=samples_per_class[i], replace=True)
++                else:
++                    # Sample without replacement
++                    indices_i = random_state.choice(
++                        class_indices_i, size=samples_per_class[i], replace=False)
++                indices.extend(indices_i)
++            
++            # Shuffle the combined indices
++            random_state.shuffle(indices)
++            indices = np.array(indices)
+     else:
+-        indices = np.arange(n_samples)
+-        random_state.shuffle(indices)
+-        indices = indices[:max_n_samples]
++        # Regular resampling without stratification
++        if replace:
++            indices = random_state.randint(0, n_samples, size=(max_n_samples,))
++        else:
++            indices = np.arange(n_samples)
++            random_state.shuffle(indices)
++            indices = indices[:max_n_samples]
+ 
+     # convert sparse matrices to CSR for row-based indexing
+     arrays = [a.tocsr() if issparse(a) else a for a in arrays]

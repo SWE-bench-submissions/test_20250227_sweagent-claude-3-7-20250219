@@ -1,0 +1,64 @@
+diff --git a/sklearn/metrics/cluster/_supervised.py b/sklearn/metrics/cluster/_supervised.py
+index 4bddae35c..fb9fdb0ca 100644
+--- a/sklearn/metrics/cluster/_supervised.py
++++ b/sklearn/metrics/cluster/_supervised.py
+@@ -42,11 +42,14 @@ def check_clusterings(labels_true, labels_pred):
+     labels_pred : array-like of shape (n_samples,)
+         The predicted labels.
+     """
++    # For clustering, we don't need to convert string/object arrays to numeric
++    # We just need to make sure they are arrays with consistent length
++    dtype = None  # Don't force conversion to numeric
+     labels_true = check_array(
+-        labels_true, ensure_2d=False, ensure_min_samples=0
++        labels_true, ensure_2d=False, ensure_min_samples=0, dtype=dtype
+     )
+     labels_pred = check_array(
+-        labels_pred, ensure_2d=False, ensure_min_samples=0
++        labels_pred, ensure_2d=False, ensure_min_samples=0, dtype=dtype
+     )
+ 
+     # input checks
+@@ -111,6 +114,17 @@ def contingency_matrix(labels_true, labels_pred, eps=None, sparse=False):
+     if eps is not None and sparse:
+         raise ValueError("Cannot set 'eps' when sparse=True")
+ 
++    # Check for mixed types in object arrays
++    if (hasattr(labels_true, 'dtype') and labels_true.dtype.kind == 'O' and 
++        not all(isinstance(x, type(labels_true[0])) for x in labels_true)):
++        raise ValueError("Mixed types in input arrays are not supported. "
++                         "Got input array with mixed types in labels_true.")
++    
++    if (hasattr(labels_pred, 'dtype') and labels_pred.dtype.kind == 'O' and 
++        not all(isinstance(x, type(labels_pred[0])) for x in labels_pred)):
++        raise ValueError("Mixed types in input arrays are not supported. "
++                         "Got input array with mixed types in labels_pred.")
++
+     classes, class_idx = np.unique(labels_true, return_inverse=True)
+     clusters, cluster_idx = np.unique(labels_pred, return_inverse=True)
+     n_classes = classes.shape[0]
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index dad56850f..52793476b 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -551,7 +551,19 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
+ 
+         # make sure we actually converted to numeric:
+         if dtype_numeric and array.dtype.kind == "O":
+-            array = array.astype(np.float64)
++            # Try to convert to float, but if it contains strings, issue a warning
++            # instead of converting, similar to how string dtypes are handled
++            try:
++                array = array.astype(np.float64)
++            except (ValueError, TypeError):
++                warnings.warn(
++                    "Beginning in version 0.22, arrays of bytes/strings will be "
++                    "converted to decimal numbers if dtype='numeric'. "
++                    "It is recommended that you convert the array to "
++                    "a float dtype before using it in scikit-learn, "
++                    "for example by using "
++                    "your_array = your_array.astype(np.float64).",
++                    FutureWarning, stacklevel=2)
+         if not allow_nd and array.ndim >= 3:
+             raise ValueError("Found array with dim %d. %s expected <= 2."
+                              % (array.ndim, estimator_name))

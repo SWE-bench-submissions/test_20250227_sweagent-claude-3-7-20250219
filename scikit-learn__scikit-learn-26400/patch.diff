@@ -1,0 +1,35 @@
+diff --git a/sklearn/preprocessing/_data.py b/sklearn/preprocessing/_data.py
+index deaf14227..f1f4d77c1 100644
+--- a/sklearn/preprocessing/_data.py
++++ b/sklearn/preprocessing/_data.py
+@@ -3313,9 +3313,27 @@ class PowerTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
+         """
+         # the computation of lambda is influenced by NaNs so we need to
+         # get rid of them
+-        _, lmbda = stats.boxcox(x[~np.isnan(x)], lmbda=None)
+-
+-        return lmbda
++        x_no_nan = x[~np.isnan(x)]
++        
++        # If all values are NaN, return lambda=1 (no transformation)
++        if len(x_no_nan) == 0:
++            # Using lambda=1 (no transformation) for columns with all NaN values
++            # This will preserve the NaN values in the output
++            return 1.0
++        
++        # Check if the data is constant (all values are the same)
++        if np.all(x_no_nan == x_no_nan[0]):
++            # Using lambda=1 (no transformation) for constant columns
++            # This will result in a column of zeros after standardization
++            return 1.0
++            
++        try:
++            _, lmbda = stats.boxcox(x_no_nan, lmbda=None)
++            return lmbda
++        except ValueError as e:
++            # If boxcox fails, use lambda=1 (no transformation)
++            # and preserve the column as is
++            return 1.0
+ 
+     def _yeo_johnson_optimize(self, x):
+         """Find and return optimal lambda parameter of the Yeo-Johnson

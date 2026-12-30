@@ -1,0 +1,76 @@
+diff --git a/sphinx/builders/html/__init__.py b/sphinx/builders/html/__init__.py
+index 4b067eadb..5e7bb3a43 100644
+--- a/sphinx/builders/html/__init__.py
++++ b/sphinx/builders/html/__init__.py
+@@ -655,9 +655,10 @@ class StandaloneHTMLBuilder(Builder):
+         }
+ 
+     def write_doc(self, docname: str, doctree: nodes.document) -> None:
++        # Skip indexing here as it's now done in write_doc_serialized
++        # to ensure proper search index building in parallel mode
+         title_node = self.env.longtitles.get(docname)
+         title = self.render_partial(title_node)['title'] if title_node else ''
+-        self.index_page(docname, doctree, title)
+ 
+         destination = StringOutput(encoding='utf-8')
+         doctree.settings = self.docsettings
+@@ -676,6 +677,11 @@ class StandaloneHTMLBuilder(Builder):
+         self.handle_page(docname, ctx, event_arg=doctree)
+ 
+     def write_doc_serialized(self, docname: str, doctree: nodes.document) -> None:
++        # Index the page in the main process to ensure proper search index building
++        title_node = self.env.longtitles.get(docname)
++        title = self.render_partial(title_node)['title'] if title_node else ''
++        self.index_page(docname, doctree, title)
++        
+         self.imgpath = relative_uri(self.get_target_uri(docname), self.imagedir)
+         self.post_process_images(doctree)
+ 
+diff --git a/sphinx/environment/__init__.py b/sphinx/environment/__init__.py
+index 5fef57f26..558ef316a 100644
+--- a/sphinx/environment/__init__.py
++++ b/sphinx/environment/__init__.py
+@@ -379,6 +379,43 @@ class BuildEnvironment:
+             if docname in other.reread_always:
+                 self.reread_always.add(docname)
+ 
++        # Merge search index data
++        for docname in docnames:
++            if docname in other._search_index_titles:
++                self._search_index_titles[docname] = other._search_index_titles[docname]
++            if docname in other._search_index_filenames:
++                self._search_index_filenames[docname] = other._search_index_filenames[docname]
++            if docname in other._search_index_all_titles:
++                self._search_index_all_titles[docname] = other._search_index_all_titles[docname]
++            if docname in other._search_index_index_entries:
++                self._search_index_index_entries[docname] = other._search_index_index_entries[docname]
++
++        # Merge word mappings
++        for word, doc_set in other._search_index_mapping.items():
++            if word not in self._search_index_mapping:
++                self._search_index_mapping[word] = set()
++            # Only update with documents that are in the docnames set
++            docs_to_add = set()
++            for doc in doc_set:
++                if doc in docnames:
++                    docs_to_add.add(doc)
++            self._search_index_mapping[word].update(docs_to_add)
++
++        # Merge title word mappings
++        for word, doc_set in other._search_index_title_mapping.items():
++            if word not in self._search_index_title_mapping:
++                self._search_index_title_mapping[word] = set()
++            # Only update with documents that are in the docnames set
++            docs_to_add = set()
++            for doc in doc_set:
++                if doc in docnames:
++                    docs_to_add.add(doc)
++            self._search_index_title_mapping[word].update(docs_to_add)
++
++        # Merge object types and names
++        self._search_index_objtypes.update(other._search_index_objtypes)
++        self._search_index_objnames.update(other._search_index_objnames)
++
+         for domainname, domain in self.domains.items():
+             domain.merge_domaindata(docnames, other.domaindata[domainname])
+         self.events.emit('env-merge-info', self, docnames, other)

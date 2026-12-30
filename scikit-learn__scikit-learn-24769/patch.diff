@@ -1,0 +1,284 @@
+diff --git a/sklearn/metrics/__init__.py b/sklearn/metrics/__init__.py
+index 4224bfbb9..2e846f2a3 100644
+--- a/sklearn/metrics/__init__.py
++++ b/sklearn/metrics/__init__.py
+@@ -11,6 +11,7 @@ from ._ranking import det_curve
+ from ._ranking import dcg_score
+ from ._ranking import label_ranking_average_precision_score
+ from ._ranking import label_ranking_loss
++from ._ranking import mean_average_precision
+ from ._ranking import ndcg_score
+ from ._ranking import precision_recall_curve
+ from ._ranking import roc_auc_score
+@@ -137,6 +138,7 @@ __all__ = [
+     "label_ranking_loss",
+     "log_loss",
+     "make_scorer",
++    "mean_average_precision",
+     "nan_euclidean_distances",
+     "matthews_corrcoef",
+     "max_error",
+diff --git a/sklearn/metrics/_ranking.py b/sklearn/metrics/_ranking.py
+index 0cdead923..a9d1d7c5f 100644
+--- a/sklearn/metrics/_ranking.py
++++ b/sklearn/metrics/_ranking.py
+@@ -244,6 +244,129 @@ def average_precision_score(
+     )
+ 
+ 
++@validate_params(
++    {
++        "y_true": ["array-like"],
++        "y_score": ["array-like"],
++        "average": [StrOptions({"macro", "weighted", "samples"}), None],
++        "sample_weight": ["array-like", None],
++    }
++)
++def mean_average_precision(y_true, y_score, *, average="macro", sample_weight=None):
++    """Compute mean average precision (mAP) from prediction scores.
++
++    Mean average precision (mAP) is a metric for multi-class classification problems
++    that extends the concept of average precision to multiple classes. It is the mean
++    of the average precision scores for each class, using the One-vs-Rest (OvR) approach.
++
++    This implementation is equivalent to calculating the average precision for each class
++    separately and then taking their mean (macro-average).
++
++    Read more in the :ref:`User Guide <precision_recall_f_measure_metrics>`.
++
++    Parameters
++    ----------
++    y_true : array-like of shape (n_samples,) or (n_samples, n_classes)
++        True labels or binary label indicators.
++
++    y_score : array-like of shape (n_samples, n_classes)
++        Target scores, can either be probability estimates of the positive
++        class, confidence values, or non-thresholded measure of decisions
++        (as returned by :term:`decision_function` on some classifiers).
++
++    average : {'macro', 'weighted', 'samples'} or None, default='macro'
++        If ``None``, the scores for each class are returned. Otherwise,
++        this determines the type of averaging performed on the data:
++
++        ``'macro'``:
++            Calculate metrics for each label, and find their unweighted
++            mean. This does not take label imbalance into account.
++        ``'weighted'``:
++            Calculate metrics for each label, and find their average, weighted
++            by support (the number of true instances for each label).
++        ``'samples'``:
++            Calculate metrics for each instance, and find their average.
++
++    sample_weight : array-like of shape (n_samples,), default=None
++        Sample weights.
++
++    Returns
++    -------
++    mean_average_precision : float
++        Mean average precision score.
++
++    See Also
++    --------
++    average_precision_score : Compute average precision from prediction scores.
++    roc_auc_score : Compute the area under the ROC curve.
++
++    Notes
++    -----
++    This implementation is restricted to the multiclass classification task.
++    For multilabel-indicator y_true, use the average_precision_score function.
++
++    References
++    ----------
++    .. [1] `Wikipedia entry for Mean Average Precision
++           <https://en.wikipedia.org/wiki/Evaluation_measures_(information_retrieval)#Mean_average_precision>`_
++
++    Examples
++    --------
++    >>> import numpy as np
++    >>> from sklearn.metrics import mean_average_precision
++    >>> y_true = np.array([0, 1, 2, 0, 1, 2])
++    >>> y_score = np.array([[0.7, 0.2, 0.1],
++    ...                      [0.3, 0.5, 0.2],
++    ...                      [0.1, 0.3, 0.6],
++    ...                      [0.6, 0.2, 0.2],
++    ...                      [0.2, 0.7, 0.1],
++    ...                      [0.1, 0.1, 0.8]])
++    >>> mean_average_precision(y_true, y_score)
++    0.77...
++    """
++    y_type = type_of_target(y_true, input_name="y_true")
++    
++    if y_type not in ("multiclass", "binary"):
++        raise ValueError(
++            "mean_average_precision is only applicable for multiclass or binary "
++            "classification problems. For multilabel-indicator y_true, use "
++            "average_precision_score function."
++        )
++    
++    # Convert y_true to label indicators for multiclass
++    if y_type == "multiclass":
++        classes = np.unique(y_true)
++        y_true = label_binarize(y_true, classes=classes)
++        if len(classes) == 2:  # Binary case
++            y_true = np.hstack([1 - y_true, y_true])
++    elif y_type == "binary":
++        # For binary case, convert to one-hot encoding
++        classes = np.unique(y_true)
++        y_true = label_binarize(y_true, classes=classes)
++        if len(classes) == 2:
++            y_true = np.hstack([1 - y_true, y_true])
++    
++    # Ensure y_score has the right shape
++    if y_score.ndim == 1:
++        y_score = y_score.reshape(-1, 1)
++    
++    if y_true.shape[1] != y_score.shape[1]:
++        raise ValueError(
++            "y_true and y_score have different number of classes: %d and %d"
++            % (y_true.shape[1], y_score.shape[1])
++        )
++    
++    # Calculate average precision for each class
++    def _binary_average_precision(y_true_class, y_score_class, sample_weight=None):
++        return average_precision_score(
++            y_true_class, y_score_class, sample_weight=sample_weight
++        )
++    
++    return _average_binary_score(
++        _binary_average_precision, y_true, y_score, average, sample_weight=sample_weight
++    )
++
++
+ @validate_params(
+     {
+         "y_true": ["array-like"],
+diff --git a/sklearn/metrics/tests/test_mean_average_precision.py b/sklearn/metrics/tests/test_mean_average_precision.py
+new file mode 100644
+index 000000000..bb696baa9
+--- /dev/null
++++ b/sklearn/metrics/tests/test_mean_average_precision.py
+@@ -0,0 +1,123 @@
++"""Tests for the mean_average_precision metric."""
++
++import pytest
++import numpy as np
++from sklearn.metrics import average_precision_score, mean_average_precision
++from sklearn.utils._testing import assert_almost_equal
++
++
++def test_mean_average_precision_binary():
++    """Test mean_average_precision with binary classification."""
++    y_true = np.array([0, 1, 0, 1])
++    y_score = np.array([[0.9, 0.1], [0.2, 0.8], [0.7, 0.3], [0.1, 0.9]])
++    
++    # For binary classification, mean_average_precision should be equal to average_precision_score
++    ap = average_precision_score(y_true, y_score[:, 1])
++    map_score = mean_average_precision(y_true, y_score)
++    assert_almost_equal(ap, map_score)
++
++
++def test_mean_average_precision_multiclass():
++    """Test mean_average_precision with multiclass classification."""
++    y_true = np.array([0, 1, 2, 0, 1, 2])
++    y_score = np.array([
++        [0.7, 0.2, 0.1],
++        [0.3, 0.5, 0.2],
++        [0.1, 0.3, 0.6],
++        [0.6, 0.2, 0.2],
++        [0.2, 0.7, 0.1],
++        [0.1, 0.1, 0.8]
++    ])
++    
++    # Calculate AP for each class manually
++    ap_class0 = average_precision_score((y_true == 0).astype(int), y_score[:, 0])
++    ap_class1 = average_precision_score((y_true == 1).astype(int), y_score[:, 1])
++    ap_class2 = average_precision_score((y_true == 2).astype(int), y_score[:, 2])
++    manual_map = (ap_class0 + ap_class1 + ap_class2) / 3
++    
++    # Calculate using our function
++    map_score = mean_average_precision(y_true, y_score)
++    assert_almost_equal(manual_map, map_score)
++    
++    # Test with None averaging (returns per-class scores)
++    map_none = mean_average_precision(y_true, y_score, average=None)
++    assert_almost_equal(map_none, np.array([ap_class0, ap_class1, ap_class2]))
++
++
++def test_mean_average_precision_averaging():
++    """Test mean_average_precision with different averaging methods."""
++    # Create a dataset with imbalanced classes
++    y_true = np.array([0, 0, 0, 0, 0, 1, 1, 2])
++    y_score = np.array([
++        [0.9, 0.05, 0.05],
++        [0.8, 0.1, 0.1],
++        [0.7, 0.2, 0.1],
++        [0.6, 0.3, 0.1],
++        [0.5, 0.4, 0.1],
++        [0.1, 0.8, 0.1],
++        [0.2, 0.7, 0.1],
++        [0.1, 0.1, 0.8]
++    ])
++    
++    # Calculate AP for each class
++    ap_class0 = average_precision_score((y_true == 0).astype(int), y_score[:, 0])
++    ap_class1 = average_precision_score((y_true == 1).astype(int), y_score[:, 1])
++    ap_class2 = average_precision_score((y_true == 2).astype(int), y_score[:, 2])
++    
++    # Test macro averaging (unweighted mean)
++    map_macro = mean_average_precision(y_true, y_score, average="macro")
++    assert_almost_equal(map_macro, (ap_class0 + ap_class1 + ap_class2) / 3)
++    
++    # Test weighted averaging (weighted by class frequency)
++    class_counts = np.bincount(y_true)
++    weights = class_counts / len(y_true)
++    map_weighted = mean_average_precision(y_true, y_score, average="weighted")
++    weighted_avg = (weights[0] * ap_class0 + weights[1] * ap_class1 + weights[2] * ap_class2)
++    assert_almost_equal(map_weighted, weighted_avg)
++
++
++def test_mean_average_precision_sample_weight():
++    """Test mean_average_precision with sample weights."""
++    y_true = np.array([0, 1, 2, 0, 1, 2])
++    y_score = np.array([
++        [0.7, 0.2, 0.1],
++        [0.3, 0.5, 0.2],
++        [0.1, 0.3, 0.6],
++        [0.6, 0.2, 0.2],
++        [0.2, 0.7, 0.1],
++        [0.1, 0.1, 0.8]
++    ])
++    sample_weight = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
++    
++    # Calculate AP for each class manually with sample weights
++    ap_class0 = average_precision_score(
++        (y_true == 0).astype(int), y_score[:, 0], sample_weight=sample_weight
++    )
++    ap_class1 = average_precision_score(
++        (y_true == 1).astype(int), y_score[:, 1], sample_weight=sample_weight
++    )
++    ap_class2 = average_precision_score(
++        (y_true == 2).astype(int), y_score[:, 2], sample_weight=sample_weight
++    )
++    manual_map = (ap_class0 + ap_class1 + ap_class2) / 3
++    
++    # Calculate using our function
++    map_score = mean_average_precision(y_true, y_score, sample_weight=sample_weight)
++    assert_almost_equal(manual_map, map_score)
++
++
++def test_mean_average_precision_errors():
++    """Test error cases for mean_average_precision."""
++    # Test with multilabel-indicator format (should raise ValueError)
++    y_true_multilabel = np.array([[1, 0], [0, 1], [1, 1], [0, 0]])
++    y_score_multilabel = np.array([[0.9, 0.1], [0.2, 0.8], [0.7, 0.9], [0.1, 0.2]])
++    
++    with pytest.raises(ValueError, match="mean_average_precision is only applicable for multiclass or binary"):
++        mean_average_precision(y_true_multilabel, y_score_multilabel)
++    
++    # Test with mismatched dimensions
++    y_true_mismatch = np.array([0, 1, 2])
++    y_score_mismatch = np.array([[0.9, 0.1], [0.2, 0.8], [0.7, 0.3]])
++    
++    with pytest.raises(ValueError, match="y_true and y_score have different number of classes"):
++        mean_average_precision(y_true_mismatch, y_score_mismatch)
+\ No newline at end of file

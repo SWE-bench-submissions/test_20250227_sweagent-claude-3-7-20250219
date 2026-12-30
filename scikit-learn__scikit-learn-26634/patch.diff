@@ -1,0 +1,46 @@
+diff --git a/sklearn/decomposition/_nmf.py b/sklearn/decomposition/_nmf.py
+index 40db8edd0..321bc3a44 100644
+--- a/sklearn/decomposition/_nmf.py
++++ b/sklearn/decomposition/_nmf.py
+@@ -1656,8 +1656,18 @@ class NMF(_BaseNMF):
+         """
+         check_non_negative(X, "NMF (input X)")
+ 
+-        # check parameters
+-        self._check_params(X)
++        # If update_H is False and H is provided, we can infer n_components from H
++        if not update_H and H is not None:
++            if self.n_components is None:
++                self._n_components = H.shape[0]
++            elif self.n_components != H.shape[0]:
++                raise ValueError(
++                    f"When update_H=False, n_components={self.n_components} must match "
++                    f"first dimension of H ({H.shape[0]})"
++                )
++        else:
++            # check parameters normally
++            self._check_params(X)
+ 
+         if X.min() == 0 and self._beta_loss <= 0:
+             raise ValueError(
+@@ -2239,7 +2249,19 @@ class MiniBatchNMF(_BaseNMF):
+             Number of mini-batches processed.
+         """
+         check_non_negative(X, "MiniBatchNMF (input X)")
+-        self._check_params(X)
++        
++        # If update_H is False and H is provided, we can infer n_components from H
++        if not update_H and H is not None:
++            if self.n_components is None:
++                self._n_components = H.shape[0]
++            elif self.n_components != H.shape[0]:
++                raise ValueError(
++                    f"When update_H=False, n_components={self.n_components} must match "
++                    f"first dimension of H ({H.shape[0]})"
++                )
++        else:
++            # check parameters normally
++            self._check_params(X)
+ 
+         if X.min() == 0 and self._beta_loss <= 0:
+             raise ValueError(

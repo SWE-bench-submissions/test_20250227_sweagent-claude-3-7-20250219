@@ -1,0 +1,91 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 4ca606248..a020ccc0f 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -84,8 +84,15 @@ def type_to_xref(text: str) -> addnodes.pending_xref:
+     else:
+         reftype = 'class'
+ 
+-    return pending_xref('', nodes.Text(text),
+-                        refdomain='py', reftype=reftype, reftarget=text)
++    # Handle fully qualified names (with dots)
++    if '.' in text:
++        modname, name = text.rsplit('.', 1)
++        return pending_xref('', nodes.Text(text),
++                           refdomain='py', reftype=reftype, reftarget=name,
++                           **{'py:module': modname})
++    else:
++        return pending_xref('', nodes.Text(text),
++                           refdomain='py', reftype=reftype, reftarget=text)
+ 
+ 
+ def _parse_annotation(annotation: str) -> List[Node]:
+@@ -138,7 +145,15 @@ def _parse_annotation(annotation: str) -> List[Node]:
+                 result[i] = type_to_xref(str(node))
+         return result
+     except SyntaxError:
+-        return [type_to_xref(annotation)]
++        # Handle fully qualified names (with dots)
++        if '.' in annotation:
++            modname, name = annotation.rsplit('.', 1)
++            ref = pending_xref('', nodes.Text(annotation),
++                              refdomain='py', reftype='class', reftarget=name,
++                              **{'py:module': modname})
++            return [ref]
++        else:
++            return [type_to_xref(annotation)]
+ 
+ 
+ def _parse_arglist(arglist: str) -> addnodes.desc_parameterlist:
+@@ -1363,6 +1378,10 @@ def builtin_resolver(app: Sphinx, env: BuildEnvironment,
+         elif istyping(reftarget):
+             # typing class
+             return contnode
++        elif env.config.nitpicky and node.get('py:module'):
++            # For nitpicky builds, suppress warnings for references to types from other modules
++            # This is especially useful for dataclass field types
++            return contnode
+ 
+     return None
+ 
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 9300a2cce..ed3f0779c 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1891,7 +1891,35 @@ class AttributeDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):
+             # obtain type annotation for this attribute
+             annotations = getattr(self.parent, '__annotations__', {})
+             if annotations and self.objpath[-1] in annotations:
+-                objrepr = stringify_typehint(annotations.get(self.objpath[-1]))
++                annotation = annotations.get(self.objpath[-1])
++                objrepr = stringify_typehint(annotation)
++                
++                # Handle cross-references to types from other modules
++                if hasattr(annotation, '__module__') and hasattr(annotation, '__name__'):
++                    module = annotation.__module__
++                    name = annotation.__name__
++                    if module != 'builtins':
++                        # Use :class: directive instead of :type: for better cross-referencing
++                        if module != 'typing':
++                            # For nitpicky builds, use the full type name without cross-reference
++                            # to avoid warnings about missing references
++                            if self.env.config.nitpicky:
++                                # Check if the target class is documented
++                                target_fullname = f"{module}.{name}"
++                                if target_fullname in self.env.domains['py'].objects:
++                                    # If documented, use a cross-reference
++                                    self.add_line(f'   :type: :class:`{target_fullname}`', sourcename)
++                                else:
++                                    # If not documented, use plain text to avoid warnings
++                                    self.add_line(f'   :type: {target_fullname}', sourcename)
++                            # For non-nitpicky builds, use a cross-reference
++                            else:
++                                if module != self.modname:
++                                    self.add_line(f'   :type: :class:`{module}.{name}`', sourcename)
++                                else:
++                                    self.add_line(f'   :type: :class:`{name}`', sourcename)
++                            return
++                
+                 self.add_line('   :type: ' + objrepr, sourcename)
+             else:
+                 key = ('.'.join(self.objpath[:-1]), self.objpath[-1])

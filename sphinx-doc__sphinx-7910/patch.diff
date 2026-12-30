@@ -1,0 +1,37 @@
+diff --git a/sphinx/ext/napoleon/__init__.py b/sphinx/ext/napoleon/__init__.py
+index 10b1ff3a3..26b939092 100644
+--- a/sphinx/ext/napoleon/__init__.py
++++ b/sphinx/ext/napoleon/__init__.py
+@@ -421,10 +421,18 @@ def _skip_member(app: Sphinx, what: str, name: str, obj: Any,
+         False if it should be included in the docs.
+ 
+     """
+-    has_doc = getattr(obj, '__doc__', False)
++    # Check if the object has a non-empty docstring
++    has_doc = hasattr(obj, '__doc__') and obj.__doc__ is not None and obj.__doc__ != ''
+     is_member = (what == 'class' or what == 'exception' or what == 'module')
+-    if name != '__weakref__' and has_doc and is_member:
++    
++    # Special handling for methods, especially __init__ methods
++    is_method = what == 'method'
++    is_init = name == '__init__'
++    
++    # Only process if there's a docstring and it's not __weakref__
++    if name != '__weakref__' and has_doc and (is_member or (is_method and is_init)):
+         cls_is_owner = False
++        
+         if what == 'class' or what == 'exception':
+             qualname = getattr(obj, '__qualname__', '')
+             cls_path, _, _ = qualname.rpartition('.')
+@@ -446,6 +454,11 @@ def _skip_member(app: Sphinx, what: str, name: str, obj: Any,
+                                     name in cls.__dict__)
+             else:
+                 cls_is_owner = False
++        
++        # For methods, especially __init__, we consider the class to be the owner
++        # even if the method is decorated, but only if the appropriate config is enabled
++        elif is_method and is_init and app.config.napoleon_include_init_with_doc:
++            cls_is_owner = True
+ 
+         if what == 'module' or cls_is_owner:
+             is_init = (name == '__init__')

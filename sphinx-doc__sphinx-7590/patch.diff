@@ -1,0 +1,152 @@
+diff --git a/sphinx/domains/cpp.py b/sphinx/domains/cpp.py
+index fe52d881d..5e6ee6be5 100644
+--- a/sphinx/domains/cpp.py
++++ b/sphinx/domains/cpp.py
+@@ -35,7 +35,7 @@ from sphinx.util.cfamily import (
+     BaseParser, DefinitionError, UnsupportedMultiCharacterCharLiteral,
+     identifier_re, anon_identifier_re, integer_literal_re, octal_literal_re,
+     hex_literal_re, binary_literal_re, float_literal_re,
+-    char_literal_re
++    char_literal_re, user_defined_literal_re, string_user_defined_literal_re
+ )
+ from sphinx.util.docfields import Field, GroupedField
+ from sphinx.util.docutils import SphinxDirective
+@@ -882,6 +882,44 @@ class ASTCharLiteral(ASTLiteral):
+         signode.append(nodes.Text(txt, txt))
+ 
+ 
++class ASTUserDefinedLiteral(ASTLiteral):
++    def __init__(self, value: str, suffix: str) -> None:
++        self.value = value if value is not None else ""
++        self.suffix = suffix if suffix is not None else ""
++
++    def _stringify(self, transform: StringifyTransform) -> str:
++        return self.value + self.suffix
++
++    def get_id(self, version: int) -> str:
++        # Use a custom ID format for user-defined literals
++        return "LUD%s_%sE" % (self.value, self.suffix)
++
++    def describe_signature(self, signode: TextElement, mode: str,
++                           env: "BuildEnvironment", symbol: "Symbol") -> None:
++        # Add the value and suffix separately to ensure they're both visible
++        signode.append(nodes.Text(self.value, self.value))
++        signode.append(nodes.Text(self.suffix, self.suffix))
++
++
++class ASTStringUserDefinedLiteral(ASTLiteral):
++    def __init__(self, string: str, suffix: str) -> None:
++        self.string = string if string is not None else ""
++        self.suffix = suffix if suffix is not None else ""
++
++    def _stringify(self, transform: StringifyTransform) -> str:
++        return self.string + self.suffix
++
++    def get_id(self, version: int) -> str:
++        # Use a custom ID format for string user-defined literals
++        return "LSUD%s_%sE" % (self.string, self.suffix)
++
++    def describe_signature(self, signode: TextElement, mode: str,
++                           env: "BuildEnvironment", symbol: "Symbol") -> None:
++        # Add the string and suffix separately to ensure they're both visible
++        signode.append(nodes.Text(self.string, self.string))
++        signode.append(nodes.Text(self.suffix, self.suffix))
++
++
+ class ASTThisLiteral(ASTExpression):
+     def _stringify(self, transform: StringifyTransform) -> str:
+         return "this"
+@@ -4658,6 +4696,24 @@ class DefinitionParser(BaseParser):
+             return ASTBooleanLiteral(True)
+         if self.skip_word('false'):
+             return ASTBooleanLiteral(False)
++            
++        # Try to match string user-defined literals
++        pos = self.pos
++        if self.match(string_user_defined_literal_re):
++            # Extract the string part and the suffix
++            string_val = self.last_match.group(1)
++            suffix = self.last_match.group(3)
++            return ASTStringUserDefinedLiteral(string_val, suffix)
++            
++        # Try to match numeric user-defined literals
++        pos = self.pos
++        if self.match(user_defined_literal_re):
++            # Extract the numeric part and the suffix
++            value = self.last_match.group(1)
++            suffix = self.last_match.group(2)
++            return ASTUserDefinedLiteral(value, suffix)
++            
++        # Try standard numeric literals
+         for regex in [float_literal_re, binary_literal_re, hex_literal_re,
+                       integer_literal_re, octal_literal_re]:
+             pos = self.pos
+@@ -4682,7 +4738,6 @@ class DefinitionParser(BaseParser):
+                 self.fail("Can not handle character literal"
+                           " resulting in multiple decoded characters.")
+ 
+-        # TODO: user-defined lit
+         return None
+ 
+     def _parse_fold_or_paren_expression(self) -> ASTExpression:
+diff --git a/sphinx/util/cfamily.py b/sphinx/util/cfamily.py
+index 790a492a5..85810039d 100644
+--- a/sphinx/util/cfamily.py
++++ b/sphinx/util/cfamily.py
+@@ -67,6 +67,56 @@ char_literal_re = re.compile(r'''(?x)
+     )'
+ ''')
+ 
++# User-defined literal suffix regex
++# Matches: 1.0_km, 1.0km, 1.0q_km, 1.0q_m, etc.
++user_defined_literal_re = re.compile(r'''(?x)
++    # Match the numeric part (integer, hex, octal, binary, or float)
++    (
++        # Integer literals
++        [1-9][0-9]*
++        |
++        # Octal literals
++        0[0-7]*
++        |
++        # Hex literals
++        0[xX][0-9a-fA-F][0-9a-fA-F]*
++        |
++        # Binary literals
++        0[bB][01][01]*
++        |
++        # Float literals
++        [+-]?(
++            # decimal
++            ([0-9]+[eE][+-]?[0-9]+)
++            | ([0-9]*\.[0-9]+([eE][+-]?[0-9]+)?)
++            | ([0-9]+\.([eE][+-]?[0-9]+)?)
++            # hex
++            | (0[xX][0-9a-fA-F]+[pP][+-]?[0-9a-fA-F]+)
++            | (0[xX][0-9a-fA-F]*\.[0-9a-fA-F]+([pP][+-]?[0-9a-fA-F]+)?)
++            | (0[xX][0-9a-fA-F]+\.([pP][+-]?[0-9a-fA-F]+)?)
++        )
++    )
++    # Optional type specifier (u, l, ll, f, etc.)
++    [uUlLfF]*
++    # User-defined literal suffix (must start with underscore or letter)
++    ([a-zA-Z][a-zA-Z0-9_]*|_[a-zA-Z0-9_]+)
++''')
++
++# String literal with user-defined suffix
++# Matches: "hello"_s, R"(Hello World)"_s, etc.
++string_user_defined_literal_re = re.compile(r'''(?x)
++    # Match the string part
++    (
++        # Raw string literals
++        R"([^"]*)"
++        |
++        # Regular string literals
++        "([^"\\]*(?:\\.[^"\\]*)*)"
++    )
++    # User-defined literal suffix (must start with underscore or letter)
++    ([a-zA-Z][a-zA-Z0-9_]*|_[a-zA-Z0-9_]+)
++''')
++
+ 
+ def verify_description_mode(mode: str) -> None:
+     if mode not in ('lastIsName', 'noneIsName', 'markType', 'markName', 'param'):

@@ -1,0 +1,106 @@
+diff --git a/sklearn/gaussian_process/_gpr.py b/sklearn/gaussian_process/_gpr.py
+index 3a657c4bf..2feb0f27c 100644
+--- a/sklearn/gaussian_process/_gpr.py
++++ b/sklearn/gaussian_process/_gpr.py
+@@ -463,7 +463,7 @@ class GaussianProcessRegressor(MultiOutputMixin, RegressorMixin, BaseEstimator):
+             else:
+                 return y_mean
+ 
+-    def sample_y(self, X, n_samples=1, random_state=0):
++    def sample_y(self, X, n_samples=1, random_state=0, n_targets=None):
+         """Draw samples from Gaussian process and evaluate at X.
+ 
+         Parameters
+@@ -480,6 +480,13 @@ class GaussianProcessRegressor(MultiOutputMixin, RegressorMixin, BaseEstimator):
+             calls.
+             See :term:`Glossary <random_state>`.
+ 
++        n_targets : int, default=None
++            Number of target dimensions. By default, this is inferred from the
++            training data. If set to 1, the returned samples will have shape
++            (n_samples_X, n_samples) even when sampling from the prior.
++            If None and the estimator has not been fitted yet, the returned
++            samples will have shape (n_samples_X, n_samples).
++
+         Returns
+         -------
+         y_samples : ndarray of shape (n_samples_X, n_samples), or \
+@@ -490,16 +497,71 @@ class GaussianProcessRegressor(MultiOutputMixin, RegressorMixin, BaseEstimator):
+         rng = check_random_state(random_state)
+ 
+         y_mean, y_cov = self.predict(X, return_cov=True)
++        
++        # Determine the number of targets
++        actual_n_targets = 1
++        if hasattr(self, "y_train_"):
++            # If the model has been fitted, use the shape of y_train_
++            if self.y_train_.ndim > 1:
++                actual_n_targets = self.y_train_.shape[1]
++        
++        # Validate n_targets if provided
++        if n_targets is not None:
++            if not isinstance(n_targets, (int, np.integer)) or n_targets < 1:
++                warnings.warn(
++                    f"n_targets={n_targets} is not a positive integer. "
++                    f"Using actual number of targets ({actual_n_targets}) instead."
++                )
++                used_n_targets = actual_n_targets
++            else:
++                used_n_targets = n_targets
++        else:
++            used_n_targets = actual_n_targets
++            
+         if y_mean.ndim == 1:
++            # Single target case
+             y_samples = rng.multivariate_normal(y_mean, y_cov, n_samples).T
++            
++            if used_n_targets > 1:
++                # Before fit, if n_targets > 1, we need to create multiple copies
++                # of the same samples to match the expected output format
++                if not hasattr(self, "y_train_"):
++                    # Create multiple copies of the same samples
++                    y_samples_expanded = np.zeros((y_samples.shape[0], used_n_targets, y_samples.shape[1]))
++                    for i in range(used_n_targets):
++                        y_samples_expanded[:, i, :] = y_samples
++                    y_samples = y_samples_expanded
++                else:
++                    # After fit with single target but n_targets > 1 requested
++                    y_samples = y_samples.reshape(y_samples.shape[0], 1, y_samples.shape[1])
+         else:
+-            y_samples = [
+-                rng.multivariate_normal(
+-                    y_mean[:, target], y_cov[..., target], n_samples
+-                ).T[:, np.newaxis]
+-                for target in range(y_mean.shape[1])
+-            ]
+-            y_samples = np.hstack(y_samples)
++            # Multiple target case
++            if used_n_targets == 1:
++                # If n_targets=1 is explicitly requested but we have multiple targets,
++                # just use the first target
++                y_samples = rng.multivariate_normal(
++                    y_mean[:, 0], y_cov[..., 0], n_samples
++                ).T
++            else:
++                # Use all available targets (up to the requested number)
++                available_targets = min(y_mean.shape[1], used_n_targets)
++                y_samples = [
++                    rng.multivariate_normal(
++                        y_mean[:, target], y_cov[..., target], n_samples
++                    ).T[:, np.newaxis]
++                    for target in range(available_targets)
++                ]
++                
++                # If more targets were requested than available, pad with zeros
++                if used_n_targets > available_targets:
++                    warnings.warn(
++                        f"Requested n_targets={used_n_targets} is greater than the "
++                        f"available number of targets ({available_targets}). "
++                        f"Using available targets only."
++                    )
++                
++                y_samples = np.hstack(y_samples)
++            
+         return y_samples
+ 
+     def log_marginal_likelihood(

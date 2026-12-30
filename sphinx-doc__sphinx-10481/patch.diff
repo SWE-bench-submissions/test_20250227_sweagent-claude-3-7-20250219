@@ -1,0 +1,64 @@
+diff --git a/sphinx/application.py b/sphinx/application.py
+index ccd4bf3ac..ba219ae57 100644
+--- a/sphinx/application.py
++++ b/sphinx/application.py
+@@ -259,6 +259,13 @@ class Sphinx:
+         """Load translated strings from the configured localedirs if enabled in
+         the configuration.
+         """
++        # Treat None as 'en' for backward compatibility
++        if self.config.language is None:
++            logger.warning(__("The config value 'language' is set to None, "
++                              "assuming 'en' (English) instead. Set language = 'en' "
++                              "in conf.py to silence this warning."))
++            self.config.language = 'en'
++            
+         if self.config.language == 'en':
+             self.translator, has_translation = locale.init([], None)
+         else:
+diff --git a/sphinx/builders/latex/__init__.py b/sphinx/builders/latex/__init__.py
+index 47aa59344..227c0aed2 100644
+--- a/sphinx/builders/latex/__init__.py
++++ b/sphinx/builders/latex/__init__.py
+@@ -463,7 +463,10 @@ def install_packages_for_ja(app: Sphinx) -> None:
+ 
+ def default_latex_engine(config: Config) -> str:
+     """ Better default latex_engine settings for specific languages. """
+-    if config.language == 'ja':
++    # Handle None language (treat as 'en')
++    if config.language is None:
++        return 'pdflatex'
++    elif config.language == 'ja':
+         return 'uplatex'
+     elif config.language.startswith('zh'):
+         return 'xelatex'
+@@ -475,7 +478,10 @@ def default_latex_engine(config: Config) -> str:
+ 
+ def default_latex_docclass(config: Config) -> Dict[str, str]:
+     """ Better default latex_docclass settings for specific languages. """
+-    if config.language == 'ja':
++    # Handle None language (treat as 'en')
++    if config.language is None:
++        return {}
++    elif config.language == 'ja':
+         if config.latex_engine == 'uplatex':
+             return {'manual': 'ujbook',
+                     'howto': 'ujreport'}
+diff --git a/sphinx/config.py b/sphinx/config.py
+index 5f92479d3..6c6aa4ab0 100644
+--- a/sphinx/config.py
++++ b/sphinx/config.py
+@@ -242,6 +242,13 @@ class Config:
+         for name in config:
+             if name in self.values:
+                 self.__dict__[name] = config[name]
++                
++        # Special handling for language=None: treat as 'en'
++        if 'language' in self.__dict__ and self.__dict__['language'] is None:
++            logger.warning(__("The config value 'language' is set to None, "
++                           "assuming 'en' (English) instead. Set language = 'en' "
++                           "in conf.py to silence this warning."))
++            self.__dict__['language'] = 'en'
+ 
+     def post_init_values(self) -> None:
+         """

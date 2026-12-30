@@ -1,0 +1,65 @@
+diff --git a/sklearn/cross_decomposition/pls_.py b/sklearn/cross_decomposition/pls_.py
+index 94c517992..8374864ff 100644
+--- a/sklearn/cross_decomposition/pls_.py
++++ b/sklearn/cross_decomposition/pls_.py
+@@ -47,7 +47,14 @@ def _nipals_twoblocks_inner_loop(X, Y, mode="A", max_iter=500, tol=1e-06,
+             x_weights = np.dot(X_pinv, y_score)
+         else:  # mode A
+             # Mode A regress each X column on y_score
+-            x_weights = np.dot(X.T, y_score) / np.dot(y_score.T, y_score)
++            denominator = np.dot(y_score.T, y_score)
++            if denominator < eps:
++                # y_score is all zeros or very close to it
++                # In this case, we'll set x_weights to a small random value
++                # to avoid division by zero or NaN values
++                x_weights = np.random.normal(size=(X.shape[1], 1)) * eps
++            else:
++                x_weights = np.dot(X.T, y_score) / denominator
+         # If y_score only has zeros x_weights will only have zeros. In
+         # this case add an epsilon to converge to a more acceptable
+         # solution
+@@ -64,12 +71,26 @@ def _nipals_twoblocks_inner_loop(X, Y, mode="A", max_iter=500, tol=1e-06,
+             y_weights = np.dot(Y_pinv, x_score)
+         else:
+             # Mode A regress each Y column on x_score
+-            y_weights = np.dot(Y.T, x_score) / np.dot(x_score.T, x_score)
++            denominator = np.dot(x_score.T, x_score)
++            if denominator < eps:
++                # x_score is all zeros or very close to it
++                # In this case, we'll set y_weights to a small random value
++                # to avoid division by zero or NaN values
++                y_weights = np.random.normal(size=(Y.shape[1], 1)) * eps
++            else:
++                y_weights = np.dot(Y.T, x_score) / denominator
+         # 2.2 Normalize y_weights
+         if norm_y_weights:
+             y_weights /= np.sqrt(np.dot(y_weights.T, y_weights)) + eps
+         # 2.3 Update y_score: the Y latent scores
+-        y_score = np.dot(Y, y_weights) / (np.dot(y_weights.T, y_weights) + eps)
++        denominator = np.dot(y_weights.T, y_weights)
++        if denominator < eps:
++            # y_weights is all zeros or very close to it
++            # In this case, we'll set y_score to a small random value
++            # to avoid division by zero or NaN values
++            y_score = np.random.normal(size=(Y.shape[0], 1)) * eps
++        else:
++            y_score = np.dot(Y, y_weights) / (denominator + eps)
+         # y_score = np.dot(Y, y_weights) / np.dot(y_score.T, y_score) ## BUG
+         x_weights_diff = x_weights - x_weights_old
+         if np.dot(x_weights_diff.T, x_weights_diff) < tol or Y.shape[1] == 1:
+@@ -287,6 +308,15 @@ class _PLS(BaseEstimator, TransformerMixin, RegressorMixin, MultiOutputMixin,
+         # NIPALS algo: outer loop, over components
+         Y_eps = np.finfo(Yk.dtype).eps
+         for k in range(self.n_components):
++            # Check if any column in Y is constant (all zeros or all the same value)
++            y_variances = np.var(Yk, axis=0)
++            if np.any(y_variances < Y_eps):
++                constant_cols = np.where(y_variances < Y_eps)[0]
++                warnings.warn(
++                    f"Y contains constant column(s) {constant_cols} at iteration {k}. "
++                    "This may lead to numerical issues in the algorithm."
++                )
++            
+             if np.all(np.dot(Yk.T, Yk) < np.finfo(np.double).eps):
+                 # Yk constant
+                 warnings.warn('Y residual constant at iteration %s' % k)

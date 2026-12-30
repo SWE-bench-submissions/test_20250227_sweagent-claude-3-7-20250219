@@ -1,0 +1,78 @@
+diff --git a/CHANGES b/CHANGES
+index 2b54e9170..b6186279e 100644
+--- a/CHANGES
++++ b/CHANGES
+@@ -28,6 +28,9 @@ Features added
+   conversion rule can be updated via :confval:`napoleon_type_aliases`
+ * C, added :rst:dir:`c:alias` directive for inserting copies
+   of existing declarations.
++* i18n: Added new tokens ``{relative_path}``, ``{resolved_path}``, and ``{filename}``
++  to :confval:`figure_language_filename` for more flexible customization of localized
++  image paths.
+ * #7745: html: inventory is broken if the docname contains a space
+ * #7991: html search: Allow searching for numbers
+ * #7902: html theme: Add a new option :confval:`globaltoc_maxdepth` to control
+diff --git a/doc/usage/configuration.rst b/doc/usage/configuration.rst
+index eba6904c4..3cad7a823 100644
+--- a/doc/usage/configuration.rst
++++ b/doc/usage/configuration.rst
+@@ -825,6 +825,18 @@ documentation on :ref:`intl` for details.
+      components, e.g. ``filename``
+    * ``{ext}`` - the file extension, e.g. ``.png``
+    * ``{language}`` - the translation language, e.g. ``en``
++   * ``{relative_path}`` - the directory path component relative to the file, e.g. ``img/``.
++     For absolute paths, the leading slash is removed. For paths starting with ``./``,
++     the leading ``./`` is removed.
++   * ``{resolved_path}`` - the full path relative to the Sphinx project's root folder,
++     e.g. ``foo/bar/img/``. For absolute paths, the leading slash is removed. For paths
++     starting with ``./``, the leading ``./`` is removed.
++   * ``{filename}`` - same as ``{basename}``, just the filename without extension, 
++     e.g. ``image``
++   
++   .. versionchanged:: 3.x
++      Added ``{relative_path}``, ``{resolved_path}``, and ``{filename}`` tokens for
++      more flexible customization of localized image paths.
+ 
+    For example, setting this to ``{path}{language}/{basename}{ext}`` will
+    expand to ``dirname/en/filename.png`` instead.
+diff --git a/sphinx/util/i18n.py b/sphinx/util/i18n.py
+index b8839d8b0..b6d1cc248 100644
+--- a/sphinx/util/i18n.py
++++ b/sphinx/util/i18n.py
+@@ -309,6 +309,36 @@ def get_image_filename_for_language(filename: str, env: "BuildEnvironment") -> s
+     d['path'] = dirname
+     d['basename'] = path.basename(d['root'])
+     d['language'] = env.config.language
++    
++    # Add new tokens for more flexible path customization
++    
++    # relative_path: the directory path component relative to the file
++    # Handle special cases for absolute paths and paths with ./ or ../
++    relative_path = dirname
++    if path.isabs(relative_path):
++        # For absolute paths, remove the leading slash to make it relative
++        relative_path = relative_path.lstrip(path.sep)
++    # Clean up paths with ./ or ../ for better usability
++    if relative_path.startswith('./'):
++        relative_path = relative_path[2:]  # Remove leading ./
++    
++    d['relative_path'] = relative_path
++    
++    # resolved_path: the full path relative to the Sphinx project's root folder
++    # This is the same as the current 'path' but with special handling for absolute paths
++    resolved_path = dirname
++    if path.isabs(resolved_path):
++        # For absolute paths, remove the leading slash to make it relative
++        resolved_path = resolved_path.lstrip(path.sep)
++    # Clean up paths with ./ for better usability
++    if resolved_path.startswith('./'):
++        resolved_path = resolved_path[2:]  # Remove leading ./
++    
++    d['resolved_path'] = resolved_path
++    
++    # filename: just the filename without extension (same as basename)
++    d['filename'] = d['basename']
++    
+     try:
+         return filename_format.format(**d)
+     except KeyError as exc:

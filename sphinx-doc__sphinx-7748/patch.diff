@@ -1,0 +1,151 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index f8e4be999..cfb96158c 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1037,39 +1037,54 @@ class DocstringSignatureMixin:
+     feature of reading the signature from the docstring.
+     """
+ 
+-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
++    def _find_signature(self, encoding: str = None) -> Union[Tuple[str, str], List[Tuple[str, str]]]:
+         if encoding is not None:
+             warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
+                           "deprecated." % self.__class__.__name__,
+                           RemovedInSphinx40Warning, stacklevel=2)
+         docstrings = self.get_doc()
+         self._new_docstrings = docstrings[:]
+-        result = None
++        results = []
++        
+         for i, doclines in enumerate(docstrings):
+             # no lines in docstring, no match
+             if not doclines:
+                 continue
+-            # match first line of docstring against signature RE
+-            match = py_ext_sig_re.match(doclines[0])
+-            if not match:
+-                continue
+-            exmod, path, base, args, retann = match.groups()
+-            # the base name must match ours
+-            valid_names = [self.objpath[-1]]  # type: ignore
+-            if isinstance(self, ClassDocumenter):
+-                valid_names.append('__init__')
+-                if hasattr(self.object, '__mro__'):
+-                    valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+-            if base not in valid_names:
+-                continue
+-            # re-prepare docstring to ignore more leading indentation
+-            tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+-                                                        tabsize=tab_width)
+-            result = args, retann
+-            # don't look any further
+-            break
+-        return result
++            
++            # Check for multiple signatures at the beginning of the docstring
++            # This is common in SWIG-wrapped C++ classes with overloaded methods
++            j = 0
++            while j < len(doclines):
++                match = py_ext_sig_re.match(doclines[j])
++                if not match:
++                    break
++                
++                exmod, path, base, args, retann = match.groups()
++                # the base name must match ours
++                valid_names = [self.objpath[-1]]  # type: ignore
++                if isinstance(self, ClassDocumenter):
++                    valid_names.append('__init__')
++                    if hasattr(self.object, '__mro__'):
++                        valid_names.extend(cls.__name__ for cls in self.object.__mro__)
++                
++                if base not in valid_names:
++                    break
++                
++                # Add this signature to our results
++                results.append((args, retann))
++                j += 1
++            
++            if results:
++                # re-prepare docstring to ignore the signature lines
++                tab_width = self.directive.state.document.settings.tab_width  # type: ignore
++                self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[j:]),
++                                                           tabsize=tab_width)
++                # Return all found signatures
++                if len(results) == 1:
++                    return results[0]  # For backward compatibility, return a single tuple
++                return results
++        
++        return None
+ 
+     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
+         if encoding is not None:
+@@ -1087,7 +1102,23 @@ class DocstringSignatureMixin:
+             # the feature is enabled
+             result = self._find_signature()
+             if result is not None:
+-                self.args, self.retann = result
++                if isinstance(result, list):
++                    # Handle multiple signatures (overloaded methods)
++                    signatures = []
++                    for args, retann in result:
++                        sig = '(%s)' % args if args else '()'
++                        if retann:
++                            sig += ' -> %s' % retann
++                        signatures.append(sig)
++                    
++                    # Store the first signature in self.args and self.retann for backward compatibility
++                    self.args, self.retann = result[0]
++                    
++                    # Return all signatures joined with newlines
++                    return '\n'.join(signatures)
++                else:
++                    # Single signature (backward compatibility)
++                    self.args, self.retann = result
+         return super().format_signature(**kwargs)  # type: ignore
+ 
+ 
+diff --git a/tests/roots/test-ext-autodoc/target/overloaded_methods.py b/tests/roots/test-ext-autodoc/target/overloaded_methods.py
+new file mode 100644
+index 000000000..28cf88e8c
+--- /dev/null
++++ b/tests/roots/test-ext-autodoc/target/overloaded_methods.py
+@@ -0,0 +1,37 @@
++"""
++Test module for autodoc_docstring_signature with overloaded methods.
++"""
++
++class SwigLikeClass:
++    """A class with methods that have SWIG-like docstrings with multiple signatures."""
++    
++    def overloaded_method(self, *args):
++        """overloaded_method(self, int x) -> int
++        overloaded_method(self, str s) -> str
++        overloaded_method(self, float f, int i) -> float
++        
++        This method is overloaded and has multiple signatures.
++        The first signature takes an integer and returns an integer.
++        The second signature takes a string and returns a string.
++        The third signature takes a float and an integer and returns a float.
++        """
++        return args
++    
++    def single_signature_method(self, x):
++        """single_signature_method(self, x) -> x
++        
++        This method has only one signature.
++        """
++        return x
++    
++    def no_signature_method(self):
++        """This method has no signature in the docstring."""
++        pass
++    
++    def mixed_signatures(self, *args, **kwargs):
++        """mixed_signatures(self, int x, float y=0.0) -> float
++        mixed_signatures(self, str s, **kwargs) -> dict
++        
++        This method has mixed signatures with different parameter types and defaults.
++        """
++        return args, kwargs
+\ No newline at end of file

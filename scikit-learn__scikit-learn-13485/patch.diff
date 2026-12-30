@@ -1,0 +1,58 @@
+diff --git a/sklearn/calibration.py b/sklearn/calibration.py
+index f84cbb328..e44c3ac05 100644
+--- a/sklearn/calibration.py
++++ b/sklearn/calibration.py
+@@ -116,7 +116,7 @@ class CalibratedClassifierCV(BaseEstimator, ClassifierMixin):
+ 
+         Parameters
+         ----------
+-        X : array-like, shape (n_samples, n_features)
++        X : array-like, shape (n_samples, n_features) or (n_samples, n_pairs, n_features)
+             Training data.
+ 
+         y : array-like, shape (n_samples,)
+@@ -131,7 +131,7 @@ class CalibratedClassifierCV(BaseEstimator, ClassifierMixin):
+             Returns an instance of self.
+         """
+         X, y = check_X_y(X, y, accept_sparse=['csc', 'csr', 'coo'],
+-                         force_all_finite=False)
++                         force_all_finite=False, ensure_2d=False, allow_nd=True)
+         X, y = indexable(X, y)
+         le = LabelBinarizer().fit(y)
+         self.classes_ = le.classes_
+@@ -207,7 +207,7 @@ class CalibratedClassifierCV(BaseEstimator, ClassifierMixin):
+ 
+         Parameters
+         ----------
+-        X : array-like, shape (n_samples, n_features)
++        X : array-like, shape (n_samples, n_features) or (n_samples, n_pairs, n_features)
+             The samples.
+ 
+         Returns
+@@ -217,7 +217,7 @@ class CalibratedClassifierCV(BaseEstimator, ClassifierMixin):
+         """
+         check_is_fitted(self, ["classes_", "calibrated_classifiers_"])
+         X = check_array(X, accept_sparse=['csc', 'csr', 'coo'],
+-                        force_all_finite=False)
++                        force_all_finite=False, ensure_2d=False, allow_nd=True)
+         # Compute the arithmetic mean of the predictions of the calibrated
+         # classifiers
+         mean_proba = np.zeros((X.shape[0], len(self.classes_)))
+@@ -319,7 +319,7 @@ class _CalibratedClassifier:
+ 
+         Parameters
+         ----------
+-        X : array-like, shape (n_samples, n_features)
++        X : array-like, shape (n_samples, n_features) or (n_samples, n_pairs, n_features)
+             Training data.
+ 
+         y : array-like, shape (n_samples,)
+@@ -367,7 +367,7 @@ class _CalibratedClassifier:
+ 
+         Parameters
+         ----------
+-        X : array-like, shape (n_samples, n_features)
++        X : array-like, shape (n_samples, n_features) or (n_samples, n_pairs, n_features)
+             The samples.
+ 
+         Returns

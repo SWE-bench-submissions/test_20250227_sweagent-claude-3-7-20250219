@@ -1,0 +1,25 @@
+diff --git a/sklearn/model_selection/_search.py b/sklearn/model_selection/_search.py
+index 80e78e6b7..76d4efe00 100644
+--- a/sklearn/model_selection/_search.py
++++ b/sklearn/model_selection/_search.py
+@@ -743,6 +743,20 @@ class BaseSearchCV(MetaEstimatorMixin, BaseEstimator, metaclass=ABCMeta):
+         # Store the only scorer not as a dict for single metric evaluation
+         self.scorer_ = scorers if self.multimetric_ else scorers['score']
+ 
++        # Clone any estimators in the cv_results_['params'] and cv_results_['param_*'] to avoid storing fitted estimators
++        params_list = results['params']
++        for i, params in enumerate(params_list):
++            for name, value in list(params.items()):
++                if hasattr(value, 'fit') and hasattr(value, 'get_params'):
++                    # Replace the estimator with an unfitted clone
++                    unfitted_value = clone(value)
++                    params[name] = unfitted_value
++                    
++                    # Also update the corresponding param_* entry
++                    param_key = f"param_{name}"
++                    if param_key in results:
++                        results[param_key][i] = unfitted_value
++        
+         self.cv_results_ = results
+         self.n_splits_ = n_splits
+ 

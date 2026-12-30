@@ -1,0 +1,60 @@
+diff --git a/examples/ensemble/plot_isolation_forest.py b/examples/ensemble/plot_isolation_forest.py
+index 1b79072df..50635edb5 100644
+--- a/examples/ensemble/plot_isolation_forest.py
++++ b/examples/ensemble/plot_isolation_forest.py
+@@ -21,6 +21,8 @@ Random partitioning produces noticeable shorter paths for anomalies.
+ Hence, when a forest of random trees collectively produce shorter path lengths
+ for particular samples, they are highly likely to be anomalies.
+ 
++The warm_start parameter allows you to add more trees to an existing forest
++by setting warm_start=True and increasing n_estimators.
+ """
+ print(__doc__)
+ 
+@@ -69,3 +71,14 @@ plt.legend([b1, b2, c],
+             "new regular observations", "new abnormal observations"],
+            loc="upper left")
+ plt.show()
++
++# Example of using warm_start to add more trees to the forest
++print("\nDemonstrating warm_start functionality:")
++clf_ws = IsolationForest(n_estimators=10, warm_start=True, random_state=rng)
++clf_ws.fit(X_train)
++print(f"Number of trees after first fit: {len(clf_ws.estimators_)}")
++
++# Add more trees
++clf_ws.n_estimators = 20
++clf_ws.fit(X_train)
++print(f"Number of trees after second fit: {len(clf_ws.estimators_)}")
+diff --git a/sklearn/ensemble/iforest.py b/sklearn/ensemble/iforest.py
+index 8a1bd3625..793ccfeb1 100644
+--- a/sklearn/ensemble/iforest.py
++++ b/sklearn/ensemble/iforest.py
+@@ -120,6 +120,11 @@ class IsolationForest(BaseBagging, OutlierMixin):
+     verbose : int, optional (default=0)
+         Controls the verbosity of the tree building process.
+ 
++    warm_start : bool, optional (default=False)
++        When set to ``True``, reuse the solution of the previous call to fit
++        and add more estimators to the ensemble, otherwise, just fit a whole
++        new forest. See :term:`the Glossary <warm_start>`.
++
+ 
+     Attributes
+     ----------
+@@ -172,6 +177,7 @@ class IsolationForest(BaseBagging, OutlierMixin):
+                  bootstrap=False,
+                  n_jobs=None,
+                  behaviour='old',
++                 warm_start=False,
+                  random_state=None,
+                  verbose=0):
+         super().__init__(
+@@ -185,6 +191,7 @@ class IsolationForest(BaseBagging, OutlierMixin):
+             n_estimators=n_estimators,
+             max_samples=max_samples,
+             max_features=max_features,
++            warm_start=warm_start,
+             n_jobs=n_jobs,
+             random_state=random_state,
+             verbose=verbose)

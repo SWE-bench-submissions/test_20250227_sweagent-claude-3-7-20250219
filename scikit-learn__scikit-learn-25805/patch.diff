@@ -1,0 +1,163 @@
+diff --git a/sklearn/calibration.py b/sklearn/calibration.py
+index 2c4a33616..95d890ad2 100644
+--- a/sklearn/calibration.py
++++ b/sklearn/calibration.py
+@@ -308,7 +308,21 @@ class CalibratedClassifierCV(ClassifierMixin, MetaEstimatorMixin, BaseEstimator)
+         if sample_weight is not None:
+             sample_weight = _check_sample_weight(sample_weight, X)
+ 
+-        for sample_aligned_params in fit_params.values():
++        # Check consistency of sample-aligned parameters, but skip parameters
++        # that are specific to gradient boosting libraries like LightGBM, XGBoost, CatBoost
++        for param_name, sample_aligned_params in fit_params.items():
++            # Skip parameters that are known to be used with eval_set or validation data
++            if (param_name.startswith("eval_") or 
++                param_name in ["verbose", "callbacks", "early_stopping_rounds", 
++                              "validation_fraction", "sample_weight_eval_set"]):
++                continue
++            
++            # Skip parameters that are lists of tuples (likely validation data)
++            if isinstance(sample_aligned_params, list) and len(sample_aligned_params) > 0:
++                if all(isinstance(item, tuple) for item in sample_aligned_params):
++                    continue
++            
++            # Check consistency for all other parameters
+             check_consistent_length(y, sample_aligned_params)
+ 
+         # TODO(1.4): Remove when base_estimator is removed
+@@ -410,11 +424,15 @@ class CalibratedClassifierCV(ClassifierMixin, MetaEstimatorMixin, BaseEstimator)
+             else:
+                 this_estimator = clone(estimator)
+                 _, method_name = _get_prediction_method(this_estimator)
+-                fit_params = (
+-                    {"sample_weight": sample_weight}
+-                    if sample_weight is not None and supports_sw
+-                    else None
+-                )
++                
++                # Prepare fit_params for cross_val_predict
++                cv_fit_params = {}
++                if sample_weight is not None and supports_sw:
++                    cv_fit_params["sample_weight"] = sample_weight
++                
++                # Don't pass eval_set to cross_val_predict as it's not supported
++                # and not needed for prediction
++                
+                 pred_method = partial(
+                     cross_val_predict,
+                     estimator=this_estimator,
+@@ -423,16 +441,38 @@ class CalibratedClassifierCV(ClassifierMixin, MetaEstimatorMixin, BaseEstimator)
+                     cv=cv,
+                     method=method_name,
+                     n_jobs=self.n_jobs,
+-                    fit_params=fit_params,
++                    fit_params=cv_fit_params if cv_fit_params else None,
+                 )
+                 predictions = _compute_predictions(
+                     pred_method, method_name, X, n_classes
+                 )
+ 
++                # For the final fit, include all fit_params including eval_set
++                final_fit_params = {}
+                 if sample_weight is not None and supports_sw:
+-                    this_estimator.fit(X, y, sample_weight=sample_weight)
+-                else:
+-                    this_estimator.fit(X, y)
++                    final_fit_params["sample_weight"] = sample_weight
++                
++                # Add other fit_params
++                for param_key, param_value in fit_params.items():
++                    # Handle eval_set specially
++                    if param_key == "eval_set":
++                        final_fit_params[param_key] = param_value
++                    # Handle other gradient boosting specific parameters
++                    elif (param_key.startswith("eval_") or 
++                          param_key in ["verbose", "callbacks", "early_stopping_rounds", 
++                                       "validation_fraction", "sample_weight_eval_set"]):
++                        final_fit_params[param_key] = param_value
++                    # Handle parameters that are lists of tuples (likely validation data)
++                    # but only pass them if they are standard parameters for the estimator
++                    elif isinstance(param_value, list) and len(param_value) > 0 and all(isinstance(item, tuple) for item in param_value):
++                        # Check if this parameter is accepted by the estimator
++                        if hasattr(this_estimator, 'fit') and param_key in this_estimator.fit.__code__.co_varnames:
++                            final_fit_params[param_key] = param_value
++                        # Otherwise, skip it to avoid errors
++                    else:
++                        final_fit_params[param_key] = param_value
++                
++                this_estimator.fit(X, y, **final_fit_params)
+                 # Note: Here we don't pass on fit_params because the supported
+                 # calibrators don't support fit_params anyway
+                 calibrated_classifier = _fit_calibrator(
+@@ -566,7 +606,30 @@ def _fit_classifier_calibrator_pair(
+     -------
+     calibrated_classifier : _CalibratedClassifier instance
+     """
+-    fit_params_train = _check_fit_params(X, fit_params, train)
++    # Handle special parameters like eval_set separately
++    fit_params_train = {}
++    for param_key, param_value in fit_params.items():
++        # Handle gradient boosting library parameters
++        if param_key == "eval_set":
++            # Keep eval_set as is, don't try to index it
++            fit_params_train[param_key] = param_value
++        elif (param_key.startswith("eval_") or 
++              param_key in ["verbose", "callbacks", "early_stopping_rounds", 
++                           "validation_fraction", "sample_weight_eval_set"]):
++            # Keep these parameters as is, don't try to index them
++            fit_params_train[param_key] = param_value
++        # Handle parameters that are lists of tuples (likely validation data)
++        # but only pass them if they are standard parameters for the estimator
++        elif isinstance(param_value, list) and len(param_value) > 0 and all(isinstance(item, tuple) for item in param_value):
++            # Check if this parameter is accepted by the estimator
++            if hasattr(estimator, 'fit') and param_key in estimator.fit.__code__.co_varnames:
++                fit_params_train[param_key] = param_value
++            # Otherwise, skip it to avoid errors
++        else:
++            # Use the standard _check_fit_params for other parameters
++            temp_params = {param_key: param_value}
++            fit_params_train.update(_check_fit_params(X, temp_params, train))
++    
+     X_train, y_train = _safe_indexing(X, train), _safe_indexing(y, train)
+     X_test, y_test = _safe_indexing(X, test), _safe_indexing(y, test)
+ 
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index eb56caa5e..293a33f91 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -390,8 +390,19 @@ def check_consistent_length(*arrays):
+     *arrays : list or tuple of input objects.
+         Objects that will be checked for consistent length.
+     """
+-
+-    lengths = [_num_samples(X) for X in arrays if X is not None]
++    
++    lengths = []
++    for X in arrays:
++        if X is None:
++            continue
++        
++        # Special handling for eval_set which is a list of tuples
++        if isinstance(X, list) and len(X) > 0 and isinstance(X[0], tuple):
++            # This is likely an eval_set parameter, skip it
++            continue
++            
++        lengths.append(_num_samples(X))
++    
+     uniques = np.unique(lengths)
+     if len(uniques) > 1:
+         raise ValueError(
+@@ -1850,7 +1861,12 @@ def _check_fit_params(X, fit_params, indices=None):
+ 
+     fit_params_validated = {}
+     for param_key, param_value in fit_params.items():
+-        if not _is_arraylike(param_value) or _num_samples(param_value) != _num_samples(
++        # Special handling for eval_set which is used by gradient boosting libraries
++        # like LightGBM, XGBoost, etc.
++        if param_key == "eval_set" and isinstance(param_value, list):
++            # Keep eval_set as is, don't try to index it
++            fit_params_validated[param_key] = param_value
++        elif not _is_arraylike(param_value) or _num_samples(param_value) != _num_samples(
+             X
+         ):
+             # Non-indexable pass-through (for now for backward-compatibility).

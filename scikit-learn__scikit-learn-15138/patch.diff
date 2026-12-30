@@ -1,0 +1,129 @@
+diff --git a/sklearn/ensemble/_stacking.py b/sklearn/ensemble/_stacking.py
+index c57d88f7b..ac353f88a 100644
+--- a/sklearn/ensemble/_stacking.py
++++ b/sklearn/ensemble/_stacking.py
+@@ -7,6 +7,7 @@ from abc import ABCMeta, abstractmethod
+ from copy import deepcopy
+ 
+ import numpy as np
++from scipy import sparse
+ from joblib import Parallel, delayed
+ 
+ from ..base import clone
+@@ -37,13 +38,15 @@ class _BaseStacking(TransformerMixin, _BaseHeterogeneousEnsemble,
+ 
+     @abstractmethod
+     def __init__(self, estimators, final_estimator=None, cv=None,
+-                 stack_method='auto', n_jobs=None, verbose=0):
++                 stack_method='auto', n_jobs=None, verbose=0,
++                 use_features_in_secondary=False):
+         super().__init__(estimators=estimators)
+         self.final_estimator = final_estimator
+         self.cv = cv
+         self.stack_method = stack_method
+         self.n_jobs = n_jobs
+         self.verbose = verbose
++        self.use_features_in_secondary = use_features_in_secondary
+ 
+     def _clone_final_estimator(self, default):
+         if self.final_estimator is not None:
+@@ -166,6 +169,16 @@ class _BaseStacking(TransformerMixin, _BaseHeterogeneousEnsemble,
+         ]
+ 
+         X_meta = self._concatenate_predictions(predictions)
++        
++        # If use_features_in_secondary is True, concatenate the original features
++        if self.use_features_in_secondary:
++            if sparse.issparse(X):
++                # For sparse matrices, use hstack from scipy.sparse
++                X_meta = sparse.hstack((X_meta, X)).tocsr()
++            else:
++                # For dense matrices, use np.hstack
++                X_meta = np.hstack((X_meta, X))
++            
+         if sample_weight is not None:
+             try:
+                 self.final_estimator_.fit(
+@@ -192,7 +205,18 @@ class _BaseStacking(TransformerMixin, _BaseHeterogeneousEnsemble,
+             for est, meth in zip(self.estimators_, self.stack_method_)
+             if est != 'drop'
+         ]
+-        return self._concatenate_predictions(predictions)
++        X_meta = self._concatenate_predictions(predictions)
++        
++        # If use_features_in_secondary is True, concatenate the original features
++        if self.use_features_in_secondary:
++            if sparse.issparse(X):
++                # For sparse matrices, use hstack from scipy.sparse
++                X_meta = sparse.hstack((X_meta, X)).tocsr()
++            else:
++                # For dense matrices, use np.hstack
++                X_meta = np.hstack((X_meta, X))
++            
++        return X_meta
+ 
+     @if_delegate_has_method(delegate='final_estimator_')
+     def predict(self, X, **predict_params):
+@@ -287,6 +311,12 @@ class StackingClassifier(ClassifierMixin, _BaseStacking):
+         The number of jobs to run in parallel all `estimators` `fit`.
+         `None` means 1 unless in a `joblib.parallel_backend` context. -1 means
+         using all processors. See Glossary for more details.
++        
++    use_features_in_secondary : bool, default=False
++        If True, the meta-classifier will be trained both on the predictions
++        of the original estimators and the original dataset. If False, the
++        meta-classifier will be trained only on the predictions of the original
++        estimators.
+ 
+     Attributes
+     ----------
+@@ -344,14 +374,16 @@ class StackingClassifier(ClassifierMixin, _BaseStacking):
+ 
+     """
+     def __init__(self, estimators, final_estimator=None, cv=None,
+-                 stack_method='auto', n_jobs=None, verbose=0):
++                 stack_method='auto', n_jobs=None, verbose=0,
++                 use_features_in_secondary=False):
+         super().__init__(
+             estimators=estimators,
+             final_estimator=final_estimator,
+             cv=cv,
+             stack_method=stack_method,
+             n_jobs=n_jobs,
+-            verbose=verbose
++            verbose=verbose,
++            use_features_in_secondary=use_features_in_secondary
+         )
+ 
+     def _validate_final_estimator(self):
+@@ -524,6 +556,12 @@ class StackingRegressor(RegressorMixin, _BaseStacking):
+         The number of jobs to run in parallel for `fit` of all `estimators`.
+         `None` means 1 unless in a `joblib.parallel_backend` context. -1 means
+         using all processors. See Glossary for more details.
++        
++    use_features_in_secondary : bool, default=False
++        If True, the meta-regressor will be trained both on the predictions
++        of the original estimators and the original dataset. If False, the
++        meta-regressor will be trained only on the predictions of the original
++        estimators.
+ 
+     Attributes
+     ----------
+@@ -569,14 +607,15 @@ class StackingRegressor(RegressorMixin, _BaseStacking):
+ 
+     """
+     def __init__(self, estimators, final_estimator=None, cv=None, n_jobs=None,
+-                 verbose=0):
++                 verbose=0, use_features_in_secondary=False):
+         super().__init__(
+             estimators=estimators,
+             final_estimator=final_estimator,
+             cv=cv,
+             stack_method="predict",
+             n_jobs=n_jobs,
+-            verbose=verbose
++            verbose=verbose,
++            use_features_in_secondary=use_features_in_secondary
+         )
+ 
+     def _validate_final_estimator(self):

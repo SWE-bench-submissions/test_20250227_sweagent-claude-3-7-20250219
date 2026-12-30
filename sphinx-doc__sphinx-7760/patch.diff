@@ -1,0 +1,87 @@
+diff --git a/sphinx/ext/coverage.py b/sphinx/ext/coverage.py
+index e8157848f..fb1085b36 100644
+--- a/sphinx/ext/coverage.py
++++ b/sphinx/ext/coverage.py
+@@ -121,6 +121,9 @@ class CoverageBuilder(Builder):
+                 write_header(op, filename)
+                 for typ, name in sorted(undoc):
+                     op.write(' * %-50s [%9s]\n' % (name, typ))
++                    if self.config.coverage_print_missing_as_warning:
++                        logger.warning(__('undocumented C API element: %s [%s]'), name, typ,
++                                      type='coverage', subtype='c')
+                 op.write('\n')
+ 
+     def ignore_pyobj(self, full_name: str) -> bool:
+@@ -238,22 +241,41 @@ class CoverageBuilder(Builder):
+                     write_header(op, name)
+                     if undoc['funcs']:
+                         op.write('Functions:\n')
+-                        op.writelines(' * %s\n' % x for x in undoc['funcs'])
++                        for func_name in undoc['funcs']:
++                            op.write(' * %s\n' % func_name)
++                            if self.config.coverage_print_missing_as_warning:
++                                logger.warning(__('undocumented Python function: %s.%s'), 
++                                              name, func_name, type='coverage', subtype='python')
+                         op.write('\n')
+                     if undoc['classes']:
+                         op.write('Classes:\n')
+-                        for name, methods in sorted(
++                        for class_name, methods in sorted(
+                                 undoc['classes'].items()):
+                             if not methods:
+-                                op.write(' * %s\n' % name)
++                                op.write(' * %s\n' % class_name)
++                                if self.config.coverage_print_missing_as_warning:
++                                    logger.warning(__('undocumented Python class: %s.%s'), 
++                                                  name, class_name, type='coverage', subtype='python')
+                             else:
+-                                op.write(' * %s -- missing methods:\n\n' % name)
+-                                op.writelines('   - %s\n' % x for x in methods)
++                                op.write(' * %s -- missing methods:\n\n' % class_name)
++                                if self.config.coverage_print_missing_as_warning:
++                                    logger.warning(__('undocumented Python class: %s.%s'), 
++                                                  name, class_name, type='coverage', subtype='python')
++                                for method_name in methods:
++                                    op.write('   - %s\n' % method_name)
++                                    if self.config.coverage_print_missing_as_warning:
++                                        logger.warning(__('undocumented Python method: %s.%s.%s'), 
++                                                      name, class_name, method_name, 
++                                                      type='coverage', subtype='python')
+                         op.write('\n')
+ 
+             if failed:
+                 write_header(op, 'Modules that failed to import')
+-                op.writelines(' * %s -- %s\n' % x for x in failed)
++                for module_name, error in failed:
++                    op.write(' * %s -- %s\n' % (module_name, error))
++                    if self.config.coverage_print_missing_as_warning:
++                        logger.warning(__('module %s could not be imported: %s'), 
++                                      module_name, error, type='coverage', subtype='import')
+ 
+     def finish(self) -> None:
+         # dump the coverage data to a pickle file too
+@@ -273,4 +295,5 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_config_value('coverage_ignore_c_items', {}, False)
+     app.add_config_value('coverage_write_headline', True, False)
+     app.add_config_value('coverage_skip_undoc_in_source', False, False)
++    app.add_config_value('coverage_print_missing_as_warning', False, False)
+     return {'version': sphinx.__display_version__, 'parallel_read_safe': True}
+diff --git a/tests/test_ext_coverage.py b/tests/test_ext_coverage.py
+index 16f53112b..5df6eac73 100644
+--- a/tests/test_ext_coverage.py
++++ b/tests/test_ext_coverage.py
+@@ -64,3 +64,14 @@ Classes:
+ 
+ '''
+     assert actual == expected
++    
++@pytest.mark.sphinx('coverage', testroot='ext-coverage',
++                   confoverrides={'coverage_print_missing_as_warning': True})
++def test_coverage_print_missing_as_warning(app, status, warning):
++    app.builder.build_all()
++    
++    # Check that warnings were emitted for missing coverage
++    assert 'undocumented Python class: coverage_not_ignored.NotIgnored' in warning.getvalue()
++    assert 'undocumented Python class: coverage_not_ignored.Documented' in warning.getvalue()
++    assert 'undocumented Python method: coverage_not_ignored.Documented.not_ignored1' in warning.getvalue()
++    assert 'undocumented Python method: coverage_not_ignored.Documented.not_ignored2' in warning.getvalue()

@@ -1,0 +1,49 @@
+diff --git a/sklearn/linear_model/bayes.py b/sklearn/linear_model/bayes.py
+index 1ff59aa31..9f8419b48 100644
+--- a/sklearn/linear_model/bayes.py
++++ b/sklearn/linear_model/bayes.py
+@@ -157,7 +157,7 @@ class BayesianRidge(LinearModel, RegressorMixin):
+         self.copy_X = copy_X
+         self.verbose = verbose
+ 
+-    def fit(self, X, y, sample_weight=None):
++    def fit(self, X, y, sample_weight=None, alpha_0=None, lambda_0=None):
+         """Fit the model
+ 
+         Parameters
+@@ -172,6 +172,14 @@ class BayesianRidge(LinearModel, RegressorMixin):
+ 
+             .. versionadded:: 0.20
+                parameter *sample_weight* support to BayesianRidge.
++               
++        alpha_0 : float, optional
++            Initial value for alpha (precision of the noise).
++            If not set, alpha_0 is 1/Var(y).
++            
++        lambda_0 : float, optional
++            Initial value for lambda (precision of the weights).
++            If not set, lambda_0 is 1.
+ 
+         Returns
+         -------
+@@ -199,8 +207,18 @@ class BayesianRidge(LinearModel, RegressorMixin):
+         eps = np.finfo(np.float64).eps
+         # Add `eps` in the denominator to omit division by zero if `np.var(y)`
+         # is zero
+-        alpha_ = 1. / (np.var(y) + eps)
+-        lambda_ = 1.
++        if alpha_0 is None:
++            alpha_ = 1. / (np.var(y) + eps)
++        else:
++            if alpha_0 <= 0:
++                raise ValueError("alpha_0 must be positive. Got %r." % alpha_0)
++            alpha_ = alpha_0
++        if lambda_0 is None:
++            lambda_ = 1.
++        else:
++            if lambda_0 <= 0:
++                raise ValueError("lambda_0 must be positive. Got %r." % lambda_0)
++            lambda_ = lambda_0
+ 
+         verbose = self.verbose
+         lambda_1 = self.lambda_1

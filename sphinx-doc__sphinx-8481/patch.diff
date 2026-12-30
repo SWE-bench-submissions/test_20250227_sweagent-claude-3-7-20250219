@@ -1,0 +1,176 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 732b33c3b..8ad5ce987 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -2222,11 +2222,22 @@ class AttributeDocumenter(NewTypeMixin, TypeVarMixin,  # type: ignore
+                     pass
+ 
+     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
++        # Check if this is a slots attribute
++        try:
++            name = self.objpath[-1]
++            __slots__ = inspect.getslots(self.parent)
++            if __slots__ and name in __slots__ and isinstance(__slots__.get(name), str):
++                # If it's a slots attribute with a docstring, return the docstring
++                docstring = prepare_docstring(__slots__[name])
++                return [docstring]
++        except (AttributeError, ValueError):
++            pass
++            
++        # Disable `autodoc_inherit_docstring` temporarily to avoid to obtain
++        # a docstring from the value which descriptor returns unexpectedly.
++        # ref: https://github.com/sphinx-doc/sphinx/issues/7805
++        orig = self.config.autodoc_inherit_docstrings
+         try:
+-            # Disable `autodoc_inherit_docstring` temporarily to avoid to obtain
+-            # a docstring from the value which descriptor returns unexpectedly.
+-            # ref: https://github.com/sphinx-doc/sphinx/issues/7805
+-            orig = self.config.autodoc_inherit_docstrings
+             self.config.autodoc_inherit_docstrings = False  # type: ignore
+             return super().get_doc(encoding, ignore)
+         finally:
+@@ -2238,6 +2249,22 @@ class AttributeDocumenter(NewTypeMixin, TypeVarMixin,  # type: ignore
+             # if it's not a data descriptor, its docstring is very probably the
+             # wrong thing to display
+             no_docstring = True
++            
++            # Check if this is a slots attribute
++            try:
++                name = self.objpath[-1]
++                __slots__ = inspect.getslots(self.parent)
++                if __slots__ and name in __slots__ and isinstance(__slots__.get(name), str):
++                    # If it's a slots attribute with a docstring, show the docstring
++                    no_docstring = False
++                    
++                    # Add the docstring directly to the output
++                    sourcename = self.get_sourcename()
++                    docstring = prepare_docstring(__slots__[name])
++                    for i, line in enumerate(docstring):
++                        self.add_line(line, sourcename, i)
++            except (AttributeError, ValueError):
++                pass
+ 
+         if more_content is None:
+             more_content = StringList()
+@@ -2336,8 +2363,16 @@ class SlotsAttributeDocumenter(AttributeDocumenter):
+     @classmethod
+     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
+                             ) -> bool:
+-        """This documents only SLOTSATTR members."""
+-        return member is SLOTSATTR
++        """This documents SLOTSATTR members and members in __slots__."""
++        if member is SLOTSATTR:
++            return True
++        
++        # Check if the member is in __slots__
++        try:
++            __slots__ = inspect.getslots(parent)
++            return __slots__ is not None and membername in __slots__
++        except (AttributeError, ValueError):
++            return False
+ 
+     def import_object(self, raiseerror: bool = False) -> bool:
+         """Never import anything."""
+@@ -2369,16 +2404,47 @@ class SlotsAttributeDocumenter(AttributeDocumenter):
+         name = self.objpath[-1]
+ 
+         try:
+-            __slots__ = inspect.getslots(self.parent)
+-            if __slots__ and isinstance(__slots__.get(name, None), str):
+-                docstring = prepare_docstring(__slots__[name])
++            # First try to get the docstring from the Attribute object
++            from sphinx.ext.autodoc.importer import get_object_members
++            members = get_object_members(self.parent, self.objpath[:-1], self.get_attr)
++            if name in members and hasattr(members[name], 'doc') and members[name].doc:
++                docstring = prepare_docstring(members[name].doc)
+                 return [docstring]
+-            else:
+-                return []
++            
++            # Fallback to the old method
++            __slots__ = inspect.getslots(self.parent)
++            if __slots__ and name in __slots__:
++                docstring_value = __slots__[name]
++                if isinstance(docstring_value, str):
++                    docstring = prepare_docstring(docstring_value)
++                    return [docstring]
++            return []
+         except (AttributeError, ValueError) as exc:
+             logger.warning(__('Invalid __slots__ found on %s. Ignored.'),
+                            (self.parent.__qualname__, exc), type='autodoc')
+             return []
++            
++    def add_content(self, more_content: Optional[StringList], no_docstring: bool = False
++                    ) -> None:
++        """Add content from docstrings, attribute documentation and user."""
++        if more_content is None:
++            more_content = StringList()
++        self.update_content(more_content)
++        
++        # Add the docstring directly to more_content
++        name = self.objpath[-1]
++        try:
++            __slots__ = inspect.getslots(self.parent)
++            if __slots__ and name in __slots__ and isinstance(__slots__.get(name), str):
++                docstring = prepare_docstring(__slots__[name])
++                for line in docstring:
++                    more_content.append(line, '<slots>')
++        except (AttributeError, ValueError):
++            pass
++        
++        # Call the parent class's add_content method with no_docstring=True
++        # to avoid adding the docstring twice
++        super(AttributeDocumenter, self).add_content(more_content, no_docstring=True)
+ 
+ 
+ class NewTypeAttributeDocumenter(AttributeDocumenter):
+diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py
+index cb97e0c72..cab14cf1c 100644
+--- a/sphinx/ext/autodoc/importer.py
++++ b/sphinx/ext/autodoc/importer.py
+@@ -159,9 +159,19 @@ def get_module_members(module: Any) -> List[Tuple[str, Any]]:
+     return sorted(list(members.values()))
+ 
+ 
+-Attribute = NamedTuple('Attribute', [('name', str),
+-                                     ('directly_defined', bool),
+-                                     ('value', Any)])
++class Attribute:
++    """A class to represent an attribute of an object.
++    
++    This class is used to store information about an attribute, including its name,
++    whether it is directly defined, and its value. It can also store a docstring
++    for the attribute, which is used for __slots__ attributes.
++    """
++    
++    def __init__(self, name: str, directly_defined: bool, value: Any, doc: str = None) -> None:
++        self.name = name
++        self.directly_defined = directly_defined
++        self.value = value
++        self.doc = doc
+ 
+ 
+ def _getmro(obj: Any) -> Tuple["Type", ...]:
+@@ -209,6 +219,9 @@ def get_object_members(subject: Any, objpath: List[str], attrgetter: Callable,
+ 
+             for name in __slots__:
+                 members[name] = Attribute(name, True, SLOTSATTR)
++                # Store the docstring in the member object if it exists
++                if isinstance(__slots__, dict) and isinstance(__slots__.get(name), str):
++                    members[name].doc = __slots__[name]
+     except (AttributeError, TypeError, ValueError):
+         pass
+ 
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index c730fefdb..33c415be1 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -174,7 +174,7 @@ def getslots(obj: Any) -> Optional[Dict]:
+     Raises ValueError if given *obj* have invalid __slots__.
+     """
+     if not inspect.isclass(obj):
+-        raise TypeError
++        return None  # Return None instead of raising TypeError
+ 
+     __slots__ = safe_getattr(obj, '__slots__', None)
+     if __slots__ is None:

@@ -1,0 +1,19 @@
+diff --git a/sklearn/ensemble/gradient_boosting.py b/sklearn/ensemble/gradient_boosting.py
+index 207090e64..1118229da 100644
+--- a/sklearn/ensemble/gradient_boosting.py
++++ b/sklearn/ensemble/gradient_boosting.py
+@@ -1455,6 +1455,14 @@ class BaseGradientBoosting(BaseEnsemble, metaclass=ABCMeta):
+         y = self._validate_y(y, sample_weight)
+ 
+         if self.n_iter_no_change is not None:
++            # Check if random_state is a RandomState instance which could cause
++            # data leakage in the train-validation split when warm_start=True
++            if self.warm_start and isinstance(self.random_state, np.random.RandomState):
++                raise ValueError(
++                    "When warm_start=True and n_iter_no_change is not None, "
++                    "random_state must be an integer or None to avoid data "
++                    "leakage in the train-validation split."
++                )
+             stratify = y if is_classifier(self) else None
+             X, X_val, y, y_val, sample_weight, sample_weight_val = (
+                 train_test_split(X, y, sample_weight,

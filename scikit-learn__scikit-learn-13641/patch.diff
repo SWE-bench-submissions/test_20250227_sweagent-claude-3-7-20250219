@@ -1,0 +1,20 @@
+diff --git a/sklearn/feature_extraction/text.py b/sklearn/feature_extraction/text.py
+index 9cdbace62..84b62aaae 100644
+--- a/sklearn/feature_extraction/text.py
++++ b/sklearn/feature_extraction/text.py
+@@ -306,10 +306,12 @@ class VectorizerMixin:
+ 
+     def build_analyzer(self):
+         """Return a callable that handles preprocessing and tokenization"""
+-        if callable(self.analyzer):
+-            return self.analyzer
+-
+         preprocess = self.build_preprocessor()
++        
++        if callable(self.analyzer):
++            # When using a custom analyzer function, ensure we still decode the input
++            # if input is 'filename' or 'file' and apply the preprocessor
++            return lambda doc: self.analyzer(preprocess(self.decode(doc)))
+ 
+         if self.analyzer == 'char':
+             return lambda doc: self._char_ngrams(preprocess(self.decode(doc)))

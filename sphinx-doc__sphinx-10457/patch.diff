@@ -1,0 +1,23 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 8fc185325..7351bf461 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1068,11 +1068,16 @@ def filter_meta_fields(app: Sphinx, domain: str, objtype: str, content: Element)
+     for node in content:
+         if isinstance(node, nodes.field_list):
+             fields = cast(List[nodes.field], node)
++            # Create a list of fields to remove to avoid modifying the list during iteration
++            fields_to_remove = []
+             for field in fields:
+                 field_name = cast(nodes.field_body, field[0]).astext().strip()
+                 if field_name == 'meta' or field_name.startswith('meta '):
+-                    node.remove(field)
+-                    break
++                    fields_to_remove.append(field)
++            
++            # Remove all meta fields
++            for field in fields_to_remove:
++                node.remove(field)
+ 
+ 
+ class PythonModuleIndex(Index):

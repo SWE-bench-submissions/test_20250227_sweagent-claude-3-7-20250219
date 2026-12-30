@@ -1,0 +1,96 @@
+diff --git a/sphinx/texinputs/sphinx.sty b/sphinx/texinputs/sphinx.sty
+index 6c9f1606e..62c99fe6a 100644
+--- a/sphinx/texinputs/sphinx.sty
++++ b/sphinx/texinputs/sphinx.sty
+@@ -299,7 +299,15 @@
+ %
+ % Support scopes for footnote numbering
+ \newcounter{sphinxscope}
+-\newcommand{\sphinxstepscope}{\stepcounter{sphinxscope}}
++\newcommand{\sphinxstepscope}{%
++  \stepcounter{sphinxscope}%
++  % Add the new scope to the list of all scopes for footnote references
++  \ifx\spx@allscopes\@undefined
++    \gdef\spx@allscopes{\thesphinxscope}%
++  \else
++    \xdef\spx@allscopes{\spx@allscopes,\thesphinxscope}%
++  \fi
++}
+ % Some footnotes are multiply referred-to.  For unique hypertarget in pdf,
+ % we need an additional counter.  It is called "sphinxexplicit" for legacy
+ % reasons as "explicitly" numbered footnotes may be multiply referred-to.
+diff --git a/sphinx/texinputs/sphinxpackagefootnote.sty b/sphinx/texinputs/sphinxpackagefootnote.sty
+index a6071cf10..5f485e94f 100644
+--- a/sphinx/texinputs/sphinxpackagefootnote.sty
++++ b/sphinx/texinputs/sphinxpackagefootnote.sty
+@@ -50,6 +50,8 @@
+          \let\FNH@hyper@fntext\FNH@nohyp@fntext
+       \fi}%
+      {\let\FNH@hyper@fntext\FNH@nohyp@fntext}%
++    % Initialize the list of all scopes for footnote references
++    \gdef\spx@allscopes{\thesphinxscope}%
+ }%
+ \def\FNH@hyper@fntext{\FNH@fntext\FNH@hyper@fntext@i}%
+ \def\FNH@nohyp@fntext{\FNH@fntext\FNH@nohyp@fntext@i}%
+@@ -367,20 +369,49 @@
+ }%
+ \protected\def\sphinxfootref#1{% #1 always explicit number in Sphinx usage
+   \spx@opt@BeforeFootnote
++  % First try with current scope
+   \ltx@ifundefined{r@\thesphinxscope.#1}%
+-    {\gdef\@thefnmark{?}\H@@footnotemark}%
+-    {\expandafter\expandafter\expandafter\sphinxfootref@get
+-                 \csname r@\thesphinxscope.#1\endcsname\relax
+-     \edef\spx@tempa{\thepage}\edef\spx@tempb{\sphinxfootref@page}%
+-     \protected@xdef\@thefnmark{\spx@thefnmark{\sphinxfootref@label}{\sphinxfootref@page}}%
+-     \let\spx@@makefnmark\@makefnmark
+-     \def\@makefnmark{%
+-       \hyper@linkstart{link}{\sphinxfootref@Href}%
+-       \spx@@makefnmark
+-       \hyper@linkend
++    {% If not found in current scope, try to find it in any scope
++     \def\spx@found{0}%
++     \@for\spx@scope:=\spx@allscopes\do{%
++       \ifnum\spx@found=0
++         \ltx@ifundefined{r@\spx@scope.#1}%
++           {}% Not found in this scope, continue looking
++           {% Found in this scope
++            \def\spx@found{1}%
++            \expandafter\expandafter\expandafter\sphinxfootref@get
++                         \csname r@\spx@scope.#1\endcsname\relax
++            \edef\spx@tempa{\thepage}\edef\spx@tempb{\sphinxfootref@page}%
++            \protected@xdef\@thefnmark{\spx@thefnmark{\sphinxfootref@label}{\sphinxfootref@page}}%
++            \let\spx@@makefnmark\@makefnmark
++            \def\@makefnmark{%
++              \hyper@linkstart{link}{\sphinxfootref@Href}%
++              \spx@@makefnmark
++              \hyper@linkend
++            }%
++            \H@@footnotemark
++            \let\@makefnmark\spx@@makefnmark
++           }%
++       \fi
+      }%
+-     \H@@footnotemark
+-     \let\@makefnmark\spx@@makefnmark
++     % If still not found, show question mark
++     \ifnum\spx@found=0
++       \gdef\@thefnmark{?}\H@@footnotemark
++     \fi
++    }%
++    {% Found in current scope, proceed as before
++     \expandafter\expandafter\expandafter\sphinxfootref@get
++                  \csname r@\thesphinxscope.#1\endcsname\relax
++      \edef\spx@tempa{\thepage}\edef\spx@tempb{\sphinxfootref@page}%
++      \protected@xdef\@thefnmark{\spx@thefnmark{\sphinxfootref@label}{\sphinxfootref@page}}%
++      \let\spx@@makefnmark\@makefnmark
++      \def\@makefnmark{%
++        \hyper@linkstart{link}{\sphinxfootref@Href}%
++        \spx@@makefnmark
++        \hyper@linkend
++      }%
++      \H@@footnotemark
++      \let\@makefnmark\spx@@makefnmark
+     }%
+ }%
+ \AtBeginDocument{%

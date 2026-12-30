@@ -1,0 +1,350 @@
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 000000000..608761f32
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,18 @@
++"""
++Script to reproduce the issue with autodoc_unqualified_typehints and autodoc_typehints="description"
++"""
++
++from typing import List, Dict, Optional
++
++def example_function(param1: List[str], param2: Dict[str, int], param3: Optional[str] = None) -> bool:
++    """Example function to demonstrate the issue.
++    
++    :param param1: A list of strings
++    :param param2: A dictionary mapping strings to integers
++    :param param3: An optional string parameter
++    :return: A boolean value
++    """
++    return True
++
++if __name__ == "__main__":
++    print("This is a module to be documented by Sphinx.")
+\ No newline at end of file
+diff --git a/reproduce_docs/source/conf.py b/reproduce_docs/source/conf.py
+new file mode 100644
+index 000000000..f0e3827d9
+--- /dev/null
++++ b/reproduce_docs/source/conf.py
+@@ -0,0 +1,23 @@
++"""
++Configuration file for the Sphinx documentation builder.
++"""
++
++import os
++import sys
++sys.path.insert(0, os.path.abspath('../..'))
++
++project = 'Reproduce'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = [
++    'sphinx.ext.autodoc',
++]
++
++# Testing the fix for: autodoc_unqualified_typehints does not work with autodoc_typehints="description"
++autodoc_unqualified_typehints = True
++autodoc_typehints = "description"
++
++# Alternative configuration that should also work
++# autodoc_typehints_format = "short"
++# autodoc_typehints = "description"
+\ No newline at end of file
+diff --git a/reproduce_docs/source/index.rst b/reproduce_docs/source/index.rst
+new file mode 100644
+index 000000000..8f5a8ecdc
+--- /dev/null
++++ b/reproduce_docs/source/index.rst
+@@ -0,0 +1,7 @@
++Reproduce Documentation
++======================
++
++.. automodule:: reproduce
++   :members:
++   :undoc-members:
++   :show-inheritance:
+\ No newline at end of file
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 21e0a11cf..d37d1d405 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1295,7 +1295,7 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+     def format_args(self, **kwargs: Any) -> str:
+         if self.config.autodoc_typehints in ('none', 'description'):
+             kwargs.setdefault('show_annotation', False)
+-        if self.config.autodoc_typehints_format == "short":
++        if self.config.autodoc_typehints_format == "short" or self.config.autodoc_unqualified_typehints:
+             kwargs.setdefault('unqualified_typehints', True)
+ 
+         try:
+@@ -1566,7 +1566,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+     def format_args(self, **kwargs: Any) -> str:
+         if self.config.autodoc_typehints in ('none', 'description'):
+             kwargs.setdefault('show_annotation', False)
+-        if self.config.autodoc_typehints_format == "short":
++        if self.config.autodoc_typehints_format == "short" or self.config.autodoc_unqualified_typehints:
+             kwargs.setdefault('unqualified_typehints', True)
+ 
+         try:
+@@ -2120,7 +2120,7 @@ class MethodDocumenter(DocstringSignatureMixin, ClassLevelDocumenter):  # type:
+     def format_args(self, **kwargs: Any) -> str:
+         if self.config.autodoc_typehints in ('none', 'description'):
+             kwargs.setdefault('show_annotation', False)
+-        if self.config.autodoc_typehints_format == "short":
++        if self.config.autodoc_typehints_format == "short" or self.config.autodoc_unqualified_typehints:
+             kwargs.setdefault('unqualified_typehints', True)
+ 
+         try:
+@@ -2850,6 +2850,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_config_value('autodoc_type_aliases', {}, True)
+     app.add_config_value('autodoc_typehints_format', "fully-qualified", 'env',
+                          ENUM("fully-qualified", "short"))
++    app.add_config_value('autodoc_unqualified_typehints', False, 'env')
+     app.add_config_value('autodoc_warningiserror', True, True)
+     app.add_config_value('autodoc_inherit_docstrings', True, True)
+     app.add_event('autodoc-before-process-signature')
+diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py
+index f4b4dd35e..ec6674e8b 100644
+--- a/sphinx/ext/autodoc/typehints.py
++++ b/sphinx/ext/autodoc/typehints.py
+@@ -28,11 +28,19 @@ def record_typehints(app: Sphinx, objtype: str, name: str, obj: Any,
+             annotations = app.env.temp_data.setdefault('annotations', {})
+             annotation = annotations.setdefault(name, OrderedDict())
+             sig = inspect.signature(obj, type_aliases=app.config.autodoc_type_aliases)
++            
++            # Determine the mode for stringifying type annotations
++            mode = 'fully-qualified'
++            if hasattr(app.config, 'autodoc_typehints_format') and app.config.autodoc_typehints_format == "short":
++                mode = 'smart'
++            elif hasattr(app.config, 'autodoc_unqualified_typehints') and app.config.autodoc_unqualified_typehints:
++                mode = 'smart'
++                
+             for param in sig.parameters.values():
+                 if param.annotation is not param.empty:
+-                    annotation[param.name] = typing.stringify(param.annotation)
++                    annotation[param.name] = typing.stringify(param.annotation, mode=mode)
+             if sig.return_annotation is not sig.empty:
+-                annotation['return'] = typing.stringify(sig.return_annotation)
++                annotation['return'] = typing.stringify(sig.return_annotation, mode=mode)
+     except (TypeError, ValueError):
+         pass
+ 
+@@ -60,11 +68,26 @@ def merge_typehints(app: Sphinx, domain: str, objtype: str, contentnode: Element
+             field_list = insert_field_list(contentnode)
+             field_lists.append(field_list)
+ 
++        # Process annotations to respect autodoc_typehints_format or autodoc_unqualified_typehints
++        processed_annotations = annotations[fullname].copy()
++        if hasattr(app.config, 'autodoc_typehints_format') and app.config.autodoc_typehints_format == "short":
++            # Convert annotations to short form
++            import re
++            for key, value in processed_annotations.items():
++                # Convert fully qualified names to short names
++                processed_annotations[key] = re.sub(r'typing\.([A-Za-z_][A-Za-z0-9_]*)', r'\1', value)
++        elif hasattr(app.config, 'autodoc_unqualified_typehints') and app.config.autodoc_unqualified_typehints:
++            # Convert annotations to short form
++            import re
++            for key, value in processed_annotations.items():
++                # Convert fully qualified names to short names
++                processed_annotations[key] = re.sub(r'typing\.([A-Za-z_][A-Za-z0-9_]*)', r'\1', value)
++
+         for field_list in field_lists:
+             if app.config.autodoc_typehints_description_target == "all":
+-                modify_field_list(field_list, annotations[fullname])
++                modify_field_list(field_list, processed_annotations)
+             else:
+-                augment_descriptions_with_types(field_list, annotations[fullname])
++                augment_descriptions_with_types(field_list, processed_annotations)
+ 
+ 
+ def insert_field_list(node: Element) -> nodes.field_list:
+@@ -123,7 +146,7 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+     if 'return' in annotations and 'return' not in arguments:
+         field = nodes.field()
+         field += nodes.field_name('', 'rtype')
+-        field += nodes.field_body('', nodes.paragraph('', annotation))
++        field += nodes.field_body('', nodes.paragraph('', annotations['return']))
+         node += field
+ 
+ 
+diff --git a/test_typehints_format.py b/test_typehints_format.py
+new file mode 100644
+index 000000000..98ae426a2
+--- /dev/null
++++ b/test_typehints_format.py
+@@ -0,0 +1,82 @@
++"""
++Test script for autodoc_typehints_format="short" with autodoc_typehints="description"
++"""
++
++from typing import List, Dict, Optional
++
++def example_function(param1: List[str], param2: Dict[str, int], param3: Optional[str] = None) -> bool:
++    """Example function to demonstrate the issue.
++    
++    :param param1: A list of strings
++    :param param2: A dictionary mapping strings to integers
++    :param param3: An optional string parameter
++    :return: A boolean value
++    """
++    return True
++
++if __name__ == "__main__":
++    # Create a minimal Sphinx documentation
++    import os
++    import tempfile
++    import shutil
++    from sphinx.cmd.build import build_main
++    
++    # Create a temporary directory for the documentation
++    temp_dir = tempfile.mkdtemp()
++    try:
++        # Create source directory
++        source_dir = os.path.join(temp_dir, 'source')
++        os.makedirs(source_dir)
++        
++        # Create conf.py
++        with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++            f.write("""
++import os
++import sys
++sys.path.insert(0, os.path.abspath('../..'))
++
++project = 'Test'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = [
++    'sphinx.ext.autodoc',
++]
++
++# Test configuration
++autodoc_typehints_format = "short"
++autodoc_typehints = "description"
++""")
++        
++        # Create index.rst
++        with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++            f.write("""
++Test Documentation
++=================
++
++.. autofunction:: test_typehints_format.example_function
++""")
++        
++        # Build the documentation
++        build_dir = os.path.join(temp_dir, 'build')
++        os.makedirs(build_dir)
++        
++        args = ['-b', 'html', source_dir, build_dir]
++        build_main(args)
++        
++        # Check the output
++        with open(os.path.join(build_dir, 'index.html'), 'r') as f:
++            content = f.read()
++            
++        # Print the relevant part of the output
++        import re
++        match = re.search(r'<dt class="field-odd">Parameters</dt>.*?</dd>', content, re.DOTALL)
++        if match:
++            print("Parameters section:")
++            print(match.group(0))
++        else:
++            print("Parameters section not found")
++            
++    finally:
++        # Clean up
++        shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_unqualified_typehints.py b/test_unqualified_typehints.py
+new file mode 100644
+index 000000000..2602a80fc
+--- /dev/null
++++ b/test_unqualified_typehints.py
+@@ -0,0 +1,82 @@
++"""
++Test script for autodoc_unqualified_typehints with autodoc_typehints="description"
++"""
++
++from typing import List, Dict, Optional
++
++def example_function(param1: List[str], param2: Dict[str, int], param3: Optional[str] = None) -> bool:
++    """Example function to demonstrate the issue.
++    
++    :param param1: A list of strings
++    :param param2: A dictionary mapping strings to integers
++    :param param3: An optional string parameter
++    :return: A boolean value
++    """
++    return True
++
++if __name__ == "__main__":
++    # Create a minimal Sphinx documentation
++    import os
++    import tempfile
++    import shutil
++    from sphinx.cmd.build import build_main
++    
++    # Create a temporary directory for the documentation
++    temp_dir = tempfile.mkdtemp()
++    try:
++        # Create source directory
++        source_dir = os.path.join(temp_dir, 'source')
++        os.makedirs(source_dir)
++        
++        # Create conf.py
++        with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++            f.write("""
++import os
++import sys
++sys.path.insert(0, os.path.abspath('../..'))
++
++project = 'Test'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = [
++    'sphinx.ext.autodoc',
++]
++
++# Test configuration
++autodoc_unqualified_typehints = True
++autodoc_typehints = "description"
++""")
++        
++        # Create index.rst
++        with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++            f.write("""
++Test Documentation
++=================
++
++.. autofunction:: test_unqualified_typehints.example_function
++""")
++        
++        # Build the documentation
++        build_dir = os.path.join(temp_dir, 'build')
++        os.makedirs(build_dir)
++        
++        args = ['-b', 'html', source_dir, build_dir]
++        build_main(args)
++        
++        # Check the output
++        with open(os.path.join(build_dir, 'index.html'), 'r') as f:
++            content = f.read()
++            
++        # Print the relevant part of the output
++        import re
++        match = re.search(r'<dt class="field-odd">Parameters</dt>.*?</dd>', content, re.DOTALL)
++        if match:
++            print("Parameters section:")
++            print(match.group(0))
++        else:
++            print("Parameters section not found")
++            
++    finally:
++        # Clean up
++        shutil.rmtree(temp_dir)
+\ No newline at end of file

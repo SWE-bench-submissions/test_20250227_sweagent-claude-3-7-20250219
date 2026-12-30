@@ -1,0 +1,832 @@
+diff --git a/debug_contextmanager.py b/debug_contextmanager.py
+new file mode 100644
+index 000000000..4beae9d00
+--- /dev/null
++++ b/debug_contextmanager.py
+@@ -0,0 +1,45 @@
++from contextlib import contextmanager
++import inspect
++
++class TestClass:
++    @contextmanager
++    def test_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Test method with contextmanager and type comment."""
++        yield
++
++# Get the method
++obj = TestClass().test_method
++
++# Print information about the object
++print(f"Object type: {type(obj)}")
++print(f"Object dir: {dir(obj)}")
++print(f"Object class name: {obj.__class__.__name__}")
++
++# Try to access the func attribute
++if hasattr(obj, 'func'):
++    print(f"func attribute: {obj.func}")
++    print(f"func signature: {inspect.signature(obj.func)}")
++else:
++    print("No func attribute")
++
++# Try to access the __func__ attribute
++if hasattr(obj, '__func__'):
++    print(f"__func__ attribute: {obj.__func__}")
++    print(f"__func__ signature: {inspect.signature(obj.__func__)}")
++else:
++    print("No __func__ attribute")
++
++# Try to access the __wrapped__ attribute
++if hasattr(obj, '__wrapped__'):
++    print(f"__wrapped__ attribute: {obj.__wrapped__}")
++    print(f"__wrapped__ signature: {inspect.signature(obj.__wrapped__)}")
++else:
++    print("No __wrapped__ attribute")
++
++# Try to get the signature directly
++try:
++    sig = inspect.signature(obj)
++    print(f"Direct signature: {sig}")
++except Exception as e:
++    print(f"Error getting direct signature: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..64849eb44
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,52 @@
++from contextlib import contextmanager
++from typing import Any
++from sphinx.util import inspect
++
++class TestClass:
++    @contextmanager
++    def test_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Test method with contextmanager and type comment."""
++        yield
++
++# Try to get the signature of the method
++obj = TestClass().test_method
++print("Trying to get signature of method with @contextmanager and type comment...")
++try:
++    sig = inspect.signature(obj, bound_method=True)
++    print(f"Success! Signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Let's also test with a more complex example
++class ComplexTestClass:
++    @contextmanager
++    def complex_method(self, arg1, arg2, *args, **kwargs):
++        # type: (str, int, *Any, **Any) -> None
++        """Complex test method with contextmanager and type comment."""
++        yield
++
++# Try to get the signature of the complex method
++obj2 = ComplexTestClass().complex_method
++print("\nTrying to get signature of complex method with @contextmanager and type comment...")
++try:
++    sig2 = inspect.signature(obj2, bound_method=True)
++    print(f"Success! Signature: {sig2}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Let's also test with a non-contextmanager method for comparison
++class RegularTestClass:
++    def regular_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Regular test method with type comment."""
++        pass
++
++# Try to get the signature of the regular method
++obj3 = RegularTestClass().regular_method
++print("\nTrying to get signature of regular method with type comment...")
++try:
++    sig3 = inspect.signature(obj3, bound_method=True)
++    print(f"Success! Signature: {sig3}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/simulate_autodoc.py b/simulate_autodoc.py
+new file mode 100644
+index 000000000..2851af0d0
+--- /dev/null
++++ b/simulate_autodoc.py
+@@ -0,0 +1,69 @@
++from contextlib import contextmanager
++from typing import Any
++from sphinx.ext.autodoc.type_comment import update_annotations_using_type_comments
++from sphinx.util import inspect
++
++class MockSphinx:
++    def emit(self, *args, **kwargs):
++        print(f"Emitting: {args}, {kwargs}")
++
++class TestClass:
++    @contextmanager
++    def test_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Test method with contextmanager and type comment."""
++        yield
++
++# Get the method
++obj = TestClass().test_method
++
++# Print information about the object
++print(f"Object type: {type(obj)}")
++print(f"Object class name: {obj.__class__.__name__}")
++print(f"Object module: {obj.__func__.__module__}")
++
++# Check if the object has __annotations__
++if hasattr(obj, '__annotations__'):
++    print(f"Object annotations: {obj.__annotations__}")
++else:
++    print("Object has no annotations")
++
++# Check if the __func__ has __annotations__
++if hasattr(obj.__func__, '__annotations__'):
++    print(f"__func__ annotations: {obj.__func__.__annotations__}")
++else:
++    print("__func__ has no annotations")
++
++# Check if the __wrapped__ has __annotations__
++if hasattr(obj.__func__, '__wrapped__') and hasattr(obj.__func__.__wrapped__, '__annotations__'):
++    print(f"__wrapped__ annotations: {obj.__func__.__wrapped__.__annotations__}")
++else:
++    print("__wrapped__ has no annotations")
++
++# Simulate the autodoc process
++print("\nSimulating autodoc process...")
++mock_app = MockSphinx()
++update_annotations_using_type_comments(mock_app, obj, True)
++
++# Check if annotations were added
++if hasattr(obj, '__annotations__'):
++    print(f"Object annotations after update: {obj.__annotations__}")
++else:
++    print("Object still has no annotations")
++
++# Try to get the signature
++print("\nTrying to get signature...")
++try:
++    sig = inspect.signature(obj, bound_method=True)
++    print(f"Signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function
++print("\nTrying to get signature of wrapped function...")
++try:
++    wrapped_func = obj.__func__.__wrapped__
++    sig = inspect.signature(wrapped_func, bound_method=False)
++    print(f"Wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ab75aaf5a..a410301c0 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1749,7 +1749,24 @@ class MethodDocumenter(DocstringSignatureMixin, ClassLevelDocumenter):  # type:
+                     self.env.app.emit('autodoc-before-process-signature', self.object, True)
+ 
+                     meth = self.parent.__dict__.get(self.objpath[-1], None)
+-                    if meth and inspect.is_singledispatch_method(meth):
++                    
++                    # Special handling for methods decorated with @contextmanager
++                    if inspect.ismethod(self.object) and hasattr(self.object, '__func__'):
++                        func = self.object.__func__
++                        if hasattr(func, '__wrapped__') and func.__module__ == 'contextlib':
++                            # For contextmanager-decorated methods, use the wrapped function
++                            wrapped_func = func.__wrapped__
++                            # Get the signature directly from Python's inspect
++                            sig = inspect.signature(wrapped_func)
++                            # Remove the 'self' parameter
++                            parameters = list(sig.parameters.values())[1:]
++                            sig = inspect.Signature(parameters, return_annotation=sig.return_annotation)
++                        elif meth and inspect.is_singledispatch_method(meth):
++                            sig = inspect.signature(self.object, bound_method=True,
++                                                    follow_wrapped=True)
++                        else:
++                            sig = inspect.signature(self.object, bound_method=True)
++                    elif meth and inspect.is_singledispatch_method(meth):
+                         sig = inspect.signature(self.object, bound_method=True,
+                                                 follow_wrapped=True)
+                     else:
+diff --git a/sphinx/ext/autodoc/type_comment.py b/sphinx/ext/autodoc/type_comment.py
+index e6a77f24d..ada9a693c 100644
+--- a/sphinx/ext/autodoc/type_comment.py
++++ b/sphinx/ext/autodoc/type_comment.py
+@@ -117,19 +117,51 @@ def get_type_comment(obj: Any, bound_method: bool = False) -> Signature:
+ def update_annotations_using_type_comments(app: Sphinx, obj: Any, bound_method: bool) -> None:
+     """Update annotations info of *obj* using type_comments."""
+     try:
++        # Special handling for contextmanager-decorated methods
++        if inspect.ismethod(obj) and hasattr(obj, '__func__'):
++            func = obj.__func__
++            if hasattr(func, '__wrapped__') and func.__module__ == 'contextlib':
++                # For contextmanager-decorated methods, use the wrapped function
++                wrapped_func = func.__wrapped__
++                type_sig = get_type_comment(wrapped_func, bound_method)
++                if type_sig:
++                    # For contextmanager-decorated methods, we don't try to update the annotations
++                    # of the wrapper function, as it has a different signature (*args, **kwds)
++                    # Instead, we store the original function's annotations in the wrapper function
++                    # for later use
++                    if not hasattr(func, '__original_annotations__'):
++                        func.__original_annotations__ = {}
++                    for param_name, param in type_sig.parameters.items():
++                        if param.annotation is not Parameter.empty:
++                            func.__original_annotations__[param_name] = ast_unparse(param.annotation)
++                    if type_sig.return_annotation:
++                        func.__original_annotations__['return'] = type_sig.return_annotation
++                return
++        
++        # Normal case
+         type_sig = get_type_comment(obj, bound_method)
+         if type_sig:
+             sig = inspect.signature(obj, bound_method)
++            
++            # Initialize annotations if not present
++            if not hasattr(obj, '__annotations__'):
++                obj.__annotations__ = {}
++                
++            # Try to update annotations for each parameter
+             for param in sig.parameters.values():
+                 if param.name not in obj.__annotations__:
+-                    annotation = type_sig.parameters[param.name].annotation
+-                    if annotation is not Parameter.empty:
+-                        obj.__annotations__[param.name] = ast_unparse(annotation)
++                    # Skip parameters that don't exist in the type_sig
++                    if param.name in type_sig.parameters:
++                        annotation = type_sig.parameters[param.name].annotation
++                        if annotation is not Parameter.empty:
++                            obj.__annotations__[param.name] = ast_unparse(annotation)
+ 
+             if 'return' not in obj.__annotations__:
+                 obj.__annotations__['return'] = type_sig.return_annotation
+     except NotImplementedError as exc:  # failed to ast.unparse()
+         logger.warning(__("Failed to parse type_comment for %r: %s"), obj, exc)
++    except Exception as exc:
++        logger.warning(__("Failed to update annotations for %r: %s"), obj, exc)
+ 
+ 
+ def setup(app: Sphinx) -> Dict[str, Any]:
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 206be1f9b..f58461718 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -431,7 +431,28 @@ def signature(subject: Callable, bound_method: bool = False, follow_wrapped: boo
+     """
+     try:
+         try:
+-            signature = inspect.signature(subject, follow_wrapped=follow_wrapped)
++            # Special handling for methods decorated with @contextmanager
++            if inspect.ismethod(subject) and hasattr(subject, '__func__'):
++                func = subject.__func__
++                if hasattr(func, '__wrapped__') and func.__module__ == 'contextlib':
++                    # For contextmanager-decorated methods, use the wrapped function
++                    wrapped_func = func.__wrapped__
++                    # Get the signature of the wrapped function
++                    sig = inspect.signature(wrapped_func)
++                    # If bound_method is True, remove the 'self' parameter
++                    if bound_method:
++                        parameters = list(sig.parameters.values())[1:]
++                        signature = inspect.Signature(parameters, return_annotation=sig.return_annotation)
++                    else:
++                        signature = sig
++                else:
++                    signature = inspect.signature(subject, follow_wrapped=follow_wrapped)
++            # Special handling for functions decorated with @contextmanager
++            elif hasattr(subject, '__wrapped__') and getattr(subject, '__module__', None) == 'contextlib':
++                # For contextmanager-decorated functions, use the wrapped function
++                signature = inspect.signature(subject.__wrapped__, follow_wrapped=follow_wrapped)
++            else:
++                signature = inspect.signature(subject, follow_wrapped=follow_wrapped)
+         except ValueError:
+             # follow built-in wrappers up (ex. functools.lru_cache)
+             signature = inspect.signature(subject)
+diff --git a/test_autodoc_flake8.py b/test_autodoc_flake8.py
+new file mode 100644
+index 000000000..2f8275a35
+--- /dev/null
++++ b/test_autodoc_flake8.py
+@@ -0,0 +1,60 @@
++from contextlib import contextmanager
++from typing import Any
++from sphinx.ext.autodoc import MethodDocumenter
++from sphinx.ext.autodoc.directive import DocumenterBridge
++from sphinx.util.docutils import SphinxDirective
++from docutils.statemachine import StringList
++from sphinx.environment import BuildEnvironment
++from sphinx.config import Config
++from sphinx.application import Sphinx
++
++# Mock classes to simulate Sphinx environment
++class MockApp:
++    def emit(self, *args, **kwargs):
++        print(f"Emitting: {args}, {kwargs}")
++
++class MockConfig:
++    autodoc_typehints = 'signature'
++    autodoc_docstring_signature = True
++    strip_signature_backslash = False
++
++class MockEnv:
++    def __init__(self):
++        self.app = MockApp()
++        self.config = MockConfig()
++
++class OptionManager:
++    @contextmanager
++    def group(self, name, help_text=None):
++        # type: (str, str) -> None
++        """Create a new option group.
++
++        :param name: Name of the option group
++        :param help_text: Help text for the option group
++        :returns: None
++        """
++        yield
++
++# Create a MethodDocumenter instance
++documenter = MethodDocumenter(None, '')
++documenter.object = OptionManager().group
++documenter.objpath = ['OptionManager', 'group']
++documenter.parent = OptionManager
++documenter.object_name = 'group'
++documenter.env = MockEnv()
++
++# Try to format the arguments
++print("Trying to format arguments for method with @contextmanager and type comment...")
++try:
++    args = documenter.format_args()
++    print(f"Success! Arguments: {args}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to format the signature
++print("\nTrying to format signature for method with @contextmanager and type comment...")
++try:
++    sig = documenter.format_signature()
++    print(f"Success! Signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_contextmanager.py b/test_contextmanager.py
+new file mode 100644
+index 000000000..c947bac23
+--- /dev/null
++++ b/test_contextmanager.py
+@@ -0,0 +1,62 @@
++from contextlib import contextmanager
++from typing import Any
++import inspect
++
++class TestClass:
++    @contextmanager
++    def test_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Test method with contextmanager and type comment."""
++        yield
++
++# Get the method
++obj = TestClass().test_method
++
++# Print information about the object
++print(f"Object type: {type(obj)}")
++print(f"Object class name: {obj.__class__.__name__}")
++print(f"Object module: {obj.__func__.__module__}")
++
++# Check if the object has __annotations__
++if hasattr(obj, '__annotations__'):
++    print(f"Object annotations: {obj.__annotations__}")
++else:
++    print("Object has no annotations")
++
++# Check if the __func__ has __annotations__
++if hasattr(obj.__func__, '__annotations__'):
++    print(f"__func__ annotations: {obj.__func__.__annotations__}")
++else:
++    print("__func__ has no annotations")
++
++# Check if the __wrapped__ has __annotations__
++if hasattr(obj.__func__, '__wrapped__') and hasattr(obj.__func__.__wrapped__, '__annotations__'):
++    print(f"__wrapped__ annotations: {obj.__func__.__wrapped__.__annotations__}")
++else:
++    print("__wrapped__ has no annotations")
++
++# Try to get the signature
++print("\nTrying to get signature...")
++try:
++    sig = inspect.signature(obj)
++    print(f"Signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function
++print("\nTrying to get signature of wrapped function...")
++try:
++    wrapped_func = obj.__func__.__wrapped__
++    sig = inspect.signature(wrapped_func)
++    print(f"Wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the source code of the wrapped function
++print("\nTrying to get source code of wrapped function...")
++try:
++    wrapped_func = obj.__func__.__wrapped__
++    source = inspect.getsource(wrapped_func)
++    print(f"Wrapped function source:\n{source}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_direct.py b/test_direct.py
+new file mode 100644
+index 000000000..42aac1161
+--- /dev/null
++++ b/test_direct.py
+@@ -0,0 +1,49 @@
++from contextlib import contextmanager
++from typing import Any
++import inspect
++import sys
++
++class OptionManager:
++    @contextmanager
++    def group(self, name, help_text=None):
++        # type: (str, str) -> None
++        """Create a new option group.
++
++        :param name: Name of the option group
++        :param help_text: Help text for the option group
++        :returns: None
++        """
++        yield
++
++# Get the method
++obj = OptionManager().group
++
++# Get the function
++func = obj.__func__
++
++# Get the wrapped function
++wrapped_func = func.__wrapped__
++
++# Print information
++print(f"Method: {obj}")
++print(f"Function: {func}")
++print(f"Wrapped function: {wrapped_func}")
++
++# Get the signatures
++print("\nSignatures:")
++print(f"Method signature: {inspect.signature(obj)}")
++print(f"Function signature: {inspect.signature(func)}")
++print(f"Wrapped function signature: {inspect.signature(wrapped_func)}")
++
++# Get the parameters
++print("\nParameters:")
++print(f"Method parameters: {list(inspect.signature(obj).parameters.keys())}")
++print(f"Function parameters: {list(inspect.signature(func).parameters.keys())}")
++print(f"Wrapped function parameters: {list(inspect.signature(wrapped_func).parameters.keys())}")
++
++# Create a signature without the 'self' parameter
++sig = inspect.signature(wrapped_func)
++parameters = list(sig.parameters.values())[1:]  # Skip 'self'
++new_sig = inspect.Signature(parameters, return_annotation=sig.return_annotation)
++print(f"\nNew signature: {new_sig}")
++print(f"New parameters: {list(new_sig.parameters.keys())}")
+\ No newline at end of file
+diff --git a/test_flake8.py b/test_flake8.py
+new file mode 100644
+index 000000000..06e7626d2
+--- /dev/null
++++ b/test_flake8.py
+@@ -0,0 +1,62 @@
++from contextlib import contextmanager
++from typing import Any
++
++class OptionManager:
++    @contextmanager
++    def group(self, name, help_text=None):
++        # type: (str, str) -> None
++        """Create a new option group.
++
++        :param name: Name of the option group
++        :param help_text: Help text for the option group
++        :returns: None
++        """
++        yield
++
++# Create an instance of OptionManager
++manager = OptionManager()
++
++# Try to use the group method
++print("Trying to use the group method...")
++try:
++    with manager.group("test", "test help text") as group:
++        print("Inside the group context manager")
++    print("Success!")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the group method
++print("\nTrying to get the signature of the group method...")
++try:
++    import inspect
++    sig = inspect.signature(manager.group)
++    print(f"Python inspect signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the group method using Sphinx's inspect
++print("\nTrying to get the signature of the group method using Sphinx's inspect...")
++try:
++    from sphinx.util import inspect as sphinx_inspect
++    sig = sphinx_inspect.signature(manager.group, bound_method=True)
++    print(f"Sphinx inspect signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function
++print("\nTrying to get the signature of the wrapped function...")
++try:
++    wrapped_func = manager.group.__func__.__wrapped__
++    sig = inspect.signature(wrapped_func)
++    print(f"Python inspect wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function using Sphinx's inspect
++print("\nTrying to get the signature of the wrapped function using Sphinx's inspect...")
++try:
++    wrapped_func = manager.group.__func__.__wrapped__
++    sig = sphinx_inspect.signature(wrapped_func, bound_method=False)
++    print(f"Sphinx inspect wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_flake8_fix.py b/test_flake8_fix.py
+new file mode 100644
+index 000000000..9a05c69ff
+--- /dev/null
++++ b/test_flake8_fix.py
+@@ -0,0 +1,55 @@
++from contextlib import contextmanager
++from typing import Any
++import inspect
++import sys
++
++# Add the current directory to sys.path
++sys.path.insert(0, '/testbed')
++
++# Import the modified MethodDocumenter
++from sphinx.ext.autodoc import MethodDocumenter
++
++class OptionManager:
++    @contextmanager
++    def group(self, name, help_text=None):
++        # type: (str, str) -> None
++        """Create a new option group.
++
++        :param name: Name of the option group
++        :param help_text: Help text for the option group
++        :returns: None
++        """
++        yield
++
++# Create a mock environment
++class MockApp:
++    def emit(self, *args, **kwargs):
++        pass
++
++class MockConfig:
++    autodoc_typehints = 'signature'
++    strip_signature_backslash = False
++
++class MockEnv:
++    def __init__(self):
++        self.app = MockApp()
++        self.config = MockConfig()
++
++# Create a MethodDocumenter instance
++documenter = MethodDocumenter(None, '')
++documenter.env = MockEnv()
++documenter.object = OptionManager().group
++documenter.objpath = ['OptionManager', 'group']
++documenter.parent = OptionManager
++documenter.object_name = 'group'
++
++# Try to format the arguments
++print("Trying to format arguments for method with @contextmanager and type comment...")
++try:
++    # Call format_args directly
++    args = documenter.format_args()
++    print(f"Success! Arguments: {args}")
++except Exception as e:
++    import traceback
++    traceback.print_exc()
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_method_documenter.py b/test_method_documenter.py
+new file mode 100644
+index 000000000..ae76614ba
+--- /dev/null
++++ b/test_method_documenter.py
+@@ -0,0 +1,63 @@
++from contextlib import contextmanager
++from typing import Any
++from sphinx.ext.autodoc import MethodDocumenter
++from sphinx.ext.autodoc.directive import DocumenterBridge
++from sphinx.util.docutils import SphinxDirective
++from docutils.statemachine import StringList
++from sphinx.environment import BuildEnvironment
++from sphinx.config import Config
++from sphinx.application import Sphinx
++
++# Mock classes to simulate Sphinx environment
++class MockState:
++    def __init__(self):
++        self.document = type('MockDocument', (), {'settings': type('MockSettings', (), {'tab_width': 8})})
++
++class MockDirective(SphinxDirective):
++    def __init__(self):
++        self.env = type('MockEnv', (), {'app': None, 'config': Config()})
++        self.state = MockState()
++        self.options = {}
++        self.lineno = 0
++        self.content = StringList()
++        self.result = []
++
++    def add_line(self, line, source, offset=0):
++        self.result.append(line)
++
++class TestClass:
++    @contextmanager
++    def test_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Test method with contextmanager and type comment."""
++        yield
++
++# Create a MethodDocumenter instance
++directive = MockDirective()
++documenter = MethodDocumenter(directive, '')
++documenter.object = TestClass().test_method
++documenter.objpath = ['TestClass', 'test_method']
++documenter.parent = TestClass
++documenter.object_name = 'test_method'
++documenter.env = BuildEnvironment()
++documenter.env.app = type('MockApp', (), {'emit': lambda *args, **kwargs: None})
++documenter.env.config = Config()
++documenter.env.config.autodoc_typehints = 'signature'
++documenter.env.config.autodoc_docstring_signature = True
++documenter.env.config.strip_signature_backslash = False
++
++# Try to format the arguments
++print("Trying to format arguments for method with @contextmanager and type comment...")
++try:
++    args = documenter.format_args()
++    print(f"Success! Arguments: {args}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to format the signature
++print("\nTrying to format signature for method with @contextmanager and type comment...")
++try:
++    sig = documenter.format_signature()
++    print(f"Success! Signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_simple.py b/test_simple.py
+new file mode 100644
+index 000000000..bdf083fd6
+--- /dev/null
++++ b/test_simple.py
+@@ -0,0 +1,62 @@
++from contextlib import contextmanager
++from typing import Any
++import inspect
++from sphinx.util import inspect as sphinx_inspect
++
++class OptionManager:
++    @contextmanager
++    def group(self, name, help_text=None):
++        # type: (str, str) -> None
++        """Create a new option group.
++
++        :param name: Name of the option group
++        :param help_text: Help text for the option group
++        :returns: None
++        """
++        yield
++
++# Create an instance of OptionManager
++manager = OptionManager()
++
++# Try to get the signature of the group method
++print("Trying to get the signature of the group method...")
++try:
++    sig = inspect.signature(manager.group)
++    print(f"Python inspect signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the group method using Sphinx's inspect
++print("\nTrying to get the signature of the group method using Sphinx's inspect...")
++try:
++    sig = sphinx_inspect.signature(manager.group, bound_method=True)
++    print(f"Sphinx inspect signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function
++print("\nTrying to get the signature of the wrapped function...")
++try:
++    wrapped_func = manager.group.__func__.__wrapped__
++    sig = inspect.signature(wrapped_func)
++    print(f"Python inspect wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function using Sphinx's inspect
++print("\nTrying to get the signature of the wrapped function using Sphinx's inspect...")
++try:
++    wrapped_func = manager.group.__func__.__wrapped__
++    sig = sphinx_inspect.signature(wrapped_func, bound_method=False)
++    print(f"Sphinx inspect wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function using Sphinx's inspect with bound_method=True
++print("\nTrying to get the signature of the wrapped function using Sphinx's inspect with bound_method=True...")
++try:
++    wrapped_func = manager.group.__func__.__wrapped__
++    sig = sphinx_inspect.signature(wrapped_func, bound_method=True)
++    print(f"Sphinx inspect wrapped function signature with bound_method=True: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file
+diff --git a/test_sphinx_inspect.py b/test_sphinx_inspect.py
+new file mode 100644
+index 000000000..1f6d58068
+--- /dev/null
++++ b/test_sphinx_inspect.py
+@@ -0,0 +1,53 @@
++from contextlib import contextmanager
++from typing import Any
++from sphinx.util import inspect as sphinx_inspect
++import inspect as python_inspect
++
++class TestClass:
++    @contextmanager
++    def test_method(self, arg1, arg2):
++        # type: (str, int) -> None
++        """Test method with contextmanager and type comment."""
++        yield
++
++# Get the method
++obj = TestClass().test_method
++
++# Print information about the object
++print(f"Object type: {type(obj)}")
++print(f"Object class name: {obj.__class__.__name__}")
++print(f"Object module: {obj.__func__.__module__}")
++
++# Try to get the signature using Python's inspect
++print("\nTrying to get signature using Python's inspect...")
++try:
++    sig = python_inspect.signature(obj)
++    print(f"Python inspect signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature using Sphinx's inspect
++print("\nTrying to get signature using Sphinx's inspect...")
++try:
++    sig = sphinx_inspect.signature(obj, bound_method=True)
++    print(f"Sphinx inspect signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function using Python's inspect
++print("\nTrying to get signature of wrapped function using Python's inspect...")
++try:
++    wrapped_func = obj.__func__.__wrapped__
++    sig = python_inspect.signature(wrapped_func)
++    print(f"Python inspect wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
++
++# Try to get the signature of the wrapped function using Sphinx's inspect
++print("\nTrying to get signature of wrapped function using Sphinx's inspect...")
++try:
++    wrapped_func = obj.__func__.__wrapped__
++    sig = sphinx_inspect.signature(wrapped_func, bound_method=False)
++    print(f"Sphinx inspect wrapped function signature: {sig}")
++except Exception as e:
++    print(f"Error: {type(e).__name__}: {e}")
+\ No newline at end of file

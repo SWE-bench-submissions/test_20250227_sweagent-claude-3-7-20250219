@@ -1,0 +1,58 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 92b3ad3e7..10546e1e1 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -746,6 +746,22 @@ class Documenter:
+                                       'the following exception was raised:\n%s'),
+                                    member, exc, type='autodoc')
+                     keep = False
++                    
++            # If we're a ModuleDocumenter with __all__ defined, only keep members in __all__
++            # unless they were explicitly requested via private-members, special-members, etc.
++            if (keep and hasattr(self, '_original_all') and self._original_all is not None and 
++                    self.objtype == 'module' and membername not in self._original_all):
++                # Check if this member was explicitly requested
++                if ((isprivate and self.options.private_members and 
++                     membername in self.options.private_members) or
++                    (special_member_re.match(membername) and self.options.special_members and 
++                     membername in self.options.special_members) or
++                    membername in (self.options.members or [])):
++                    # Member was explicitly requested, keep it
++                    pass
++                else:
++                    # Member not in __all__ and not explicitly requested, skip it
++                    keep = False
+ 
+             if keep:
+                 ret.append((membername, member, isattr))
+@@ -933,6 +949,7 @@ class ModuleDocumenter(Documenter):
+         super().__init__(*args)
+         merge_members_option(self.options)
+         self.__all__ = None
++        self._original_all = None
+ 
+     @classmethod
+     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
+@@ -994,12 +1011,20 @@ class ModuleDocumenter(Documenter):
+ 
+     def get_object_members(self, want_all: bool) -> Tuple[bool, List[Tuple[str, Any]]]:
+         if want_all:
++            # Always get all module members to ensure they're passed to autodoc-skip-member
++            # This ensures private members are included even if __all__ is defined
++            all_members = get_module_members(self.object)
++            
++            # If __all__ is defined, filter the members to only include those in __all__
++            # but still return all members for autodoc-skip-member processing
+             if self.__all__:
+-                memberlist = self.__all__
++                # Store the original __all__ for filtering in filter_members
++                self._original_all = self.__all__
++                return True, all_members
+             else:
+                 # for implicit module members, check __module__ to avoid
+                 # documenting imported objects
+-                return True, get_module_members(self.object)
++                return True, all_members
+         else:
+             memberlist = self.options.members or []
+         ret = []

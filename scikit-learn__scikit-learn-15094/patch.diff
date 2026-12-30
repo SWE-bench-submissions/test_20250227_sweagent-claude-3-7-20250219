@@ -1,0 +1,85 @@
+diff --git a/sklearn/preprocessing/data.py b/sklearn/preprocessing/data.py
+index 4a2c5a4ee..9a44c692a 100644
+--- a/sklearn/preprocessing/data.py
++++ b/sklearn/preprocessing/data.py
+@@ -897,6 +897,10 @@ class MaxAbsScaler(TransformerMixin, BaseEstimator):
+             del self.scale_
+             del self.n_samples_seen_
+             del self.max_abs_
++            
++        # Also remove the stored dtype if it exists
++        if hasattr(self, '_dtype'):
++            del self._dtype
+ 
+     def fit(self, X, y=None):
+         """Compute the maximum absolute value to be used for later scaling.
+@@ -927,6 +931,13 @@ class MaxAbsScaler(TransformerMixin, BaseEstimator):
+         y
+             Ignored
+         """
++        # Store the input dtype to ensure transform returns the same dtype
++        # Handle pandas DataFrame
++        if hasattr(X, 'values') and hasattr(X.values, 'dtype'):
++            self._dtype = X.values.dtype
++        elif hasattr(X, 'dtype'):
++            self._dtype = X.dtype
++        
+         X = check_array(X, accept_sparse=('csr', 'csc'),
+                         estimator=self, dtype=FLOAT_DTYPES,
+                         force_all_finite='allow-nan')
+@@ -958,6 +969,15 @@ class MaxAbsScaler(TransformerMixin, BaseEstimator):
+             The data that should be scaled.
+         """
+         check_is_fitted(self)
++        
++        # Store the input dtype if not already stored
++        if not hasattr(self, '_dtype'):
++            # Handle pandas DataFrame
++            if hasattr(X, 'values') and hasattr(X.values, 'dtype'):
++                self._dtype = X.values.dtype
++            elif hasattr(X, 'dtype'):
++                self._dtype = X.dtype
++            
+         X = check_array(X, accept_sparse=('csr', 'csc'), copy=self.copy,
+                         estimator=self, dtype=FLOAT_DTYPES,
+                         force_all_finite='allow-nan')
+@@ -966,6 +986,11 @@ class MaxAbsScaler(TransformerMixin, BaseEstimator):
+             inplace_column_scale(X, 1.0 / self.scale_)
+         else:
+             X /= self.scale_
++            
++        # Convert back to the original dtype if it was stored
++        if hasattr(self, '_dtype') and self._dtype in FLOAT_DTYPES:
++            X = X.astype(self._dtype)
++            
+         return X
+ 
+     def inverse_transform(self, X):
+@@ -977,6 +1002,15 @@ class MaxAbsScaler(TransformerMixin, BaseEstimator):
+             The data that should be transformed back.
+         """
+         check_is_fitted(self)
++        
++        # Store the input dtype if not already stored
++        if not hasattr(self, '_dtype'):
++            # Handle pandas DataFrame
++            if hasattr(X, 'values') and hasattr(X.values, 'dtype'):
++                self._dtype = X.values.dtype
++            elif hasattr(X, 'dtype'):
++                self._dtype = X.dtype
++                
+         X = check_array(X, accept_sparse=('csr', 'csc'), copy=self.copy,
+                         estimator=self, dtype=FLOAT_DTYPES,
+                         force_all_finite='allow-nan')
+@@ -985,6 +1019,11 @@ class MaxAbsScaler(TransformerMixin, BaseEstimator):
+             inplace_column_scale(X, self.scale_)
+         else:
+             X *= self.scale_
++            
++        # Convert back to the original dtype if it was stored
++        if hasattr(self, '_dtype') and self._dtype in FLOAT_DTYPES:
++            X = X.astype(self._dtype)
++            
+         return X
+ 
+     def _more_tags(self):

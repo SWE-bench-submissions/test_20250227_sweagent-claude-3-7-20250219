@@ -1,0 +1,213 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 8c3509c3b..cd85262e7 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -649,15 +649,25 @@ class Documenter:
+             elif (namespace, membername) in attr_docs:
+                 if want_all and isprivate:
+                     # ignore members whose name starts with _ by default
+-                    keep = self.options.private_members
++                    if self.options.private_members is ALL:
++                        keep = True
++                    elif self.options.private_members:
++                        keep = membername in self.options.private_members
++                    else:
++                        keep = False
+                 else:
+                     # keep documented attributes
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+                 # ignore members whose name starts with _ by default
+-                keep = self.options.private_members and \
+-                    (has_doc or self.options.undoc_members)
++                if self.options.private_members is ALL:
++                    keep = has_doc or self.options.undoc_members
++                elif self.options.private_members:
++                    keep = membername in self.options.private_members and \
++                        (has_doc or self.options.undoc_members)
++                else:
++                    keep = False
+             else:
+                 if self.options.members is ALL and is_filtered_inherited_member(membername):
+                     keep = False
+@@ -859,7 +869,7 @@ class ModuleDocumenter(Documenter):
+         'show-inheritance': bool_option, 'synopsis': identity,
+         'platform': identity, 'deprecated': bool_option,
+         'member-order': member_order_option, 'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': members_option, 'special-members': members_option,
+         'imported-members': bool_option, 'ignore-module-all': bool_option
+     }  # type: Dict[str, Callable]
+ 
+@@ -1279,7 +1289,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         'noindex': bool_option, 'inherited-members': inherited_members_option,
+         'show-inheritance': bool_option, 'member-order': member_order_option,
+         'exclude-members': members_set_option,
+-        'private-members': bool_option, 'special-members': members_option,
++        'private-members': members_option, 'special-members': members_option,
+     }  # type: Dict[str, Callable]
+ 
+     _signature_class = None  # type: Any
+diff --git a/test_autodoc/docs/source/conf.py b/test_autodoc/docs/source/conf.py
+new file mode 100644
+index 000000000..cbfb3072a
+--- /dev/null
++++ b/test_autodoc/docs/source/conf.py
+@@ -0,0 +1,10 @@
++
++import os
++import sys
++sys.path.insert(0, os.path.abspath('../..'))
++
++project = 'Test Private Members'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.autodoc']
+diff --git a/test_autodoc/docs/source/index.rst b/test_autodoc/docs/source/index.rst
+new file mode 100644
+index 000000000..c8bcc8d4f
+--- /dev/null
++++ b/test_autodoc/docs/source/index.rst
+@@ -0,0 +1,22 @@
++
++Test Private Members
++===================
++
++Test with all private members:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :private-members:
++
++Test with specific private members:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :private-members: _private_method1, _private_attr1
++   :noindex:
++
++Test with no private members:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :noindex:
+diff --git a/test_autodoc/mymodule/__init__.py b/test_autodoc/mymodule/__init__.py
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/test_autodoc/mymodule/example.py b/test_autodoc/mymodule/example.py
+new file mode 100644
+index 000000000..0c68b49ed
+--- /dev/null
++++ b/test_autodoc/mymodule/example.py
+@@ -0,0 +1,21 @@
++
++class ExampleClass:
++    """Example class with private members."""
++    
++    #: This is private attribute 1
++    _private_attr1 = "Value 1"
++    
++    #: This is private attribute 2
++    _private_attr2 = "Value 2"
++    
++    def _private_method1(self):
++        """This is a private method 1."""
++        pass
++    
++    def _private_method2(self):
++        """This is a private method 2."""
++        pass
++    
++    def public_method(self):
++        """This is a public method."""
++        pass
+diff --git a/test_specific_private/docs/source/conf.py b/test_specific_private/docs/source/conf.py
+new file mode 100644
+index 000000000..60834db9a
+--- /dev/null
++++ b/test_specific_private/docs/source/conf.py
+@@ -0,0 +1,10 @@
++
++import os
++import sys
++sys.path.insert(0, os.path.abspath('../..'))
++
++project = 'Test Specific Private Members'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.autodoc']
+diff --git a/test_specific_private/docs/source/index.rst b/test_specific_private/docs/source/index.rst
+new file mode 100644
+index 000000000..b1fdf8aba
+--- /dev/null
++++ b/test_specific_private/docs/source/index.rst
+@@ -0,0 +1,36 @@
++
++Test Specific Private Members
++============================
++
++Test with all private members:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :private-members:
++
++Test with only _private_method1:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :private-members: _private_method1
++   :noindex:
++
++Test with only _private_attr1:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :private-members: _private_attr1
++   :noindex:
++
++Test with both _private_method1 and _private_attr1:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :private-members: _private_method1, _private_attr1
++   :noindex:
++
++Test with no private members:
++
++.. autoclass:: mymodule.example.ExampleClass
++   :members:
++   :noindex:
+diff --git a/test_specific_private/mymodule/__init__.py b/test_specific_private/mymodule/__init__.py
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/test_specific_private/mymodule/example.py b/test_specific_private/mymodule/example.py
+new file mode 100644
+index 000000000..0c68b49ed
+--- /dev/null
++++ b/test_specific_private/mymodule/example.py
+@@ -0,0 +1,21 @@
++
++class ExampleClass:
++    """Example class with private members."""
++    
++    #: This is private attribute 1
++    _private_attr1 = "Value 1"
++    
++    #: This is private attribute 2
++    _private_attr2 = "Value 2"
++    
++    def _private_method1(self):
++        """This is a private method 1."""
++        pass
++    
++    def _private_method2(self):
++        """This is a private method 2."""
++        pass
++    
++    def public_method(self):
++        """This is a public method."""
++        pass

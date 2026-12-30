@@ -1,0 +1,125 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 2a6bf1880..4b34972e2 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -977,6 +977,120 @@ class ModuleDocumenter(Documenter):
+         super().__init__(*args)
+         merge_members_option(self.options)
+         self.__all__: Optional[Sequence[str]] = None
++        
++    def generate(self, more_content: Optional[StringList] = None, real_modname: str = None,
++                 check_module: bool = False, all_members: bool = False) -> None:
++        """Generate reST for the module object.
++        
++        This is a modified version of the parent class method that ensures
++        module docstrings are properly handled and not inserted directly into the document.
++        """
++        if not self.parse_name():
++            # need a module to import
++            logger.warning(
++                __('don\'t know which module to import for autodocumenting '
++                   '%r (try placing a "module" or "currentmodule" directive '
++                   'in the document, or giving an explicit module name)') %
++                self.name, type='autodoc')
++            return
++
++        # now, import the module and get object to document
++        if not self.import_object():
++            return
++
++        # If there is no real module defined, figure out which to use.
++        # The real module is used in the module analyzer to look up the module
++        # where the attribute documentation would actually be found in.
++        # This is used for situations where you have a module that collects the
++        # functions and classes of internal submodules.
++        guess_modname = self.get_real_modname()
++        self.real_modname: str = real_modname or guess_modname
++
++        # try to also get a source code analyzer for attribute docs
++        try:
++            self.analyzer = ModuleAnalyzer.for_module(self.real_modname)
++            # parse right now, to get PycodeErrors on parsing (results will
++            # be cached anyway)
++            self.analyzer.find_attr_docs()
++        except PycodeError as exc:
++            logger.debug('[autodoc] module analyzer failed: %s', exc)
++            # no source file -- e.g. for builtin and C modules
++            self.analyzer = None
++            # at least add the module.__file__ as a dependency
++            if hasattr(self.module, '__file__') and self.module.__file__:
++                self.directive.record_dependencies.add(self.module.__file__)
++        else:
++            self.directive.record_dependencies.add(self.analyzer.srcname)
++
++        if self.real_modname != guess_modname:
++            # Add module to dependency list if target object is defined in other module.
++            try:
++                analyzer = ModuleAnalyzer.for_module(guess_modname)
++                self.directive.record_dependencies.add(analyzer.srcname)
++            except PycodeError:
++                pass
++
++        docstrings: List[str] = sum(self.get_doc() or [], [])
++        if ismock(self.object) and not docstrings:
++            logger.warning(__('A mocked object is detected: %r'),
++                           self.name, type='autodoc')
++
++        # check __module__ of object (for members not given explicitly)
++        if check_module:
++            if not self.check_module():
++                return
++
++        sourcename = self.get_sourcename()
++
++        # make sure that the result starts with an empty line.  This is
++        # necessary for some situations where another directive preprocesses
++        # reST and no starting newline is present
++        self.add_line('', sourcename)
++
++        # format the object's signature, if any
++        try:
++            sig = self.format_signature()
++        except Exception as exc:
++            logger.warning(__('error while formatting signature for %s: %s'),
++                           self.fullname, exc, type='autodoc')
++            return
++
++        # generate the directive header and options, if applicable
++        self.add_directive_header(sig)
++        self.add_line('', sourcename)
++
++        # e.g. the module directive doesn't have content
++        self.indent += self.content_indent
++
++        # Save the docstrings for later
++        saved_docstrings = self.get_doc()
++        
++        # Temporarily set get_doc to return an empty list
++        original_get_doc = self.get_doc
++        self.get_doc = lambda: []
++        
++        # Add additional content if provided
++        if more_content:
++            for line, src in zip(more_content.data, more_content.items):
++                self.add_line(line, src[0], src[1])
++
++        # document members, if possible
++        self.document_members(all_members)
++        
++        # Restore the original get_doc method
++        self.get_doc = original_get_doc
++        
++        # Add the docstring content after the members
++        if saved_docstrings:
++            self.add_line('', sourcename)
++            
++            # Always add a heading for the module documentation
++            self.add_line('Module Documentation', sourcename)
++            self.add_line('--------------------', sourcename)
++            self.add_line('', sourcename)
++            
++            for i, line in enumerate(self.process_doc(saved_docstrings)):
++                self.add_line(line, sourcename, i)
+ 
+     @classmethod
+     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any

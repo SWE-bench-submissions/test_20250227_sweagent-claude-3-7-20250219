@@ -1,0 +1,106 @@
+diff --git a/sklearn/model_selection/_split.py b/sklearn/model_selection/_split.py
+index 8d2dedbce..3c97063bc 100644
+--- a/sklearn/model_selection/_split.py
++++ b/sklearn/model_selection/_split.py
+@@ -625,6 +625,7 @@ class StratifiedKFold(_BaseKFold):
+         y = column_or_1d(y)
+         n_samples = y.shape[0]
+         unique_y, y_inversed = np.unique(y, return_inverse=True)
++        n_classes = len(unique_y)
+         y_counts = np.bincount(y_inversed)
+         min_groups = np.min(y_counts)
+         if np.all(self.n_splits > y_counts):
+@@ -638,30 +639,70 @@ class StratifiedKFold(_BaseKFold):
+                            " be less than n_splits=%d."
+                            % (min_groups, self.n_splits)), Warning)
+ 
+-        # pre-assign each sample to a test fold index using individual KFold
+-        # splitting strategies for each class so as to respect the balance of
+-        # classes
+-        # NOTE: Passing the data corresponding to ith class say X[y==class_i]
+-        # will break when the data is not 100% stratifiable for all classes.
+-        # So we pass np.zeroes(max(c, n_splits)) as data to the KFold
+-        per_cls_cvs = [
+-            KFold(self.n_splits, shuffle=self.shuffle,
+-                  random_state=rng).split(np.zeros(max(count, self.n_splits)))
+-            for count in y_counts]
+-
++        # Calculate the target number of samples per fold
++        # Distribute samples as evenly as possible
++        target_fold_sizes = np.ones(self.n_splits, dtype=int) * (n_samples // self.n_splits)
++        # Add an extra sample to the first n_samples % self.n_splits folds
++        remainder = n_samples % self.n_splits
++        if remainder > 0:
++            target_fold_sizes[:remainder] += 1
++            
++        # Calculate the target number of samples per class per fold
++        # We want to distribute samples from each class as evenly as possible
++        # while keeping the overall fold sizes as balanced as possible
++        n_samples_per_class_per_fold = np.zeros((n_classes, self.n_splits), dtype=int)
++        
++        # First, calculate the minimum number of samples per class per fold
++        min_samples_per_class_per_fold = np.zeros((n_classes, self.n_splits), dtype=int)
++        for i, class_count in enumerate(y_counts):
++            min_samples_per_fold = class_count // self.n_splits
++            min_samples_per_class_per_fold[i, :] = min_samples_per_fold
++            
++        # Calculate how many samples we've allocated so far
++        current_fold_sizes = min_samples_per_class_per_fold.sum(axis=0)
++        n_samples_per_class_per_fold = min_samples_per_class_per_fold.copy()
++        
++        # Distribute the remaining samples
++        remaining_per_class = y_counts - min_samples_per_class_per_fold.sum(axis=1)
++        
++        # Sort classes by the number of remaining samples (descending)
++        sorted_class_indices = np.argsort(-remaining_per_class)
++        
++        for i in sorted_class_indices:
++            if remaining_per_class[i] == 0:
++                continue
++                
++            # Sort folds by current size (ascending)
++            sorted_fold_indices = np.argsort(current_fold_sizes)
++            
++            # Distribute the remaining samples for this class
++            for j in range(remaining_per_class[i]):
++                fold_idx = sorted_fold_indices[j % self.n_splits]
++                n_samples_per_class_per_fold[i, fold_idx] += 1
++                current_fold_sizes[fold_idx] += 1
++        
++        # Create the test folds
+         test_folds = np.zeros(n_samples, dtype=np.int)
+-        for test_fold_indices, per_cls_splits in enumerate(zip(*per_cls_cvs)):
+-            for cls, (_, test_split) in zip(unique_y, per_cls_splits):
+-                cls_test_folds = test_folds[y == cls]
+-                # the test split can be too big because we used
+-                # KFold(...).split(X[:max(c, n_splits)]) when data is not 100%
+-                # stratifiable for all the classes
+-                # (we use a warning instead of raising an exception)
+-                # If this is the case, let's trim it:
+-                test_split = test_split[test_split < len(cls_test_folds)]
+-                cls_test_folds[test_split] = test_fold_indices
+-                test_folds[y == cls] = cls_test_folds
+-
++        # Indices for each class
++        indices_per_class = [np.where(y == cls)[0] for cls in unique_y]
++        
++        # For each class, distribute samples to folds
++        for i, cls_indices in enumerate(indices_per_class):
++            # Shuffle indices if requested
++            if self.shuffle:
++                rng.shuffle(cls_indices)
++            
++            # Assign samples to folds
++            start_idx = 0
++            for fold_idx in range(self.n_splits):
++                # Number of samples for this class in this fold
++                n_samples_fold = n_samples_per_class_per_fold[i, fold_idx]
++                if n_samples_fold > 0:
++                    end_idx = start_idx + n_samples_fold
++                    # Assign these samples to the current fold
++                    test_folds[cls_indices[start_idx:end_idx]] = fold_idx
++                    start_idx = end_idx
++        
+         return test_folds
+ 
+     def _iter_test_masks(self, X, y=None, groups=None):
