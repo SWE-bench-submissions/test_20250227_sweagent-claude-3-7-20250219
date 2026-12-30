@@ -1,0 +1,31 @@
+diff --git a/requests/sessions.py b/requests/sessions.py
+index cdce6484..5ab68f62 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -153,7 +153,13 @@ class SessionRedirectMixin(object):
+             except KeyError:
+                 pass
+ 
+-            prepared_request.prepare_cookies(self.cookies)
++            # Use both session cookies and request-specific cookies for redirects
++            cookies_to_use = self.cookies
++            if hasattr(req, '_request_cookies') and req._request_cookies:
++                # Merge the session cookies with the request-specific cookies
++                cookies_to_use = merge_cookies(cookies_to_use.copy(), req._request_cookies)
++
++            prepared_request.prepare_cookies(cookies_to_use)
+ 
+             resp = self.send(
+                 prepared_request,
+@@ -345,8 +351,9 @@ class Session(SessionRedirectMixin):
+         )
+         prep = self.prepare_request(req)
+ 
+-        # Add param cookies to session cookies
+-        self.cookies = merge_cookies(self.cookies, cookies)
++        # Store the request cookies in the prepared request object for use in resolve_redirects
++        if cookies:
++            prep._request_cookies = cookies
+ 
+         proxies = proxies or {}
+ 

@@ -1,0 +1,204 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index 32b24ef1..abed9f32 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -196,6 +196,48 @@ class _LocIndexer:
+             # expand the indexer so we can handle Ellipsis
+             labels = indexing.expanded_indexer(key, self.data_array.ndim)
+             key = dict(zip(self.data_array.dims, labels))
++        
++        # Special handling for 'method' dimension to avoid conflict with sel's method parameter
++        if 'method' in key and 'method' in self.data_array.dims:
++            # Extract the method dimension value
++            method_value = key.pop('method')
++            
++            # First select all other dimensions
++            if key:
++                result = self.data_array.sel(**key)
++            else:
++                result = self.data_array
++                
++            # Then manually select the method dimension using isel
++            if 'method' in result.dims:
++                if isinstance(method_value, slice):
++                    # Handle slice indexing
++                    method_coords = result.coords['method'].values
++                    
++                    # Find start and end indices
++                    start_idx = None if method_value.start is None else method_coords.tolist().index(method_value.start)
++                    
++                    # For end index, we need to find the position of stop value
++                    if method_value.stop is None:
++                        stop_idx = None
++                    else:
++                        try:
++                            stop_idx = method_coords.tolist().index(method_value.stop)
++                            # In label-based indexing, stop is inclusive
++                            stop_idx += 1  # Make it exclusive for isel
++                        except ValueError:
++                            # If stop value is not found, use the length of the dimension
++                            stop_idx = len(method_coords)
++                    
++                    # Create a slice with positions
++                    pos_slice = slice(start_idx, stop_idx, method_value.step)
++                    return result.isel(method=pos_slice)
++                else:
++                    # Handle scalar indexing
++                    method_index = result.coords['method'].values.tolist().index(method_value)
++                    return result.isel(method=method_index)
++            return result
++        
+         return self.data_array.sel(**key)
+ 
+     def __setitem__(self, key, value) -> None:
+@@ -203,9 +245,50 @@ class _LocIndexer:
+             # expand the indexer so we can handle Ellipsis
+             labels = indexing.expanded_indexer(key, self.data_array.ndim)
+             key = dict(zip(self.data_array.dims, labels))
+-
+-        pos_indexers, _ = remap_label_indexers(self.data_array, key)
+-        self.data_array[pos_indexers] = value
++        
++        # Special handling for 'method' dimension to avoid conflict with remap_label_indexers's method parameter
++        if 'method' in key and 'method' in self.data_array.dims:
++            # Extract the method dimension value
++            method_value = key.pop('method')
++            
++            # First get position indexers for all other dimensions
++            if key:
++                pos_indexers, _ = remap_label_indexers(self.data_array, key)
++            else:
++                pos_indexers = {}
++                
++            # Then manually get the position for the method dimension
++            if 'method' in self.data_array.dims:
++                if isinstance(method_value, slice):
++                    # Handle slice indexing
++                    method_coords = self.data_array.coords['method'].values
++                    
++                    # Find start and end indices
++                    start_idx = None if method_value.start is None else method_coords.tolist().index(method_value.start)
++                    
++                    # For end index, we need to find the position of stop value
++                    if method_value.stop is None:
++                        stop_idx = None
++                    else:
++                        try:
++                            stop_idx = method_coords.tolist().index(method_value.stop)
++                            # In label-based indexing, stop is inclusive
++                            stop_idx += 1  # Make it exclusive for isel
++                        except ValueError:
++                            # If stop value is not found, use the length of the dimension
++                            stop_idx = len(method_coords)
++                    
++                    # Create a slice with positions
++                    pos_indexers['method'] = slice(start_idx, stop_idx, method_value.step)
++                else:
++                    # Handle scalar indexing
++                    method_index = self.data_array.coords['method'].values.tolist().index(method_value)
++                    pos_indexers['method'] = method_index
++                
++            self.data_array[pos_indexers] = value
++        else:
++            pos_indexers, _ = remap_label_indexers(self.data_array, key)
++            self.data_array[pos_indexers] = value
+ 
+ 
+ # Used as the key corresponding to a DataArray's variable when converting
+diff --git a/xarray/core/indexing.py b/xarray/core/indexing.py
+index 843feb04..1f3d15d8 100644
+--- a/xarray/core/indexing.py
++++ b/xarray/core/indexing.py
+@@ -100,6 +100,7 @@ def get_indexer_nd(index, labels, method=None, tolerance=None):
+     labels
+     """
+     flat_labels = np.ravel(labels)
++    # Use keyword arguments to avoid conflicts with dimension names
+     flat_indexer = index.get_indexer(flat_labels, method=method, tolerance=tolerance)
+     indexer = flat_indexer.reshape(labels.shape)
+     return indexer
+@@ -188,7 +189,16 @@ def convert_label_indexer(index, label, index_name="", method=None, tolerance=No
+                     )
+                 indexer = index.get_loc(label_value)
+             else:
+-                indexer = index.get_loc(label_value, method=method, tolerance=tolerance)
++                # Avoid using method parameter directly to prevent conflicts with dimension names
++                if method is not None or tolerance is not None:
++                    # Use get_indexer instead of get_loc to avoid the method parameter conflict
++                    indexer = index.get_indexer([label_value], method=method, tolerance=tolerance)
++                    if len(indexer) == 1:
++                        indexer = indexer[0]
++                    if indexer == -1:
++                        raise KeyError(f"{label_value} not found in index")
++                else:
++                    indexer = index.get_loc(label_value)
+         elif label.dtype.kind == "b":
+             indexer = label
+         else:
+@@ -197,7 +207,8 @@ def convert_label_indexer(index, label, index_name="", method=None, tolerance=No
+                     "Vectorized selection is not available along "
+                     "MultiIndex variable: " + index_name
+                 )
+-            indexer = get_indexer_nd(index, label, method, tolerance)
++            # Use keyword arguments to avoid conflicts with dimension names
++            indexer = get_indexer_nd(index, label, method=method, tolerance=tolerance)
+             if np.any(indexer < 0):
+                 raise KeyError(f"not all values found in index {index_name!r}")
+     return indexer, new_index
+@@ -251,6 +262,13 @@ def remap_label_indexers(data_obj, indexers, method=None, tolerance=None):
+     pos_indexers = {}
+     new_indexes = {}
+ 
++    # Handle the case where 'method' is a dimension name
++    # If 'method' is in indexers and is also a dimension name, we need to handle it specially
++    method_dim_value = None
++    if 'method' in indexers and 'method' in data_obj.dims:
++        # Save the value for the 'method' dimension
++        method_dim_value = indexers['method']
++
+     dim_indexers = get_dim_indexers(data_obj, indexers)
+     for dim, label in dim_indexers.items():
+         try:
+@@ -267,10 +285,38 @@ def remap_label_indexers(data_obj, indexers, method=None, tolerance=None):
+         else:
+             coords_dtype = data_obj.coords[dim].dtype
+             label = maybe_cast_to_coords_dtype(label, coords_dtype)
+-            idxr, new_idx = convert_label_indexer(index, label, dim, method, tolerance)
+-            pos_indexers[dim] = idxr
+-            if new_idx is not None:
+-                new_indexes[dim] = new_idx
++            
++            # Special handling for 'method' dimension
++            if dim == 'method':
++                # Use get_indexer directly to avoid the method parameter
++                if isinstance(label, slice):
++                    # For slices, we need to use slice_indexer
++                    indexer = index.slice_indexer(
++                        _sanitize_slice_element(label.start),
++                        _sanitize_slice_element(label.stop),
++                        _sanitize_slice_element(label.step),
++                    )
++                elif np.isscalar(label) or getattr(label, 'ndim', 1) == 0:
++                    # For scalar values, use get_indexer
++                    label_value = label.item() if hasattr(label, 'item') else label
++                    indexer = index.get_indexer([label_value])[0]
++                    if indexer == -1:
++                        raise KeyError(f"{label_value} not found in index {dim!r}")
++                else:
++                    # For arrays, use get_indexer
++                    indexer = index.get_indexer(label)
++                    if np.any(indexer < 0):
++                        raise KeyError(f"not all values found in index {dim!r}")
++                
++                pos_indexers[dim] = indexer
++            else:
++                # Normal case for other dimensions
++                idxr, new_idx = convert_label_indexer(
++                    index, label, dim, method=method, tolerance=tolerance
++                )
++                pos_indexers[dim] = idxr
++                if new_idx is not None:
++                    new_indexes[dim] = new_idx
+ 
+     return pos_indexers, new_indexes
+ 

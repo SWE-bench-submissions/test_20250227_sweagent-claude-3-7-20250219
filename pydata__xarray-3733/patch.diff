@@ -1,0 +1,137 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index 232fb861..0f40fdf5 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -3201,6 +3201,132 @@ class DataArray(AbstractArray, DataWithCoords):
+         """
+         ds = self._to_temp_dataset().integrate(dim, datetime_unit)
+         return self._from_temp_dataset(ds)
++        
++    def polyfit(self, dim, deg, rcond=None, w=None, full=False, cov=False):
++        """Fit a polynomial of degree deg along a dimension.
++        
++        Parameters
++        ----------
++        dim : str
++            Dimension along which to fit the polynomial.
++        deg : int
++            Degree of the polynomial to fit.
++        rcond : float, optional
++            Relative condition number of the fit. Singular values smaller than
++            this relative to the largest singular value will be ignored. The
++            default value is len(x)*eps, where eps is the relative precision of
++            the float type, about 2e-16 in most cases.
++        w : array_like, shape (M,), optional
++            Weights. If not None, the weight w[i] applies to the residual
++            at coordinate i. If None, all weights are 1.
++        full : bool, optional
++            If True, the full least squares solution is returned. If False
++            (default), only the coefficients are returned.
++        cov : bool or str, optional
++            If given and not False, return the covariance matrix.
++            By default, the covariance are scaled by chi2/dof, where dof = M - (deg + 1),
++            i.e., the weights are presumed to be unreliable except in a relative sense
++            and everything is scaled such that the reduced chi2 is unity.
++            This scaling is omitted if ``cov='unscaled'``.
++            
++        Returns
++        -------
++        polyfit_results : DataArray
++            A DataArray containing the polynomial coefficients, with the highest
++            power first. The dimension of the polynomial is prepended as the first
++            dimension, with coordinate values 0 to deg.
++            
++        See Also
++        --------
++        numpy.polyfit
++        
++        Examples
++        --------
++        >>> x = xr.DataArray(np.linspace(0, 1, 10), dims=['x'], coords={'x': np.linspace(0, 1, 10)})
++        >>> a = xr.DataArray(np.cos(np.arange(5)), dims=['y'])
++        >>> f = a*x
++        >>> p = f.polyfit(dim='x', deg=1)
++        """
++        import numpy as np
++        
++        # Get the dimension coordinate
++        if dim not in self.dims:
++            raise ValueError(f"Dimension '{dim}' not found in DataArray dimensions {self.dims}")
++        
++        x = self.coords[dim].values
++        dim_idx = self.dims.index(dim)
++        
++        # Create a new coordinate for the polynomial coefficients
++        new_dim_name = "degree"
++        new_coord = np.arange(deg + 1)[::-1]  # Highest power first, as returned by np.polyfit
++        
++        if full:
++            # If full=True, polyfit returns a tuple with additional information
++            # We'll need to handle this differently
++            raise NotImplementedError(
++                "full=True is not yet supported in polyfit. "
++                "Please use full=False (the default)."
++            )
++        
++        if cov:
++            # If cov=True, polyfit returns a tuple with the covariance matrix
++            # We'll need to handle this differently
++            raise NotImplementedError(
++                "cov=True is not yet supported in polyfit. "
++                "Please use cov=False (the default)."
++            )
++        
++        # Check if we're dealing with a dask array
++        is_dask = hasattr(self.data, 'chunks')
++        
++        # For both dask and numpy arrays, we'll use the same approach
++        # but compute the dask array if necessary
++        
++        # If it's a dask array, compute it first
++        if is_dask:
++            array = self.compute()
++        else:
++            array = self
++        
++        # Move the dimension to be fitted to the last position
++        dims = list(array.dims)
++        dims.remove(dim)
++        dims.append(dim)
++        array = array.transpose(*dims)
++        
++        # Reshape the array to 2D, with the dimension to be fitted as the second dimension
++        shape = array.shape
++        values = array.values.reshape(-1, shape[-1])
++        
++        # Apply polyfit along the last dimension for each 1D slice
++        coeffs = np.zeros((values.shape[0], deg + 1))
++        for i in range(values.shape[0]):
++            coeffs[i] = np.polyfit(x, values[i], deg, rcond=rcond, w=w, full=full, cov=cov)
++        
++        # Reshape back to the original dimensions plus the new degree dimension
++        new_shape = shape[:-1] + (deg + 1,)
++        coeffs = coeffs.reshape(new_shape)
++        
++        # Create a new DataArray with the coefficients
++        coords = {}
++        for i, d in enumerate(dims[:-1]):
++            coords[d] = array.coords[d]
++        coords[new_dim_name] = new_coord
++        
++        # Create the result DataArray with degree as the first dimension
++        result = type(self)(coeffs, coords=coords, dims=dims[:-1] + [new_dim_name])
++        
++        # Transpose to make degree the first dimension
++        result = result.transpose(new_dim_name, *dims[:-1])
++        
++        # If the original array had attributes, preserve them
++        result.attrs = self.attrs.copy() if hasattr(self, 'attrs') else {}
++        
++        # Add metadata about the fit
++        result.attrs['polyfit_dim'] = dim
++        result.attrs['polyfit_degree'] = deg
++        
++        return result
+ 
+     def unify_chunks(self) -> "DataArray":
+         """ Unify chunk size along all chunked dimensions of this DataArray.

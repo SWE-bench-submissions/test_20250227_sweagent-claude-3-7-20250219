@@ -1,0 +1,64 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index b0df8749..2e319cae 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -1958,12 +1958,54 @@ class DataArray(AbstractArray, DataWithCoords):
+         variables = idx.levels[level_number]
+         variable_dim = idx.names[level_number]
+ 
+-        # pull variables out of datarray
++        # Create a dictionary to store the unstacked variables
+         data_dict = {}
+-        for k in variables:
+-            data_dict[k] = self.sel({variable_dim: k}).squeeze(drop=True)
+-
+-        # unstacked dataset
++        
++        # For each variable in the MultiIndex level
++        for var_name in variables:
++            # Get the indices where this variable appears
++            var_idx = idx.get_level_values(level_number) == var_name
++            
++            # If this variable doesn't appear in the data, skip it
++            if not np.any(var_idx):
++                continue
++                
++            # Get the data for this variable
++            var_data = self.isel({dim: var_idx})
++            
++            # If the stacked dimension is still in the dimensions, drop it
++            if dim in var_data.dims:
++                # For single-dimension variables, we need to handle differently
++                # We'll extract the data and create a new DataArray with the correct dimensions
++                if var_data.sizes[dim] == 1:
++                    # Get the first (and only) value along the stacked dimension
++                    var_data = var_data.isel({dim: 0}, drop=True)
++                else:
++                    # For multi-dimensional variables, we need to unstack
++                    # First, get the other levels in the MultiIndex
++                    other_levels = [n for i, n in enumerate(idx.names) if i != level_number]
++                    
++                    # If there are other levels, we need to unstack them
++                    if other_levels:
++                        # Create a new index without the variable level
++                        new_idx = var_data[dim].to_index().droplevel(level_number)
++                        var_data[dim] = new_idx
++                        
++                        # Try to unstack if the new index is a MultiIndex
++                        if isinstance(new_idx, pd.MultiIndex):
++                            try:
++                                var_data = var_data.unstack(dim)
++                            except (ValueError, KeyError):
++                                # If unstacking fails, just drop the dimension
++                                var_data = var_data.isel({dim: 0}, drop=True)
++                    else:
++                        # If there are no other levels, just drop the dimension
++                        var_data = var_data.isel({dim: 0}, drop=True)
++            
++            # Add the variable to the data dictionary
++            data_dict[var_name] = var_data
++        
++        # Create a new Dataset from the data dictionary
+         return Dataset(data_dict)
+ 
+     def transpose(self, *dims: Hashable, transpose_coords: bool = True) -> "DataArray":

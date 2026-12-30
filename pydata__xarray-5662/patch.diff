@@ -1,0 +1,43 @@
+diff --git a/xarray/core/formatting.py b/xarray/core/formatting.py
+index 3f65cce4..11ddca5c 100644
+--- a/xarray/core/formatting.py
++++ b/xarray/core/formatting.py
+@@ -436,9 +436,25 @@ def indexes_repr(indexes):
+     return "\n".join(summary)
+ 
+ 
+-def dim_summary(obj):
+-    elements = [f"{k}: {v}" for k, v in obj.sizes.items()]
+-    return ", ".join(elements)
++def dim_summary(obj, max_dims=None):
++    """
++    Return a summary of dimensions and their sizes.
++    
++    If max_dims is specified, it limits the number of dimensions shown.
++    """
++    if max_dims is not None and len(obj.sizes) > max_dims:
++        # Show the first and last few dimensions
++        first_dims = max_dims // 2 + max_dims % 2
++        last_dims = max_dims // 2
++        
++        items = list(obj.sizes.items())
++        elements = [f"{k}: {v}" for k, v in items[:first_dims]]
++        elements.append("...")
++        elements.extend([f"{k}: {v}" for k, v in items[-last_dims:]])
++        return f"({len(obj.sizes)}) " + ", ".join(elements)
++    else:
++        elements = [f"{k}: {v}" for k, v in obj.sizes.items()]
++        return ", ".join(elements)
+ 
+ 
+ def unindexed_dims_repr(dims, coords):
+@@ -546,7 +562,8 @@ def dataset_repr(ds):
+     max_rows = OPTIONS["display_max_rows"]
+ 
+     dims_start = pretty_print("Dimensions:", col_width)
+-    summary.append("{}({})".format(dims_start, dim_summary(ds)))
++    # Use the same max_rows value for dimensions as for variables and coordinates
++    summary.append("{}({})".format(dims_start, dim_summary(ds, max_dims=max_rows)))
+ 
+     if ds.coords:
+         summary.append(coords_repr(ds.coords, col_width=col_width, max_rows=max_rows))

@@ -1,0 +1,52 @@
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index ffe043c674..f4e33b26b4 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -162,8 +162,12 @@ bbox_to_anchor : `.BboxBase`, 2-tuple, or 4-tuple of floats
+ 
+         loc='upper right', bbox_to_anchor=(0.5, 0.5)
+ 
++ncols : int, default: None
++    The number of columns that the legend has. If None, defaults to the value
++    of *ncol*.
++
+ ncol : int, default: 1
+-    The number of columns that the legend has.
++    The number of columns that the legend has. Deprecated in favor of *ncols*.
+ 
+ prop : None or `matplotlib.font_manager.FontProperties` or dict
+     The font properties of the legend. If None (default), the current
+@@ -317,7 +321,8 @@ class Legend(Artist):
+         borderaxespad=None,  # pad between the axes and legend border
+         columnspacing=None,  # spacing between columns
+ 
+-        ncol=1,     # number of columns
++        ncols=None,  # number of columns (preferred)
++        ncol=1,     # number of columns (legacy)
+         mode=None,  # horizontal distribution of columns: None or "expand"
+ 
+         fancybox=None,  # True: fancy box, False: rounded box, None: rcParam
+@@ -417,9 +422,21 @@ class Legend(Artist):
+         labels, handles = _lab, _hand
+ 
+         handles = list(handles)
++        # Handle both ncols and ncol parameters
++        if ncols is not None:
++            # ncols takes precedence if provided
++            n_columns = ncols
++        else:
++            # Fall back to ncol if ncols is None
++            n_columns = ncol
++            
++        # Ensure n_columns is at least 1
++        if n_columns <= 0:
++            n_columns = 1
++            
+         if len(handles) < 2:
+-            ncol = 1
+-        self._ncol = ncol
++            n_columns = 1
++        self._ncol = n_columns
+ 
+         if self.numpoints <= 0:
+             raise ValueError("numpoints must be > 0; it was %d" % numpoints)

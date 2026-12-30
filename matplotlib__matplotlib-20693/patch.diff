@@ -1,0 +1,49 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index 2b8b1d4a8f..2ffdcbc060 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -2813,6 +2813,44 @@ class RectangleSelector(_SelectorWidget):
+     active_handle = _api.deprecate_privatize_attribute("3.5")
+ 
+     interactive = _api.deprecate_privatize_attribute("3.5")
++    
++    @property
++    def rect(self):
++        """
++        The rectangle patch used by the selector.
++        
++        .. deprecated:: 3.5
++            Use ``selector._to_draw`` or ``selector.artists[0]`` instead.
++        """
++        _api.warn_deprecated(
++            "3.5", message="The 'rect' attribute was deprecated in Matplotlib "
++            "%(since)s and will be removed %(removal)s. "
++            "Use '_to_draw' or 'artists[0]' instead.")
++        return self._to_draw
++    
++    @property
++    def rectprops(self):
++        """
++        The properties of the rectangle patch.
++        
++        .. deprecated:: 3.5
++            Use ``selector._to_draw.update(props)`` or 
++            ``selector.artists[0].update(props)`` instead.
++        """
++        _api.warn_deprecated(
++            "3.5", message="The 'rectprops' attribute was deprecated in Matplotlib "
++            "%(since)s and will be removed %(removal)s. "
++            "Use '_to_draw.update(props)' or 'artists[0].update(props)' instead.")
++        
++        # Create a proxy object that will update the rectangle when its update method is called
++        class RectPropsProxy:
++            def __init__(self, rect):
++                self.rect = rect
++                
++            def update(self, props):
++                self.rect.update(props)
++                
++        return RectPropsProxy(self._to_draw)
+ 
+     maxdist = _api.deprecated("3.5", name="maxdist", alternative="grab_range")(
+         property(lambda self: self.grab_range,

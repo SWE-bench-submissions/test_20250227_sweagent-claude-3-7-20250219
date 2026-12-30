@@ -1,0 +1,17 @@
+diff --git a/requests/packages/urllib3/filepost.py b/requests/packages/urllib3/filepost.py
+index 0fbf488d..8442d5fc 100644
+--- a/requests/packages/urllib3/filepost.py
++++ b/requests/packages/urllib3/filepost.py
+@@ -73,7 +73,11 @@ def encode_multipart_formdata(fields, boundary=None):
+     for field in iter_field_objects(fields):
+         body.write(b('--%s\r\n' % (boundary)))
+ 
+-        writer(body).write(field.render_headers())
++        headers = field.render_headers()
++        if not six.PY3:
++            # In Python 2, ensure headers are bytes to avoid concatenation issues
++            headers = headers.encode('utf-8')
++        writer(body).write(headers)
+         data = field.data
+ 
+         if isinstance(data, int):

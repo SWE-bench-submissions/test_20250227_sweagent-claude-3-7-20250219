@@ -1,0 +1,106 @@
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index 1dee8a23d9..0b12141581 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -1513,13 +1513,45 @@ class DraggableBase:
+             self.canvas.callbacks._connect_picklable(
+                 'button_release_event', self.on_release),
+         ]
++        
++    def __getstate__(self):
++        """
++        Return a reduced state for pickling.
++        
++        Canvas and other unpicklable attributes are dropped.
++        """
++        state = self.__dict__.copy()
++        # Remove unpicklable attributes
++        for key in ['canvas', '_c1']:
++            state.pop(key, None)
++        # Keep a reference to the figure for reconnection
++        state['_figure'] = self.ref_artist.figure
++        return state
++        
++    def __setstate__(self, state):
++        """
++        Restore the state after unpickling.
++        
++        Canvas and other dropped attributes are restored.
++        """
++        self.__dict__ = state
++        # Restore canvas reference from figure
++        if '_figure' in state:
++            figure = state['_figure']
++            # The canvas might not exist yet if the figure hasn't been displayed
++            # We'll set it to None for now and it will be reconnected when needed
++            self.canvas = getattr(figure, 'canvas', None)
++            # Remove temporary figure reference
++            del self.__dict__['_figure']
++        else:
++            self.canvas = None
+ 
+     def on_motion(self, evt):
+         if self._check_still_parented() and self.got_artist:
+             dx = evt.x - self.mouse_x
+             dy = evt.y - self.mouse_y
+             self.update_offset(dx, dy)
+-            if self._use_blit:
++            if hasattr(self, '_use_blit') and self._use_blit:
+                 self.canvas.restore_region(self.background)
+                 self.ref_artist.draw(
+                     self.ref_artist.figure._get_renderer())
+@@ -1532,7 +1564,7 @@ class DraggableBase:
+             self.mouse_x = evt.mouseevent.x
+             self.mouse_y = evt.mouseevent.y
+             self.got_artist = True
+-            if self._use_blit:
++            if hasattr(self, '_use_blit') and self._use_blit:
+                 self.ref_artist.set_animated(True)
+                 self.canvas.draw()
+                 self.background = \
+@@ -1548,28 +1580,32 @@ class DraggableBase:
+         if self._check_still_parented() and self.got_artist:
+             self.finalize_offset()
+             self.got_artist = False
+-            self.canvas.mpl_disconnect(self._c1)
++            if hasattr(self, 'canvas') and self.canvas is not None:
++                self.canvas.mpl_disconnect(self._c1)
+ 
+-            if self._use_blit:
++            if hasattr(self, '_use_blit') and self._use_blit:
+                 self.ref_artist.set_animated(False)
+ 
+     def _check_still_parented(self):
+-        if self.ref_artist.figure is None:
++        if not hasattr(self, 'ref_artist') or self.ref_artist.figure is None:
+             self.disconnect()
+             return False
+-        else:
+-            return True
++        # Reconnect canvas if it was lost during pickling/unpickling
++        if not hasattr(self, 'canvas') or self.canvas is None:
++            self.canvas = self.ref_artist.figure.canvas
++        return True
+ 
+     def disconnect(self):
+         """Disconnect the callbacks."""
+-        for cid in self.cids:
+-            self.canvas.mpl_disconnect(cid)
+-        try:
+-            c1 = self._c1
+-        except AttributeError:
+-            pass
+-        else:
+-            self.canvas.mpl_disconnect(c1)
++        if hasattr(self, 'canvas') and self.canvas is not None:
++            for cid in self.cids:
++                self.canvas.mpl_disconnect(cid)
++            try:
++                c1 = self._c1
++            except AttributeError:
++                pass
++            else:
++                self.canvas.mpl_disconnect(c1)
+ 
+     def save_offset(self):
+         pass

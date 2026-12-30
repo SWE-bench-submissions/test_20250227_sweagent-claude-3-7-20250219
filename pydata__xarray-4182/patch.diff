@@ -1,0 +1,60 @@
+diff --git a/xarray/core/formatting_html.py b/xarray/core/formatting_html.py
+index c99683e9..821396c3 100644
+--- a/xarray/core/formatting_html.py
++++ b/xarray/core/formatting_html.py
+@@ -104,6 +104,8 @@ def summarize_variable(name, var, is_index=False, dtype=None, preview=None):
+     attrs_id = "attrs-" + str(uuid.uuid4())
+     data_id = "data-" + str(uuid.uuid4())
+     disabled = "" if len(var.attrs) else "disabled"
++    # Pre-expand attributes if they exist
++    attrs_checked = "checked" if len(var.attrs) else ""
+ 
+     preview = preview or escape(inline_variable_array_repr(variable, 35))
+     attrs_ul = summarize_attrs(var.attrs)
+@@ -118,10 +120,10 @@ def summarize_variable(name, var, is_index=False, dtype=None, preview=None):
+         f"<div class='xr-var-dtype'>{dtype}</div>"
+         f"<div class='xr-var-preview xr-preview'>{preview}</div>"
+         f"<input id='{attrs_id}' class='xr-var-attrs-in' "
+-        f"type='checkbox' {disabled}>"
++        f"type='checkbox' {disabled} {attrs_checked}>"
+         f"<label for='{attrs_id}' title='Show/Hide attributes'>"
+         f"{attrs_icon}</label>"
+-        f"<input id='{data_id}' class='xr-var-data-in' type='checkbox'>"
++        f"<input id='{data_id}' class='xr-var-data-in' type='checkbox' checked>"
+         f"<label for='{data_id}' title='Show/Hide data repr'>"
+         f"{data_icon}</label>"
+         f"<div class='xr-var-attrs'>{attrs_ul}</div>"
+@@ -184,7 +186,8 @@ def dim_section(obj):
+ def array_section(obj):
+     # "unique" id to expand/collapse the section
+     data_id = "section-" + str(uuid.uuid4())
+-    collapsed = ""
++    # Pre-expand the array data by default
++    collapsed = "checked"
+     variable = getattr(obj, "variable", obj)
+     preview = escape(inline_variable_array_repr(variable, max_width=70))
+     data_repr = short_data_repr_html(obj)
+@@ -216,12 +219,17 @@ datavar_section = partial(
+ )
+ 
+ 
+-attr_section = partial(
+-    _mapping_section,
+-    name="Attributes",
+-    details_func=summarize_attrs,
+-    max_items_collapse=10,
+-)
++def attr_section(mapping, enabled=True):
++    """Modified version of _mapping_section that always expands attributes by default"""
++    n_items = len(mapping)
++    # Always expand attributes regardless of count (collapsed=False)
++    return collapsible_section(
++        name="Attributes",
++        details=summarize_attrs(mapping),
++        n_items=n_items,
++        enabled=enabled,
++        collapsed=False,
++    )
+ 
+ 
+ def _obj_repr(obj, header_components, sections):

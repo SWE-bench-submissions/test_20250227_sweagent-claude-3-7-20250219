@@ -1,0 +1,43 @@
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index eb531f8955..071b6df85d 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -1216,6 +1216,12 @@ class AnnotationBbox(martist.Artist, mtext._AnnotationBase):
+     Optionally an arrow pointing from the offsetbox to *xy* can be drawn.
+ 
+     This is like `.Annotation`, but with `OffsetBox` instead of `.Text`.
++    
++    By default, AnnotationBbox artists are excluded from constrained layout
++    calculations (i.e., ``set_in_layout(False)``). This prevents the
++    "constrained_layout not applied because axes sizes collapsed to zero"
++    warning. To include an AnnotationBbox in constrained layout calculations,
++    use ``set_in_layout(True)``.
+     """
+ 
+     zorder = 3
+@@ -1309,6 +1315,13 @@ or callable, default: value of *xycoords*
+         self.xybox = xybox if xybox is not None else xy
+         self.boxcoords = boxcoords if boxcoords is not None else xycoords
+         self._box_alignment = box_alignment
++        
++        # By default, exclude AnnotationBbox from constrained layout calculations.
++        # This prevents the "axes sizes collapsed to zero" warning that occurs because
++        # AnnotationBbox doesn't have a correct window_extent before the first draw.
++        # The window_extent is only properly set after update_positions() is called
++        # during the first draw.
++        self.set_in_layout(False)
+ 
+         if arrowprops is not None:
+             self._arrow_relpos = self.arrowprops.pop("relpos", (0.5, 0.5))
+@@ -1389,6 +1402,11 @@ or callable, default: value of *xycoords*
+         # docstring inherited
+         if renderer is None:
+             renderer = self.figure._get_renderer()
++            
++        # Before the first draw, we need to update positions to get a valid window extent
++        if not hasattr(self, '_renderer'):
++            self.update_positions(renderer)
++            
+         return Bbox.union([child.get_window_extent(renderer)
+                            for child in self.get_children()])
+ 

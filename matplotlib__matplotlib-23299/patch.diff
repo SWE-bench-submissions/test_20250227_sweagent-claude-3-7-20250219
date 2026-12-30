@@ -1,0 +1,35 @@
+diff --git a/lib/matplotlib/__init__.py b/lib/matplotlib/__init__.py
+index c268a56724..7f60563e36 100644
+--- a/lib/matplotlib/__init__.py
++++ b/lib/matplotlib/__init__.py
+@@ -1175,7 +1175,29 @@ def get_backend():
+     --------
+     matplotlib.use
+     """
+-    return rcParams['backend']
++    # Get the backend without triggering auto-resolution
++    backend = rcParams._get_backend_or_none()
++    if backend is None:
++        # If we need to resolve the auto backend, we need to be careful
++        # to avoid clearing existing figures
++        from matplotlib import pyplot as plt
++        
++        # If pyplot has already resolved the backend, use that
++        if plt._backend_mod is not None:
++            backend = plt._backend_mod.__name__.rsplit(".", 1)[-1]
++        else:
++            # We need to resolve the backend, but we want to avoid clearing figures
++            # Save the current state of Gcf.figs
++            from matplotlib import _pylab_helpers
++            original_figs = _pylab_helpers.Gcf.figs.copy()
++            
++            # Access backend through rcParams, which will trigger resolution
++            backend = rcParams['backend']
++            
++            # Restore the original figures
++            _pylab_helpers.Gcf.figs = original_figs
++    
++    return backend
+ 
+ 
+ def interactive(b):

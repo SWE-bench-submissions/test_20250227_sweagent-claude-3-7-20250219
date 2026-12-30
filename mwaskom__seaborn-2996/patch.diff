@@ -1,0 +1,56 @@
+diff --git a/seaborn/_core/plot.py b/seaborn/_core/plot.py
+index b1fcbcfd..39f17a4e 100644
+--- a/seaborn/_core/plot.py
++++ b/seaborn/_core/plot.py
+@@ -694,6 +694,7 @@ class Plot:
+         self,
+         *,
+         size: tuple[float, float] | Default = default,
++        engine: str | None | Default = default,
+         algo: str | None | Default = default,
+     ) -> Plot:
+         """
+@@ -710,9 +711,11 @@ class Plot:
+         size : (width, height)
+             Size of the resulting figure, in inches. Size is inclusive of legend when
+             using pyplot, but not otherwise.
+-        algo : {{"tight", "constrained", None}}
+-            Name of algorithm for automatically adjusting the layout to remove overlap.
++        engine : {{"tight", "constrained", None}}
++            Name of engine for automatically adjusting the layout to remove overlap.
+             The default depends on whether :meth:`Plot.on` is used.
++        algo : {{"tight", "constrained", None}}
++            Deprecated; use ``engine`` instead.
+ 
+         Examples
+         --------
+@@ -728,7 +731,18 @@ class Plot:
+ 
+         if size is not default:
+             new._figure_spec["figsize"] = size
+-        if algo is not default:
++            
++        # Handle both engine and algo parameters for backward compatibility
++        if engine is not default and algo is not default:
++            raise ValueError("Cannot specify both 'engine' and 'algo'; 'algo' is deprecated, use 'engine'")
++        elif engine is not default:
++            new._layout_spec["algo"] = engine
++        elif algo is not default:
++            import warnings
++            warnings.warn(
++                "The 'algo' parameter is deprecated; use 'engine' instead.",
++                FutureWarning, stacklevel=2
++            )
+             new._layout_spec["algo"] = algo
+ 
+         return new
+@@ -1656,6 +1670,6 @@ class Plotter:
+                         hi = cast(float, hi) + 0.5
+                     ax.set(**{f"{axis}lim": (lo, hi)})
+ 
+-        algo_default = None if p._target is not None else "tight"
+-        layout_algo = p._layout_spec.get("algo", algo_default)
+-        set_layout_engine(self._figure, layout_algo)
++        engine_default = None if p._target is not None else "tight"
++        layout_engine = p._layout_spec.get("algo", engine_default)
++        set_layout_engine(self._figure, layout_engine)

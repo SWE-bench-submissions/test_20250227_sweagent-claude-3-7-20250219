@@ -1,0 +1,20 @@
+diff --git a/lib/matplotlib/animation.py b/lib/matplotlib/animation.py
+index bfde2a641b..88e667879e 100644
+--- a/lib/matplotlib/animation.py
++++ b/lib/matplotlib/animation.py
+@@ -1666,8 +1666,13 @@ class FuncAnimation(TimedAnimation):
+         # For blitting, the init_func should return a sequence of modified
+         # artists.
+         if self._init_func is None:
+-            self._draw_frame(next(self.new_frame_seq()))
+-
++            try:
++                # Try to get the next frame, but handle the case where the iterator is exhausted
++                frame_seq = self.new_frame_seq()
++                self._draw_frame(next(frame_seq))
++            except StopIteration:
++                # If the iterator is exhausted, use an empty list of artists
++                self._drawn_artists = []
+         else:
+             self._drawn_artists = self._init_func()
+             if self._blit:

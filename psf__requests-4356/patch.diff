@@ -1,0 +1,50 @@
+diff --git a/requests/adapters.py b/requests/adapters.py
+index cdaabdbe..61e416a0 100644
+--- a/requests/adapters.py
++++ b/requests/adapters.py
+@@ -187,14 +187,19 @@ class HTTPAdapter(BaseAdapter):
+                 **proxy_kwargs
+             )
+         else:
+-            proxy_headers = self.proxy_headers(proxy)
+-            manager = self.proxy_manager[proxy] = proxy_from_url(
+-                proxy,
+-                proxy_headers=proxy_headers,
+-                num_pools=self._pool_connections,
+-                maxsize=self._pool_maxsize,
+-                block=self._pool_block,
+-                **proxy_kwargs)
++            try:
++                proxy_headers = self.proxy_headers(proxy)
++                manager = self.proxy_manager[proxy] = proxy_from_url(
++                    proxy,
++                    proxy_headers=proxy_headers,
++                    num_pools=self._pool_connections,
++                    maxsize=self._pool_maxsize,
++                    block=self._pool_block,
++                    **proxy_kwargs)
++            except Exception as e:
++                # If we get an error during proxy setup, wrap it in a more helpful
++                # exception that mentions the proxy configuration
++                raise ProxyError(f"Error connecting to proxy {proxy!r}: {e}") from e
+ 
+         return manager
+ 
+diff --git a/requests/utils.py b/requests/utils.py
+index 1cba5a93..aa583ee8 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -857,6 +857,13 @@ def prepend_scheme_if_needed(url, new_scheme):
+ 
+     :rtype: str
+     """
++    # Check for missing protocol separator (://)
++    if '://' not in url and url.startswith(('http:', 'https:')):
++        raise InvalidURL(
++            f"Invalid URL {url!r}: Missing '/' after protocol. "
++            f"Perhaps you meant {url.replace(':', '://', 1)}?"
++        )
++
+     scheme, netloc, path, params, query, fragment = urlparse(url, new_scheme)
+ 
+     # urlparse is a finicky beast, and sometimes decides that there isn't a

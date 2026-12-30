@@ -1,0 +1,61 @@
+diff --git a/seaborn/_stats/counting.py b/seaborn/_stats/counting.py
+index 3faac5fb..3f8c4fd8 100644
+--- a/seaborn/_stats/counting.py
++++ b/seaborn/_stats/counting.py
+@@ -165,9 +165,9 @@ class Hist(Stat):
+     def _get_bins_and_eval(self, data, orient, groupby, scale_type):
+ 
+         bin_kws = self._define_bin_params(data, orient, scale_type)
+-        return groupby.apply(data, self._eval, orient, bin_kws)
++        return groupby.apply(data, self._eval, orient, bin_kws, scale_type)
+ 
+-    def _eval(self, data, orient, bin_kws):
++    def _eval(self, data, orient, bin_kws, scale_type=None):
+ 
+         vals = data[orient]
+         weights = data.get("weight", None)
+@@ -178,6 +178,22 @@ class Hist(Stat):
+         width = np.diff(edges)
+         center = edges[:-1] + width / 2
+ 
++        # Adjust width calculation for log scale
++        if scale_type == "continuous" and hasattr(self, "_scale_trans") and self._scale_trans == "log":
++            # For log scale, we need to ensure the bars have the correct width in log space
++            # First, filter out any non-positive values that would cause issues with log
++            valid_mask = (edges > 0)
++            if np.all(valid_mask):
++                # Calculate bin edges in log space
++                log_edges = np.log(edges)
++                # Calculate width in log space
++                log_width = np.diff(log_edges)
++                # Calculate centers in log space and transform back
++                log_center = log_edges[:-1] + log_width / 2
++                center = np.exp(log_center)
++                # Calculate width in original space that corresponds to equal widths in log space
++                width = np.diff(np.exp(log_edges))
++
+         return pd.DataFrame({orient: center, "count": hist, "space": width})
+ 
+     def _normalize(self, data):
+@@ -202,11 +218,19 @@ class Hist(Stat):
+         self, data: DataFrame, groupby: GroupBy, orient: str, scales: dict[str, Scale],
+     ) -> DataFrame:
+ 
+-        scale_type = scales[orient].__class__.__name__.lower()
++        scale = scales[orient]
++        scale_type = scale.__class__.__name__.lower()
++        
++        # Store scale transformation type for width calculation
++        self._scale_trans = None
++        if scale_type == "continuous" and hasattr(scale, "trans"):
++            if isinstance(scale.trans, str):
++                self._scale_trans = scale.trans
++        
+         grouping_vars = [str(v) for v in data if v in groupby.order]
+         if not grouping_vars or self.common_bins is True:
+             bin_kws = self._define_bin_params(data, orient, scale_type)
+-            data = groupby.apply(data, self._eval, orient, bin_kws)
++            data = groupby.apply(data, self._eval, orient, bin_kws, scale_type)
+         else:
+             if self.common_bins is False:
+                 bin_groupby = GroupBy(grouping_vars)

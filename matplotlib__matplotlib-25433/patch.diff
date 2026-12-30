@@ -1,0 +1,16 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index ebe5da43e2..18e5f23066 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -966,6 +966,11 @@ class RangeSlider(SliderBase):
+             self.ax.figure.canvas.draw_idle()
+         self.val = (vmin, vmax)
+         if self.eventson:
++            # Make sure to release the mouse grab before processing the callback
++            # This prevents issues when the callback clears the figure and redraws it
++            canvas = self.ax.figure.canvas
++            if hasattr(canvas, 'mouse_grabber') and canvas.mouse_grabber is not None:
++                canvas.release_mouse(canvas.mouse_grabber)
+             self._observers.process("changed", (vmin, vmax))
+ 
+     def on_changed(self, func):

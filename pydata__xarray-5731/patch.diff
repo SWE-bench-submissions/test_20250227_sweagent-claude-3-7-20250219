@@ -1,0 +1,81 @@
+diff --git a/xarray/core/parallel.py b/xarray/core/parallel.py
+index 4917714a..1b8c7bd9 100644
+--- a/xarray/core/parallel.py
++++ b/xarray/core/parallel.py
+@@ -29,9 +29,15 @@ try:
+     import dask.array
+     from dask.array.utils import meta_from_array
+     from dask.highlevelgraph import HighLevelGraph
+-
++    has_dask = True
+ except ImportError:
+-    pass
++    has_dask = False
++    
++    # Define a fallback for dask.is_dask_collection when dask is not available
++    class dask:
++        @staticmethod
++        def is_dask_collection(obj):
++            return False
+ 
+ 
+ if TYPE_CHECKING:
+@@ -328,13 +334,14 @@ def map_blocks(
+         raise TypeError("kwargs must be a mapping (for example, a dict)")
+ 
+     for value in kwargs.values():
+-        if dask.is_dask_collection(value):
++        if has_dask and dask.is_dask_collection(value):
+             raise TypeError(
+                 "Cannot pass dask collections in kwargs yet. Please compute or "
+                 "load values before passing to map_blocks."
+             )
+ 
+-    if not dask.is_dask_collection(obj):
++    # If dask is not available or obj is not a dask collection, just call the function directly
++    if not has_dask or not dask.is_dask_collection(obj):
+         return func(obj, *args, **kwargs)
+ 
+     all_args = [obj] + list(args)
+@@ -417,6 +424,7 @@ def map_blocks(
+     graph: Dict[Any, Any] = {}
+     new_layers: DefaultDict[str, Dict[Any, Any]] = collections.defaultdict(dict)
+     gname = "{}-{}".format(
++        # This code should only be reached if dask is available
+         dask.utils.funcname(func), dask.base.tokenize(npargs[0], args, kwargs)
+     )
+ 
+@@ -449,7 +457,7 @@ def map_blocks(
+         chunk_tuple = tuple(chunk_index.values())
+         for name, variable in dataset.variables.items():
+             # make a task that creates tuple of (dims, chunk)
+-            if dask.is_dask_collection(variable.data):
++            if has_dask and dask.is_dask_collection(variable.data):
+                 # recursively index into dask_keys nested list to get chunk
+                 chunk = variable.__dask_keys__()
+                 for dim in variable.dims:
+@@ -469,6 +477,7 @@ def map_blocks(
+                 }
+                 subset = variable.isel(subsetter)
+                 chunk_variable_task = (
++                    # This code should only be reached if dask is available
+                     f"{name}-{gname}-{dask.base.tokenize(subset)}",
+                 ) + chunk_tuple
+                 graph[chunk_variable_task] = (
+@@ -542,7 +551,7 @@ def map_blocks(
+     hlg = HighLevelGraph.from_collections(
+         gname,
+         graph,
+-        dependencies=[arg for arg in npargs if dask.is_dask_collection(arg)],
++        dependencies=[arg for arg in npargs if has_dask and dask.is_dask_collection(arg)],
+     )
+ 
+     # This adds in the getitems for each variable in the dataset.
+@@ -577,6 +586,7 @@ def map_blocks(
+                 # new unindexed dimension
+                 var_chunks.append((template.sizes[dim],))
+ 
++        # This code should only be reached if dask is available
+         data = dask.array.Array(
+             hlg, name=gname_l, chunks=var_chunks, dtype=template[name].dtype
+         )

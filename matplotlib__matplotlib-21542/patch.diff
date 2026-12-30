@@ -1,0 +1,28 @@
+diff --git a/lib/matplotlib/colorbar.py b/lib/matplotlib/colorbar.py
+index 0c3f915039..9981ce56ed 100644
+--- a/lib/matplotlib/colorbar.py
++++ b/lib/matplotlib/colorbar.py
+@@ -486,10 +486,19 @@ class Colorbar:
+         else:
+             self.locator = ticks    # Handle default in _ticker()
+ 
+-        if isinstance(format, str):
+-            self.formatter = ticker.FormatStrFormatter(format)
+-        else:
+-            self.formatter = format  # Assume it is a Formatter or None
++        # Handle format strings consistently with Axis._set_formatter
++        if isinstance(format, str) and '%' in format:
++            import warnings
++            from matplotlib.cbook import MatplotlibDeprecationWarning
++            warnings.warn(
++                f"The behavior of passing format strings to colorbar has changed. "
++                f"Old-style format strings like '{format}' will now be interpreted as "
++                f"new-style format strings. To use old-style format strings, "
++                f"explicitly use ticker.FormatStrFormatter.",
++                MatplotlibDeprecationWarning,
++                stacklevel=2
++            )
++        self.formatter = format  # Will be handled by Axis._set_formatter
+         self.draw_all()
+ 
+         if isinstance(mappable, contour.ContourSet) and not mappable.filled:

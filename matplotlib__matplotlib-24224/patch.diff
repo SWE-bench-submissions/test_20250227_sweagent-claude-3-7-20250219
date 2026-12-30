@@ -1,0 +1,41 @@
+diff --git a/doc/api/dates_api.rst b/doc/api/dates_api.rst
+index 7a3e3bcf4a..2a89666241 100644
+--- a/doc/api/dates_api.rst
++++ b/doc/api/dates_api.rst
+@@ -11,3 +11,13 @@
+    :undoc-members:
+    :exclude-members: rrule
+    :show-inheritance:
++
++Miscellaneous date functions
++---------------------------
++
++.. autosummary::
++   :toctree: _as_gen
++   :nosignatures:
++
++   julian2num
++   num2julian
+diff --git a/lib/matplotlib/dates.py b/lib/matplotlib/dates.py
+index 97803c4007..f9a9aa4510 100644
+--- a/lib/matplotlib/dates.py
++++ b/lib/matplotlib/dates.py
+@@ -65,6 +65,8 @@ objects and Matplotlib dates:
+    drange
+    set_epoch
+    get_epoch
++   julian2num
++   num2julian
+ 
+ .. note::
+ 
+@@ -187,7 +189,8 @@ import matplotlib as mpl
+ from matplotlib import _api, cbook, ticker, units
+ 
+ __all__ = ('datestr2num', 'date2num', 'num2date', 'num2timedelta', 'drange',
+-           'set_epoch', 'get_epoch', 'DateFormatter', 'ConciseDateFormatter',
++           'set_epoch', 'get_epoch', 'julian2num', 'num2julian',
++           'DateFormatter', 'ConciseDateFormatter',
+            'AutoDateFormatter', 'DateLocator', 'RRuleLocator',
+            'AutoDateLocator', 'YearLocator', 'MonthLocator', 'WeekdayLocator',
+            'DayLocator', 'HourLocator', 'MinuteLocator',

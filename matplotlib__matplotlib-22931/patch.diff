@@ -1,0 +1,14 @@
+diff --git a/lib/matplotlib/lines.py b/lib/matplotlib/lines.py
+index 142ad18572..84cbbcd1f3 100644
+--- a/lib/matplotlib/lines.py
++++ b/lib/matplotlib/lines.py
+@@ -47,6 +47,9 @@ def _get_dash_pattern(style):
+         offset, dashes = style
+         if offset is None:
+             raise ValueError(f'Unrecognized linestyle: {style!r}')
++        # Handle empty tuple/list or all-zero tuple/list as a special case - treat it as a solid line
++        if dashes == () or dashes == [] or (dashes is not None and all(x == 0 for x in dashes)):
++            dashes = None
+     else:
+         raise ValueError(f'Unrecognized linestyle: {style!r}')
+ 

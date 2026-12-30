@@ -1,0 +1,29 @@
+diff --git a/lib/matplotlib/__init__.py b/lib/matplotlib/__init__.py
+index 7df511af1e..4e6ef664ed 100644
+--- a/lib/matplotlib/__init__.py
++++ b/lib/matplotlib/__init__.py
+@@ -1268,7 +1268,7 @@ test.__test__ = False  # pytest: this function is not a test
+ 
+ def _replacer(data, value):
+     """
+-    Either returns ``data[value]`` or passes ``data`` back, converts either to
++    Either returns ``data[value]`` or passes ``value`` back, converts either to
+     a sequence.
+     """
+     try:
+@@ -1276,9 +1276,12 @@ def _replacer(data, value):
+         if isinstance(value, str):
+             # try to use __getitem__
+             value = data[value]
+-    except Exception:
+-        # key does not exist, silently fall back to key
+-        pass
++    except Exception as e:
++        # key does not exist, warn and fall back to key
++        if isinstance(value, str):
++            warnings.warn(
++                f"KeyError when attempting to access data using key '{value}'. "
++                f"Available keys: {list(data.keys()) if hasattr(data, 'keys') else 'unknown'}")
+     return sanitize_sequence(value)
+ 
+ 

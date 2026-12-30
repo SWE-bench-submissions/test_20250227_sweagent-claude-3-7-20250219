@@ -1,0 +1,43 @@
+diff --git a/requests/structures.py b/requests/structures.py
+index a1759137..8eec23c5 100644
+--- a/requests/structures.py
++++ b/requests/structures.py
+@@ -71,7 +71,12 @@ class CaseInsensitiveDict(collections.MutableMapping):
+     def __setitem__(self, key, value):
+         # Use the lowercased key for lookups, but store the actual
+         # key alongside the value.
+-        self._store[key.lower()] = (key, value)
++        if value is None:
++            # If value is None, remove the key if it exists
++            if key.lower() in self._store:
++                del self._store[key.lower()]
++        else:
++            self._store[key.lower()] = (key, value)
+ 
+     def __getitem__(self, key):
+         return self._store[key.lower()][1]
+@@ -107,6 +112,24 @@ class CaseInsensitiveDict(collections.MutableMapping):
+ 
+     def __repr__(self):
+         return '%s(%r)' % (self.__class__.__name__, dict(self.items()))
++        
++    def update(self, *args, **kwargs):
++        """Like dict.update, but handles None values by removing keys."""
++        if len(args) > 1:
++            raise TypeError("update expected at most 1 arguments, got %d" % len(args))
++        if args:
++            other = args[0]
++            if isinstance(other, collections.Mapping):
++                for key in other:
++                    self[key] = other[key]
++            elif hasattr(other, "keys"):
++                for key in other.keys():
++                    self[key] = other[key]
++            else:
++                for key, value in other:
++                    self[key] = value
++        for key, value in kwargs.items():
++            self[key] = value
+ 
+ 
+ class LookupDict(dict):

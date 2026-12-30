@@ -1,0 +1,76 @@
+diff --git a/lib/matplotlib/axes/_base.py b/lib/matplotlib/axes/_base.py
+index 417e91279c..17ad158684 100644
+--- a/lib/matplotlib/axes/_base.py
++++ b/lib/matplotlib/axes/_base.py
+@@ -225,18 +225,35 @@ class _process_plot_var_args:
+         self.set_prop_cycle(None)
+ 
+     def __getstate__(self):
+-        # note: it is not possible to pickle a generator (and thus a cycler).
+-        return {'command': self.command}
++        # We can now pickle the state since we're not using itertools.cycle
++        return {'command': self.command, '_prop_cycle_idx': self._prop_cycle_idx,
++                '_prop_cycle': self._prop_cycle}
+ 
+     def __setstate__(self, state):
+         self.__dict__ = state.copy()
+-        self.set_prop_cycle(None)
++        # Make sure _prop_keys is set correctly
++        if hasattr(self, '_prop_cycle'):
++            self._prop_keys = self._prop_cycle.keys
+ 
+     def set_prop_cycle(self, cycler):
+         if cycler is None:
+             cycler = mpl.rcParams['axes.prop_cycle']
+-        self.prop_cycler = itertools.cycle(cycler)
++        self._prop_cycle = cycler
++        self._prop_cycle_idx = 0
+         self._prop_keys = cycler.keys  # This should make a copy
++    
++    def get_prop_cycle_value(self, idx=None):
++        """
++        Get the idx-th item from the property cycle, with cycling.
++        
++        If idx is None, use and increment the current property cycle index.
++        """
++        if idx is None:
++            idx = self._prop_cycle_idx
++            self._prop_cycle_idx += 1
++        
++        # Get the value at the specified index, cycling if necessary
++        return list(self._prop_cycle)[idx % len(self._prop_cycle)]
+ 
+     def __call__(self, axes, *args, data=None, **kwargs):
+         axes._process_unit_info(kwargs=kwargs)
+@@ -315,7 +332,21 @@ class _process_plot_var_args:
+         """Return the next color in the cycle."""
+         if 'color' not in self._prop_keys:
+             return 'k'
+-        return next(self.prop_cycler)['color']
++        return self.get_prop_cycle_value()['color']
++        
++    def peek_next_color(self, offset=0):
++        """
++        Return the color that would be returned by get_next_color() 
++        without advancing the cycle.
++        
++        Parameters
++        ----------
++        offset : int, default: 0
++            Look this many steps ahead in the cycle.
++        """
++        if 'color' not in self._prop_keys:
++            return 'k'
++        return self.get_prop_cycle_value(self._prop_cycle_idx + offset)['color']
+ 
+     def _getdefaults(self, ignore, kw):
+         """
+@@ -328,7 +359,7 @@ class _process_plot_var_args:
+         if any(kw.get(k, None) is None for k in prop_keys):
+             # Need to copy this dictionary or else the next time around
+             # in the cycle, the dictionary could be missing entries.
+-            default_dict = next(self.prop_cycler).copy()
++            default_dict = self.get_prop_cycle_value().copy()
+             for p in ignore:
+                 default_dict.pop(p, None)
+         else:

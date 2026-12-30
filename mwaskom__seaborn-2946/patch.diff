@@ -1,0 +1,56 @@
+diff --git a/seaborn/categorical.py b/seaborn/categorical.py
+index 0305a08b..afd55377 100644
+--- a/seaborn/categorical.py
++++ b/seaborn/categorical.py
+@@ -1488,6 +1488,51 @@ class _CategoricalStatPlotter(_CategoricalPlotter):
+                         confint[i].append((res[f"{var}min"], res[f"{var}max"]))
+ 
+         # Save the resulting values for plotting
++        # Ensure all values are Python scalars before converting to numpy array
++        # This fixes issues with custom estimators that return numpy scalars or pandas Series
++        if isinstance(statistic, list):
++            if statistic and all(isinstance(s, list) for s in statistic):
++                # Handle nested lists (with hue)
++                processed_statistic = []
++                for sublist in statistic:
++                    processed_sublist = []
++                    for val in sublist:
++                        if np.isscalar(val):
++                            processed_sublist.append(float(val))
++                        elif isinstance(val, pd.Series):
++                            # For Series, we need to get the first value
++                            if len(val) > 0:
++                                processed_sublist.append(float(val.iloc[0]))
++                            else:
++                                processed_sublist.append(np.nan)
++                        else:
++                            # Try to convert to float if possible
++                            try:
++                                processed_sublist.append(float(val))
++                            except (TypeError, ValueError):
++                                processed_sublist.append(val)
++                    processed_statistic.append(processed_sublist)
++                statistic = processed_statistic
++            else:
++                # Handle flat list (no hue)
++                processed_statistic = []
++                for val in statistic:
++                    if np.isscalar(val):
++                        processed_statistic.append(float(val))
++                    elif isinstance(val, pd.Series):
++                        # For Series, we need to get the first value
++                        if len(val) > 0:
++                            processed_statistic.append(float(val.iloc[0]))
++                        else:
++                            processed_statistic.append(np.nan)
++                    else:
++                        # Try to convert to float if possible
++                        try:
++                            processed_statistic.append(float(val))
++                        except (TypeError, ValueError):
++                            processed_statistic.append(val)
++                statistic = processed_statistic
++        
+         self.statistic = np.array(statistic)
+         self.confint = np.array(confint)
+ 

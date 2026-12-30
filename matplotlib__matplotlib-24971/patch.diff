@@ -1,0 +1,290 @@
+diff --git a/debug_layout.py b/debug_layout.py
+new file mode 100644
+index 0000000000..e173bc9705
+--- /dev/null
++++ b/debug_layout.py
+@@ -0,0 +1,32 @@
++import matplotlib
++import matplotlib.pyplot as plt
++import numpy as np
++
++arr = np.arange(100).reshape((10, 10))
++
++matplotlib.rcParams['figure.constrained_layout.use'] = True
++
++fig, ax_dict = plt.subplot_mosaic('AB;AC', figsize=(6, 9), width_ratios=[3, 2],
++                                  layout='compressed')
++
++for key in ["B", "C"]:
++    ax_dict[key].imshow(arr)
++
++# Print layout engine before first save
++print("Before first save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++fig.savefig("test1.png", bbox_inches="tight")
++
++# Print layout engine after first save
++print("After first save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++fig.savefig("test2.png", bbox_inches="tight")
++
++# Print layout engine after second save
++print("After second save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
+\ No newline at end of file
+diff --git a/fix_layout.py b/fix_layout.py
+new file mode 100644
+index 0000000000..f5cd522484
+--- /dev/null
++++ b/fix_layout.py
+@@ -0,0 +1,55 @@
++import matplotlib
++import matplotlib.pyplot as plt
++import numpy as np
++from matplotlib.layout_engine import ConstrainedLayoutEngine
++
++# Monkey patch the ConstrainedLayoutEngine class to fix the issue
++original_execute = ConstrainedLayoutEngine.execute
++
++def patched_execute(self, fig):
++    # Save the compress setting
++    compress = getattr(self, '_compress', False)
++    # Call the original execute method
++    result = original_execute(self, fig)
++    # Restore the compress setting
++    self._compress = compress
++    return result
++
++# Apply the monkey patch
++ConstrainedLayoutEngine.execute = patched_execute
++
++# Now run the test
++arr = np.arange(100).reshape((10, 10))
++
++matplotlib.rcParams['figure.constrained_layout.use'] = True
++
++fig, ax_dict = plt.subplot_mosaic('AB;AC', figsize=(6, 9), width_ratios=[3, 2],
++                                  layout='compressed')
++
++for key in ["B", "C"]:
++    ax_dict[key].imshow(arr)
++
++# Print layout engine before first save
++print("Before first save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++fig.savefig("test1_patched.png", bbox_inches="tight")
++
++# Print layout engine after first save
++print("After first save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++fig.savefig("test2_patched.png", bbox_inches="tight")
++
++# Print layout engine after second save
++print("After second save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++# Compare file sizes to see if they're the same
++import os
++print("\nFile sizes:")
++print(f"test1_patched.png: {os.path.getsize('test1_patched.png')} bytes")
++print(f"test2_patched.png: {os.path.getsize('test2_patched.png')} bytes")
+\ No newline at end of file
+diff --git a/lib/matplotlib/_constrained_layout.py b/lib/matplotlib/_constrained_layout.py
+index 9554a156f1..6969080c85 100644
+--- a/lib/matplotlib/_constrained_layout.py
++++ b/lib/matplotlib/_constrained_layout.py
+@@ -98,6 +98,11 @@ def do_constrained_layout(fig, h_pad, w_pad,
+     -------
+     layoutgrid : private debugging structure
+     """
++    # Save the compress setting from the layout engine if it exists
++    layout_engine = fig.get_layout_engine()
++    orig_compress = False
++    if hasattr(layout_engine, '_compress'):
++        orig_compress = layout_engine._compress
+ 
+     renderer = fig._get_renderer()
+     # make layoutgrid tree...
+@@ -146,6 +151,12 @@ def do_constrained_layout(fig, h_pad, w_pad,
+         else:
+             _api.warn_external(warn_collapsed)
+         reset_margins(layoutgrids, fig)
++    
++    # Restore the original compress setting to the layout engine
++    layout_engine = fig.get_layout_engine()
++    if hasattr(layout_engine, '_compress'):
++        layout_engine._compress = orig_compress
++    
+     return layoutgrids
+ 
+ 
+diff --git a/lib/matplotlib/backend_bases.py b/lib/matplotlib/backend_bases.py
+index c573c369e9..7c8f40a87f 100644
+--- a/lib/matplotlib/backend_bases.py
++++ b/lib/matplotlib/backend_bases.py
+@@ -47,6 +47,7 @@ from matplotlib import (
+     _tight_bbox, transforms, widgets, get_backend, is_interactive, rcParams)
+ from matplotlib._pylab_helpers import Gcf
+ from matplotlib.backend_managers import ToolManager
++from matplotlib.layout_engine import ConstrainedLayoutEngine
+ from matplotlib.cbook import _setattr_cm
+ from matplotlib.path import Path
+ from matplotlib.texmanager import TexManager
+@@ -2353,8 +2354,18 @@ class FigureCanvasBase:
+             else:
+                 _bbox_inches_restore = None
+ 
+-            # we have already done layout above, so turn it off:
+-            stack.enter_context(self.figure._cm_set(layout_engine='none'))
++            # we have already done layout above, so turn it off temporarily:
++            # Save the original layout engine to restore it later
++            orig_layout_engine = self.figure.get_layout_engine()
++            
++            # For ConstrainedLayoutEngine, we need to save the compress setting
++            if isinstance(orig_layout_engine, ConstrainedLayoutEngine):
++                # Create a copy of the layout engine with the same parameters
++                import copy
++                orig_layout_engine = copy.deepcopy(orig_layout_engine)
++            
++            # Temporarily set layout_engine to 'none'
++            self.figure.set_layout_engine(layout='none')
+             try:
+                 # _get_renderer may change the figure dpi (as vector formats
+                 # force the figure dpi to 72), so we need to set it again here.
+@@ -2369,6 +2380,9 @@ class FigureCanvasBase:
+             finally:
+                 if bbox_inches and restore_bbox:
+                     restore_bbox()
++                # Restore the original layout engine
++                if orig_layout_engine is not None:
++                    self.figure._layout_engine = orig_layout_engine
+ 
+             return result
+ 
+diff --git a/lib/matplotlib/layout_engine.py b/lib/matplotlib/layout_engine.py
+index 49b3f1dd12..6e6278354a 100644
+--- a/lib/matplotlib/layout_engine.py
++++ b/lib/matplotlib/layout_engine.py
+@@ -279,3 +279,20 @@ class ConstrainedLayoutEngine(LayoutEngine):
+         for td in self.set.__kwdefaults__:
+             if locals()[td] is not None:
+                 self._params[td] = locals()[td]
++                
++    def __copy__(self):
++        """
++        Create a copy of the layout engine with the same parameters and compress setting.
++        """
++        new_engine = ConstrainedLayoutEngine(**self._params)
++        new_engine._compress = self._compress
++        return new_engine
++        
++    def __deepcopy__(self, memo):
++        """
++        Create a deep copy of the layout engine with the same parameters and compress setting.
++        """
++        import copy
++        new_engine = ConstrainedLayoutEngine(**copy.deepcopy(self._params, memo))
++        new_engine._compress = self._compress
++        return new_engine
+diff --git a/reproduce_bug.py b/reproduce_bug.py
+new file mode 100644
+index 0000000000..b6621f2b05
+--- /dev/null
++++ b/reproduce_bug.py
+@@ -0,0 +1,18 @@
++import matplotlib
++import matplotlib.pyplot as plt
++import numpy as np
++
++arr = np.arange(100).reshape((10, 10))
++
++matplotlib.rcParams['figure.constrained_layout.use'] = True
++
++fig, ax_dict = plt.subplot_mosaic('AB;AC', figsize=(6, 9), width_ratios=[3, 2],
++                                  layout='compressed')
++
++for key in ["B", "C"]:
++    ax_dict[key].imshow(arr)
++    
++fig.savefig("test1.png", bbox_inches="tight")
++fig.savefig("test2.png", bbox_inches="tight")
++
++print("Saved both images. Check test1.png and test2.png to see the difference.")
+\ No newline at end of file
+diff --git a/reproduce_bug_fixed.py b/reproduce_bug_fixed.py
+new file mode 100644
+index 0000000000..abf421c03d
+--- /dev/null
++++ b/reproduce_bug_fixed.py
+@@ -0,0 +1,36 @@
++import matplotlib
++import matplotlib.pyplot as plt
++import numpy as np
++
++arr = np.arange(100).reshape((10, 10))
++
++matplotlib.rcParams['figure.constrained_layout.use'] = True
++
++fig, ax_dict = plt.subplot_mosaic('AB;AC', figsize=(6, 9), width_ratios=[3, 2],
++                                  layout='compressed')
++
++for key in ["B", "C"]:
++    ax_dict[key].imshow(arr)
++
++# Print layout engine before first save
++print("Before first save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++fig.savefig("test1_fixed.png", bbox_inches="tight")
++
++# Print layout engine after first save
++print("After first save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
++
++# Manually restore the compressed layout
++if hasattr(fig.get_layout_engine(), '_compress'):
++    fig.get_layout_engine()._compress = True
++
++fig.savefig("test2_fixed.png", bbox_inches="tight")
++
++# Print layout engine after second save
++print("After second save:", fig.get_layout_engine())
++if hasattr(fig.get_layout_engine(), '_compress'):
++    print("Compress setting:", fig.get_layout_engine()._compress)
+\ No newline at end of file
+diff --git a/test1.png b/test1.png
+new file mode 100644
+index 0000000000..b69252f1f2
+Binary files /dev/null and b/test1.png differ
+diff --git a/test1_fixed.png b/test1_fixed.png
+new file mode 100644
+index 0000000000..b69252f1f2
+Binary files /dev/null and b/test1_fixed.png differ
+diff --git a/test1_patched.png b/test1_patched.png
+new file mode 100644
+index 0000000000..b69252f1f2
+Binary files /dev/null and b/test1_patched.png differ
+diff --git a/test2.png b/test2.png
+new file mode 100644
+index 0000000000..ae4ae70b1a
+Binary files /dev/null and b/test2.png differ
+diff --git a/test2_fixed.png b/test2_fixed.png
+new file mode 100644
+index 0000000000..b69252f1f2
+Binary files /dev/null and b/test2_fixed.png differ
+diff --git a/test2_patched.png b/test2_patched.png
+new file mode 100644
+index 0000000000..ae4ae70b1a
+Binary files /dev/null and b/test2_patched.png differ

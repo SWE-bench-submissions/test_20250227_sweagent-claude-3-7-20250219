@@ -1,0 +1,114 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 388b79b64b..a355100949 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -6646,9 +6646,41 @@ such objects
+         tops = []  # Will have shape (n_datasets, n_bins).
+         # Loop through datasets
+         for i in range(nx):
+-            # this will automatically overwrite bins,
+-            # so that each histogram uses the same bins
+-            m, bins = np.histogram(x[i], bins, weights=w[i], **hist_kwargs)
++            # Handle float16 data specially to avoid precision issues
++            xi = x[i]
++            if hasattr(xi, 'dtype') and xi.dtype == np.float16:
++                if isinstance(bins, (int, str)):
++                    # If bins is a number or string, we need to calculate bin edges
++                    # in float32 to avoid precision issues
++                    if bin_range is None and len(xi) > 0:
++                        # Determine min and max in float16
++                        xmin = np.nanmin(xi)
++                        xmax = np.nanmax(xi)
++                        # Convert to float32 for better precision
++                        bin_range_f32 = (np.float32(xmin), np.float32(xmax))
++                        # Calculate bins in float32
++                        bins_f32 = np.histogram_bin_edges(
++                            xi.astype(np.float32), bins, bin_range_f32, w[i])
++                        # Use these bins for the histogram
++                        m, bins = np.histogram(xi, bins_f32, weights=w[i], **hist_kwargs)
++                    else:
++                        # If bin_range is provided, use it with float32 conversion
++                        if bin_range is not None:
++                            bin_range_f32 = (np.float32(bin_range[0]), np.float32(bin_range[1]))
++                            hist_kwargs_f32 = hist_kwargs.copy()
++                            hist_kwargs_f32['range'] = bin_range_f32
++                            bins_f32 = np.histogram_bin_edges(
++                                xi.astype(np.float32), bins, **hist_kwargs_f32)
++                            m, bins = np.histogram(xi, bins_f32, weights=w[i], **hist_kwargs)
++                        else:
++                            # Fallback to regular histogram if no data
++                            m, bins = np.histogram(xi, bins, weights=w[i], **hist_kwargs)
++                else:
++                    # If bins are already specified as edges, use them directly
++                    m, bins = np.histogram(xi, bins, weights=w[i], **hist_kwargs)
++            else:
++                # For non-float16 data, use the original approach
++                m, bins = np.histogram(xi, bins, weights=w[i], **hist_kwargs)
+             tops.append(m)
+         tops = np.array(tops, float)  # causes problems later if it's an int
+         if stacked:
+@@ -6989,8 +7021,62 @@ such objects
+           `.colors.PowerNorm`.
+         """
+ 
+-        h, xedges, yedges = np.histogram2d(x, y, bins=bins, range=range,
+-                                           density=density, weights=weights)
++        # Handle float16 data specially to avoid precision issues
++        if (hasattr(x, 'dtype') and x.dtype == np.float16) or \
++           (hasattr(y, 'dtype') and y.dtype == np.float16):
++            # Convert to float32 for bin calculation
++            x_f32 = x.astype(np.float32) if hasattr(x, 'dtype') and x.dtype == np.float16 else x
++            y_f32 = y.astype(np.float32) if hasattr(y, 'dtype') and y.dtype == np.float16 else y
++            
++            # If bins is a number or a pair of numbers, calculate bin edges in float32
++            if isinstance(bins, (int, list, tuple)) and not hasattr(bins, 'dtype'):
++                if range is not None:
++                    # Convert range to float32 if needed
++                    range_f32 = np.array(range, dtype=np.float32)
++                    # Calculate histogram with float32 precision
++                    h, xedges, yedges = np.histogram2d(x, y, 
++                                                      bins=bins, 
++                                                      range=range_f32,
++                                                      density=density, 
++                                                      weights=weights)
++                else:
++                    # Calculate histogram with float32 precision for bin edges
++                    if isinstance(bins, int):
++                        # Single integer for both dimensions
++                        xbins = ybins = bins
++                    elif len(bins) == 2 and np.isscalar(bins[0]) and np.isscalar(bins[1]):
++                        # Different number of bins for each dimension
++                        xbins, ybins = bins
++                    else:
++                        # Already specified bin edges
++                        h, xedges, yedges = np.histogram2d(x, y, bins=bins,
++                                                          density=density, weights=weights)
++                        return h, xedges, yedges
++                    
++                    # Calculate ranges in float32
++                    if len(x) > 0 and len(y) > 0:
++                        xmin, xmax = np.nanmin(x_f32), np.nanmax(x_f32)
++                        ymin, ymax = np.nanmin(y_f32), np.nanmax(y_f32)
++                        
++                        # Create bin edges in float32
++                        xedges = np.linspace(xmin, xmax, xbins + 1, dtype=np.float32)
++                        yedges = np.linspace(ymin, ymax, ybins + 1, dtype=np.float32)
++                        
++                        # Use these bin edges for the histogram
++                        h, _, _ = np.histogram2d(x, y, bins=[xedges, yedges],
++                                               density=density, weights=weights)
++                    else:
++                        # Handle empty arrays
++                        h, xedges, yedges = np.histogram2d(x, y, bins=bins,
++                                                          density=density, weights=weights)
++            else:
++                # Bins are already specified as edges
++                h, xedges, yedges = np.histogram2d(x, y, bins=bins, range=range,
++                                                 density=density, weights=weights)
++        else:
++            # For non-float16 data, use the original approach
++            h, xedges, yedges = np.histogram2d(x, y, bins=bins, range=range,
++                                             density=density, weights=weights)
+ 
+         if cmin is not None:
+             h[h < cmin] = None

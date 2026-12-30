@@ -1,0 +1,33 @@
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index e06069a675..820eb4a388 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -527,6 +527,28 @@ class Legend(Artist):
+                     loc = locs[0] + ' ' + locs[1]
+             # check that loc is in acceptable strings
+             loc = _api.check_getitem(self.codes, loc=loc)
++        elif loc is not None and not isinstance(loc, (int, float)):
++            # Validate non-string, non-numeric loc values
++            try:
++                # Convert to tuple for consistent handling
++                loc_tuple = tuple(loc)
++                
++                # Check length
++                if len(loc_tuple) != 2:
++                    raise ValueError(
++                        f"The location {loc} must be a 2-tuple of numbers, "
++                        f"but got {len(loc_tuple)} elements")
++                
++                # Check that elements are numeric
++                if not all(isinstance(x, (int, float)) for x in loc_tuple):
++                    raise ValueError(
++                        f"The location {loc} must contain only numbers")
++                    
++            except TypeError:
++                # It's some other type that we can't handle
++                raise ValueError(
++                    f"Invalid location: {loc}. Must be a string, number, "
++                    f"or 2-tuple of numbers")
+ 
+         if self.isaxes and self._outside_loc:
+             raise ValueError(

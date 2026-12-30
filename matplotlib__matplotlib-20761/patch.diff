@@ -1,0 +1,61 @@
+diff --git a/lib/matplotlib/_constrained_layout.py b/lib/matplotlib/_constrained_layout.py
+index 38b6673612..1cf8a6541a 100644
+--- a/lib/matplotlib/_constrained_layout.py
++++ b/lib/matplotlib/_constrained_layout.py
+@@ -289,21 +289,27 @@ def _make_margin_suptitles(fig, renderer, *, w_pad=0, h_pad=0):
+ 
+     if fig._suptitle is not None and fig._suptitle.get_in_layout():
+         p = fig._suptitle.get_position()
+-        if getattr(fig._suptitle, '_autopos', False):
++        # Check if y position should be auto-positioned
++        autoposy = getattr(fig._suptitle, '_autoposy', getattr(fig._suptitle, '_autopos', False))
++        if autoposy:
+             fig._suptitle.set_position((p[0], 1 - h_pad_local))
+             bbox = inv_trans_fig(fig._suptitle.get_tightbbox(renderer))
+             fig._layoutgrid.edit_margin_min('top', bbox.height + 2 * h_pad)
+ 
+     if fig._supxlabel is not None and fig._supxlabel.get_in_layout():
+         p = fig._supxlabel.get_position()
+-        if getattr(fig._supxlabel, '_autopos', False):
++        # Check if y position should be auto-positioned
++        autoposy = getattr(fig._supxlabel, '_autoposy', getattr(fig._supxlabel, '_autopos', False))
++        if autoposy:
+             fig._supxlabel.set_position((p[0], h_pad_local))
+             bbox = inv_trans_fig(fig._supxlabel.get_tightbbox(renderer))
+             fig._layoutgrid.edit_margin_min('bottom', bbox.height + 2 * h_pad)
+ 
+-    if fig._supylabel is not None and fig._supxlabel.get_in_layout():
++    if fig._supylabel is not None and fig._supylabel.get_in_layout():
+         p = fig._supylabel.get_position()
+-        if getattr(fig._supylabel, '_autopos', False):
++        # Check if x position should be auto-positioned
++        autoposx = getattr(fig._supylabel, '_autoposx', getattr(fig._supylabel, '_autopos', False))
++        if autoposx:
+             fig._supylabel.set_position((w_pad_local, p[1]))
+             bbox = inv_trans_fig(fig._supylabel.get_tightbbox(renderer))
+             fig._layoutgrid.edit_margin_min('left', bbox.width + 2 * w_pad)
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index e47d7c0836..048cdcd40a 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -370,7 +370,10 @@ default: %(va)s
+ 
+         x = kwargs.pop('x', None)
+         y = kwargs.pop('y', None)
+-        autopos = x is None and y is None
++        # Set autopos for x and y independently
++        autoposx = x is None
++        autoposy = y is None
++        autopos = autoposx and autoposy
+         if x is None:
+             x = info['x0']
+         if y is None:
+@@ -398,6 +401,8 @@ default: %(va)s
+         else:
+             suplab = sup
+         suplab._autopos = autopos
++        suplab._autoposx = autoposx
++        suplab._autoposy = autoposy
+         setattr(self, info['name'], suplab)
+         self.stale = True
+         return suplab

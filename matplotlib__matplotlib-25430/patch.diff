@@ -1,0 +1,83 @@
+diff --git a/lib/matplotlib/backends/backend_agg.py b/lib/matplotlib/backends/backend_agg.py
+index 0fe0fc40c0..f6caf0d0a8 100644
+--- a/lib/matplotlib/backends/backend_agg.py
++++ b/lib/matplotlib/backends/backend_agg.py
+@@ -518,35 +518,67 @@ class FigureCanvasAgg(FigureCanvasBase):
+     # print_figure(), and the latter ensures that `self.figure.dpi` already
+     # matches the dpi kwarg (if any).
+ 
+-    def print_jpg(self, filename_or_obj, *, pil_kwargs=None):
++    def print_jpg(self, filename_or_obj, *, pil_kwargs=None, metadata=None):
+         # savefig() has already applied savefig.facecolor; we now set it to
+         # white to make imsave() blend semi-transparent figures against an
+         # assumed white background.
+         with mpl.rc_context({"savefig.facecolor": "white"}):
+-            self._print_pil(filename_or_obj, "jpeg", pil_kwargs)
++            self._print_pil(filename_or_obj, "jpeg", pil_kwargs, metadata)
+ 
+     print_jpeg = print_jpg
+ 
+-    def print_tif(self, filename_or_obj, *, pil_kwargs=None):
+-        self._print_pil(filename_or_obj, "tiff", pil_kwargs)
++    def print_tif(self, filename_or_obj, *, pil_kwargs=None, metadata=None):
++        self._print_pil(filename_or_obj, "tiff", pil_kwargs, metadata)
+ 
+     print_tiff = print_tif
+ 
+-    def print_webp(self, filename_or_obj, *, pil_kwargs=None):
+-        self._print_pil(filename_or_obj, "webp", pil_kwargs)
++    def print_webp(self, filename_or_obj, *, pil_kwargs=None, metadata=None):
++        self._print_pil(filename_or_obj, "webp", pil_kwargs, metadata)
+ 
+-    print_jpg.__doc__, print_tif.__doc__, print_webp.__doc__ = map(
++    print_jpg.__doc__ = """
++        Write the figure to a JPEG file.
++
++        Parameters
++        ----------
++        filename_or_obj : str or path-like or file-like
++            The file to write to.
++
++        metadata : dict, optional
++            Metadata in the JPEG file as key-value pairs.
++
++        pil_kwargs : dict, optional
++            Keyword arguments passed to `PIL.Image.Image.save`.
++        """
++    
++    print_tif.__doc__ = """
++        Write the figure to a TIFF file.
++
++        Parameters
++        ----------
++        filename_or_obj : str or path-like or file-like
++            The file to write to.
++
++        metadata : dict, optional
++            Metadata in the TIFF file as key-value pairs.
++
++        pil_kwargs : dict, optional
++            Keyword arguments passed to `PIL.Image.Image.save`.
+         """
+-        Write the figure to a {} file.
++        
++    print_webp.__doc__ = """
++        Write the figure to a WebP file.
+ 
+         Parameters
+         ----------
+         filename_or_obj : str or path-like or file-like
+             The file to write to.
++
++        metadata : dict, optional
++            Metadata in the WebP file as key-value pairs.
++
+         pil_kwargs : dict, optional
+-            Additional keyword arguments that are passed to
+-            `PIL.Image.Image.save` when saving the figure.
+-        """.format, ["JPEG", "TIFF", "WebP"])
++            Keyword arguments passed to `PIL.Image.Image.save`.
++        """
+ 
+ 
+ @_Backend.export

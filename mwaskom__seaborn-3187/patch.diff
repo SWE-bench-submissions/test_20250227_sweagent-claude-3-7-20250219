@@ -1,0 +1,35 @@
+diff --git a/seaborn/_core/scales.py b/seaborn/_core/scales.py
+index 55874bf2..5aefd4ae 100644
+--- a/seaborn/_core/scales.py
++++ b/seaborn/_core/scales.py
+@@ -378,8 +378,28 @@ class ContinuousBase(Scale):
+             axis.set_view_interval(vmin, vmax)
+             locs = axis.major.locator()
+             locs = locs[(vmin <= locs) & (locs <= vmax)]
+-            labels = axis.major.formatter.format_ticks(locs)
+-            new._legend = list(locs), list(labels)
++            
++            # Format the tick labels
++            formatter = axis.major.formatter
++            labels = formatter.format_ticks(locs)
++            
++            # For ScalarFormatter with an offset, we need to ensure the legend
++            # values are correctly scaled
++            if isinstance(formatter, ScalarFormatter):
++                offset_text = formatter.get_offset()
++                if offset_text and hasattr(formatter, 'orderOfMagnitude'):
++                    # When we have an offset, we need to adjust the values
++                    # to account for the order of magnitude
++                    offset_factor = 10 ** formatter.orderOfMagnitude
++                    
++                    # For the legend, we want to use the actual values (with the offset)
++                    # This ensures the legend shows the correct scale
++                    adjusted_locs = [loc * offset_factor for loc in locs]
++                    new._legend = list(adjusted_locs), list(labels)
++                else:
++                    new._legend = list(locs), list(labels)
++            else:
++                new._legend = list(locs), list(labels)
+ 
+         return new
+ 

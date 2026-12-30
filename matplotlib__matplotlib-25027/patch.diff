@@ -1,0 +1,118 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 4d06707de8..bda366e17d 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -5878,9 +5878,14 @@ default: :rc:`scatter.edgecolors`
+ 
+         Parameters
+         ----------
+-        C : 2D array-like
+-            The color-mapped values.  Color-mapping is controlled by *cmap*,
+-            *norm*, *vmin*, and *vmax*.
++        C : array-like
++            The color-mapped values. Supported array shapes are:
++
++            - (M, N): a 2D array. The values are mapped to colors using *cmap*,
++              *norm*, *vmin*, and *vmax*.
++            - (M, N, 3): an image with RGB values (0-1 float or 0-255 int).
++            - (M, N, 4): an image with RGBA values (0-1 float or 0-255 int),
++              i.e. including transparency.
+ 
+         X, Y : array-like, optional
+             The coordinates of the corners of quadrilaterals of a pcolormesh::
+@@ -5928,10 +5933,13 @@ default: :rc:`scatter.edgecolors`
+             for more description.
+ 
+         %(cmap_doc)s
++            This parameter is ignored if *C* is RGB(A).
+ 
+         %(norm_doc)s
++            This parameter is ignored if *C* is RGB(A).
+ 
+         %(vmin_vmax_doc)s
++            This parameter is ignored if *C* is RGB(A).
+ 
+         edgecolors : {'none', None, 'face', color, color sequence}, optional
+             The color of the edges. Defaults to 'none'. Possible values:
+@@ -6000,6 +6008,12 @@ default: :rc:`scatter.edgecolors`
+         *C* with shape (nrows, ncolumns) is plotted with the column number as
+         *X* and the row number as *Y*.
+         """
++        # For RGB(A) arrays, delegate to pcolormesh which already supports them
++        if len(args) >= 1:
++            C = args[-1]
++            if isinstance(C, np.ndarray) and C.ndim == 3 and C.shape[-1] in (3, 4):
++                return self.pcolormesh(*args, alpha=alpha, norm=norm, cmap=cmap,
++                                      vmin=vmin, vmax=vmax, shading=shading, **kwargs)
+ 
+         if shading is None:
+             shading = mpl.rcParams['pcolor.shading']
+@@ -6009,9 +6023,9 @@ default: :rc:`scatter.edgecolors`
+         Ny, Nx = X.shape
+ 
+         # convert to MA, if necessary.
+-        C = ma.asarray(C)
+         X = ma.asarray(X)
+         Y = ma.asarray(Y)
++        C = ma.asarray(C)
+ 
+         mask = ma.getmaskarray(X) + ma.getmaskarray(Y)
+         xymask = (mask[0:-1, 0:-1] + mask[1:, 1:] +
+diff --git a/lib/matplotlib/collections.py b/lib/matplotlib/collections.py
+index e61c3773d9..259f1aff75 100644
+--- a/lib/matplotlib/collections.py
++++ b/lib/matplotlib/collections.py
+@@ -874,22 +874,37 @@ class Collection(artist.Artist, cm.ScalarMappable):
+             return
+         # Allow possibility to call 'self.set_array(None)'.
+         if self._A is not None:
+-            # QuadMesh can map 2d arrays (but pcolormesh supplies 1d array)
+-            if self._A.ndim > 1 and not isinstance(self, QuadMesh):
+-                raise ValueError('Collections can only map rank 1 arrays')
+-            if np.iterable(self._alpha):
+-                if self._alpha.size != self._A.size:
+-                    raise ValueError(
+-                        f'Data array shape, {self._A.shape} '
+-                        'is incompatible with alpha array shape, '
+-                        f'{self._alpha.shape}. '
+-                        'This can occur with the deprecated '
+-                        'behavior of the "flat" shading option, '
+-                        'in which a row and/or column of the data '
+-                        'array is dropped.')
+-                # pcolormesh, scatter, maybe others flatten their _A
+-                self._alpha = self._alpha.reshape(self._A.shape)
+-            self._mapped_colors = self.to_rgba(self._A, self._alpha)
++            # Handle RGB(A) arrays
++            if self._A.ndim == 3 and self._A.shape[-1] in (3, 4):
++                # For RGB(A) arrays, we use the array directly as colors
++                if self._A.shape[-1] == 3:
++                    # Add alpha channel if it's RGB
++                    alpha = np.ones(self._A.shape[:-1] + (1,), dtype=self._A.dtype)
++                    if np.iterable(self._alpha):
++                        alpha = alpha * self._alpha.reshape(alpha.shape)
++                    elif self._alpha is not None:
++                        alpha = alpha * self._alpha
++                    self._mapped_colors = np.concatenate((self._A, alpha), axis=-1)
++                else:
++                    # Use as is if it's RGBA
++                    self._mapped_colors = self._A
++            else:
++                # QuadMesh can map 2d arrays (but pcolormesh supplies 1d array)
++                if self._A.ndim > 1 and not isinstance(self, QuadMesh):
++                    raise ValueError('Collections can only map rank 1 arrays')
++                if np.iterable(self._alpha):
++                    if self._alpha.size != self._A.size:
++                        raise ValueError(
++                            f'Data array shape, {self._A.shape} '
++                            'is incompatible with alpha array shape, '
++                            f'{self._alpha.shape}. '
++                            'This can occur with the deprecated '
++                            'behavior of the "flat" shading option, '
++                            'in which a row and/or column of the data '
++                            'array is dropped.')
++                    # pcolormesh, scatter, maybe others flatten their _A
++                    self._alpha = self._alpha.reshape(self._A.shape)
++                self._mapped_colors = self.to_rgba(self._A, self._alpha)
+ 
+         if self._face_is_mapped:
+             self._facecolors = self._mapped_colors

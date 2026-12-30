@@ -1,0 +1,55 @@
+diff --git a/lib/matplotlib/table.py b/lib/matplotlib/table.py
+index ed9ab6d10b..5cbd61e59f 100644
+--- a/lib/matplotlib/table.py
++++ b/lib/matplotlib/table.py
+@@ -285,9 +285,10 @@ class Table(Artist):
+         loc : str
+             The position of the cell with respect to *ax*. This must be one of
+             the `~.Table.codes`.
+-        bbox : `.Bbox` or None
++        bbox : `.Bbox` or sequence of (left, bottom, width, height) or None
+             A bounding box to draw the table into. If this is not *None*, this
+-            overrides *loc*.
++            overrides *loc*. If a sequence is provided, it should be a tuple or list
++            of four values specifying the (left, bottom, width, height) of the bbox.
+ 
+         Other Parameters
+         ----------------
+@@ -595,7 +596,23 @@ class Table(Artist):
+ 
+         if self._bbox is not None:
+             # Position according to bbox
+-            rl, rb, rw, rh = self._bbox
++            # Handle both Bbox objects and sequences of 4 values (left, bottom, width, height)
++            if isinstance(self._bbox, Bbox):
++                # If it's a Bbox object, use its bounds property
++                rl, rb, rw, rh = self._bbox.bounds
++            else:
++                # Otherwise, assume it's a sequence of 4 values
++                try:
++                    if len(self._bbox) != 4:
++                        raise ValueError(
++                            f"bbox should be a 4-element sequence of "
++                            f"(left, bottom, width, height), got {len(self._bbox)} elements")
++                    rl, rb, rw, rh = self._bbox
++                except (TypeError, ValueError) as e:
++                    if isinstance(e, TypeError) and "object has no len" in str(e):
++                        raise TypeError(
++                            "bbox should be a Bbox or a 4-element sequence") from e
++                    raise
+             self.scale(rw / w, rh / h)
+             ox = rl - l
+             oy = rb - b
+@@ -710,9 +727,10 @@ def table(ax,
+         The position of the cell with respect to *ax*. This must be one of
+         the `~.Table.codes`.
+ 
+-    bbox : `.Bbox`, optional
++    bbox : `.Bbox` or sequence of (left, bottom, width, height), optional
+         A bounding box to draw the table into. If this is not *None*, this
+-        overrides *loc*.
++        overrides *loc*. If a sequence is provided, it should be a tuple or list
++        of four values specifying the (left, bottom, width, height) of the bbox.
+ 
+     edges : substring of 'BRTL' or {'open', 'closed', 'horizontal', 'vertical'}
+         The cell edges to be drawn with a line. See also

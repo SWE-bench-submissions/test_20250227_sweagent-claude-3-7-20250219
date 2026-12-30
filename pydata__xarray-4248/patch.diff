@@ -1,0 +1,36 @@
+diff --git a/xarray/core/formatting.py b/xarray/core/formatting.py
+index 28eaae5f..37b42955 100644
+--- a/xarray/core/formatting.py
++++ b/xarray/core/formatting.py
+@@ -278,7 +278,16 @@ def summarize_variable(
+             raise TypeError(f"`max_width` value of `{max_width}` is not a valid int")
+         else:
+             max_width = max_width_options
+-    first_col = pretty_print(f"  {marker} {name} ", col_width)
++    
++    # Check if the variable has units in its attributes
++    units_str = ""
++    if hasattr(var, 'attrs') and 'units' in var.attrs:
++        units = var.attrs['units']
++        # Only add units if they are not empty or None
++        if units and units is not None:
++            units_str = f", in {units}"
++    
++    first_col = pretty_print(f"  {marker} {name}{units_str} ", col_width)
+     if var.dims:
+         dims_str = "({}) ".format(", ".join(map(str, var.dims)))
+     else:
+@@ -357,8 +366,12 @@ def _get_col_items(mapping):
+ 
+ 
+ def _calculate_col_width(col_items):
++    # Calculate the maximum length of variable names
+     max_name_length = max(len(str(s)) for s in col_items) if col_items else 0
+-    col_width = max(max_name_length, 7) + 6
++    
++    # Add extra space for potential units display
++    # This is a heuristic - we add some extra space to accommodate units
++    col_width = max(max_name_length, 7) + 15
+     return col_width
+ 
+ 

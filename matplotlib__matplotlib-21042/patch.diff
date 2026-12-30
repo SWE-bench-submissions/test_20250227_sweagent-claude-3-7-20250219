@@ -1,0 +1,48 @@
+diff --git a/lib/matplotlib/__init__.py b/lib/matplotlib/__init__.py
+index 6f146b7197..f5ef8ad6cc 100644
+--- a/lib/matplotlib/__init__.py
++++ b/lib/matplotlib/__init__.py
+@@ -681,6 +681,34 @@ class RcParams(MutableMapping, dict):
+ 
+     def __len__(self):
+         return dict.__len__(self)
++        
++    def update(self, other=(), **kwargs):
++        """
++        Update `.RcParams` with dictionary *other* and/or with key/value pairs from
++        **kwargs. If *other* has a ``keys`` method, it is processed as a mapping;
++        otherwise it is processed as an iterable of key/value pairs.
++
++        For each key in *other* (or **kwargs), if the key is not already in
++        `.RcParams` or if the key is already in `.RcParams` but the key is not
++        valid, then the key/value pair is ignored. Otherwise, the key/value pair
++        is inserted into `.RcParams`.
++        """
++        valid_keys = set(self.keys())
++        
++        # Process other as a mapping or as an iterable of key/value pairs
++        if hasattr(other, 'keys'):
++            for key in other:
++                if key in valid_keys:
++                    self[key] = other[key]
++        else:
++            for key, val in other:
++                if key in valid_keys:
++                    self[key] = val
++                    
++        # Process kwargs
++        for key, val in kwargs.items():
++            if key in valid_keys:
++                self[key] = val
+ 
+     def find_all(self, pattern):
+         """
+@@ -846,7 +874,7 @@ def rc_params_from_file(fname, fail_on_error=False, use_default_template=True):
+     with _api.suppress_matplotlib_deprecation_warning():
+         config = RcParams({**rcParamsDefault, **config_from_file})
+ 
+-    if "".join(config['text.latex.preamble']):
++    if 'text.latex.preamble' in config and "".join(config['text.latex.preamble']):
+         _log.info("""
+ *****************************************************************
+ You have the following UNSUPPORTED LaTeX preamble customizations:

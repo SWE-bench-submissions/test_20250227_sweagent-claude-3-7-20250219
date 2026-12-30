@@ -1,0 +1,53 @@
+diff --git a/requests/sessions.py b/requests/sessions.py
+index d8e040c8..845ae0e4 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -65,6 +65,39 @@ def merge_setting(request_setting, session_setting, dict_class=OrderedDict):
+     return merged_setting
+ 
+ 
++def merge_hooks(request_hooks, session_hooks, dict_class=OrderedDict):
++    """
++    Properly merges both requests and session hooks.
++    
++    This is necessary because when request_hooks == {'response': []}, the
++    merge_setting will replace the entire session_hooks with request_hooks,
++    instead of merging the lists together.
++    """
++    if session_hooks is None or request_hooks is None:
++        return session_hooks or request_hooks
++
++    # Start with the session's hooks and merge in the request's hooks
++    merged_hooks = dict_class()
++    for (k, v) in session_hooks.items():
++        merged_hooks[k] = v.copy() if hasattr(v, 'copy') else v
++
++    # Update with request hooks
++    for (k, v) in request_hooks.items():
++        if k in merged_hooks:
++            # If both session and request have a hook for this event
++            if hasattr(merged_hooks[k], '__iter__') and hasattr(v, '__iter__'):
++                # If both are lists, append the request's hooks to the session's
++                merged_hooks[k].extend(v)
++            else:
++                # If one or both are not lists, replace with the request's hooks
++                merged_hooks[k] = v
++        else:
++            # If the session doesn't have this hook, use the request's
++            merged_hooks[k] = v
++
++    return merged_hooks
++
++
+ class SessionRedirectMixin(object):
+     def resolve_redirects(self, resp, req, stream=False, timeout=None,
+                           verify=True, cert=None, proxies=None):
+@@ -262,7 +295,7 @@ class Session(SessionRedirectMixin):
+             params=merge_setting(request.params, self.params),
+             auth=merge_setting(auth, self.auth),
+             cookies=merged_cookies,
+-            hooks=merge_setting(request.hooks, self.hooks),
++            hooks=merge_hooks(request.hooks, self.hooks),
+         )
+         return p
+ 

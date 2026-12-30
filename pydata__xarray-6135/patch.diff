@@ -1,0 +1,162 @@
+diff --git a/xarray/coding/cftime_offsets.py b/xarray/coding/cftime_offsets.py
+index 30bfd882..e9f9e86e 100644
+--- a/xarray/coding/cftime_offsets.py
++++ b/xarray/coding/cftime_offsets.py
+@@ -89,13 +89,21 @@ def get_date_type(calendar, use_cftime=True):
+ class BaseCFTimeOffset:
+     _freq: ClassVar[Optional[str]] = None
+     _day_option: ClassVar[Optional[str]] = None
++    _allow_float: ClassVar[bool] = False
+ 
+     def __init__(self, n=1):
+-        if not isinstance(n, int):
+-            raise TypeError(
+-                "The provided multiple 'n' must be an integer. "
+-                "Instead a value of type {!r} was provided.".format(type(n))
+-            )
++        if self._allow_float:
++            if not isinstance(n, (int, float)):
++                raise TypeError(
++                    "The provided multiple 'n' must be an integer or float. "
++                    "Instead a value of type {!r} was provided.".format(type(n))
++                )
++        else:
++            if not isinstance(n, int):
++                raise TypeError(
++                    "The provided multiple 'n' must be an integer. "
++                    "Instead a value of type {!r} was provided.".format(type(n))
++                )
+         self.n = n
+ 
+     def rule_code(self):
+@@ -543,6 +551,7 @@ class YearEnd(YearOffset):
+ 
+ class Day(BaseCFTimeOffset):
+     _freq = "D"
++    _allow_float = True
+ 
+     def as_timedelta(self):
+         return timedelta(days=self.n)
+@@ -553,6 +562,7 @@ class Day(BaseCFTimeOffset):
+ 
+ class Hour(BaseCFTimeOffset):
+     _freq = "H"
++    _allow_float = True
+ 
+     def as_timedelta(self):
+         return timedelta(hours=self.n)
+@@ -563,6 +573,7 @@ class Hour(BaseCFTimeOffset):
+ 
+ class Minute(BaseCFTimeOffset):
+     _freq = "T"
++    _allow_float = True
+ 
+     def as_timedelta(self):
+         return timedelta(minutes=self.n)
+@@ -573,6 +584,7 @@ class Minute(BaseCFTimeOffset):
+ 
+ class Second(BaseCFTimeOffset):
+     _freq = "S"
++    _allow_float = True
+ 
+     def as_timedelta(self):
+         return timedelta(seconds=self.n)
+@@ -583,6 +595,7 @@ class Second(BaseCFTimeOffset):
+ 
+ class Millisecond(BaseCFTimeOffset):
+     _freq = "L"
++    _allow_float = True
+ 
+     def as_timedelta(self):
+         return timedelta(milliseconds=self.n)
+@@ -593,6 +606,7 @@ class Millisecond(BaseCFTimeOffset):
+ 
+ class Microsecond(BaseCFTimeOffset):
+     _freq = "U"
++    _allow_float = True
+ 
+     def as_timedelta(self):
+         return timedelta(microseconds=self.n)
+diff --git a/xarray/coding/cftimeindex.py b/xarray/coding/cftimeindex.py
+index ac6904d4..1867dac1 100644
+--- a/xarray/coding/cftimeindex.py
++++ b/xarray/coding/cftimeindex.py
+@@ -519,8 +519,9 @@ class CFTimeIndex(pd.Index):
+ 
+         Parameters
+         ----------
+-        n : int
+-            Periods to shift by
++        n : int or float
++            Periods to shift by. For frequencies of 'D' and below, float values are allowed.
++            For 'M' and above, float values are only allowed with '360_day' calendar.
+         freq : str or datetime.timedelta
+             A frequency string or datetime.timedelta object to shift by
+ 
+@@ -541,15 +542,63 @@ class CFTimeIndex(pd.Index):
+         >>> index.shift(1, "M")
+         CFTimeIndex([2000-02-29 00:00:00],
+                     dtype='object', length=1, calendar='standard', freq=None)
++        >>> index = xr.cftime_range("2000", periods=1, freq="D")
++        >>> index.shift(0.5, "D")
++        CFTimeIndex([2000-01-01 12:00:00],
++                    dtype='object', length=1, calendar='standard', freq=None)
+         """
+         from .cftime_offsets import to_offset
++        from .times import _is_standard_calendar
++        import numpy as np
++
++        # Handle empty index
++        if len(self) == 0:
++            return CFTimeIndex([])
+ 
+-        if not isinstance(n, int):
+-            raise TypeError(f"'n' must be an int, got {n}.")
++        if not isinstance(n, (int, float)):
++            raise TypeError(f"'n' must be an int or float, got {n}.")
++            
+         if isinstance(freq, timedelta):
+             return self + n * freq
++        elif isinstance(freq, np.timedelta64):
++            # Convert numpy.timedelta64 to datetime.timedelta
++            return self + n * timedelta(microseconds=freq / np.timedelta64(1, 'us'))
+         elif isinstance(freq, str):
+-            return self + n * to_offset(freq)
++            # For frequencies of 'D' and below, float values are allowed
++            if freq in ['D', 'H', 'T', 'min', 'S', 'L', 'ms', 'U', 'us']:
++                return self + n * to_offset(freq)
++            # For 'M' and above, check if it's a float and handle accordingly
++            elif isinstance(n, float) and n != int(n):
++                # For 360_day calendar, we can handle float values for 'M' and above
++                if self.calendar == '360_day':
++                    # For 360_day calendar, we can convert months to days easily
++                    if freq == 'M':
++                        # 1 month = 30 days in 360_day calendar
++                        days = n * 30
++                        return self + days * to_offset('D')
++                    elif freq in ['Q', 'QS'] or freq.startswith('Q-') or freq.startswith('QS-'):
++                        # 1 quarter = 3 months = 90 days in 360_day calendar
++                        days = n * 90
++                        return self + days * to_offset('D')
++                    elif freq in ['A', 'AS', 'Y', 'YS'] or freq.startswith('A-') or freq.startswith('AS-'):
++                        # 1 year = 12 months = 360 days in 360_day calendar
++                        days = n * 360
++                        return self + days * to_offset('D')
++                    else:
++                        # Other frequencies not supported with float values
++                        raise ValueError(
++                            f"Fractional values for frequency '{freq}' are only supported "
++                            f"with '360_day' calendar for 'M', 'Q', and 'Y' frequencies."
++                        )
++                else:
++                    # For other calendars, fractional values for 'M' and above are not supported
++                    raise ValueError(
++                        f"Fractional values for frequency '{freq}' are only supported "
++                        f"with '360_day' calendar for 'M', 'Q', and 'Y' frequencies."
++                    )
++            else:
++                # Integer values work for all frequencies
++                return self + int(n) * to_offset(freq)
+         else:
+             raise TypeError(
+                 "'freq' must be of type "

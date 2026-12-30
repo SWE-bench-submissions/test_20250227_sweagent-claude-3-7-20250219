@@ -1,0 +1,583 @@
+diff --git a/doc/api/style_api.rst b/doc/api/style_api.rst
+index 84bbe8b25c..1f3432317a 100644
+--- a/doc/api/style_api.rst
++++ b/doc/api/style_api.rst
+@@ -31,3 +31,49 @@ the builtin styles.
+    List of the names of the available styles.
+ 
+    This is meant to be read-only. Use `.reload_library` to update.
++
++Distributing styles as Python packages
++=====================================
++
++Style dictionaries can be distributed as part of Python packages, which has several advantages:
++
++1. It works with all versions of Matplotlib (if your Matplotlib is too old to have
++   `matplotlib.style.use` (pre 1.5), you can still use `rcParams.update(style_dict)`).
++2. It's easy to distribute colormaps together with the style.
++3. You can add any additional custom logic or utilities.
++4. The styles can be easily installed with pip or other package managers.
++
++Here's a simple example of how to define a style dictionary in a Python package::
++
++    # mypackage/styles.py
++    scientific_style = {
++        'figure.figsize': (8, 6),
++        'figure.dpi': 100,
++        'axes.grid': True,
++        'grid.linestyle': '--',
++        'font.family': 'serif',
++        'font.size': 12,
++        # ... more style parameters
++    }
++
++Then in your package's `__init__.py`::
++
++    # mypackage/__init__.py
++    from .styles import scientific_style
++
++    __all__ = ['scientific_style']
++
++Users can then use your style with::
++
++    import matplotlib.pyplot as plt
++    from mypackage import scientific_style
++    
++    # Method 1: Using style.use() (Matplotlib 1.5+)
++    plt.style.use(scientific_style)
++    
++    # Method 2: Using rcParams.update() (works with all Matplotlib versions)
++    plt.rcParams.update(scientific_style)
++
++For a complete example of a style package, see the
++:doc:`/gallery/style_sheets/package_style_example` and the template package at
++`matplotlib-style-template <https://github.com/matplotlib/matplotlib-style-template>`_.
+diff --git a/examples/style_sheets/mpl_style_template/README.md b/examples/style_sheets/mpl_style_template/README.md
+new file mode 100644
+index 0000000000..508a665954
+--- /dev/null
++++ b/examples/style_sheets/mpl_style_template/README.md
+@@ -0,0 +1,76 @@
++# Matplotlib Style Template Package
++
++This package serves as a template for distributing matplotlib styles as a Python package.
++
++## Installation
++
++```bash
++pip install mpl-style-template
++```
++
++Or install from source:
++
++```bash
++git clone https://github.com/yourusername/mpl-style-template.git
++cd mpl-style-template
++pip install -e .
++```
++
++## Usage
++
++```python
++import matplotlib.pyplot as plt
++import numpy as np
++from mpl_style_template import scientific_style, presentation_style, dark_style
++
++# Use a style with matplotlib.style.use()
++plt.style.use(scientific_style)
++
++# Create a plot
++x = np.linspace(0, 10, 100)
++plt.figure()
++plt.plot(x, np.sin(x), label='sin(x)')
++plt.plot(x, np.cos(x), label='cos(x)')
++plt.legend()
++plt.title('Scientific Style')
++plt.show()
++
++# Or use a style with a context manager
++with plt.style.context(presentation_style):
++    plt.figure()
++    plt.plot(x, np.sin(x), label='sin(x)')
++    plt.plot(x, np.cos(x), label='cos(x)')
++    plt.legend()
++    plt.title('Presentation Style')
++    plt.show()
++
++# For older matplotlib versions (pre 1.5), you can use rcParams.update()
++plt.rcParams.update(dark_style)
++plt.figure()
++plt.plot(x, np.sin(x), label='sin(x)')
++plt.plot(x, np.cos(x), label='cos(x)')
++plt.legend()
++plt.title('Dark Style')
++plt.show()
++
++# The package also includes a custom colormap
++from mpl_style_template.styles import custom_cmap
++plt.figure()
++plt.imshow(np.random.rand(10, 10), cmap=custom_cmap)
++plt.colorbar()
++plt.title('Custom Colormap')
++plt.show()
++```
++
++## Creating Your Own Style Package
++
++1. Fork or clone this repository
++2. Modify the styles in `styles.py` to your liking
++3. Update the package name, version, and author information in `setup.py`
++4. Install your package locally with `pip install -e .`
++5. Test your styles
++6. Publish to PyPI or share with others
++
++## License
++
++MIT
+\ No newline at end of file
+diff --git a/examples/style_sheets/mpl_style_template/__init__.py b/examples/style_sheets/mpl_style_template/__init__.py
+new file mode 100644
+index 0000000000..eea0174b89
+--- /dev/null
++++ b/examples/style_sheets/mpl_style_template/__init__.py
+@@ -0,0 +1,9 @@
++"""
++Matplotlib Style Template Package
++
++This package demonstrates how to distribute matplotlib styles as a Python package.
++"""
++
++from .styles import scientific_style, presentation_style, dark_style
++
++__all__ = ['scientific_style', 'presentation_style', 'dark_style']
+\ No newline at end of file
+diff --git a/examples/style_sheets/mpl_style_template/setup.py b/examples/style_sheets/mpl_style_template/setup.py
+new file mode 100644
+index 0000000000..90457ad6a1
+--- /dev/null
++++ b/examples/style_sheets/mpl_style_template/setup.py
+@@ -0,0 +1,18 @@
++from setuptools import setup, find_packages
++
++setup(
++    name="mpl-style-template",
++    version="0.1.0",
++    description="A template package for distributing matplotlib styles",
++    author="Your Name",
++    author_email="your.email@example.com",
++    packages=find_packages(),
++    install_requires=["matplotlib>=1.5.0", "cycler"],
++    python_requires=">=3.6",
++    classifiers=[
++        "Programming Language :: Python :: 3",
++        "License :: OSI Approved :: MIT License",
++        "Operating System :: OS Independent",
++        "Topic :: Scientific/Engineering :: Visualization",
++    ],
++)
+\ No newline at end of file
+diff --git a/examples/style_sheets/mpl_style_template/styles.py b/examples/style_sheets/mpl_style_template/styles.py
+new file mode 100644
+index 0000000000..49bb989b99
+--- /dev/null
++++ b/examples/style_sheets/mpl_style_template/styles.py
+@@ -0,0 +1,170 @@
++"""
++Style dictionaries for matplotlib.
++
++This module contains predefined style dictionaries that can be used with
++matplotlib.style.use() or by directly updating matplotlib.rcParams.
++"""
++
++import matplotlib.pyplot as plt
++from cycler import cycler
++
++# Scientific publication style
++scientific_style = {
++    # Figure properties
++    'figure.figsize': (8, 6),
++    'figure.dpi': 100,
++    'figure.facecolor': 'white',
++    
++    # Axes properties
++    'axes.linewidth': 1.0,
++    'axes.grid': True,
++    'axes.facecolor': 'white',
++    'axes.edgecolor': 'black',
++    'axes.prop_cycle': cycler('color', ['#0173B2', '#DE8F05', '#029E73', '#D55E00', '#CC78BC']),
++    
++    # Grid properties
++    'grid.color': '#CCCCCC',
++    'grid.linestyle': '--',
++    'grid.linewidth': 0.5,
++    
++    # Line properties
++    'lines.linewidth': 1.5,
++    'lines.markersize': 6,
++    'lines.markeredgewidth': 1.0,
++    
++    # Font properties
++    'font.family': 'serif',
++    'font.serif': ['Computer Modern Roman', 'DejaVu Serif'],
++    'font.size': 12,
++    'text.usetex': False,  # Set to True if you have LaTeX installed
++    
++    # Legend properties
++    'legend.frameon': False,
++    'legend.fontsize': 10,
++    
++    # Tick properties
++    'xtick.direction': 'in',
++    'ytick.direction': 'in',
++    'xtick.major.size': 4,
++    'ytick.major.size': 4,
++    'xtick.minor.size': 2,
++    'ytick.minor.size': 2,
++}
++
++# Presentation style with larger fonts and elements
++presentation_style = {
++    # Figure properties
++    'figure.figsize': (10, 6),
++    'figure.dpi': 100,
++    'figure.facecolor': 'white',
++    
++    # Axes properties
++    'axes.linewidth': 2.0,
++    'axes.grid': True,
++    'axes.facecolor': 'white',
++    'axes.edgecolor': 'black',
++    'axes.prop_cycle': cycler('color', ['#0173B2', '#DE8F05', '#029E73', '#D55E00', '#CC78BC']),
++    'axes.titlesize': 24,
++    'axes.labelsize': 20,
++    
++    # Grid properties
++    'grid.color': '#CCCCCC',
++    'grid.linestyle': '--',
++    'grid.linewidth': 1.0,
++    
++    # Line properties
++    'lines.linewidth': 3.0,
++    'lines.markersize': 10,
++    'lines.markeredgewidth': 1.5,
++    
++    # Font properties
++    'font.family': 'sans-serif',
++    'font.sans-serif': ['Arial', 'DejaVu Sans'],
++    'font.size': 16,
++    
++    # Legend properties
++    'legend.frameon': True,
++    'legend.fontsize': 16,
++    
++    # Tick properties
++    'xtick.direction': 'out',
++    'ytick.direction': 'out',
++    'xtick.major.size': 6,
++    'ytick.major.size': 6,
++    'xtick.labelsize': 16,
++    'ytick.labelsize': 16,
++}
++
++# Dark theme style
++dark_style = {
++    # Figure properties
++    'figure.figsize': (8, 6),
++    'figure.dpi': 100,
++    'figure.facecolor': '#121212',
++    
++    # Axes properties
++    'axes.linewidth': 1.0,
++    'axes.grid': True,
++    'axes.facecolor': '#121212',
++    'axes.edgecolor': '#DDDDDD',
++    'axes.labelcolor': '#DDDDDD',
++    'axes.prop_cycle': cycler('color', ['#00B8D4', '#FFB300', '#64DD17', '#FF4081', '#AA00FF']),
++    
++    # Grid properties
++    'grid.color': '#333333',
++    'grid.linestyle': '--',
++    'grid.linewidth': 0.5,
++    
++    # Line properties
++    'lines.linewidth': 2.0,
++    'lines.markersize': 7,
++    'lines.markeredgewidth': 1.0,
++    
++    # Font properties
++    'font.family': 'sans-serif',
++    'font.sans-serif': ['Arial', 'DejaVu Sans'],
++    'font.size': 12,
++    
++    # Text properties
++    'text.color': '#DDDDDD',
++    
++    # Legend properties
++    'legend.frameon': False,
++    'legend.fontsize': 10,
++    'legend.facecolor': '#121212',
++    'legend.edgecolor': '#DDDDDD',
++    'legend.labelcolor': '#DDDDDD',
++    
++    # Tick properties
++    'xtick.color': '#DDDDDD',
++    'ytick.color': '#DDDDDD',
++    'xtick.direction': 'in',
++    'ytick.direction': 'in',
++    'xtick.major.size': 4,
++    'ytick.major.size': 4,
++}
++
++# You can also include custom colormaps with your styles
++# Here's an example of how to create and include a custom colormap
++import matplotlib.colors as mcolors
++import numpy as np
++
++def create_custom_cmap():
++    """Create a custom colormap that can be distributed with the style package."""
++    # Define colors for the colormap
++    colors = [(0.0, '#0173B2'),
++              (0.33, '#DE8F05'),
++              (0.66, '#029E73'),
++              (1.0, '#D55E00')]
++    
++    # Create the colormap
++    cmap_name = 'custom_cmap'
++    cm = mcolors.LinearSegmentedColormap.from_list(cmap_name, colors)
++    
++    # Register the colormap with matplotlib
++    plt.register_cmap(cmap=cm)
++    
++    return cm
++
++# Create and register the custom colormap
++custom_cmap = create_custom_cmap()
+\ No newline at end of file
+diff --git a/examples/style_sheets/package_style_example.py b/examples/style_sheets/package_style_example.py
+new file mode 100644
+index 0000000000..52ba95ad59
+--- /dev/null
++++ b/examples/style_sheets/package_style_example.py
+@@ -0,0 +1,82 @@
++"""
++==============================================
++Distributing style files in Python packages
++==============================================
++
++This example demonstrates how to create and use a style dictionary
++that is distributed as part of a Python package.
++
++Style dictionaries can be distributed as Python packages, which has the advantage
++of being relatively easy to do and works with essentially all versions of matplotlib.
++Even if your matplotlib is too old to have `matplotlib.style.use` (pre 1.5),
++you can still use `rcParams.update(style_dict)`.
++
++This approach also makes it easy to distribute colormaps together with the style,
++or add any additional custom logic.
++"""
++
++import numpy as np
++import matplotlib.pyplot as plt
++
++# First, let's create a simple style dictionary
++my_style = {
++    # Colors
++    'axes.prop_cycle': plt.cycler('color', ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728']),
++    'axes.facecolor': '#f0f0f0',
++    'figure.facecolor': 'white',
++    'grid.color': '#cbcbcb',
++    
++    # Lines
++    'lines.linewidth': 2.0,
++    'lines.solid_capstyle': 'round',
++    
++    # Grid
++    'grid.linestyle': '--',
++    'grid.linewidth': 0.5,
++    
++    # Ticks
++    'xtick.direction': 'in',
++    'ytick.direction': 'in',
++    
++    # Font
++    'font.family': 'sans-serif',
++    'font.size': 12.0,
++}
++
++# Create a simple plot with the default style
++plt.figure(figsize=(12, 5))
++
++plt.subplot(1, 2, 1)
++x = np.linspace(0, 10, 100)
++for i in range(4):
++    plt.plot(x, np.sin(x + i * np.pi/4), label=f'Line {i+1}')
++plt.grid(True)
++plt.title('Default Style')
++plt.legend()
++
++# Now apply our custom style dictionary and create the same plot
++with plt.style.context(my_style):
++    plt.subplot(1, 2, 2)
++    for i in range(4):
++        plt.plot(x, np.sin(x + i * np.pi/4), label=f'Line {i+1}')
++    plt.grid(True)
++    plt.title('Custom Style Dictionary')
++    plt.legend()
++
++plt.tight_layout()
++plt.show()
++
++# You can also apply the style directly using rcParams.update()
++# This is useful for older versions of matplotlib (pre 1.5)
++# that don't have the style.use() function
++plt.rcParams.update(my_style)
++
++# Create a new figure with the updated rcParams
++plt.figure(figsize=(6, 4))
++for i in range(4):
++    plt.plot(x, np.sin(x + i * np.pi/4), label=f'Line {i+1}')
++plt.grid(True)
++plt.title('Using rcParams.update()')
++plt.legend()
++plt.tight_layout()
++plt.show()
+\ No newline at end of file
+diff --git a/examples/style_sheets/using_packaged_styles.py b/examples/style_sheets/using_packaged_styles.py
+new file mode 100644
+index 0000000000..7b344e4444
+--- /dev/null
++++ b/examples/style_sheets/using_packaged_styles.py
+@@ -0,0 +1,82 @@
++"""
++==============================================
++Using styles from a Python package
++==============================================
++
++This example demonstrates how to use matplotlib styles that are
++distributed as part of a Python package.
++"""
++
++import numpy as np
++import matplotlib.pyplot as plt
++from mpl_style_template import scientific_style, presentation_style, dark_style
++
++# Create some sample data
++x = np.linspace(0, 10, 100)
++y1 = np.sin(x)
++y2 = np.cos(x)
++y3 = np.sin(x) * np.exp(-0.1 * x)
++y4 = np.cos(x) * np.exp(-0.1 * x)
++
++# Create a figure with subplots to demonstrate each style
++fig = plt.figure(figsize=(15, 10))
++
++# Scientific style
++with plt.style.context(scientific_style):
++    ax1 = fig.add_subplot(2, 2, 1)
++    ax1.plot(x, y1, label='sin(x)')
++    ax1.plot(x, y2, label='cos(x)')
++    ax1.set_title('Scientific Style')
++    ax1.set_xlabel('x')
++    ax1.set_ylabel('y')
++    ax1.legend()
++
++# Presentation style
++with plt.style.context(presentation_style):
++    ax2 = fig.add_subplot(2, 2, 2)
++    ax2.plot(x, y1, label='sin(x)')
++    ax2.plot(x, y2, label='cos(x)')
++    ax2.set_title('Presentation Style')
++    ax2.set_xlabel('x')
++    ax2.set_ylabel('y')
++    ax2.legend()
++
++# Dark style
++with plt.style.context(dark_style):
++    ax3 = fig.add_subplot(2, 2, 3)
++    ax3.plot(x, y3, label='sin(x)·e^(-0.1x)')
++    ax3.plot(x, y4, label='cos(x)·e^(-0.1x)')
++    ax3.set_title('Dark Style')
++    ax3.set_xlabel('x')
++    ax3.set_ylabel('y')
++    ax3.legend()
++
++# Using the custom colormap that comes with the package
++from mpl_style_template.styles import custom_cmap
++
++with plt.style.context(scientific_style):
++    ax4 = fig.add_subplot(2, 2, 4)
++    x, y = np.meshgrid(np.linspace(-3, 3, 100), np.linspace(-3, 3, 100))
++    z = np.sin(x) * np.cos(y)
++    im = ax4.pcolormesh(x, y, z, cmap=custom_cmap, shading='auto')
++    ax4.set_title('Custom Colormap')
++    ax4.set_xlabel('x')
++    ax4.set_ylabel('y')
++    plt.colorbar(im, ax=ax4)
++
++plt.tight_layout()
++plt.show()
++
++# For older matplotlib versions (pre 1.5), you can use rcParams.update()
++# Here's an example:
++plt.rcParams.update(scientific_style)
++
++plt.figure(figsize=(8, 6))
++plt.plot(x, y1, label='sin(x)')
++plt.plot(x, y2, label='cos(x)')
++plt.title('Using rcParams.update() for older matplotlib versions')
++plt.xlabel('x')
++plt.ylabel('y')
++plt.legend()
++plt.tight_layout()
++plt.show()
+\ No newline at end of file
+diff --git a/tutorials/introductory/customizing.py b/tutorials/introductory/customizing.py
+index ea6b501e99..aba7663db1 100644
+--- a/tutorials/introductory/customizing.py
++++ b/tutorials/introductory/customizing.py
+@@ -156,6 +156,45 @@ print(plt.style.available)
+ #    >>> import matplotlib.pyplot as plt
+ #    >>> plt.style.use(<style-name>)
+ #
++# Distributing styles as Python packages
++# --------------------------------------
++#
++# For more complex styles or to distribute styles to other users, you can create
++# a Python package that defines style dictionaries. This approach has several advantages:
++#
++# 1. It works with all versions of Matplotlib (if your Matplotlib is too old to have
++#    `matplotlib.style.use` (pre 1.5), you can still use `rcParams.update(style_dict)`).
++# 2. It's easy to distribute colormaps together with the style.
++# 3. You can add any additional custom logic or utilities.
++# 4. The styles can be easily installed with pip or other package managers.
++#
++# Here's a simple example::
++#
++#    # mypackage/styles.py
++#    scientific_style = {
++#        'figure.figsize': (8, 6),
++#        'figure.dpi': 100,
++#        'axes.grid': True,
++#        'grid.linestyle': '--',
++#        'font.family': 'serif',
++#        'font.size': 12,
++#        # ... more style parameters
++#    }
++#
++# Users can then use your style with::
++#
++#    import matplotlib.pyplot as plt
++#    from mypackage import scientific_style
++#    
++#    # Method 1: Using style.use() (Matplotlib 1.5+)
++#    plt.style.use(scientific_style)
++#    
++#    # Method 2: Using rcParams.update() (works with all Matplotlib versions)
++#    plt.rcParams.update(scientific_style)
++#
++# For more details, see :doc:`/gallery/style_sheets/package_style_example` and the
++# template package at `matplotlib-style-template <https://github.com/matplotlib/matplotlib-style-template>`_.
++#
+ #
+ # Composing styles
+ # ----------------

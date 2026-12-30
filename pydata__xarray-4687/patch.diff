@@ -1,0 +1,831 @@
+diff --git a/reproduce/check_options.py b/reproduce/check_options.py
+new file mode 100644
+index 00000000..940246d2
+--- /dev/null
++++ b/reproduce/check_options.py
+@@ -0,0 +1,3 @@
++import xarray as xr
++
++print("Default keep_attrs option:", xr.options.keep_attrs)
+diff --git a/reproduce/test_chunks.py b/reproduce/test_chunks.py
+new file mode 100644
+index 00000000..d61d43f3
+--- /dev/null
++++ b/reproduce/test_chunks.py
+@@ -0,0 +1,19 @@
++import numpy as np
++import xarray as xr
++
++try:
++    import dask.array as da
++    
++    # Create DataArrays with different chunks
++    da_1 = xr.DataArray(da.ones([5, 5], dtype=np.int8, chunks=(2, 2)), dims=('x', 'y'))
++    da_1.attrs["da_1_attr"] = "da_1_value"
++    
++    da_2 = xr.DataArray(da.ones([5, 5], dtype=np.int8, chunks=(3, 3)), dims=('x', 'y'))
++    da_2.attrs["da_2_attr"] = "da_2_value"
++    
++    # Test with different chunks
++    result = xr.where(da_1 > 0, da_1, da_2)
++    print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++    print("Result chunks:", result.chunks)
++except ImportError:
++    print("Dask not available, skipping test")
+diff --git a/reproduce/test_coord_attrs.py b/reproduce/test_coord_attrs.py
+new file mode 100644
+index 00000000..086c4122
+--- /dev/null
++++ b/reproduce/test_coord_attrs.py
+@@ -0,0 +1,26 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different coordinate attributes
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'),
++                   coords={'x': np.arange(5), 'y': np.arange(5)})
++da_1.x.attrs["units"] = "meters"
++da_1.y.attrs["units"] = "seconds"
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'),
++                   coords={'x': np.arange(5), 'y': np.arange(5)})
++da_2.x.attrs["units"] = "feet"
++da_2.y.attrs["units"] = "minutes"
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different coordinate attributes
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++print("Result x coordinate attributes:", result.x.attrs)
++print("Result y coordinate attributes:", result.y.attrs)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
++print("Result x coordinate attributes:", result.x.attrs)
++print("Result y coordinate attributes:", result.y.attrs)
+diff --git a/reproduce/test_coordinates.py b/reproduce/test_coordinates.py
+new file mode 100644
+index 00000000..2604dbea
+--- /dev/null
++++ b/reproduce/test_coordinates.py
+@@ -0,0 +1,19 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different coordinates
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'), 
++                   coords={'x': np.arange(5), 'y': np.arange(5)})
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'), 
++                   coords={'x': np.arange(5), 'y': np.arange(5, 10)})
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different coordinates
++try:
++    result = xr.where(da_1 > 0, da_1, da_2)
++    print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++    print("Result coordinates:", result.coords)
++except Exception as e:
++    print("Error with da_1 for x and da_2 for y:", str(e))
+diff --git a/reproduce/test_dimensions.py b/reproduce/test_dimensions.py
+new file mode 100644
+index 00000000..79ad7815
+--- /dev/null
++++ b/reproduce/test_dimensions.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different dimensions
++da_2d = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_2d.attrs["da_2d_attr"] = "da_2d_value"
++
++da_1d = xr.DataArray(np.ones(5, dtype=np.int8), dims=('x',))
++da_1d.attrs["da_1d_attr"] = "da_1d_value"
++
++# Test with different dimensions
++result = xr.where(da_2d > 0, da_2d, da_1d)
++print("Result attributes with 2D for x and 1D for y:", result.attrs)
++print("Result dimensions:", result.dims)
++
++result = xr.where(da_2d > 0, da_1d, da_2d)
++print("Result attributes with 1D for x and 2D for y:", result.attrs)
++print("Result dimensions:", result.dims)
+diff --git a/reproduce/test_dtypes.py b/reproduce/test_dtypes.py
+new file mode 100644
+index 00000000..34055090
+--- /dev/null
++++ b/reproduce/test_dtypes.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different dtypes
++da_int = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++da_int.attrs["int_attr"] = "int_value"
++
++da_float = xr.DataArray(np.ones([5, 5], dtype=np.float32))
++da_float.attrs["float_attr"] = "float_value"
++
++# Test with different dtypes
++result = xr.where(da_int > 0, da_int, da_float)
++print("Result attributes with int for x and float for y:", result.attrs)
++print("Result dtype:", result.dtype)
++
++result = xr.where(da_int > 0, da_float, da_int)
++print("Result attributes with float for x and int for y:", result.attrs)
++print("Result dtype:", result.dtype)
+diff --git a/reproduce/test_edge_cases.py b/reproduce/test_edge_cases.py
+new file mode 100644
+index 00000000..d5446143
+--- /dev/null
++++ b/reproduce/test_edge_cases.py
+@@ -0,0 +1,35 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with attributes
++cond = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond.attrs["cond_attr"] = "condition"
++
++x = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++x.attrs["x_attr"] = "x_value"
++
++y = xr.DataArray(np.zeros([5, 5], dtype=np.int8))
++y.attrs["y_attr"] = "y_value"
++
++print("Condition attributes:", cond.attrs)
++print("X attributes:", x.attrs)
++print("Y attributes:", y.attrs)
++
++# Test with all having attributes
++result1 = xr.where(cond, x, y)
++print("\nCase 1: All have attributes")
++print("Result attributes:", result1.attrs)
++
++# Test with keep_attrs=False
++result2 = xr.where(cond, x, y, keep_attrs=False)
++print("\nCase 2: keep_attrs=False")
++print("Result attributes:", result2.attrs)
++
++# Test with Datasets
++ds_cond = cond.to_dataset(name="cond")
++ds_x = x.to_dataset(name="x")
++ds_y = y.to_dataset(name="y")
++
++result3 = xr.where(ds_cond, ds_x, ds_y)
++print("\nCase 3: Using Datasets")
++print("Result attributes:", result3.attrs)
+diff --git a/reproduce/test_edge_cases_datasets.py b/reproduce/test_edge_cases_datasets.py
+new file mode 100644
+index 00000000..bf4bcdcb
+--- /dev/null
++++ b/reproduce/test_edge_cases_datasets.py
+@@ -0,0 +1,30 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with attributes
++cond = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond.attrs["cond_attr"] = "condition"
++
++x = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++x.attrs["x_attr"] = "x_value"
++
++y = xr.DataArray(np.zeros([5, 5], dtype=np.int8))
++y.attrs["y_attr"] = "y_value"
++
++# Test with Datasets with the same variable names
++ds_cond = cond.to_dataset(name="data")
++ds_cond.attrs["ds_cond_attr"] = "ds_condition"
++
++ds_x = x.to_dataset(name="data")
++ds_x.attrs["ds_x_attr"] = "ds_x_value"
++
++ds_y = y.to_dataset(name="data")
++ds_y.attrs["ds_y_attr"] = "ds_y_value"
++
++print("Dataset condition attributes:", ds_cond.attrs)
++print("Dataset X attributes:", ds_x.attrs)
++print("Dataset Y attributes:", ds_y.attrs)
++
++result = xr.where(ds_cond, ds_x, ds_y)
++print("\nResult attributes:", result.attrs)
++print("Result data variable attributes:", result.data.attrs)
+diff --git a/reproduce/test_encodings.py b/reproduce/test_encodings.py
+new file mode 100644
+index 00000000..c03c906e
+--- /dev/null
++++ b/reproduce/test_encodings.py
+@@ -0,0 +1,20 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different encodings
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_1.attrs["da_1_attr"] = "da_1_value"
++da_1.encoding["scale_factor"] = 0.1
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_2.attrs["da_2_attr"] = "da_2_value"
++da_2.encoding["scale_factor"] = 0.01
++
++# Test with different encodings
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++print("Result encoding:", result.encoding)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
++print("Result encoding:", result.encoding)
+diff --git a/reproduce/test_fill_values.py b/reproduce/test_fill_values.py
+new file mode 100644
+index 00000000..a59fd99f
+--- /dev/null
++++ b/reproduce/test_fill_values.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different fill values
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_1.attrs["_FillValue"] = -999
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_2.attrs["_FillValue"] = -1
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different fill values
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
+diff --git a/reproduce/test_flags.py b/reproduce/test_flags.py
+new file mode 100644
+index 00000000..560a4be7
+--- /dev/null
++++ b/reproduce/test_flags.py
+@@ -0,0 +1,20 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different flags
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_1.attrs["flag_meanings"] = "good bad ugly"
++da_1.attrs["flag_values"] = "0 1 2"
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_2.attrs["flag_meanings"] = "hot cold"
++da_2.attrs["flag_values"] = "0 1"
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different flags
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
+diff --git a/reproduce/test_metadata.py b/reproduce/test_metadata.py
+new file mode 100644
+index 00000000..da223adc
+--- /dev/null
++++ b/reproduce/test_metadata.py
+@@ -0,0 +1,20 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different metadata
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_1.attrs["history"] = "Created on 2023-01-01"
++da_1.attrs["author"] = "John Doe"
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_2.attrs["history"] = "Created on 2023-02-01"
++da_2.attrs["author"] = "Jane Smith"
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different metadata
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
+diff --git a/reproduce/test_mixed_dataarray_dataset.py b/reproduce/test_mixed_dataarray_dataset.py
+new file mode 100644
+index 00000000..a4ad013f
+--- /dev/null
++++ b/reproduce/test_mixed_dataarray_dataset.py
+@@ -0,0 +1,24 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with attributes
++da = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++da.attrs["da_attr"] = "da_value"
++
++# Create a Dataset with attributes
++ds = da.to_dataset(name="data")
++ds.attrs["ds_attr"] = "ds_value"
++
++# Test with a DataArray for cond and a Dataset for x
++try:
++    result = xr.where(da > 0, ds, 0)
++    print("Result attributes with DataArray for cond and Dataset for x:", result.attrs)
++except Exception as e:
++    print("Error with DataArray for cond and Dataset for x:", str(e))
++
++# Test with a Dataset for cond and a DataArray for x
++try:
++    result = xr.where(ds > 0, da, 0)
++    print("Result attributes with Dataset for cond and DataArray for x:", result.attrs)
++except Exception as e:
++    print("Error with Dataset for cond and DataArray for x:", str(e))
+diff --git a/reproduce/test_mixed_types.py b/reproduce/test_mixed_types.py
+new file mode 100644
+index 00000000..d9033ffa
+--- /dev/null
++++ b/reproduce/test_mixed_types.py
+@@ -0,0 +1,21 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with attributes
++cond = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond.attrs["cond_attr"] = "condition"
++
++x = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++x.attrs["x_attr"] = "x_value"
++
++# Test with a numpy array for y
++y = np.zeros([5, 5], dtype=np.int8)
++result = xr.where(cond, x, y)
++print("Result attributes with DataArray for x and numpy array for y:", result.attrs)
++
++# Test with a numpy array for x
++x_np = np.ones([5, 5], dtype=np.int8)
++y_da = xr.DataArray(np.zeros([5, 5], dtype=np.int8))
++y_da.attrs["y_attr"] = "y_value"
++result = xr.where(cond, x_np, y_da)
++print("Result attributes with numpy array for x and DataArray for y:", result.attrs)
+diff --git a/reproduce/test_names.py b/reproduce/test_names.py
+new file mode 100644
+index 00000000..761f5d16
+--- /dev/null
++++ b/reproduce/test_names.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different names
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'), name='da_1')
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'), name='da_2')
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different names
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++print("Result name:", result.name)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
++print("Result name:", result.name)
+diff --git a/reproduce/test_numpy_condition.py b/reproduce/test_numpy_condition.py
+new file mode 100644
+index 00000000..64fb4f9a
+--- /dev/null
++++ b/reproduce/test_numpy_condition.py
+@@ -0,0 +1,14 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with attributes
++x = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++x.attrs["x_attr"] = "x_value"
++
++y = xr.DataArray(np.zeros([5, 5], dtype=np.int8))
++y.attrs["y_attr"] = "y_value"
++
++# Test with a numpy array condition
++cond = np.ones([5, 5], dtype=bool)
++result = xr.where(cond, x, y)
++print("Result attributes with numpy array condition:", result.attrs)
+diff --git a/reproduce/test_numpy_xy.py b/reproduce/test_numpy_xy.py
+new file mode 100644
+index 00000000..4bea388b
+--- /dev/null
++++ b/reproduce/test_numpy_xy.py
+@@ -0,0 +1,12 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with attributes for the condition
++cond = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond.attrs["cond_attr"] = "condition"
++
++# Test with numpy arrays for x and y
++x = np.ones([5, 5], dtype=np.int8)
++y = np.zeros([5, 5], dtype=np.int8)
++result = xr.where(cond, x, y)
++print("Result attributes with numpy arrays for x and y:", result.attrs)
+diff --git a/reproduce/test_pr_example.py b/reproduce/test_pr_example.py
+new file mode 100644
+index 00000000..ffa51a38
+--- /dev/null
++++ b/reproduce/test_pr_example.py
+@@ -0,0 +1,9 @@
++import numpy as np
++import xarray as xr
++
++# Example from the PR description
++da = xr.DataArray(1)
++da.attrs['foo'] = 'bar'
++result = xr.where(da==0, -1, da)
++print("Original attributes:", da.attrs)
++print("Result attributes:", result.attrs)
+diff --git a/reproduce/test_same_name.py b/reproduce/test_same_name.py
+new file mode 100644
+index 00000000..18ae3406
+--- /dev/null
++++ b/reproduce/test_same_name.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with the same name
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'), name='data')
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'), name='data')
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with the same name
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++print("Result name:", result.name)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
++print("Result name:", result.name)
+diff --git a/reproduce/test_scalar_condition.py b/reproduce/test_scalar_condition.py
+new file mode 100644
+index 00000000..602a76c0
+--- /dev/null
++++ b/reproduce/test_scalar_condition.py
+@@ -0,0 +1,16 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with attributes
++x = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++x.attrs["x_attr"] = "x_value"
++
++y = xr.DataArray(np.zeros([5, 5], dtype=np.int8))
++y.attrs["y_attr"] = "y_value"
++
++# Test with a scalar condition
++result = xr.where(True, x, y)
++print("Result attributes with scalar condition True:", result.attrs)
++
++result = xr.where(False, x, y)
++print("Result attributes with scalar condition False:", result.attrs)
+diff --git a/reproduce/test_scalars.py b/reproduce/test_scalars.py
+new file mode 100644
+index 00000000..66c24620
+--- /dev/null
++++ b/reproduce/test_scalars.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with attributes
++da = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++da.attrs["da_attr"] = "da_value"
++
++# Test with a scalar for cond
++result = xr.where(True, da, 0)
++print("Result attributes with scalar for cond and DataArray for x:", result.attrs)
++
++# Test with a scalar for x
++result = xr.where(da > 0, 5, da)
++print("Result attributes with scalar for x and DataArray for y:", result.attrs)
++
++# Test with a scalar for y
++result = xr.where(da > 0, da, 0)
++print("Result attributes with DataArray for x and scalar for y:", result.attrs)
+diff --git a/reproduce/test_sizes.py b/reproduce/test_sizes.py
+new file mode 100644
+index 00000000..31172fd5
+--- /dev/null
++++ b/reproduce/test_sizes.py
+@@ -0,0 +1,17 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different sizes
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([3, 3], dtype=np.int8), dims=('x', 'y'))
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different sizes
++try:
++    result = xr.where(da_1 > 0, da_1, da_2)
++    print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++    print("Result shape:", result.shape)
++except Exception as e:
++    print("Error with da_1 for x and da_2 for y:", str(e))
+diff --git a/reproduce/test_units.py b/reproduce/test_units.py
+new file mode 100644
+index 00000000..587fea64
+--- /dev/null
++++ b/reproduce/test_units.py
+@@ -0,0 +1,18 @@
++import numpy as np
++import xarray as xr
++
++# Create DataArrays with different units
++da_1 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_1.attrs["units"] = "meters"
++da_1.attrs["da_1_attr"] = "da_1_value"
++
++da_2 = xr.DataArray(np.ones([5, 5], dtype=np.int8), dims=('x', 'y'))
++da_2.attrs["units"] = "seconds"
++da_2.attrs["da_2_attr"] = "da_2_value"
++
++# Test with different units
++result = xr.where(da_1 > 0, da_1, da_2)
++print("Result attributes with da_1 for x and da_2 for y:", result.attrs)
++
++result = xr.where(da_1 > 0, da_2, da_1)
++print("Result attributes with da_2 for x and da_1 for y:", result.attrs)
+diff --git a/reproduce/test_variable.py b/reproduce/test_variable.py
+new file mode 100644
+index 00000000..7a69649f
+--- /dev/null
++++ b/reproduce/test_variable.py
+@@ -0,0 +1,22 @@
++import numpy as np
++import xarray as xr
++
++# Create a Variable with attributes
++var = xr.Variable(dims=('x', 'y'), data=np.ones([5, 5], dtype=np.int8))
++var.attrs["var_attr"] = "var_value"
++
++# Create a DataArray with attributes
++da = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++da.attrs["da_attr"] = "da_value"
++
++# Test with a Variable for cond
++result = xr.where(var, da, 0)
++print("Result attributes with Variable for cond and DataArray for x:", result.attrs)
++
++# Test with a Variable for x
++result = xr.where(True, var, da)
++print("Result attributes with Variable for x and DataArray for y:", result.attrs)
++
++# Test with a Variable for y
++result = xr.where(True, da, var)
++print("Result attributes with DataArray for x and Variable for y:", result.attrs)
+diff --git a/reproduce/test_where.py b/reproduce/test_where.py
+new file mode 100644
+index 00000000..4f6d12f5
+--- /dev/null
++++ b/reproduce/test_where.py
+@@ -0,0 +1,10 @@
++import numpy as np
++import xarray as xr
++
++data = xr.DataArray(np.ones([10,10], dtype=np.int8))
++data.attrs["attr_1"] = "test1"
++data.attrs["attr_2"] = "test2"
++
++print("Original data attributes:", data.attrs)
++data2 = xr.where(data == 1, 5, 0)
++print("After xr.where attributes:", data2.attrs)
+diff --git a/reproduce/test_where_debug.py b/reproduce/test_where_debug.py
+new file mode 100644
+index 00000000..39030c64
+--- /dev/null
++++ b/reproduce/test_where_debug.py
+@@ -0,0 +1,24 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with attributes
++data = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++data.attrs["attr_1"] = "test1"
++data.attrs["attr_2"] = "test2"
++
++print("Original data attributes:", data.attrs)
++
++# Test with a condition that's a DataArray
++cond = data == 1
++print("Type of condition:", type(cond))
++print("Condition attributes:", getattr(cond, 'attrs', 'No attrs'))
++
++# Test xr.where
++data2 = xr.where(cond, 5, 0)
++print("After xr.where attributes:", data2.attrs)
++
++# Test with a different condition
++cond2 = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond2.attrs["cond_attr"] = "condition"
++data5 = xr.where(cond2, data, 0)
++print("After xr.where with DataArray condition:", data5.attrs)
+diff --git a/reproduce/test_where_debug2.py b/reproduce/test_where_debug2.py
+new file mode 100644
+index 00000000..cd8cce1e
+--- /dev/null
++++ b/reproduce/test_where_debug2.py
+@@ -0,0 +1,31 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with attributes
++data = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++data.attrs["attr_1"] = "test1"
++data.attrs["attr_2"] = "test2"
++
++print("Original data attributes:", data.attrs)
++
++# Test with a condition that's a DataArray
++cond = data == 1
++print("Type of condition:", type(cond))
++print("Condition attributes:", getattr(cond, 'attrs', 'No attrs'))
++
++# Test with a scalar value for x
++data2 = xr.where(cond, 5, 0)
++print("After xr.where with scalar x attributes:", data2.attrs)
++
++# Test with a DataArray for x
++data3 = xr.where(cond, data, 0)
++print("After xr.where with DataArray x attributes:", data3.attrs)
++
++# Test with a different condition
++cond2 = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond2.attrs["cond_attr"] = "condition"
++data4 = xr.where(cond2, 5, 0)
++print("After xr.where with DataArray condition and scalar x:", data4.attrs)
++
++data5 = xr.where(cond2, data, 0)
++print("After xr.where with DataArray condition and DataArray x:", data5.attrs)
+diff --git a/reproduce/test_where_detailed.py b/reproduce/test_where_detailed.py
+new file mode 100644
+index 00000000..1ce92f80
+--- /dev/null
++++ b/reproduce/test_where_detailed.py
+@@ -0,0 +1,27 @@
++import numpy as np
++import xarray as xr
++
++# Create a DataArray with attributes
++data = xr.DataArray(np.ones([5, 5], dtype=np.int8))
++data.attrs["attr_1"] = "test1"
++data.attrs["attr_2"] = "test2"
++
++print("Original data attributes:", data.attrs)
++
++# Test xr.where
++data2 = xr.where(data == 1, 5, 0)
++print("After xr.where attributes:", data2.attrs)
++
++# Test DataArray.where method
++data3 = data.where(data == 1, 0)
++print("After DataArray.where attributes:", data3.attrs)
++
++# Test with explicit keep_attrs=True
++data4 = xr.where(data == 1, 5, 0, keep_attrs=True)
++print("After xr.where with keep_attrs=True:", data4.attrs)
++
++# Test with a different condition
++cond = xr.DataArray(np.ones([5, 5], dtype=bool))
++cond.attrs["cond_attr"] = "condition"
++data5 = xr.where(cond, data, 0)
++print("After xr.where with DataArray condition:", data5.attrs)
+diff --git a/reproduce/test_where_explicit.py b/reproduce/test_where_explicit.py
+new file mode 100644
+index 00000000..c7861774
+--- /dev/null
++++ b/reproduce/test_where_explicit.py
+@@ -0,0 +1,10 @@
++import numpy as np
++import xarray as xr
++
++data = xr.DataArray(np.ones([10,10], dtype=np.int8))
++data.attrs["attr_1"] = "test1"
++data.attrs["attr_2"] = "test2"
++
++print("Original data attributes:", data.attrs)
++data2 = xr.where(data == 1, 5, 0, keep_attrs=True)
++print("After xr.where with keep_attrs=True:", data2.attrs)
+diff --git a/reproduce/test_where_fixed.py b/reproduce/test_where_fixed.py
+new file mode 100644
+index 00000000..f6bc8c8a
+--- /dev/null
++++ b/reproduce/test_where_fixed.py
+@@ -0,0 +1,22 @@
++import numpy as np
++import xarray as xr
++
++data = xr.DataArray(np.ones([10,10], dtype=np.int8))
++data.attrs["attr_1"] = "test1"
++data.attrs["attr_2"] = "test2"
++
++print("Original data attributes:", data.attrs)
++
++# Test with data as x
++data2 = xr.where(data == 1, data, 0)
++print("After xr.where with data as x:", data2.attrs)
++
++# Test with data as y
++data3 = xr.where(data == 0, 5, data)
++print("After xr.where with data as y:", data3.attrs)
++
++# Test with data as condition
++cond = data == 1
++cond.attrs["cond_attr"] = "condition"
++data4 = xr.where(cond, 5, 0)
++print("After xr.where with data as condition:", data4.attrs)
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 9fe93c88..ede073a8 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -1727,7 +1727,7 @@ def dot(*arrays, dims=None, **kwargs):
+     return result.transpose(*all_dims, missing_dims="ignore")
+ 
+ 
+-def where(cond, x, y):
++def where(cond, x, y, keep_attrs=True):
+     """Return elements from `x` or `y` depending on `cond`.
+ 
+     Performs xarray-like broadcasting across input arguments.
+@@ -1743,6 +1743,9 @@ def where(cond, x, y):
+         values to choose from where `cond` is True
+     y : scalar, array, Variable, DataArray or Dataset
+         values to choose from where `cond` is False
++    keep_attrs : bool, optional
++        Whether to copy attributes from the first argument to the output.
++        Default is True.
+ 
+     Returns
+     -------
+@@ -1808,8 +1811,27 @@ def where(cond, x, y):
+     Dataset.where, DataArray.where :
+         equivalent methods
+     """
+-    # alignment for three arguments is complicated, so don't support it yet
+-    return apply_ufunc(
++    from .dataarray import DataArray
++    from .dataset import Dataset
++    
++    # If cond is a DataArray with attributes and x is a scalar, we need to preserve cond's attributes
++    if keep_attrs and isinstance(cond, (DataArray, Dataset)) and hasattr(cond, 'attrs'):
++        if not isinstance(x, (DataArray, Dataset)) and not isinstance(y, (DataArray, Dataset)):
++            # Both x and y are scalars, use cond's attributes
++            result = apply_ufunc(
++                duck_array_ops.where,
++                cond,
++                x,
++                y,
++                join="exact",
++                dataset_join="exact",
++                dask="allowed",
++                keep_attrs=True,  # Keep cond's attributes
++            )
++            return result
++    
++    # For all other cases, use apply_ufunc without keep_attrs
++    result = apply_ufunc(
+         duck_array_ops.where,
+         cond,
+         x,
+@@ -1818,6 +1840,20 @@ def where(cond, x, y):
+         dataset_join="exact",
+         dask="allowed",
+     )
++    
++    # Copy attributes from x or y to the result if keep_attrs is True
++    if keep_attrs:
++        # First try to get attributes from x
++        if isinstance(x, (DataArray, Dataset)) and hasattr(x, 'attrs'):
++            result.attrs.update(x.attrs)
++        # If x doesn't have attributes but y does, use y's attributes
++        elif isinstance(y, (DataArray, Dataset)) and hasattr(y, 'attrs'):
++            result.attrs.update(y.attrs)
++        # If neither x nor y have attributes but cond does, use cond's attributes
++        elif isinstance(cond, (DataArray, Dataset)) and hasattr(cond, 'attrs'):
++            result.attrs.update(cond.attrs)
++    
++    return result
+ 
+ 
+ def polyval(coord, coeffs, degree_dim="degree"):

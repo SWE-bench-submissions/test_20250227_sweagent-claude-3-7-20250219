@@ -1,0 +1,189 @@
+diff --git a/xarray/core/concat.py b/xarray/core/concat.py
+index ecae2566..a1e2e61b 100644
+--- a/xarray/core/concat.py
++++ b/xarray/core/concat.py
+@@ -1,4 +1,5 @@
+ import pandas as pd
++import numpy as np
+ 
+ from . import dtypes, utils
+ from .alignment import align
+@@ -16,6 +17,7 @@ def concat(
+     positions=None,
+     fill_value=dtypes.NA,
+     join="outer",
++    compat_vars="identical",
+ ):
+     """Concatenate xarray objects along a new or existing dimension.
+ 
+@@ -90,6 +92,14 @@ def concat(
+         - 'override': if indexes are of same size, rewrite indexes to be
+           those of the first object with that dimension. Indexes for the same
+           dimension must have the same size in all objects.
++    compat_vars : {'identical', 'outer'}, optional
++        String indicating how to handle variables that are not present in all datasets:
++        
++        - 'identical': require that the dataset variables are the same in each dataset
++          (default behavior).
++        - 'outer': create variables in the result that are the union of the variables
++          in all datasets. For datasets where a variable is not present, the variable
++          will be filled with NaN values.
+ 
+     indexers, mode, concat_over : deprecated
+ 
+@@ -128,7 +138,12 @@ def concat(
+             "can only concatenate xarray Dataset and DataArray "
+             "objects, got %s" % type(first_obj)
+         )
+-    return f(objs, dim, data_vars, coords, compat, positions, fill_value, join)
++        
++    if compat_vars not in ["identical", "outer"]:
++        raise ValueError(
++            "compat_vars=%r invalid: must be 'identical' or 'outer'" % compat_vars
++        )
++    return f(objs, dim, data_vars, coords, compat, positions, fill_value, join, compat_vars)
+ 
+ 
+ def _calc_concat_dim_coord(dim):
+@@ -269,6 +284,7 @@ def _dataset_concat(
+     positions,
+     fill_value=dtypes.NA,
+     join="outer",
++    compat_vars="identical",
+ ):
+     """
+     Concatenate a sequence of datasets along a new or existing dimension
+@@ -313,19 +329,21 @@ def _dataset_concat(
+ 
+         for ds in datasets:
+             absent_merge_vars = variables_to_merge - set(ds.variables)
+-            if absent_merge_vars:
++            if absent_merge_vars and compat_vars != "outer":
+                 raise ValueError(
+                     "variables %r are present in some datasets but not others. "
+                     % absent_merge_vars
+                 )
+ 
+             for var in variables_to_merge:
+-                to_merge[var].append(ds.variables[var])
++                if var in ds.variables:
++                    to_merge[var].append(ds.variables[var])
+ 
+         for var in variables_to_merge:
+-            result_vars[var] = unique_variable(
+-                var, to_merge[var], compat=compat, equals=equals.get(var, None)
+-            )
++            if to_merge[var]:  # Only process if we have at least one variable
++                result_vars[var] = unique_variable(
++                    var, to_merge[var], compat=compat, equals=equals.get(var, None)
++                )
+     else:
+         result_vars = {}
+     result_vars.update(dim_coords)
+@@ -356,8 +374,52 @@ def _dataset_concat(
+ 
+     # stack up each variable to fill-out the dataset (in order)
+     # n.b. this loop preserves variable order, needed for groupby.
+-    for k in datasets[0].variables:
+-        if k in concat_over:
++    
++    # Get the union of all variables if using 'outer' mode
++    if compat_vars == "outer":
++        all_variables = set()
++        for ds in datasets:
++            all_variables.update(ds.variables)
++        variables_to_concat = all_variables & concat_over
++    else:
++        variables_to_concat = set(datasets[0].variables) & concat_over
++    
++    # Process each variable that needs concatenation
++    for k in variables_to_concat:
++        if compat_vars == "outer":
++            # For 'outer' mode, create empty variables for datasets missing this variable
++            vars_list = []
++            for ds in datasets:
++                if k in ds.variables:
++                    vars_list.append(ds.variables[k])
++                else:
++                    # Find a dataset that has this variable to use as a template
++                    template_ds = next(ds for ds in datasets if k in ds.variables)
++                    template_var = template_ds.variables[k]
++                    
++                    # Create a new variable with the same dimensions but filled with NaN
++                    # We need to adjust dimensions to match the current dataset
++                    dims = list(template_var.dims)
++                    shape = list(template_var.shape)
++                    
++                    # Adjust the dimension corresponding to the concat dimension
++                    if dim in dims:
++                        dim_idx = dims.index(dim)
++                        shape[dim_idx] = ds.dims.get(dim, 1)
++                    
++                    # Create the empty variable filled with NaN
++                    # Use float for numeric data, or object for other types
++                    dtype = np.float64 if np.issubdtype(template_var.dtype, np.number) else object
++                    empty_data = np.full(shape, np.nan, dtype=dtype)
++                    empty_var = Variable(dims, empty_data)
++                    vars_list.append(empty_var)
++            
++            vars = ensure_common_dims(vars_list)
++            combined = concat_vars(vars, dim, positions)
++            assert isinstance(combined, Variable)
++            result_vars[k] = combined
++        else:
++            # Original behavior for 'identical' mode
+             try:
+                 vars = ensure_common_dims([ds.variables[k] for ds in datasets])
+             except KeyError:
+@@ -368,11 +430,32 @@ def _dataset_concat(
+ 
+     result = Dataset(result_vars, attrs=result_attrs)
+     absent_coord_names = coord_names - set(result.variables)
++    
+     if absent_coord_names:
+-        raise ValueError(
+-            "Variables %r are coordinates in some datasets but not others."
+-            % absent_coord_names
+-        )
++        if compat_vars == "outer":
++            # For 'outer' mode, create empty coordinate variables for missing coordinates
++            for coord_name in absent_coord_names:
++                # Find a dataset that has this coordinate to use as a template
++                template_ds = next(ds for ds in datasets if coord_name in ds.coords)
++                template_var = template_ds.coords[coord_name]
++                
++                # Create a new variable with the same dimensions but filled with NaN
++                dims = template_var.dims
++                shape = template_var.shape
++                
++                # Create the empty variable filled with NaN
++                # Use float for numeric data, or object for other types
++                dtype = np.float64 if np.issubdtype(template_var.dtype, np.number) else object
++                empty_data = np.full(shape, np.nan, dtype=dtype)
++                result_vars[coord_name] = Variable(dims, empty_data)
++                result[coord_name] = result_vars[coord_name]
++        else:
++            # Original behavior for 'identical' mode
++            raise ValueError(
++                "Variables %r are coordinates in some datasets but not others."
++                % absent_coord_names
++            )
++    
+     result = result.set_coords(coord_names)
+     result.encoding = result_encoding
+ 
+@@ -394,6 +477,7 @@ def _dataarray_concat(
+     positions,
+     fill_value=dtypes.NA,
+     join="outer",
++    compat_vars="identical",
+ ):
+     arrays = list(arrays)
+ 
+@@ -422,5 +506,6 @@ def _dataarray_concat(
+         positions,
+         fill_value=fill_value,
+         join=join,
++        compat_vars=compat_vars,
+     )
+     return arrays[0]._from_temp_dataset(ds, name)

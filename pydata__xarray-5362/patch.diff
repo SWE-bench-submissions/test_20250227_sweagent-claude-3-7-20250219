@@ -1,0 +1,45 @@
+diff --git a/xarray/core/weighted.py b/xarray/core/weighted.py
+index a3ba0396..208eba79 100644
+--- a/xarray/core/weighted.py
++++ b/xarray/core/weighted.py
+@@ -130,10 +130,25 @@ class Weighted(Generic[T_DataWithCoords]):
+ 
+         for internal use only
+         """
++        from .dataarray import DataArray
+ 
+         # need to infer dims as we use `dot`
+         if dim is None:
+             dim = ...
++        elif dim is not ... and not isinstance(dim, (list, tuple)):
++            # Check if the dimension exists in the DataArray
++            if dim not in da.dims:
++                # Match the error format of the unweighted operations
++                raise ValueError(f"'{dim}' not found in array dimensions {da.dims}")
++        elif dim is not ... and isinstance(dim, (list, tuple)):
++            # Check if all dimensions exist in the DataArray
++            missing_dims = [d for d in dim if d not in da.dims]
++            if missing_dims:
++                if len(missing_dims) == 1:
++                    # For a single missing dimension, use the same format as for a single dimension
++                    raise ValueError(f"'{missing_dims[0]}' not found in array dimensions {da.dims}")
++                else:
++                    raise ValueError(f"{type(da).__name__} does not contain the dimensions: {missing_dims}")
+ 
+         # need to mask invalid values in da, as `dot` does not implement skipna
+         if skipna or (skipna is None and da.dtype.kind in "cfO"):
+@@ -243,6 +258,14 @@ class DataArrayWeighted(Weighted["DataArray"]):
+ 
+ class DatasetWeighted(Weighted["Dataset"]):
+     def _implementation(self, func, dim, **kwargs) -> "Dataset":
++        # Check if the dimension exists in the Dataset
++        if dim is not None and dim is not ... and not isinstance(dim, (list, tuple)):
++            if dim not in self.obj.dims:
++                raise ValueError(f"Dataset does not contain the dimensions: ['{dim}']")
++        elif dim is not None and dim is not ... and isinstance(dim, (list, tuple)):
++            missing_dims = [d for d in dim if d not in self.obj.dims]
++            if missing_dims:
++                raise ValueError(f"Dataset does not contain the dimensions: {missing_dims}")
+ 
+         return self.obj.map(func, dim=dim, **kwargs)
+ 

@@ -1,0 +1,174 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index c5b6ec2009..2734b95ba9 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -1681,10 +1681,13 @@ class MultiCursor(Widget):
+     Parameters
+     ----------
+     canvas : `matplotlib.backend_bases.FigureCanvasBase`
+-        The FigureCanvas that contains all the Axes.
++        The FigureCanvas that contains the first Axes. If axes are in multiple
++        figures, this parameter is used for the first figure, but events from
++        all relevant canvases will be processed.
+ 
+     axes : list of `matplotlib.axes.Axes`
+-        The `~.axes.Axes` to attach the cursor to.
++        The `~.axes.Axes` to attach the cursor to. These can be in different
++        figures.
+ 
+     useblit : bool, default: True
+         Use blitting for faster drawing if supported by the backend.
+@@ -1710,19 +1713,29 @@ class MultiCursor(Widget):
+ 
+     def __init__(self, canvas, axes, useblit=True, horizOn=False, vertOn=True,
+                  **lineprops):
+-        self.canvas = canvas
+         self.axes = axes
+         self.horizOn = horizOn
+         self.vertOn = vertOn
+ 
++        # Get all unique canvases from the axes
++        self.canvases = {}  # Dictionary mapping canvas -> figure
++        for ax in axes:
++            canvas = ax.figure.canvas
++            if canvas not in self.canvases:
++                self.canvases[canvas] = ax.figure
++
++        # For backward compatibility, keep a reference to the first canvas
++        self.canvas = canvas
++
+         xmin, xmax = axes[-1].get_xlim()
+         ymin, ymax = axes[-1].get_ylim()
+         xmid = 0.5 * (xmin + xmax)
+         ymid = 0.5 * (ymin + ymax)
+ 
+         self.visible = True
+-        self.useblit = useblit and self.canvas.supports_blit
+-        self.background = None
++        # Check if all canvases support blitting
++        self.useblit = useblit and all(canvas.supports_blit for canvas in self.canvases)
++        self.backgrounds = {canvas: None for canvas in self.canvases}
+         self.needclear = False
+ 
+         if self.useblit:
+@@ -1743,36 +1756,51 @@ class MultiCursor(Widget):
+         self.connect()
+ 
+     def connect(self):
+-        """Connect events."""
+-        self._cidmotion = self.canvas.mpl_connect('motion_notify_event',
+-                                                  self.onmove)
+-        self._ciddraw = self.canvas.mpl_connect('draw_event', self.clear)
++        """Connect events to all canvases."""
++        self._cidmotion = {}
++        self._ciddraw = {}
++        
++        # Connect to all canvases
++        for canvas in self.canvases:
++            self._cidmotion[canvas] = canvas.mpl_connect(
++                'motion_notify_event', self.onmove)
++            self._ciddraw[canvas] = canvas.mpl_connect(
++                'draw_event', self.clear)
+ 
+     def disconnect(self):
+-        """Disconnect events."""
+-        self.canvas.mpl_disconnect(self._cidmotion)
+-        self.canvas.mpl_disconnect(self._ciddraw)
++        """Disconnect events from all canvases."""
++        for canvas in self.canvases:
++            canvas.mpl_disconnect(self._cidmotion[canvas])
++            canvas.mpl_disconnect(self._ciddraw[canvas])
+ 
+     def clear(self, event):
+         """Clear the cursor."""
+         if self.ignore(event):
+             return
++            
++        canvas = event.canvas
+         if self.useblit:
+-            self.background = (
+-                self.canvas.copy_from_bbox(self.canvas.figure.bbox))
++            self.backgrounds[canvas] = canvas.copy_from_bbox(
++                self.canvases[canvas].bbox)
++                
++        # Only clear lines in the figure that was cleared
++        figure = self.canvases[canvas]
+         for line in self.vlines + self.hlines:
+-            line.set_visible(False)
++            if line.axes.figure is figure:
++                line.set_visible(False)
+ 
+     def onmove(self, event):
+         if self.ignore(event):
+             return
+         if event.inaxes not in self.axes:
+             return
+-        if not self.canvas.widgetlock.available(self):
++        if not event.canvas.widgetlock.available(self):
+             return
+         self.needclear = True
+         if not self.visible:
+             return
++            
++        # Update all lines in all figures with the current cursor position
+         if self.vertOn:
+             for line in self.vlines:
+                 line.set_xdata((event.xdata, event.xdata))
+@@ -1781,21 +1809,44 @@ class MultiCursor(Widget):
+             for line in self.hlines:
+                 line.set_ydata((event.ydata, event.ydata))
+                 line.set_visible(self.visible)
+-        self._update()
++                
++        self._update(event.canvas)
+ 
+-    def _update(self):
+-        if self.useblit:
+-            if self.background is not None:
+-                self.canvas.restore_region(self.background)
+-            if self.vertOn:
+-                for ax, line in zip(self.axes, self.vlines):
+-                    ax.draw_artist(line)
+-            if self.horizOn:
+-                for ax, line in zip(self.axes, self.hlines):
+-                    ax.draw_artist(line)
+-            self.canvas.blit()
++    def _update(self, current_canvas=None):
++        """
++        Update all figures that need to be updated.
++        
++        Parameters
++        ----------
++        current_canvas : `matplotlib.backend_bases.FigureCanvasBase`, optional
++            The canvas where the event occurred. If None, update all canvases.
++        """
++        if current_canvas is None:
++            # Update all canvases if none specified
++            canvases_to_update = list(self.canvases.keys())
+         else:
+-            self.canvas.draw_idle()
++            # Only update the canvas where the event occurred
++            canvases_to_update = [current_canvas]
++            
++        for canvas in canvases_to_update:
++            figure = self.canvases[canvas]
++            if self.useblit:
++                if self.backgrounds[canvas] is not None:
++                    canvas.restore_region(self.backgrounds[canvas])
++                    
++                # Only draw artists in the current figure
++                if self.vertOn:
++                    for ax, line in zip(self.axes, self.vlines):
++                        if ax.figure is figure:
++                            ax.draw_artist(line)
++                if self.horizOn:
++                    for ax, line in zip(self.axes, self.hlines):
++                        if ax.figure is figure:
++                            ax.draw_artist(line)
++                            
++                canvas.blit()
++            else:
++                canvas.draw_idle()
+ 
+ 
+ class _SelectorWidget(AxesWidget):

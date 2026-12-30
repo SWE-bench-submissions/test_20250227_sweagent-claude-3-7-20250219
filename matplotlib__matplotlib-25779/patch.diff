@@ -1,0 +1,150 @@
+diff --git a/lib/matplotlib/patches.py b/lib/matplotlib/patches.py
+index 245bb7b777..eb8f1af5f2 100644
+--- a/lib/matplotlib/patches.py
++++ b/lib/matplotlib/patches.py
+@@ -1513,7 +1513,8 @@ class Ellipse(Patch):
+         return fmt % pars
+ 
+     @_docstring.dedent_interpd
+-    def __init__(self, xy, width, height, *, angle=0, **kwargs):
++    def __init__(self, xy, width, height, *, angle=0, show_rotation_arrow=False, 
++                 arrow_direction='counterclockwise', arrow_size=0.2, **kwargs):
+         """
+         Parameters
+         ----------
+@@ -1525,6 +1526,12 @@ class Ellipse(Patch):
+             Total length (diameter) of vertical axis.
+         angle : float, default: 0
+             Rotation in degrees anti-clockwise.
++        show_rotation_arrow : bool, default: False
++            Whether to show an arrow indicating the rotation direction.
++        arrow_direction : {'counterclockwise', 'clockwise'}, default: 'counterclockwise'
++            Direction of the rotation arrow.
++        arrow_size : float, default: 0.2
++            Size of the rotation arrow relative to the ellipse size.
+ 
+         Notes
+         -----
+@@ -1538,6 +1545,9 @@ class Ellipse(Patch):
+         self._width, self._height = width, height
+         self._angle = angle
+         self._path = Path.unit_circle()
++        self._show_rotation_arrow = show_rotation_arrow
++        self._arrow_direction = arrow_direction
++        self._arrow_size = arrow_size
+         # Required for EllipseSelector with axes aspect ratio != 1
+         # The patch is defined in data coordinates and when changing the
+         # selector with square modifier and not in data coordinates, we need
+@@ -1653,6 +1663,112 @@ class Ellipse(Patch):
+         """
+         return self.get_patch_transform().transform(
+             [(-1, -1), (1, -1), (1, 1), (-1, 1)])
++            
++    def set_show_rotation_arrow(self, show):
++        """
++        Set whether to show the rotation arrow.
++        
++        Parameters
++        ----------
++        show : bool
++        """
++        self._show_rotation_arrow = show
++        self.stale = True
++        
++    def get_show_rotation_arrow(self):
++        """Return whether the rotation arrow is shown."""
++        return self._show_rotation_arrow
++        
++    show_rotation_arrow = property(get_show_rotation_arrow, set_show_rotation_arrow)
++    
++    def set_arrow_direction(self, direction):
++        """
++        Set the direction of the rotation arrow.
++        
++        Parameters
++        ----------
++        direction : {'counterclockwise', 'clockwise'}
++        """
++        if direction not in ['counterclockwise', 'clockwise']:
++            raise ValueError("arrow_direction must be 'counterclockwise' or 'clockwise'")
++        self._arrow_direction = direction
++        self.stale = True
++        
++    def get_arrow_direction(self):
++        """Return the direction of the rotation arrow."""
++        return self._arrow_direction
++        
++    arrow_direction = property(get_arrow_direction, set_arrow_direction)
++    
++    def set_arrow_size(self, size):
++        """
++        Set the size of the rotation arrow.
++        
++        Parameters
++        ----------
++        size : float
++            Size of the arrow relative to the ellipse size.
++        """
++        self._arrow_size = size
++        self.stale = True
++        
++    def get_arrow_size(self):
++        """Return the size of the rotation arrow."""
++        return self._arrow_size
++        
++    arrow_size = property(get_arrow_size, set_arrow_size)
++    
++    @artist.allow_rasterization
++    def draw(self, renderer):
++        # Draw the ellipse
++        super().draw(renderer)
++        
++        # Draw the rotation arrow if requested
++        if self._show_rotation_arrow:
++            # Get the ellipse transform
++            transform = self.get_transform()
++            
++            # Calculate arrow parameters
++            max_radius = max(self._width, self._height) / 2
++            arrow_radius = max_radius * (1 + self._arrow_size)
++            
++            # Calculate start and end angles for the arrow
++            if self._arrow_direction == 'counterclockwise':
++                start_angle = 45  # degrees
++                end_angle = 90    # degrees
++            else:  # clockwise
++                start_angle = 90  # degrees
++                end_angle = 45    # degrees
++                
++            # Convert angles to radians
++            start_angle_rad = math.radians(start_angle)
++            end_angle_rad = math.radians(end_angle)
++            
++            # Calculate arrow points
++            start_x = arrow_radius * math.cos(start_angle_rad)
++            start_y = arrow_radius * math.sin(start_angle_rad)
++            end_x = arrow_radius * math.cos(end_angle_rad)
++            end_y = arrow_radius * math.sin(end_angle_rad)
++            
++            # Create arrow patch
++            from matplotlib.patches import FancyArrowPatch
++            
++            # Apply the ellipse's rotation angle
++            rotation = transforms.Affine2D().rotate_deg(self._angle)
++            
++            # Create the arrow
++            arrow = FancyArrowPatch(
++                (start_x, start_y), (end_x, end_y),
++                transform=rotation + transform,
++                color=self.get_edgecolor(),
++                linewidth=self.get_linewidth(),
++                arrowstyle='-|>', 
++                mutation_scale=15,
++                zorder=self.get_zorder() + 0.1
++            )
++            
++            # Draw the arrow
++            arrow.draw(renderer)
+ 
+ 
+ class Annulus(Patch):

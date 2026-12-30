@@ -1,0 +1,164 @@
+diff --git a/src/flask/__init__.py b/src/flask/__init__.py
+index f4b8c75c..f71a7d42 100644
+--- a/src/flask/__init__.py
++++ b/src/flask/__init__.py
+@@ -1,7 +1,6 @@
+ from markupsafe import escape
+ from markupsafe import Markup
+ from werkzeug.exceptions import abort as abort
+-from werkzeug.utils import redirect as redirect
+ 
+ from . import json as json
+ from .app import Flask as Flask
+@@ -23,6 +22,7 @@ from .helpers import flash as flash
+ from .helpers import get_flashed_messages as get_flashed_messages
+ from .helpers import get_template_attribute as get_template_attribute
+ from .helpers import make_response as make_response
++from .helpers import redirect as redirect
+ from .helpers import send_file as send_file
+ from .helpers import send_from_directory as send_from_directory
+ from .helpers import stream_with_context as stream_with_context
+diff --git a/src/flask/app.py b/src/flask/app.py
+index ac82f72a..ec677992 100644
+--- a/src/flask/app.py
++++ b/src/flask/app.py
+@@ -1668,11 +1668,6 @@ class Flask(Scaffold):
+                 The function is called as a WSGI application. The result is
+                 used to create a response object.
+ 
+-        .. versionchanged:: 0.9
+-           Previously a tuple was interpreted as the arguments for the
+-           response object.
+-        """
+-
+         status = headers = None
+ 
+         # unpack tuple returns
+@@ -1752,6 +1747,15 @@ class Flask(Scaffold):
+ 
+         return rv
+ 
++    def redirect(self, location: str, code: int = 302) -> Response:
++        """Create a redirect response.
++
++        :param location: the location the response should redirect to.
++        :param code: the redirect status code. defaults to 302.
++        """
++        from werkzeug.utils import redirect as werkzeug_redirect
++        return werkzeug_redirect(location, code, Response=self.response_class)
++
+     def create_url_adapter(
+         self, request: t.Optional[Request]
+     ) -> t.Optional[MapAdapter]:
+@@ -1867,7 +1871,7 @@ class Flask(Scaffold):
+ 
+     def process_response(self, response: Response) -> Response:
+         """Can be overridden in order to modify the response object
+-        before it's sent to the WSGI server.  By default this will
++        before it is sent to the WSGI server.  By default this will
+         call all the :meth:`after_request` decorated functions.
+ 
+         .. versionchanged:: 0.5
+@@ -1989,51 +1993,23 @@ class Flask(Scaffold):
+         return RequestContext(self, environ)
+ 
+     def test_request_context(self, *args: t.Any, **kwargs: t.Any) -> RequestContext:
+-        """Create a :class:`~flask.ctx.RequestContext` for a WSGI
+-        environment created from the given values. This is mostly useful
+-        during testing, where you may want to run a function that uses
+-        request data without dispatching a full request.
+-
++        """Create a RequestContext for a WSGI environment.
++        
++        This is mostly useful during testing, where you may want to run a
++        function that uses request data without dispatching a full request.
++        
+         See :doc:`/reqcontext`.
+-
+-        Use a ``with`` block to push the context, which will make
+-        :data:`request` point at the request for the created
+-        environment. ::
+-
+-            with test_request_context(...):
+-                generate_report()
+-
+-        When using the shell, it may be easier to push and pop the
+-        context manually to avoid indentation. ::
+-
+-            ctx = app.test_request_context(...)
+-            ctx.push()
+-            ...
+-            ctx.pop()
+-
+-        Takes the same arguments as Werkzeug's
+-        :class:`~werkzeug.test.EnvironBuilder`, with some defaults from
+-        the application. See the linked Werkzeug docs for most of the
+-        available arguments. Flask-specific behavior is listed here.
+-
++        
++        Takes the same arguments as Werkzeug EnvironBuilder.
++        
+         :param path: URL path being requested.
+-        :param base_url: Base URL where the app is being served, which
+-            ``path`` is relative to. If not given, built from
+-            :data:`PREFERRED_URL_SCHEME`, ``subdomain``,
+-            :data:`SERVER_NAME`, and :data:`APPLICATION_ROOT`.
+-        :param subdomain: Subdomain name to append to
+-            :data:`SERVER_NAME`.
+-        :param url_scheme: Scheme to use instead of
+-            :data:`PREFERRED_URL_SCHEME`.
+-        :param data: The request body, either as a string or a dict of
+-            form keys and values.
+-        :param json: If given, this is serialized as JSON and passed as
+-            ``data``. Also defaults ``content_type`` to
+-            ``application/json``.
+-        :param args: other positional arguments passed to
+-            :class:`~werkzeug.test.EnvironBuilder`.
+-        :param kwargs: other keyword arguments passed to
+-            :class:`~werkzeug.test.EnvironBuilder`.
++        :param base_url: Base URL where the app is being served.
++        :param subdomain: Subdomain name to append to SERVER_NAME.
++        :param url_scheme: Scheme to use instead of PREFERRED_URL_SCHEME.
++        :param data: The request body as a string or dict.
++        :param json: JSON data to serialize as the request body.
++        :param args: Other positional arguments passed to EnvironBuilder.
++        :param kwargs: Other keyword arguments passed to EnvironBuilder.
+         """
+         from .testing import EnvironBuilder
+ 
+diff --git a/src/flask/helpers.py b/src/flask/helpers.py
+index 656dab76..cf715f00 100644
+--- a/src/flask/helpers.py
++++ b/src/flask/helpers.py
+@@ -12,6 +12,7 @@ from threading import RLock
+ import werkzeug.utils
+ from werkzeug.routing import BuildError
+ from werkzeug.urls import url_quote
++from werkzeug.utils import redirect as werkzeug_redirect
+ 
+ from .globals import _app_ctx_stack
+ from .globals import _request_ctx_stack
+@@ -625,6 +626,23 @@ def send_file(
+     )
+ 
+ 
++def redirect(location: str, code: int = 302) -> "Response":
++    """Create a redirect response.
++
++    If there is an active app context, the redirect will be generated
++    by the app's :meth:`~flask.Flask.redirect` method, which may be
++    overridden by subclasses of :class:`~flask.Flask` to change the
++    behavior. Otherwise, the default :func:`werkzeug.utils.redirect`
++    function is used.
++
++    :param location: the location the response should redirect to.
++    :param code: the redirect status code. defaults to 302.
++    """
++    if current_app:
++        return current_app.redirect(location, code)
++    return werkzeug_redirect(location, code)
++
++
+ def send_from_directory(
+     directory: t.Union[os.PathLike, str],
+     path: t.Union[os.PathLike, str],

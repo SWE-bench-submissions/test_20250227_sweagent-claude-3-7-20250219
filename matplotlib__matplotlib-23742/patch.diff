@@ -1,0 +1,50 @@
+diff --git a/lib/matplotlib/backend_bases.py b/lib/matplotlib/backend_bases.py
+index bb17950b03..c518234ec6 100644
+--- a/lib/matplotlib/backend_bases.py
++++ b/lib/matplotlib/backend_bases.py
+@@ -2793,7 +2793,10 @@ class FigureManagerBase:
+                             else None)
+         if (mpl.rcParams["toolbar"] == "toolbar2"
+                 and self._toolbar2_class):
+-            self.toolbar = self._toolbar2_class(self.canvas)
++            # Create the toolbar instance
++            toolbar = self._toolbar2_class(self.canvas)
++            # Set the toolbar attribute on the canvas
++            self.toolbar = toolbar
+         elif (mpl.rcParams["toolbar"] == "toolmanager"
+                 and self._toolmanager_toolbar_class):
+             self.toolbar = self._toolmanager_toolbar_class(self.toolmanager)
+diff --git a/lib/matplotlib/backends/backend_webagg_core.py b/lib/matplotlib/backends/backend_webagg_core.py
+index 141dbdcc2e..65aa52f71e 100644
+--- a/lib/matplotlib/backends/backend_webagg_core.py
++++ b/lib/matplotlib/backends/backend_webagg_core.py
+@@ -179,6 +179,29 @@ class FigureCanvasWebAggCore(backend_agg.FigureCanvasAgg):
+         self._current_image_mode = 'full'
+         # Track mouse events to fill in the x, y position of key events.
+         self._last_mouse_xy = (None, None)
++        
++    @property
++    def toolbar(self):
++        """
++        Return the toolbar associated with the canvas.
++        
++        Note: This property exists to handle the case where the toolbar is
++        accessed through a traitlets-based widget in ipympl.
++        """
++        return self.manager.toolbar if hasattr(self, 'manager') and self.manager is not None else None
++        
++    @toolbar.setter
++    def toolbar(self, value):
++        """
++        Set the toolbar associated with the canvas.
++        
++        Note: This setter exists to handle the case where the toolbar is
++        set through a traitlets-based widget in ipympl.
++        """
++        if hasattr(self, 'manager') and self.manager is not None:
++            # Only set the toolbar if it's a valid value (NavigationToolbar2WebAgg instance or None)
++            if value is None or isinstance(value, backend_bases.NavigationToolbar2):
++                self.manager.toolbar = value
+ 
+     def show(self):
+         # show the figure window

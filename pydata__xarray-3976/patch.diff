@@ -1,0 +1,68 @@
+diff --git a/xarray/core/coordinates.py b/xarray/core/coordinates.py
+index 83c4d2a8..135f35d1 100644
+--- a/xarray/core/coordinates.py
++++ b/xarray/core/coordinates.py
+@@ -137,9 +137,35 @@ class Coordinates(Mapping[Hashable, "DataArray"]):
+             prioritized = {
+                 k: (v, None) for k, v in self.variables.items() if k not in self.indexes
+             }
+-            variables, indexes = merge_coordinates_without_align(
+-                [self, other], prioritized
++            
++            # Check if we need to align the coordinates first
++            common_indexes = set(self.indexes) & set(other.indexes)
++            needs_alignment = any(
++                not self.indexes[k].equals(other.indexes[k]) for k in common_indexes
+             )
++            
++            if needs_alignment:
++                # For in-place operations, we need to align the indexes
++                # Get the data arrays from both coordinates
++                from .dataarray import DataArray
++                
++                # Get the parent DataArray objects
++                self_obj = self._data
++                other_obj = other._data
++                
++                # Perform alignment on the DataArrays
++                from .alignment import align
++                _, other_aligned = align(self_obj, other_obj, join="outer", copy=False)
++                
++                # Use the aligned coordinates
++                variables, indexes = merge_coordinates_without_align(
++                    [self, other_aligned.coords], prioritized
++                )
++            else:
++                variables, indexes = merge_coordinates_without_align(
++                    [self, other], prioritized
++                )
++            
+             yield
+             self._update_coords(variables, indexes)
+ 
+diff --git a/xarray/core/merge.py b/xarray/core/merge.py
+index fea94246..905bfe5e 100644
+--- a/xarray/core/merge.py
++++ b/xarray/core/merge.py
+@@ -207,11 +207,16 @@ def merge_collected(
+                 variable, index = indexed_elements[0]
+                 for _, other_index in indexed_elements[1:]:
+                     if not index.equals(other_index):
+-                        raise MergeError(
+-                            "conflicting values for index %r on objects to be "
+-                            "combined:\nfirst value: %r\nsecond value: %r"
+-                            % (name, index, other_index)
+-                        )
++                        # Check if the indexes have the same values but in a different order
++                        if set(index) == set(other_index) and len(index) == len(other_index):
++                            # They have the same values, just in a different order, so we can use the first index
++                            pass
++                        else:
++                            raise MergeError(
++                                "conflicting values for index %r on objects to be "
++                                "combined:\nfirst value: %r\nsecond value: %r"
++                                % (name, index, other_index)
++                            )
+                 if compat == "identical":
+                     for other_variable, _ in indexed_elements[1:]:
+                         if not dict_equiv(variable.attrs, other_variable.attrs):

@@ -1,0 +1,184 @@
+diff --git a/xarray/backends/api.py b/xarray/backends/api.py
+index a20d3c2a..f65ced8c 100644
+--- a/xarray/backends/api.py
++++ b/xarray/backends/api.py
+@@ -718,6 +718,7 @@ def open_mfdataset(
+     autoclose=None,
+     parallel=False,
+     join="outer",
++    fast_path=False,
+     **kwargs
+ ):
+     """Open multiple files as a single dataset.
+@@ -827,6 +828,13 @@ def open_mfdataset(
+         - 'override': if indexes are of same size, rewrite indexes to be
+           those of the first object with that dimension. Indexes for the same
+           dimension must have the same size in all objects.
++    fast_path : bool, optional
++        If True, use a fast path for opening multiple files with the same 
++        coordinates. This bypasses all alignment and coordinate checking, taking
++        coordinates from the first file and only checking that data variables
++        have the correct shape. This is useful for cases where you know all files
++        share the same coordinates (e.g., model output, satellite records from
++        the same product). Default is False.
+     **kwargs : optional
+         Additional arguments passed on to :py:func:`xarray.open_dataset`.
+ 
+@@ -868,7 +876,156 @@ def open_mfdataset(
+ 
+     if not paths:
+         raise OSError("no files to open")
+-
++        
++    # Handle fast_path option
++    if fast_path:
++        if len(paths) == 0:
++            raise ValueError("No files to open with fast_path")
++            
++        open_kwargs = dict(
++            engine=engine, chunks=chunks or {}, lock=lock, autoclose=autoclose, **kwargs
++        )
++        
++        # Set up for parallel processing if requested
++        if parallel:
++            import dask
++            open_ = dask.delayed(open_dataset)
++            getattr_ = dask.delayed(getattr)
++            if preprocess is not None:
++                preprocess_ = dask.delayed(preprocess)
++            else:
++                preprocess_ = None
++        else:
++            open_ = open_dataset
++            getattr_ = getattr
++            preprocess_ = preprocess
++        
++        # Open the first file to get coordinates
++        first_ds = open_(paths[0], **open_kwargs)
++        first_file_obj = getattr_(first_ds, "_file_obj")
++        
++        # Apply preprocessing if needed
++        if preprocess_ is not None:
++            first_ds = preprocess_(first_ds)
++        
++        # If using parallel processing, compute the first dataset now
++        if parallel:
++            first_ds, first_file_obj = dask.compute(first_ds, first_file_obj)
++            
++        # Extract coordinates from the first dataset
++        coords_ds = first_ds.coords.to_dataset()
++        
++        # Get the expected dimensions for data variables
++        expected_dims = {dim: size for dim, size in first_ds.dims.items()}
++        
++        # Initialize file_objs list with the first file
++        file_objs = [first_file_obj]
++        
++        # Initialize data_vars with variables from the first dataset
++        data_vars = {name: var for name, var in first_ds.data_vars.items()}
++        
++        # Process the rest of the files
++        if parallel:
++            # For parallel processing, we'll create delayed objects for all operations
++            # and then compute them at the end
++            datasets = []
++            file_objs_delayed = []
++            
++            for path in paths[1:]:
++                # Open the dataset
++                ds = open_(path, **open_kwargs)
++                file_obj = getattr_(ds, "_file_obj")
++                file_objs_delayed.append(file_obj)
++                
++                # Apply preprocessing if needed
++                if preprocess_ is not None:
++                    ds = preprocess_(ds)
++                
++                datasets.append(ds)
++            
++            # Compute all datasets and file objects
++            computed_datasets, computed_file_objs = dask.compute(datasets, file_objs_delayed)
++            
++            # Flatten the computed datasets list (it's a list of lists)
++            computed_datasets = [ds for ds in computed_datasets]
++            
++            # Add the computed file objects to our list
++            file_objs.extend(computed_file_objs)
++            
++            # Process each dataset
++            for ds, path in zip(computed_datasets, paths[1:]):
++                # Check dimensions match expected dimensions
++                for dim, size in ds.dims.items():
++                    if dim in expected_dims and expected_dims[dim] != size:
++                        # Close all open files before raising an error
++                        for file_obj in file_objs:
++                            file_obj.close()
++                        raise ValueError(
++                            f"Dimension '{dim}' on dataset from '{path}' has size {size}, "
++                            f"but expected size {expected_dims[dim]} from first dataset."
++                        )
++                
++                # Add data variables, checking they have compatible dimensions
++                for name, var in ds.data_vars.items():
++                    # Check that the variable's dimensions are compatible with expected dimensions
++                    for dim in var.dims:
++                        if dim not in expected_dims:
++                            # Close all open files before raising an error
++                            for file_obj in file_objs:
++                                file_obj.close()
++                            raise ValueError(
++                                f"Variable '{name}' on dataset from '{path}' has dimension '{dim}' "
++                                f"which is not present in the first dataset."
++                            )
++                    
++                    # Add the variable to our collection
++                    data_vars[name] = var
++        else:
++            # Serial processing
++            for path in paths[1:]:
++                # Open the dataset
++                ds = open_(path, **open_kwargs)
++                file_objs.append(ds._file_obj)
++                
++                # Apply preprocessing if needed
++                if preprocess_ is not None:
++                    ds = preprocess_(ds)
++                    
++                # Check dimensions match expected dimensions
++                for dim, size in ds.dims.items():
++                    if dim in expected_dims and expected_dims[dim] != size:
++                        # Close all open files before raising an error
++                        for file_obj in file_objs:
++                            file_obj.close()
++                        raise ValueError(
++                            f"Dimension '{dim}' on dataset from '{path}' has size {size}, "
++                            f"but expected size {expected_dims[dim]} from first dataset."
++                        )
++                
++                # Add data variables, checking they have compatible dimensions
++                for name, var in ds.data_vars.items():
++                    # Check that the variable's dimensions are compatible with expected dimensions
++                    for dim in var.dims:
++                        if dim not in expected_dims:
++                            # Close all open files before raising an error
++                            for file_obj in file_objs:
++                                file_obj.close()
++                            raise ValueError(
++                                f"Variable '{name}' on dataset from '{path}' has dimension '{dim}' "
++                                f"which is not present in the first dataset."
++                            )
++                    
++                    # Add the variable to our collection
++                    data_vars[name] = var
++        
++        # Create the combined dataset
++        combined = Dataset(data_vars=data_vars, coords=coords_ds.coords)
++        combined.attrs = first_ds.attrs
++        combined._file_obj = _MultiFileCloser(file_objs)
++        
++        return combined
++    
++    # If not using fast_path, continue with the original implementation
+     # If combine='by_coords' then this is unnecessary, but quick.
+     # If combine='nested' then this creates a flat list which is easier to
+     # iterate over, while saving the originally-supplied structure as "ids"

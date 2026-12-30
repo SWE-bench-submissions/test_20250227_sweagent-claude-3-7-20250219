@@ -1,0 +1,28 @@
+diff --git a/lib/matplotlib/legend_handler.py b/lib/matplotlib/legend_handler.py
+index 8aad6ce521..f807aaedf0 100644
+--- a/lib/matplotlib/legend_handler.py
++++ b/lib/matplotlib/legend_handler.py
+@@ -776,9 +776,20 @@ class HandlerPolyCollection(HandlerBase):
+     """
+     def _update_prop(self, legend_handle, orig_handle):
+         def first_color(colors):
+-            if colors.size == 0:
+-                return (0, 0, 0, 0)
+-            return tuple(colors[0])
++            # Handle both numpy arrays and tuples/lists
++            if hasattr(colors, 'size'):  # numpy array
++                if colors.size == 0:
++                    return (0, 0, 0, 0)
++                return tuple(colors[0])
++            elif isinstance(colors, (tuple, list)):  # tuple or list
++                if len(colors) == 0:
++                    return (0, 0, 0, 0)
++                # If colors is already a single RGBA tuple, return it directly
++                if not isinstance(colors[0], (tuple, list, np.ndarray)):
++                    return colors
++                return tuple(colors[0])
++            else:
++                return colors  # Return as is for other types
+ 
+         def get_first(prop_array):
+             if len(prop_array):

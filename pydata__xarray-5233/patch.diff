@@ -1,0 +1,444 @@
+diff --git a/xarray/__init__.py b/xarray/__init__.py
+index 81ab9f38..a39ea90a 100644
+--- a/xarray/__init__.py
++++ b/xarray/__init__.py
+@@ -14,6 +14,7 @@ from .coding.cftimeindex import CFTimeIndex
+ from .coding.frequencies import infer_freq
+ from .conventions import SerializationWarning, decode_cf
+ from .core.alignment import align, broadcast
++from .core.calendar import convert_calendar, date_range
+ from .core.combine import combine_by_coords, combine_nested
+ from .core.common import ALL_DIMS, full_like, ones_like, zeros_like
+ from .core.computation import (
+@@ -65,6 +66,8 @@ __all__ = (
+     "combine_by_coords",
+     "combine_nested",
+     "concat",
++    "convert_calendar",
++    "date_range",
+     "decode_cf",
+     "dot",
+     "cov",
+diff --git a/xarray/core/accessor_dt.py b/xarray/core/accessor_dt.py
+index 2cdd467b..4d775a05 100644
+--- a/xarray/core/accessor_dt.py
++++ b/xarray/core/accessor_dt.py
+@@ -286,6 +286,9 @@ class DatetimeAccessor(Properties):
+     array([1, 1, 1, 1, 1, 1, 1, 1, 1, 1])
+     Coordinates:
+       * time     (time) datetime64[ns] 2000-01-01 2000-01-02 ... 2000-01-10
++    >>> ts.dt.calendar  # returns 'default' for numpy.datetime64
++    <xarray.DataArray 'calendar' ()>
++    array('default', dtype='<U7')
+ 
+     """
+ 
+@@ -440,6 +443,42 @@ class DatetimeAccessor(Properties):
+         "is_leap_year", "Boolean indicator if the date belongs to a leap year.", bool
+     )
+ 
++    @property
++    def calendar(self):
++        """Return the calendar type of the DataArray.
++        
++        Returns 'default' for numpy.datetime64 objects and the calendar attribute
++        for cftime.datetime objects.
++        """
++        obj_type = type(self._obj)
++        data = self._obj.data
++        
++        # Check if it's a numpy datetime64 array
++        if np.issubdtype(data.dtype, np.datetime64):
++            calendar = 'default'
++        else:
++            # For cftime objects, get the calendar from the first non-null value
++            try:
++                if hasattr(data, 'flat'):
++                    for value in data.flat:
++                        if value is not None and not (hasattr(value, 'is_nat') and value.is_nat):
++                            calendar = value.calendar
++                            break
++                    else:
++                        calendar = None
++                else:
++                    # Handle scalar case
++                    if data is not None and not (hasattr(data, 'is_nat') and data.is_nat):
++                        calendar = data.calendar
++                    else:
++                        calendar = None
++            except (AttributeError, TypeError):
++                # If we can't determine the calendar, default to None
++                calendar = None
++        
++        # Create a scalar DataArray with the calendar value
++        return obj_type(calendar, name='calendar')
++
+ 
+ class TimedeltaAccessor(Properties):
+     """Access Timedelta fields for DataArrays with Timedelta-like dtypes.
+diff --git a/xarray/core/calendar.py b/xarray/core/calendar.py
+new file mode 100644
+index 00000000..9fec56bd
+--- /dev/null
++++ b/xarray/core/calendar.py
+@@ -0,0 +1,359 @@
++"""Calendar utilities for xarray."""
++
++from __future__ import annotations
++
++import warnings
++from typing import Any, Hashable, Mapping, Optional, Sequence, Union, cast
++
++import numpy as np
++import pandas as pd
++from pandas.errors import OutOfBoundsDatetime
++
++from . import duck_array_ops
++from .common import _contains_cftime_datetimes, contains_cftime_datetimes
++from .dataset import Dataset
++from .dataarray import DataArray
++from .variable import Variable
++
++try:
++    import cftime
++except ImportError:
++    cftime = None
++
++
++def _get_calendar_type(obj):
++    """Get the calendar type from a time coordinate.
++    
++    Parameters
++    ----------
++    obj : DataArray or Variable
++        Object with datetime-like data
++    
++    Returns
++    -------
++    str
++        Calendar type. 'default' for numpy.datetime64, or the calendar attribute
++        for cftime.datetime objects.
++    """
++    data = obj.data
++    
++    # Check if it's a numpy datetime64 array
++    if np.issubdtype(data.dtype, np.datetime64):
++        return 'default'
++    
++    # For cftime objects, get the calendar from the first non-null value
++    try:
++        if hasattr(data, 'flat'):
++            for value in data.flat:
++                if value is not None and not (hasattr(value, 'is_nat') and value.is_nat):
++                    return value.calendar
++        else:
++            # Handle scalar case
++            if data is not None and not (hasattr(data, 'is_nat') and data.is_nat):
++                return data.calendar
++    except (AttributeError, TypeError):
++        pass
++    
++    return None
++
++
++def convert_calendar(
++    obj: Union[Dataset, DataArray],
++    calendar: str,
++    dim: Optional[Hashable] = None,
++    align_on: Optional[str] = None,
++    missing: Optional[Any] = None,
++    use_cftime: Optional[bool] = None,
++) -> Union[Dataset, DataArray]:
++    """Convert a Dataset or DataArray to a different calendar.
++    
++    Parameters
++    ----------
++    obj : Dataset or DataArray
++        Dataset or DataArray with datetime coordinates.
++    calendar : str
++        The target calendar name. Valid calendars are the ones defined in
++        cftime: 'standard', 'gregorian', 'proleptic_gregorian', 'noleap',
++        '365_day', '360_day', 'julian', 'all_leap', '366_day'.
++        If 'default', use numpy.datetime64 instead of cftime.datetime objects.
++    dim : str, optional
++        Dimension along which to convert the calendar. If None, convert all
++        datetime coordinate dimensions.
++    align_on : {'date', 'year', 'month', 'day', 'hour', 'minute', 'second', 'microsecond'}, optional
++        Unit to use for aligning dates when converting between calendars.
++        Default is to align on the date.
++    missing : Any, optional
++        Value to use for missing dates when converting to a calendar with
++        different valid dates. For example, when converting from a standard
++        calendar to '360_day', February 29 is a missing date. If None (default),
++        these dates are simply dropped.
++    use_cftime : bool, optional
++        If True, always use cftime.datetime objects for the converted coordinates.
++        If None (default), attempt to use numpy.datetime64 for 'default' calendar
++        if the dates fall within the valid range, otherwise use cftime.datetime objects.
++    
++    Returns
++    -------
++    Dataset or DataArray
++        Copy of the input with the specified calendar type.
++    
++    Notes
++    -----
++    This function modifies the datetime coordinates to use the specified calendar.
++    It does not modify the data values themselves.
++    """
++    if cftime is None:
++        raise ImportError("cftime is required for calendar conversions")
++    
++    if not isinstance(obj, (Dataset, DataArray)):
++        raise TypeError("Expected Dataset or DataArray")
++    
++    # Determine which dimensions to convert
++    if dim is not None:
++        dims = [dim]
++    else:
++        # Find all datetime coordinate dimensions
++        dims = []
++        for coord_name, coord_var in obj.coords.items():
++            if _contains_cftime_datetimes(coord_var.data) or np.issubdtype(coord_var.dtype, np.datetime64):
++                dims.append(coord_name)
++    
++    if not dims:
++        warnings.warn("No datetime coordinate dimensions found for conversion")
++        return obj.copy()
++    
++    # Create a copy of the object to modify
++    obj_copy = obj.copy()
++    
++    # Convert each dimension
++    for dim_name in dims:
++        if dim_name not in obj.coords:
++            warnings.warn(f"Dimension {dim_name} not found in coordinates")
++            continue
++        
++        coord = obj.coords[dim_name]
++        source_calendar = _get_calendar_type(coord)
++        
++        if source_calendar == calendar:
++            continue  # No conversion needed
++        
++        # Extract the datetime values
++        times = coord.values
++        
++        # Convert the datetime values to the new calendar
++        if source_calendar == 'default':
++            # Convert from numpy.datetime64 to cftime.datetime
++            if calendar != 'default':
++                dates = []
++                for np_dt in times:
++                    if np.isnat(np_dt):
++                        dates.append(None)
++                    else:
++                        dt = pd.Timestamp(np_dt).to_pydatetime()
++                        date_type = _get_date_type(calendar)
++                        dates.append(date_type(dt.year, dt.month, dt.day, 
++                                              dt.hour, dt.minute, dt.second, 
++                                              dt.microsecond))
++                new_times = np.array(dates, dtype=object)
++        elif calendar == 'default':
++            # Convert from cftime.datetime to numpy.datetime64
++            dates = []
++            for cftime_dt in times:
++                if cftime_dt is None or (hasattr(cftime_dt, 'is_nat') and cftime_dt.is_nat):
++                    dates.append(np.datetime64('NaT'))
++                else:
++                    try:
++                        dt = pd.Timestamp(
++                            cftime_dt.year, cftime_dt.month, cftime_dt.day,
++                            cftime_dt.hour, cftime_dt.minute, cftime_dt.second,
++                            cftime_dt.microsecond
++                        )
++                        dates.append(np.datetime64(dt))
++                    except (ValueError, OutOfBoundsDatetime):
++                        if use_cftime:
++                            # Fall back to cftime if date is out of bounds
++                            warnings.warn(
++                                f"Date {cftime_dt} is out of bounds for numpy.datetime64. "
++                                f"Using cftime.datetime with calendar='proleptic_gregorian' instead."
++                            )
++                            date_type = _get_date_type('proleptic_gregorian')
++                            dates.append(date_type(
++                                cftime_dt.year, cftime_dt.month, cftime_dt.day,
++                                cftime_dt.hour, cftime_dt.minute, cftime_dt.second,
++                                cftime_dt.microsecond
++                            ))
++                        else:
++                            dates.append(np.datetime64('NaT'))
++            
++            if all(isinstance(d, np.datetime64) for d in dates):
++                new_times = np.array(dates, dtype='datetime64[ns]')
++            else:
++                new_times = np.array(dates, dtype=object)
++        else:
++            # Convert between cftime calendars
++            dates = []
++            for cftime_dt in times:
++                if cftime_dt is None or (hasattr(cftime_dt, 'is_nat') and cftime_dt.is_nat):
++                    dates.append(None)
++                else:
++                    # Check if the date exists in the target calendar
++                    try:
++                        date_type = _get_date_type(calendar)
++                        if align_on == 'year':
++                            dates.append(date_type(cftime_dt.year, 1, 1))
++                        elif align_on == 'month':
++                            dates.append(date_type(cftime_dt.year, cftime_dt.month, 1))
++                        elif align_on == 'day':
++                            # Just keep the day number, not the full date
++                            dates.append(date_type(cftime_dt.year, cftime_dt.month, cftime_dt.day))
++                        elif align_on == 'hour':
++                            dates.append(date_type(
++                                cftime_dt.year, cftime_dt.month, cftime_dt.day, cftime_dt.hour
++                            ))
++                        elif align_on == 'minute':
++                            dates.append(date_type(
++                                cftime_dt.year, cftime_dt.month, cftime_dt.day,
++                                cftime_dt.hour, cftime_dt.minute
++                            ))
++                        elif align_on == 'second':
++                            dates.append(date_type(
++                                cftime_dt.year, cftime_dt.month, cftime_dt.day,
++                                cftime_dt.hour, cftime_dt.minute, cftime_dt.second
++                            ))
++                        elif align_on == 'microsecond':
++                            dates.append(date_type(
++                                cftime_dt.year, cftime_dt.month, cftime_dt.day,
++                                cftime_dt.hour, cftime_dt.minute, cftime_dt.second,
++                                cftime_dt.microsecond
++                            ))
++                        else:
++                            # Default: align on the date
++                            dates.append(date_type(
++                                cftime_dt.year, cftime_dt.month, cftime_dt.day,
++                                cftime_dt.hour, cftime_dt.minute, cftime_dt.second,
++                                cftime_dt.microsecond
++                            ))
++                    except ValueError:
++                        # Date doesn't exist in the target calendar (e.g., Feb 29 in noleap)
++                        if missing is not None:
++                            dates.append(missing)
++                        else:
++                            dates.append(None)
++            
++            # Filter out None values if missing is None
++            if missing is None:
++                dates = [d for d in dates if d is not None]
++            
++            new_times = np.array(dates, dtype=object)
++        
++        # Update the coordinate
++        obj_copy.coords[dim_name] = new_times
++    
++    return obj_copy
++
++
++def _get_date_type(calendar):
++    """Return the cftime date type for a given calendar name."""
++    if cftime is None:
++        raise ImportError("cftime is required for dates with non-standard calendars")
++    else:
++        calendars = {
++            "noleap": cftime.DatetimeNoLeap,
++            "360_day": cftime.Datetime360Day,
++            "365_day": cftime.DatetimeNoLeap,
++            "366_day": cftime.DatetimeAllLeap,
++            "gregorian": cftime.DatetimeGregorian,
++            "proleptic_gregorian": cftime.DatetimeProlepticGregorian,
++            "julian": cftime.DatetimeJulian,
++            "all_leap": cftime.DatetimeAllLeap,
++            "standard": cftime.DatetimeGregorian,
++        }
++        return calendars[calendar]
++
++
++def date_range(
++    start=None,
++    end=None,
++    periods=None,
++    freq="D",
++    normalize=False,
++    closed=None,
++    calendar="default",
++    inclusive=None,
++):
++    """Return a fixed frequency DatetimeIndex or CFTimeIndex.
++    
++    Parameters
++    ----------
++    start : str or datetime-like, optional
++        Left bound for generating dates.
++    end : str or datetime-like, optional
++        Right bound for generating dates.
++    periods : int, optional
++        Number of periods to generate.
++    freq : str or DateOffset, default: 'D'
++        Frequency strings can have multiples, e.g. '5H'.
++    normalize : bool, default: False
++        Normalize start/end dates to midnight before generating date range.
++    closed : {'left', 'right'} or None, default: None
++        Make the interval closed with respect to the given frequency to the
++        'left', 'right', or both sides (None).
++        Deprecated, use inclusive instead.
++    inclusive : {'both', 'neither', 'left', 'right'} or None, default: None
++        Include boundaries; whether to set each bound as closed or open.
++    calendar : str, default: 'default'
++        Calendar type for the datetimes. If 'default', use numpy.datetime64 objects.
++        Otherwise, use cftime.datetime objects with the specified calendar type.
++    
++    Returns
++    -------
++    DatetimeIndex or CFTimeIndex
++    
++    Notes
++    -----
++    This function is a wrapper around pandas.date_range and xarray.cftime_range
++    that automatically chooses between them based on the calendar type.
++    """
++    if calendar == "default":
++        # Use pandas.date_range for the default calendar
++        if inclusive is None and closed is not None:
++            # Handle deprecated 'closed' parameter
++            if closed == 'left':
++                inclusive = 'left'
++            elif closed == 'right':
++                inclusive = 'right'
++            else:
++                inclusive = 'both'
++            
++        if inclusive is not None:
++            return pd.date_range(
++                start=start,
++                end=end,
++                periods=periods,
++                freq=freq,
++                normalize=normalize,
++                inclusive=inclusive,
++            )
++        else:
++            # For backward compatibility
++            return pd.date_range(
++                start=start,
++                end=end,
++                periods=periods,
++                freq=freq,
++                normalize=normalize,
++                closed=closed,
++            )
++    else:
++        # Import here to avoid circular imports
++        from ..coding.cftime_offsets import cftime_range
++        
++        return cftime_range(
++            start=start,
++            end=end,
++            periods=periods,
++            freq=freq,
++            normalize=normalize,
++            closed=closed,
++            calendar=calendar,
++        )
+\ No newline at end of file

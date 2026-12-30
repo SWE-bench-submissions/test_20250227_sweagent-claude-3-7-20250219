@@ -1,0 +1,29 @@
+diff --git a/requests/models.py b/requests/models.py
+index 99260453..bcfa65c6 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -386,13 +386,23 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         self.body = body
+ 
+     def prepare_content_length(self, body):
+-        self.headers['Content-Length'] = '0'
++        # Don't set Content-Length for GET requests or when body is None
++        if self.method == 'GET' and body is None:
++            return
++            
++        # Check if Content-Length is explicitly set to None, which means don't send it
++        if 'Content-Length' in self.headers and self.headers['Content-Length'] is None:
++            del self.headers['Content-Length']
++            return
++            
+         if hasattr(body, 'seek') and hasattr(body, 'tell'):
+             body.seek(0, 2)
+             self.headers['Content-Length'] = str(body.tell())
+             body.seek(0, 0)
+         elif body is not None:
+             self.headers['Content-Length'] = str(len(body))
++        else:
++            self.headers['Content-Length'] = '0'
+ 
+     def prepare_auth(self, auth):
+         """Prepares the given HTTP auth data."""

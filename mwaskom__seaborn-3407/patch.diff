@@ -1,0 +1,61 @@
+diff --git a/seaborn/axisgrid.py b/seaborn/axisgrid.py
+index 75349099..b5c71866 100644
+--- a/seaborn/axisgrid.py
++++ b/seaborn/axisgrid.py
+@@ -1623,7 +1623,28 @@ class PairGrid(Grid):
+         else:
+             axes_vars = [x_var, y_var]
+ 
+-        hue_grouped = self.data.groupby(self.hue_vals)
++        # Handle MultiIndex columns for groupby
++        if isinstance(self.data.columns, pd.MultiIndex):
++            # Create a temporary DataFrame with the required columns
++            temp_data = pd.DataFrame()
++            for var in axes_vars:
++                if var in self.data.columns:
++                    temp_data[var] = self.data[var]
++                else:
++                    # Try to find the column in the MultiIndex
++                    try:
++                        temp_data[var] = self.data[var]
++                    except KeyError:
++                        raise KeyError(f"{var} not in index")
++            
++            # Add the hue column
++            if self._hue_var is not None:
++                temp_data[self._hue_var] = self.hue_vals
++                
++            hue_grouped = temp_data.groupby(self.hue_vals)
++        else:
++            hue_grouped = self.data.groupby(self.hue_vals)
++            
+         for k, label_k in enumerate(self._hue_order):
+ 
+             kws = kwargs.copy()
+@@ -2097,6 +2118,26 @@ def pairplot(
+     if not isinstance(data, pd.DataFrame):
+         raise TypeError(
+             f"'data' must be pandas DataFrame object, not: {type(data)}")
++            
++    # Handle MultiIndex columns by flattening them
++    if isinstance(data.columns, pd.MultiIndex):
++        # Create a copy with flattened column names
++        data = data.copy()
++        
++        # Create a mapping from original columns to flattened columns
++        flat_columns = ["".join(str(col) for col in column) for column in data.columns]
++        col_map = dict(zip(data.columns, flat_columns))
++        
++        # Update vars, x_vars, and y_vars if they contain MultiIndex columns
++        if vars is not None:
++            vars = [col_map.get(var, var) for var in vars]
++        if x_vars is not None:
++            x_vars = [col_map.get(var, var) for var in x_vars]
++        if y_vars is not None:
++            y_vars = [col_map.get(var, var) for var in y_vars]
++            
++        # Now flatten the column names
++        data.columns = flat_columns
+ 
+     plot_kws = {} if plot_kws is None else plot_kws.copy()
+     diag_kws = {} if diag_kws is None else diag_kws.copy()

@@ -1,0 +1,13 @@
+diff --git a/lib/matplotlib/backend_bases.py b/lib/matplotlib/backend_bases.py
+index 7ae866bbb5..5c92bb04b5 100644
+--- a/lib/matplotlib/backend_bases.py
++++ b/lib/matplotlib/backend_bases.py
+@@ -3493,7 +3493,7 @@ class _Backend:
+         if cls.mainloop is not None and is_interactive():
+             manager = Gcf.get_active()
+             if manager:
+-                manager.canvas.draw_idle()
++                manager.canvas.draw()
+ 
+     @classmethod
+     def show(cls, *, block=None):

@@ -1,0 +1,49 @@
+diff --git a/lib/matplotlib/backends/backend_ps.py b/lib/matplotlib/backends/backend_ps.py
+index 6aa9862d9e..77ccebdf45 100644
+--- a/lib/matplotlib/backends/backend_ps.py
++++ b/lib/matplotlib/backends/backend_ps.py
+@@ -80,10 +80,16 @@ papersize = {'letter': (8.5, 11),
+ 
+ 
+ def _get_papertype(w, h):
++    # First check for exact matches (with a small tolerance)
++    for key, (pw, ph) in papersize.items():
++        if abs(w - pw) < 1e-6 and abs(h - ph) < 1e-6:
++            return key
++    
++    # If no exact match, find the smallest paper size that fits
+     for key, (pw, ph) in sorted(papersize.items(), reverse=True):
+         if key.startswith('l'):
+             continue
+-        if w < pw and h < ph:
++        if w <= pw and h <= ph:
+             return key
+     return 'a0'
+ 
+@@ -842,6 +848,11 @@ class FigureCanvasPS(FigureCanvasBase):
+             papertype = mpl.rcParams['ps.papersize']
+         papertype = papertype.lower()
+         _api.check_in_list(['auto', *papersize], papertype=papertype)
++        
++        # If papertype is 'auto', determine it based on the figure size
++        if papertype == 'auto':
++            width, height = self.figure.get_size_inches()
++            papertype = _get_papertype(width, height)
+ 
+         orientation = _api.check_getitem(
+             _Orientation, orientation=orientation.lower())
+@@ -876,6 +887,14 @@ class FigureCanvasPS(FigureCanvasBase):
+                                  addendum="Pass an explicit paper type, or omit the "
+                                  "*papertype* argument entirely.")
+             papertype = _get_papertype(*orientation.swap_if_landscape((width, height)))
++        # If no explicit paper type is provided (or it's the default 'letter'),
++        # use the detected paper type based on the figure size
++        elif papertype.lower() == 'letter':
++            # Check if the figure size matches a standard paper size
++            detected_papertype = _get_papertype(width, height)
++            # If we found a match and it's not the default 'letter', use it
++            if detected_papertype != 'letter':
++                papertype = detected_papertype
+ 
+         if is_eps:
+             paper_width, paper_height = width, height

@@ -1,0 +1,92 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index b0df8749..6b38d98a 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -2542,6 +2542,29 @@ class DataArray(AbstractArray, DataWithCoords):
+         --------
+         xarray.Dataset.from_dataframe
+         """
++        # For MultiIndex series with more than one level, using unstack + to_xarray + to_array
++        # is much faster than the direct approach
++        if isinstance(series.index, pd.MultiIndex) and len(series.index.names) > 1:
++            # Choose the second-to-last level to unstack
++            level_to_unstack = series.index.names[-2]
++            
++            try:
++                # Unstack the series
++                unstacked = series.unstack(level_to_unstack)
++                
++                # Convert to xarray Dataset
++                ds = Dataset.from_dataframe(unstacked, sparse=sparse)
++                
++                # Convert to DataArray
++                result = ds.to_array(level_to_unstack)
++                result.name = series.name
++                
++                return result
++            except (ValueError, KeyError):
++                # Fall back to the standard approach if unstacking fails
++                pass
++        
++        # Use the standard approach for non-MultiIndex series or simple MultiIndex
+         temp_name = "__temporary_name"
+         df = pd.DataFrame({temp_name: series})
+         ds = Dataset.from_dataframe(df, sparse=sparse)
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index a024324b..083a8c54 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -4584,15 +4584,25 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+     ) -> None:
+         idx = dataframe.index
+         if isinstance(idx, pd.MultiIndex):
+-            # expand the DataFrame to include the product of all levels
+-            full_idx = pd.MultiIndex.from_product(idx.levels, names=idx.names)
++            # Get the shape from the coordinate dimensions we've already set
++            shape = tuple(self[dim].size for dim in dims)
++            
++            # Create a full index from the coordinates we've already set
++            # This preserves the order of the coordinates
++            full_idx_values = [self[dim].values for dim in dims]
++            full_idx = pd.MultiIndex.from_product(full_idx_values, names=dims)
++            
++            # Reindex the dataframe with the full index
+             dataframe = dataframe.reindex(full_idx)
+-            shape = tuple(lev.size for lev in idx.levels)
++            
++            for name, series in dataframe.items():
++                data = np.asarray(series).reshape(shape)
++                self[name] = (dims, data)
+         else:
+             shape = (idx.size,)
+-        for name, series in dataframe.items():
+-            data = np.asarray(series).reshape(shape)
+-            self[name] = (dims, data)
++            for name, series in dataframe.items():
++                data = np.asarray(series).reshape(shape)
++                self[name] = (dims, data)
+ 
+     @classmethod
+     def from_dataframe(cls, dataframe: pd.DataFrame, sparse: bool = False) -> "Dataset":
+@@ -4639,8 +4649,19 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+                 name if name is not None else "level_%i" % n
+                 for n, name in enumerate(idx.names)
+             )
+-            for dim, lev in zip(dims, idx.levels):
+-                obj[dim] = (dim, lev)
++            
++            # Create a list of unique values for each level while preserving order
++            unique_values = []
++            for i, name in enumerate(idx.names):
++                # Get the unique values for this level while preserving order
++                level_values = idx.get_level_values(i)
++                # Use dict.fromkeys to preserve order while removing duplicates
++                unique_level_values = list(dict.fromkeys(level_values))
++                unique_values.append(unique_level_values)
++            
++            # Add the coordinates to the dataset
++            for dim, values in zip(dims, unique_values):
++                obj[dim] = (dim, values)
+         else:
+             index_name = idx.name if idx.name is not None else "index"
+             dims = (index_name,)

@@ -1,0 +1,51 @@
+diff --git a/requests/adapters.py b/requests/adapters.py
+index fe22ff45..df85000f 100644
+--- a/requests/adapters.py
++++ b/requests/adapters.py
+@@ -30,7 +30,7 @@ from urllib3.exceptions import ResponseError
+ from urllib3.exceptions import LocationValueError
+ 
+ from .models import Response
+-from .compat import urlparse, basestring
++from .compat import urlparse, urlunparse, basestring
+ from .utils import (DEFAULT_CA_BUNDLE_PATH, extract_zipped_paths,
+                     get_encoding_from_headers, prepend_scheme_if_needed,
+                     get_auth_from_url, urldefragauth, select_proxy)
+@@ -190,7 +190,37 @@ class HTTPAdapter(BaseAdapter):
+                 **proxy_kwargs
+             )
+         else:
++            # Extract authentication credentials before processing the proxy URL
++            # This ensures we preserve the auth info even if the URL is modified
+             proxy_headers = self.proxy_headers(proxy)
++            
++            # Handle IP addresses with leading zeros which are rejected in Python 3.8.12+
++            # due to changes in the ipaddress module
++            parsed = urlparse(proxy)
++            if parsed.hostname:
++                # Only process IPv4 addresses (not hostnames or IPv6)
++                if '.' in parsed.hostname and not parsed.hostname.startswith('['):
++                    # Check if it's an IPv4 address with possible leading zeros
++                    parts = parsed.hostname.split('.')
++                    if len(parts) == 4 and all(part.isdigit() for part in parts):
++                        # It's an IPv4 address, remove leading zeros
++                        normalized_ip = '.'.join(str(int(part)) for part in parts)
++                        if normalized_ip != parsed.hostname:
++                            # Reconstruct the URL with the normalized IP
++                            netloc = normalized_ip
++                            if parsed.port:
++                                netloc = f"{netloc}:{parsed.port}"
++                            if parsed.username:
++                                auth_part = parsed.username
++                                if parsed.password:
++                                    auth_part = f"{auth_part}:{parsed.password}"
++                                netloc = f"{auth_part}@{netloc}"
++                            
++                            # Reconstruct the proxy URL
++                            proxy_parts = list(parsed)
++                            proxy_parts[1] = netloc  # Replace netloc
++                            proxy = urlunparse(proxy_parts)
++            
+             manager = self.proxy_manager[proxy] = proxy_from_url(
+                 proxy,
+                 proxy_headers=proxy_headers,

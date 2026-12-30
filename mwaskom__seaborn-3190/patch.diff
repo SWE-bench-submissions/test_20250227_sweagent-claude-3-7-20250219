@@ -1,0 +1,30 @@
+diff --git a/seaborn/_core/scales.py b/seaborn/_core/scales.py
+index 6c9ecbc9..940b2cb2 100644
+--- a/seaborn/_core/scales.py
++++ b/seaborn/_core/scales.py
+@@ -348,10 +348,23 @@ class ContinuousBase(Scale):
+                 vmin, vmax = new.norm
+             vmin, vmax = axis.convert_units((vmin, vmax))
+             a = forward(vmin)
+-            b = forward(vmax) - forward(vmin)
++            # Convert boolean values to integers before subtraction to avoid TypeError
++            fvmax = forward(vmax)
++            fvmin = forward(vmin)
++            if isinstance(fvmax, (bool, np.bool_)) or isinstance(fvmin, (bool, np.bool_)):
++                fvmax = int(fvmax)
++                fvmin = int(fvmin)
++            b = fvmax - fvmin
+ 
+             def normalize(x):
+-                return (x - a) / b
++                # Convert boolean values to integers before arithmetic operations
++                if isinstance(x, (bool, np.bool_)) or (hasattr(x, 'dtype') and np.issubdtype(x.dtype, np.bool_)):
++                    x = x.astype(int) if hasattr(x, 'astype') else int(x)
++                if isinstance(a, (bool, np.bool_)):
++                    a_val = int(a)
++                else:
++                    a_val = a
++                return (x - a_val) / b
+ 
+         else:
+             normalize = vmin = vmax = None

@@ -1,0 +1,31 @@
+diff --git a/seaborn/tests/test_relational.py b/seaborn/tests/test_relational.py
+index 5fb0829e..394d664d 100644
+--- a/seaborn/tests/test_relational.py
++++ b/seaborn/tests/test_relational.py
+@@ -1232,6 +1232,12 @@ class TestLinePlotter(SharedAxesLevelTests, Helpers):
+         with pytest.warns(UserWarning, match="The `ci` parameter is deprecated"):
+             lineplot(data=long_df, x="x", y="y", ci="sd", ax=axs[1])
+         assert_plots_equal(*axs)
++        
++        axs = plt.figure().subplots(2)
++        lineplot(data=long_df, x="x", y="y", errorbar=None, ax=axs[0])
++        with pytest.warns(UserWarning, match="The `ci` parameter is deprecated"):
++            lineplot(data=long_df, x="x", y="y", ci=None, ax=axs[1])
++        assert_plots_equal(*axs)
+ 
+ 
+ class TestScatterPlotter(SharedAxesLevelTests, Helpers):
+diff --git a/seaborn/utils.py b/seaborn/utils.py
+index 68091b70..8a730084 100644
+--- a/seaborn/utils.py
++++ b/seaborn/utils.py
+@@ -724,5 +724,9 @@ def _deprecate_ci(errorbar, ci):
+             msg = f"use `errorbar=('ci', {ci})` for same effect."
+         msg = f"The `ci` parameter is deprecated; {msg}"
+         warnings.warn(msg, UserWarning)
++    elif ci is None:
++        errorbar = None
++        msg = "The `ci` parameter is deprecated; use `errorbar=None` for same effect."
++        warnings.warn(msg, UserWarning)
+ 
+     return errorbar

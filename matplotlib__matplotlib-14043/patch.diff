@@ -1,0 +1,43 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index c7ad1a61fc..7c319aa1bb 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -2423,6 +2423,10 @@ class Axes(_AxesBase):
+                 ey = [b + 0.5 * h for b, h in zip(bottom, height)]
+ 
+             error_kw.setdefault("label", '_nolegend_')
++            
++            # Make sure zorder is passed to errorbar if it's set for the bar
++            if 'zorder' in kwargs:
++                error_kw.setdefault('zorder', kwargs['zorder'])
+ 
+             errorbar = self.errorbar(ex, ey,
+                                      yerr=yerr, xerr=xerr,
+@@ -3260,7 +3264,12 @@ class Axes(_AxesBase):
+         elif 'linewidth' in kwargs:
+             eb_lines_style['linewidth'] = kwargs['linewidth']
+ 
+-        for key in ('transform', 'alpha', 'zorder', 'rasterized'):
++        # Ensure zorder is always copied from kwargs, even if not explicitly set
++        # This ensures error bars respect the zorder of their parent
++        if 'zorder' in kwargs:
++            eb_lines_style['zorder'] = kwargs['zorder']
++
++        for key in ('transform', 'alpha', 'rasterized'):
+             if key in kwargs:
+                 eb_lines_style[key] = kwargs[key]
+ 
+@@ -3282,8 +3291,11 @@ class Axes(_AxesBase):
+ 
+         # For backwards-compat, allow explicit setting of
+         # 'markeredgewidth' to over-ride capthick.
+-        for key in ('markeredgewidth', 'transform', 'alpha',
+-                    'zorder', 'rasterized'):
++        # Ensure zorder is always copied from kwargs, even if not explicitly set
++        if 'zorder' in kwargs:
++            eb_cap_style['zorder'] = kwargs['zorder']
++            
++        for key in ('markeredgewidth', 'transform', 'alpha', 'rasterized'):
+             if key in kwargs:
+                 eb_cap_style[key] = kwargs[key]
+         eb_cap_style['color'] = ecolor

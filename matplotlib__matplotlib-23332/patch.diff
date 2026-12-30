@@ -1,0 +1,43 @@
+diff --git a/lib/matplotlib/text.py b/lib/matplotlib/text.py
+index e1c126862a..67599f6e47 100644
+--- a/lib/matplotlib/text.py
++++ b/lib/matplotlib/text.py
+@@ -176,12 +176,12 @@ class Text(Artist):
+         self.set_horizontalalignment(horizontalalignment)
+         self._multialignment = multialignment
+         self.set_rotation(rotation)
+-        self._transform_rotates_text = transform_rotates_text
++        self.set_transform_rotates_text(transform_rotates_text)
+         self._bbox_patch = None  # a FancyBboxPatch instance
+         self._renderer = None
+         if linespacing is None:
+             linespacing = 1.2  # Maybe use rcParam later.
+-        self._linespacing = linespacing
++        self.set_linespacing(linespacing)
+         self.set_rotation_mode(rotation_mode)
+         self.update(kwargs)
+ 
+@@ -1000,7 +1000,10 @@ class Text(Artist):
+         ----------
+         spacing : float (multiple of font size)
+         """
+-        self._linespacing = spacing
++        if isinstance(spacing, (list, tuple, np.ndarray)):
++            raise ValueError(
++                "linespacing must be a number, not a sequence")
++        self._linespacing = float(spacing)
+         self.stale = True
+ 
+     def set_fontfamily(self, fontname):
+@@ -1205,7 +1208,10 @@ class Text(Artist):
+         ----------
+         t : bool
+         """
+-        self._transform_rotates_text = t
++        if isinstance(t, (list, tuple, np.ndarray)):
++            raise ValueError(
++                "transform_rotates_text must be a boolean, not a sequence")
++        self._transform_rotates_text = bool(t)
+         self.stale = True
+ 
+     def set_verticalalignment(self, align):

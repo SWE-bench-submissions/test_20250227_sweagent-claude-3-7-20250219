@@ -1,0 +1,127 @@
+diff --git a/xarray/core/formatting.py b/xarray/core/formatting.py
+index de4c0efc..def3413c 100644
+--- a/xarray/core/formatting.py
++++ b/xarray/core/formatting.py
+@@ -365,32 +365,75 @@ def _calculate_col_width(col_items):
+     return col_width
+ 
+ 
+-def _mapping_repr(mapping, title, summarizer, col_width=None):
++def _mapping_repr(mapping, title, summarizer, col_width=None, max_items=None):
+     if col_width is None:
+         col_width = _calculate_col_width(mapping)
+     summary = [f"{title}:"]
+     if mapping:
+-        summary += [summarizer(k, v, col_width) for k, v in mapping.items()]
++        if max_items is not None and len(mapping) > max_items:
++            # For small max_items values, ensure we show at least one item from each end
++            if max_items <= 2:
++                keys = list(mapping.keys())
++                if max_items == 1:
++                    # With max_items=1, show only the first item and indicate more exist
++                    summary.append(summarizer(keys[0], mapping[keys[0]], col_width))
++                    summary.append(f"    ... ({len(mapping) - 1} variables not shown)")
++                else:  # max_items == 2
++                    # With max_items=2, show first and last
++                    summary.append(summarizer(keys[0], mapping[keys[0]], col_width))
++                    if len(mapping) > 2:
++                        summary.append(f"    ... ({len(mapping) - 2} variables not shown)")
++                    summary.append(summarizer(keys[-1], mapping[keys[-1]], col_width))
++            else:
++                # Show the first few and last few items
++                first_n = max(1, max_items // 2)
++                last_n = max(1, max_items - first_n)
++                keys = list(mapping.keys())
++                
++                # Add first n items
++                for k in keys[:first_n]:
++                    summary.append(summarizer(k, mapping[k], col_width))
++                
++                # Add ellipsis to indicate skipped items
++                if len(mapping) > first_n + last_n:
++                    summary.append(f"    ... ({len(mapping) - first_n - last_n} variables not shown)")
++                
++                # Add last n items
++                for k in keys[-last_n:]:
++                    summary.append(summarizer(k, mapping[k], col_width))
++        else:
++            summary += [summarizer(k, v, col_width) for k, v in mapping.items()]
+     else:
+         summary += [EMPTY_REPR]
+     return "\n".join(summary)
+ 
+ 
+-data_vars_repr = functools.partial(
+-    _mapping_repr, title="Data variables", summarizer=summarize_datavar
+-)
++def data_vars_repr(data_vars, col_width=None):
++    from .options import OPTIONS
++    max_items = OPTIONS["max_items"]
++    return _mapping_repr(
++        data_vars, title="Data variables", summarizer=summarize_datavar, 
++        col_width=col_width, max_items=max_items if max_items > 0 else None
++    )
+ 
+ 
+-attrs_repr = functools.partial(
+-    _mapping_repr, title="Attributes", summarizer=summarize_attr
+-)
++def attrs_repr(attrs, col_width=None):
++    from .options import OPTIONS
++    max_items = OPTIONS["max_items"]
++    return _mapping_repr(
++        attrs, title="Attributes", summarizer=summarize_attr, 
++        col_width=col_width, max_items=max_items if max_items > 0 else None
++    )
+ 
+ 
+ def coords_repr(coords, col_width=None):
++    from .options import OPTIONS
++    max_items = OPTIONS["max_items"]
+     if col_width is None:
+         col_width = _calculate_col_width(_get_col_items(coords))
+     return _mapping_repr(
+-        coords, title="Coordinates", summarizer=summarize_coord, col_width=col_width
++        coords, title="Coordinates", summarizer=summarize_coord, col_width=col_width,
++        max_items=max_items if max_items > 0 else None
+     )
+ 
+ 
+diff --git a/xarray/core/options.py b/xarray/core/options.py
+index 07eddb49..8d45008f 100644
+--- a/xarray/core/options.py
++++ b/xarray/core/options.py
+@@ -9,6 +9,7 @@ CMAP_SEQUENTIAL = "cmap_sequential"
+ CMAP_DIVERGENT = "cmap_divergent"
+ KEEP_ATTRS = "keep_attrs"
+ DISPLAY_STYLE = "display_style"
++MAX_ITEMS = "max_items"
+ 
+ 
+ OPTIONS = {
+@@ -21,6 +22,7 @@ OPTIONS = {
+     CMAP_DIVERGENT: "RdBu_r",
+     KEEP_ATTRS: "default",
+     DISPLAY_STYLE: "html",
++    MAX_ITEMS: 25,
+ }
+ 
+ _JOIN_OPTIONS = frozenset(["inner", "outer", "left", "right", "exact"])
+@@ -39,6 +41,7 @@ _VALIDATORS = {
+     WARN_FOR_UNCLOSED_FILES: lambda value: isinstance(value, bool),
+     KEEP_ATTRS: lambda choice: choice in [True, False, "default"],
+     DISPLAY_STYLE: _DISPLAY_OPTIONS.__contains__,
++    MAX_ITEMS: lambda value: isinstance(value, int) and value >= 0,
+ }
+ 
+ 
+@@ -104,6 +107,9 @@ class set_options:
+       Default: ``'default'``.
+     - ``display_style``: display style to use in jupyter for xarray objects.
+       Default: ``'text'``. Other options are ``'html'``.
++    - ``max_items``: maximum number of data variables, coordinates, and attributes
++      to display when repr-ing a Dataset. Set to 0 to always show all items.
++      Default: ``25``.
+ 
+ 
+     You can use ``set_options`` either as a context manager:

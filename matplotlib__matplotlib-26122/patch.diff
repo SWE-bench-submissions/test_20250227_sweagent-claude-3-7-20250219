@@ -1,0 +1,46 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 6175acb812..4dc17bb6aa 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -5582,6 +5582,10 @@ default: :rc:`scatter.edgecolors`
+               that the data fit in the Axes. In general, this will result in
+               non-square pixels.
+ 
++            Note that if a non-default *transform* is provided, the default
++            value of *aspect* (``None``) will not modify the aspect ratio of
++            the axes, regardless of the value of :rc:`image.aspect`.
++
+         interpolation : str, default: :rc:`image.interpolation`
+             The interpolation method used.
+ 
+@@ -5715,9 +5719,6 @@ default: :rc:`scatter.edgecolors`
+         `~matplotlib.pyplot.imshow` expects RGB images adopting the straight
+         (unassociated) alpha representation.
+         """
+-        if aspect is None:
+-            aspect = mpl.rcParams['image.aspect']
+-        self.set_aspect(aspect)
+         im = mimage.AxesImage(self, cmap=cmap, norm=norm,
+                               interpolation=interpolation, origin=origin,
+                               extent=extent, filternorm=filternorm,
+@@ -5737,6 +5738,20 @@ default: :rc:`scatter.edgecolors`
+         # to tightly fit the image, regardless of dataLim.
+         im.set_extent(im.get_extent())
+ 
++        # Only set the axes aspect if the transform is the default data transform
++        # or if aspect is explicitly specified
++        if aspect is None:
++            # Check if a non-default transform is being used
++            transform = kwargs.get('transform', None)
++            if transform is None or transform == self.transData:
++                # Using default transform (ax.transData) or no transform specified
++                # Use the rcParam value
++                aspect = mpl.rcParams['image.aspect']
++                self.set_aspect(aspect)
++        else:
++            # Aspect explicitly specified, always set it
++            self.set_aspect(aspect)
++
+         self.add_image(im)
+         return im
+ 

@@ -1,0 +1,23 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index 876b1d114e..490df9ec9e 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -3528,8 +3528,16 @@ None}, default: None
+             previous_engine = self.get_layout_engine()
+             self.set_layout_engine(engine)
+             engine.execute(self)
+-            if not isinstance(previous_engine, TightLayoutEngine) \
+-                    and previous_engine is not None:
++            # Don't warn if the previous engine was a TightLayoutEngine or
++            # a PlaceHolderLayoutEngine created by a TightLayoutEngine
++            is_tight_layout_placeholder = (
++                isinstance(previous_engine, PlaceHolderLayoutEngine) and
++                previous_engine._adjust_compatible and
++                previous_engine._colorbar_gridspec
++            )
++            if (not isinstance(previous_engine, TightLayoutEngine) and
++                not is_tight_layout_placeholder and
++                previous_engine is not None):
+                 _api.warn_external('The figure layout has changed to tight')
+         finally:
+             self.set_layout_engine('none')

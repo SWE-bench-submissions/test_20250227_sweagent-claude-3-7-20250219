@@ -1,0 +1,31 @@
+diff --git a/lib/matplotlib/collections.py b/lib/matplotlib/collections.py
+index 736b1f0163..04bcecb5c8 100644
+--- a/lib/matplotlib/collections.py
++++ b/lib/matplotlib/collections.py
+@@ -878,7 +878,13 @@ class Collection(artist.Artist, cm.ScalarMappable):
+             if self._A.ndim > 1 and not isinstance(self, QuadMesh):
+                 raise ValueError('Collections can only map rank 1 arrays')
+             if np.iterable(self._alpha):
+-                if self._alpha.size != self._A.size:
++                # For colorbar creation, we need to handle the case where _A is a 1D array
++                # (for the colorbar) but _alpha is a 2D array (from the original mesh)
++                if self._A.ndim == 1 and self._alpha.ndim > 1:
++                    # Use a scalar alpha for colorbar if the original had a 2D alpha
++                    alpha_scalar = np.mean(self._alpha)
++                    self._alpha = np.ones_like(self._A) * alpha_scalar
++                elif self._alpha.size != self._A.size:
+                     raise ValueError(
+                         f'Data array shape, {self._A.shape} '
+                         'is incompatible with alpha array shape, '
+@@ -887,8 +893,9 @@ class Collection(artist.Artist, cm.ScalarMappable):
+                         'behavior of the "flat" shading option, '
+                         'in which a row and/or column of the data '
+                         'array is dropped.')
+-                # pcolormesh, scatter, maybe others flatten their _A
+-                self._alpha = self._alpha.reshape(self._A.shape)
++                else:
++                    # pcolormesh, scatter, maybe others flatten their _A
++                    self._alpha = self._alpha.reshape(self._A.shape)
+             self._mapped_colors = self.to_rgba(self._A, self._alpha)
+ 
+         if self._face_is_mapped:

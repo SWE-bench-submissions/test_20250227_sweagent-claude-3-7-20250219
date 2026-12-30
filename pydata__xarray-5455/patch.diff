@@ -1,0 +1,197 @@
+diff --git a/xarray/backends/common.py b/xarray/backends/common.py
+index 64a245dd..bc677d57 100644
+--- a/xarray/backends/common.py
++++ b/xarray/backends/common.py
+@@ -368,6 +368,9 @@ class BackendEntrypoint:
+     - ``guess_can_open`` method: it shall return ``True`` if the backend is able to open
+       ``filename_or_obj``, ``False`` otherwise. The implementation of this
+       method is not mandatory.
++    - ``installed`` method: it shall return ``True`` if the backend's dependencies are
++      installed, ``False`` otherwise. The default implementation returns ``True``
++      for backwards compatibility.
+     """
+ 
+     open_dataset_parameters: Union[Tuple, None] = None
+@@ -387,10 +390,19 @@ class BackendEntrypoint:
+ 
+     def guess_can_open(self, filename_or_obj):
+         """
+-        Backend open_dataset method used by Xarray in :py:func:`~xarray.open_dataset`.
++        Backend guess_can_open method used by Xarray to determine if this backend
++        can open the given file.
+         """
+ 
+         return False
++        
++    def installed(self):
++        """
++        Returns whether this backend's dependencies are installed.
++        Default implementation returns True for backwards compatibility.
++        """
++        
++        return True
+ 
+ 
+ BACKEND_ENTRYPOINTS: Dict[str, Type[BackendEntrypoint]] = {}
+diff --git a/xarray/backends/h5netcdf_.py b/xarray/backends/h5netcdf_.py
+index a6e04fe7..196f9881 100644
+--- a/xarray/backends/h5netcdf_.py
++++ b/xarray/backends/h5netcdf_.py
+@@ -346,8 +346,10 @@ class H5netcdfBackendEntrypoint(BackendEntrypoint):
+             _, ext = os.path.splitext(filename_or_obj)
+         except TypeError:
+             return False
+-
+         return ext in {".nc", ".nc4", ".cdf"}
++            
++    def installed(self):
++        return has_h5netcdf
+ 
+     def open_dataset(
+         self,
+@@ -367,6 +369,10 @@ class H5netcdfBackendEntrypoint(BackendEntrypoint):
+         phony_dims=None,
+         decode_vlen_strings=True,
+     ):
++        if not self.installed():
++            raise ModuleNotFoundError(
++                "h5netcdf is required for using the h5netcdf engine but is not installed"
++            )
+ 
+         filename_or_obj = _normalize_path(filename_or_obj)
+         store = H5NetCDFStore.open(
+@@ -394,5 +400,5 @@ class H5netcdfBackendEntrypoint(BackendEntrypoint):
+         return ds
+ 
+ 
+-if has_h5netcdf:
+-    BACKEND_ENTRYPOINTS["h5netcdf"] = H5netcdfBackendEntrypoint
++# Always register the backend, regardless of whether h5netcdf is installed
++BACKEND_ENTRYPOINTS["h5netcdf"] = H5netcdfBackendEntrypoint
+diff --git a/xarray/backends/netCDF4_.py b/xarray/backends/netCDF4_.py
+index 95e8943d..41db5729 100644
+--- a/xarray/backends/netCDF4_.py
++++ b/xarray/backends/netCDF4_.py
+@@ -524,6 +524,9 @@ class NetCDF4BackendEntrypoint(BackendEntrypoint):
+         except TypeError:
+             return False
+         return ext in {".nc", ".nc4", ".cdf"}
++        
++    def installed(self):
++        return has_netcdf4
+ 
+     def open_dataset(
+         self,
+@@ -544,6 +547,10 @@ class NetCDF4BackendEntrypoint(BackendEntrypoint):
+         lock=None,
+         autoclose=False,
+     ):
++        if not self.installed():
++            raise ModuleNotFoundError(
++                "netCDF4 is required for using the netcdf4 engine but is not installed"
++            )
+ 
+         filename_or_obj = _normalize_path(filename_or_obj)
+         store = NetCDF4DataStore.open(
+@@ -573,5 +580,5 @@ class NetCDF4BackendEntrypoint(BackendEntrypoint):
+         return ds
+ 
+ 
+-if has_netcdf4:
+-    BACKEND_ENTRYPOINTS["netcdf4"] = NetCDF4BackendEntrypoint
++# Always register the backend, regardless of whether netCDF4 is installed
++BACKEND_ENTRYPOINTS["netcdf4"] = NetCDF4BackendEntrypoint
+diff --git a/xarray/backends/plugins.py b/xarray/backends/plugins.py
+index 63345923..83acefd2 100644
+--- a/xarray/backends/plugins.py
++++ b/xarray/backends/plugins.py
+@@ -99,23 +99,45 @@ def list_engines():
+ def guess_engine(store_spec):
+     engines = list_engines()
+ 
++    # Track which backends can open the file but aren't installed
++    matching_uninstalled = []
++    installed_backends = []
++    
+     for engine, backend in engines.items():
++        if engine == "store":
++            continue
++            
++        # Track installed backends for error message
++        if backend.installed():
++            installed_backends.append(engine)
++            
+         try:
+             if backend.guess_can_open and backend.guess_can_open(store_spec):
+-                return engine
++                if backend.installed():
++                    return engine
++                else:
++                    matching_uninstalled.append(engine)
+         except Exception:
+             warnings.warn(f"{engine!r} fails while guessing", RuntimeWarning)
+ 
+-    installed = [k for k in engines if k != "store"]
+-    if installed:
+-        raise ValueError(
+-            "did not find a match in any of xarray's currently installed IO "
+-            f"backends {installed}. Consider explicitly selecting one of the "
+-            "installed backends via the ``engine`` parameter to "
+-            "xarray.open_dataset(), or installing additional IO dependencies:\n"
+-            "http://xarray.pydata.org/en/stable/getting-started-guide/installing.html\n"
+-            "http://xarray.pydata.org/en/stable/user-guide/io.html"
+-        )
++    if installed_backends:
++        if matching_uninstalled:
++            # We found backends that can open the file but aren't installed
++            raise ValueError(
++                f"Xarray cannot find a matching installed backend for this file in the "
++                f"installed backends {installed_backends}. Consider installing one of the "
++                f"following backends which reports a match: {matching_uninstalled}"
++            )
++        else:
++            # No backend can open this file
++            raise ValueError(
++                "did not find a match in any of xarray's currently installed IO "
++                f"backends {installed_backends}. Consider explicitly selecting one of the "
++                "installed backends via the ``engine`` parameter to "
++                "xarray.open_dataset(), or installing additional IO dependencies:\n"
++                "http://xarray.pydata.org/en/stable/getting-started-guide/installing.html\n"
++                "http://xarray.pydata.org/en/stable/user-guide/io.html"
++            )
+     else:
+         raise ValueError(
+             "xarray is unable to open this file because it has no currently "
+diff --git a/xarray/backends/scipy_.py b/xarray/backends/scipy_.py
+index 7394770c..657275ac 100644
+--- a/xarray/backends/scipy_.py
++++ b/xarray/backends/scipy_.py
+@@ -252,6 +252,9 @@ class ScipyBackendEntrypoint(BackendEntrypoint):
+         except TypeError:
+             return False
+         return ext in {".nc", ".nc4", ".cdf", ".gz"}
++            
++    def installed(self):
++        return has_scipy
+ 
+     def open_dataset(
+         self,
+@@ -269,6 +272,10 @@ class ScipyBackendEntrypoint(BackendEntrypoint):
+         mmap=None,
+         lock=None,
+     ):
++        if not self.installed():
++            raise ModuleNotFoundError(
++                "scipy is required for using the scipy engine but is not installed"
++            )
+ 
+         filename_or_obj = _normalize_path(filename_or_obj)
+         store = ScipyDataStore(
+@@ -290,5 +297,5 @@ class ScipyBackendEntrypoint(BackendEntrypoint):
+         return ds
+ 
+ 
+-if has_scipy:
+-    BACKEND_ENTRYPOINTS["scipy"] = ScipyBackendEntrypoint
++# Always register the backend, regardless of whether scipy is installed
++BACKEND_ENTRYPOINTS["scipy"] = ScipyBackendEntrypoint

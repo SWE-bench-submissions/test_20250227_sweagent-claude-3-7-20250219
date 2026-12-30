@@ -1,0 +1,68 @@
+diff --git a/requests/structures.py b/requests/structures.py
+index 05f5ac15..9949c9d0 100644
+--- a/requests/structures.py
++++ b/requests/structures.py
+@@ -39,6 +39,12 @@ class CaseInsensitiveDict(dict):
+     For example, ``headers['content-encoding']`` will return the
+     value of a ``'Content-Encoding'`` response header."""
+ 
++    def __init__(self, data=None, **kwargs):
++        super(CaseInsensitiveDict, self).__init__()
++        if data is None:
++            data = {}
++        self.update(data, **kwargs)
++
+     @property
+     def lower_keys(self):
+         if not hasattr(self, '_lower_keys') or not self._lower_keys:
+@@ -50,26 +56,45 @@ class CaseInsensitiveDict(dict):
+             self._lower_keys.clear()
+ 
+     def __setitem__(self, key, value):
+-        dict.__setitem__(self, key, value)
++        dict.__setitem__(self, key.lower(), value)
+         self._clear_lower_keys()
+ 
+     def __delitem__(self, key):
+-        dict.__delitem__(self, self.lower_keys.get(key.lower(), key))
+-        self._lower_keys.clear()
++        dict.__delitem__(self, key.lower())
++        self._clear_lower_keys()
+ 
+     def __contains__(self, key):
+-        return key.lower() in self.lower_keys
++        return dict.__contains__(self, key.lower())
+ 
+     def __getitem__(self, key):
+         # We allow fall-through here, so values default to None
+         if key in self:
+-            return dict.__getitem__(self, self.lower_keys[key.lower()])
++            return dict.__getitem__(self, key.lower())
+ 
+     def get(self, key, default=None):
+         if key in self:
+             return self[key]
+         else:
+             return default
++            
++    def update(self, *args, **kwargs):
++        if len(args) > 1:
++            raise TypeError("update() takes at most 1 positional argument")
++        
++        if args:
++            other = args[0]
++            if isinstance(other, dict):
++                for key in other:
++                    self[key] = other[key]
++            elif hasattr(other, 'keys'):
++                for key in other.keys():
++                    self[key] = other[key]
++            else:
++                for key, value in other:
++                    self[key] = value
++        
++        for key, value in kwargs.items():
++            self[key] = value
+ 
+ 
+ class LookupDict(dict):

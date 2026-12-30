@@ -1,0 +1,46 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index e74cf1e88e..eb344dee91 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -294,6 +294,8 @@ class Axes(_AxesBase):
+         See Also
+         --------
+         .Figure.legend
++        .Axes.get_legend_handles_labels
++        matplotlib.legend.Legend.get_legendHandles
+ 
+         Notes
+         -----
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index d1283a5a8d..faf9e262e6 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -295,6 +295,17 @@ draggable : bool, default: False
+ class Legend(Artist):
+     """
+     Place a legend on the axes at location loc.
++    
++    Attributes
++    ----------
++    legendHandles : list
++        A list of Artists (lines, patches) to be added to the legend.
++        
++    Notes
++    -----
++    To get the artists that were used to create the legend, use
++    :meth:`get_legendHandles`. To get the artists and labels from the axes,
++    use :meth:`matplotlib.axes.Axes.get_legend_handles_labels`.
+     """
+ 
+     # 'best' is only implemented for axes legends
+@@ -896,6 +907,10 @@ class Legend(Artist):
+     def get_texts(self):
+         r"""Return the list of `~.text.Text`\s in the legend."""
+         return silent_list('Text', self.texts)
++        
++    def get_legendHandles(self):
++        r"""Return the list of handles in the legend."""
++        return self.legendHandles
+ 
+     def set_alignment(self, alignment):
+         """

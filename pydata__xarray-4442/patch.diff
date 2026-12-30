@@ -1,0 +1,103 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index 34354da6..0dc5360c 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -2686,8 +2686,22 @@ class DataArray(AbstractArray, DataWithCoords):
+         The Series is indexed by the Cartesian product of index coordinates
+         (in the form of a :py:class:`pandas.MultiIndex`).
+         """
+-        index = self.coords.to_index()
+-        return pd.Series(self.values.reshape(-1), index=index, name=self.name)
++        # Check if any dimensions are already MultiIndex
++        has_multiindex = any(
++            isinstance(self.get_index(dim), pd.MultiIndex) for dim in self.dims
++        )
++        
++        if not has_multiindex:
++            # Use the standard approach if no MultiIndex dimensions
++            index = self.coords.to_index()
++            return pd.Series(self.values.reshape(-1), index=index, name=self.name)
++        else:
++            # Handle MultiIndex dimensions by creating a DataFrame first and then converting to Series
++            # This is more robust than trying to create the MultiIndex directly
++            df = self.to_dataframe("__values__")
++            series = df["__values__"]
++            series.name = self.name
++            return series
+ 
+     def to_masked_array(self, copy: bool = True) -> np.ma.MaskedArray:
+         """Convert this array into a numpy.ma.MaskedArray
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index 066a2f69..2a7b04a7 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -4951,8 +4951,67 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+             self._variables[k].set_dims(ordered_dims).values.reshape(-1)
+             for k in columns
+         ]
+-        index = self.coords.to_index([*ordered_dims])
+-        return pd.DataFrame(dict(zip(columns, data)), index=index)
++        
++        # Check if any dimensions are already MultiIndex
++        has_multiindex = any(
++            isinstance(self.get_index(dim), pd.MultiIndex) for dim in ordered_dims
++        )
++        
++        if not has_multiindex:
++            # Use the standard approach if no MultiIndex dimensions
++            index = self.coords.to_index([*ordered_dims])
++            return pd.DataFrame(dict(zip(columns, data)), index=index)
++        else:
++            # Handle MultiIndex dimensions by creating a custom index
++            # First, expand the dimensions to include MultiIndex level names
++            expanded_dims = []
++            for dim in ordered_dims:
++                idx = self.get_index(dim)
++                if isinstance(idx, pd.MultiIndex):
++                    expanded_dims.extend(idx.names)
++                else:
++                    expanded_dims.append(dim)
++            
++            # Create a list of arrays for each level in the final MultiIndex
++            index_arrays = []
++            for dim in ordered_dims:
++                idx = self.get_index(dim)
++                if isinstance(idx, pd.MultiIndex):
++                    # For MultiIndex dimensions, repeat each level's values appropriately
++                    for level in range(idx.nlevels):
++                        level_values = idx.get_level_values(level)
++                        # Calculate the repeat pattern based on position in ordered_dims
++                        repeat_factor = 1
++                        for later_dim in list(ordered_dims)[list(ordered_dims).index(dim) + 1:]:
++                            repeat_factor *= self.sizes[later_dim]
++                        
++                        # Calculate the tile pattern
++                        tile_factor = 1
++                        for earlier_dim in list(ordered_dims)[:list(ordered_dims).index(dim)]:
++                            tile_factor *= self.sizes[earlier_dim]
++                        
++                        # Create the repeated and tiled array
++                        values = np.repeat(level_values, repeat_factor)
++                        values = np.tile(values, tile_factor)
++                        index_arrays.append(values)
++                else:
++                    # For regular dimensions, repeat values according to the dimension's position
++                    values = idx.values
++                    repeat_factor = 1
++                    for later_dim in list(ordered_dims)[list(ordered_dims).index(dim) + 1:]:
++                        repeat_factor *= self.sizes[later_dim]
++                    
++                    tile_factor = 1
++                    for earlier_dim in list(ordered_dims)[:list(ordered_dims).index(dim)]:
++                        tile_factor *= self.sizes[earlier_dim]
++                    
++                    values = np.repeat(values, repeat_factor)
++                    values = np.tile(values, tile_factor)
++                    index_arrays.append(values)
++            
++            # Create the MultiIndex
++            index = pd.MultiIndex.from_arrays(index_arrays, names=expanded_dims)
++            return pd.DataFrame(dict(zip(columns, data)), index=index)
+ 
+     def to_dataframe(self, dim_order: List[Hashable] = None) -> pd.DataFrame:
+         """Convert this dataset into a pandas.DataFrame.

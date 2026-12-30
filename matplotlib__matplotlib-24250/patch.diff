@@ -1,0 +1,15 @@
+diff --git a/lib/matplotlib/artist.py b/lib/matplotlib/artist.py
+index 1ca1c1d3e3..610b83cef6 100644
+--- a/lib/matplotlib/artist.py
++++ b/lib/matplotlib/artist.py
+@@ -507,6 +507,10 @@ class Artist:
+             else:
+                 inside, prop = self.contains(mouseevent)
+             if inside:
++                # Ensure the mouseevent has the correct key from the canvas
++                # This fixes an issue on Linux where the key is not properly transferred
++                if mouseevent.key is None and hasattr(self.figure.canvas, '_key'):
++                    mouseevent.key = self.figure.canvas._key
+                 PickEvent("pick_event", self.figure.canvas,
+                           mouseevent, self, **prop)._process()
+ 

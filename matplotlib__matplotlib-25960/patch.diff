@@ -1,0 +1,19 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index dab2bc4a5a..036663a04e 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -1591,6 +1591,14 @@ default: %(va)s
+             for j in range(nrows):
+                 sfarr[j, i] = self.add_subfigure(gs[j, i], **kwargs)
+ 
++        # Force a draw to update the positions with the correct spacing
++        if wspace is not None or hspace is not None:
++            # Update the GridSpec with the specified spacing
++            gs.update(wspace=wspace, hspace=hspace)
++            # Update the positions of all subfigures
++            for subfig in sfarr.flat:
++                subfig._redo_transform_rel_fig()
++
+         if squeeze:
+             # Discarding unneeded dimensions that equal 1.  If we only have one
+             # subfigure, just return it instead of a 1-element array.

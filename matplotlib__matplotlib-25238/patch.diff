@@ -1,0 +1,18 @@
+diff --git a/lib/matplotlib/animation.py b/lib/matplotlib/animation.py
+index 8b22fec3a3..df9db7256c 100644
+--- a/lib/matplotlib/animation.py
++++ b/lib/matplotlib/animation.py
+@@ -193,6 +193,13 @@ class AbstractMovieWriter(abc.ABC):
+             The DPI (or resolution) for the file.  This controls the size
+             in pixels of the resulting movie file.
+         """
++        # Check if the output directory exists
++        outfile_path = Path(outfile)
++        if outfile_path.parent != Path('.') and not outfile_path.parent.exists():
++            raise FileNotFoundError(
++                f"The output directory for '{outfile}' does not exist. "
++                f"Please create the directory first.")
++            
+         self.outfile = outfile
+         self.fig = fig
+         if dpi is None:

@@ -1,0 +1,18 @@
+diff --git a/lib/matplotlib/cbook.py b/lib/matplotlib/cbook.py
+index 87656b5c3c..cf21ab51d0 100644
+--- a/lib/matplotlib/cbook.py
++++ b/lib/matplotlib/cbook.py
+@@ -675,7 +675,12 @@ def safe_masked_invalid(x, copy=False):
+         # copy with the byte order swapped.
+         x = x.byteswap(inplace=copy).newbyteorder('N')  # Swap to native order.
+     try:
+-        xm = np.ma.masked_invalid(x, copy=False)
++        # If x is a masked array with a read-only mask, we need to make a copy
++        # to avoid the "array is read-only" error
++        if isinstance(x, np.ma.MaskedArray) and not x.mask.flags.writeable:
++            xm = np.ma.masked_invalid(x, copy=True)
++        else:
++            xm = np.ma.masked_invalid(x, copy=False)
+         xm.shrink_mask()
+     except TypeError:
+         return x

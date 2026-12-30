@@ -1,0 +1,21 @@
+diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+index eb3b850c..e919ae5e 100644
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -239,6 +239,16 @@ class GroupBy(SupportsArithmetic):
+         if getattr(group, 'name', None) is None:
+             raise ValueError('`group` must have a name')
+ 
++        # Check for empty arrays or arrays with only NaN/None values before proceeding
++        if group.size == 0:
++            raise ValueError("Cannot perform groupby operation on an empty array. "
++                             "The group variable is empty.")
++        
++        # Check if the group array contains only NaN/None values
++        if pd.isna(group.values).all():
++            raise ValueError("Cannot perform groupby operation with a group variable "
++                             "containing only NaN or None values.")
++
+         group, obj, stacked_dim, inserted_dims = _ensure_1d(group, obj)
+         group_dim, = group.dims
+ 

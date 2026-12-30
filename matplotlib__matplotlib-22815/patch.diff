@@ -1,0 +1,695 @@
+diff --git a/complete_example.py b/complete_example.py
+new file mode 100644
+index 0000000000..2449829bc4
+--- /dev/null
++++ b/complete_example.py
+@@ -0,0 +1,27 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Create a function that dynamically generates a norm class
++def create_norm_from_scale(scale_cls):
++    return matplotlib.colors.make_norm_from_scale(scale_cls, matplotlib.colors.Normalize)
++
++# Create a norm class
++norm_class = create_norm_from_scale(matplotlib.scale.LogitScale)
++print(f"Created norm class: {norm_class}")
++
++# Create an instance of the class
++norm_instance = norm_class()
++print(f"Created norm instance: {norm_instance}")
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print(f"Successfully unpickled the norm instance: {unpickled_instance}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/debug.py b/debug.py
+new file mode 100644
+index 0000000000..451052c732
+--- /dev/null
++++ b/debug.py
+@@ -0,0 +1,47 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Create a norm class
++norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++print(f"Created norm class: {norm_class}")
++
++# Create an instance of the class
++norm_instance = norm_class()
++print(f"Created norm instance: {norm_instance}")
++print(f"Type of norm instance: {type(norm_instance)}")
++print(f"Instance dict: {norm_instance.__dict__}")
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print(f"Successfully unpickled the norm instance: {unpickled_instance}")
++    print(f"Type of unpickled instance: {type(unpickled_instance)}")
++    if hasattr(unpickled_instance, '__dict__'):
++        print(f"Unpickled instance dict: {unpickled_instance.__dict__}")
++    
++except Exception as e:
++    print(f"Error: {e}")
++
++# Try to pickle a regular Normalize instance
++try:
++    norm = matplotlib.colors.Normalize()
++    print(f"Created regular Normalize instance: {norm}")
++    print(f"Type of regular Normalize instance: {type(norm)}")
++    print(f"Regular Normalize instance dict: {norm.__dict__}")
++    
++    pickled_norm = pickle.dumps(norm)
++    print("Successfully pickled a regular Normalize instance")
++    
++    # Try to unpickle it
++    unpickled_norm = pickle.loads(pickled_norm)
++    print(f"Successfully unpickled a regular Normalize instance: {unpickled_norm}")
++    print(f"Type of unpickled norm: {type(unpickled_norm)}")
++    print(f"Unpickled regular Normalize instance dict: {unpickled_norm.__dict__}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/edge_case.py b/edge_case.py
+new file mode 100644
+index 0000000000..c07a395ce0
+--- /dev/null
++++ b/edge_case.py
+@@ -0,0 +1,28 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Create a function that dynamically generates a norm class with custom parameters
++def create_norm_from_scale(scale_cls, vmin=0, vmax=1):
++    norm_class = matplotlib.colors.make_norm_from_scale(scale_cls, matplotlib.colors.Normalize)
++    return norm_class(vmin=vmin, vmax=vmax)
++
++# Create a norm instance with custom parameters
++norm_instance = create_norm_from_scale(matplotlib.scale.LogitScale, vmin=-1, vmax=2)
++print(f"Created norm instance: {norm_instance}")
++print(f"vmin: {norm_instance.vmin}, vmax: {norm_instance.vmax}")
++print(f"Instance dict: {norm_instance.__dict__}")
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print(f"Successfully unpickled the norm instance: {unpickled_instance}")
++    print(f"vmin: {unpickled_instance.vmin}, vmax: {unpickled_instance.vmax}")
++    print(f"Unpickled instance dict: {unpickled_instance.__dict__}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/exact_pr_example.py b/exact_pr_example.py
+new file mode 100644
+index 0000000000..8979c0e61e
+--- /dev/null
++++ b/exact_pr_example.py
+@@ -0,0 +1,24 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# This is the exact example from the PR description
++try:
++    # Create a norm class
++    norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++    
++    # Create an instance of the class
++    norm_instance = norm_class()
++    
++    # Try to pickle the instance
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print("Successfully unpickled the norm instance")
++    print(f"Original instance: {norm_instance}")
++    print(f"Unpickled instance: {unpickled_instance}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/final_fix.py b/final_fix.py
+new file mode 100644
+index 0000000000..260067497e
+--- /dev/null
++++ b/final_fix.py
+@@ -0,0 +1,64 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Create a function that will be used to recreate the instance
++def recreate_norm_instance(scale_cls, base_norm_cls, params):
++    # Create a norm class
++    norm_class = matplotlib.colors.make_norm_from_scale(scale_cls, base_norm_cls)
++    
++    # Create a new instance with the same parameters
++    return norm_class(**params)
++
++# Monkey patch the _make_norm_from_scale function
++original_make_norm_from_scale = matplotlib.colors._make_norm_from_scale
++
++def patched_make_norm_from_scale(scale_cls, base_norm_cls, bound_init_signature):
++    # Create the norm class
++    norm_class = original_make_norm_from_scale(scale_cls, base_norm_cls, bound_init_signature)
++    
++    # Monkey patch the __reduce__ method
++    def __reduce__(self):
++        # Get the initialization parameters from the instance
++        params = {}
++        if hasattr(self, '_vmin'):
++            params['vmin'] = self._vmin
++        if hasattr(self, '_vmax'):
++            params['vmax'] = self._vmax
++        if hasattr(self, '_clip'):
++            params['clip'] = self._clip
++        
++        # Return a function that will recreate this instance
++        return (recreate_norm_instance,
++                (scale_cls, base_norm_cls, params))
++    
++    norm_class.__reduce__ = __reduce__
++    
++    return norm_class
++
++# Replace the original function with the patched one
++matplotlib.colors._make_norm_from_scale = patched_make_norm_from_scale
++
++# Create a norm class
++norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++
++# Create an instance of the class
++norm_instance = norm_class()
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print("Successfully unpickled the norm instance")
++    print(f"Original instance: {norm_instance}")
++    print(f"Unpickled instance: {unpickled_instance}")
++    
++    # Check if the unpickled instance is usable
++    print(f"Original vmin: {norm_instance.vmin}, vmax: {norm_instance.vmax}")
++    print(f"Unpickled vmin: {unpickled_instance.vmin}, vmax: {unpickled_instance.vmax}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/final_solution.py b/final_solution.py
+new file mode 100644
+index 0000000000..c5acc98648
+--- /dev/null
++++ b/final_solution.py
+@@ -0,0 +1,76 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++import types
++
++# Create a function that will be used to recreate the class
++def recreate_norm_class(scale_cls, base_norm_cls):
++    # Create a norm class
++    return matplotlib.colors.make_norm_from_scale(scale_cls, base_norm_cls)
++
++# Create a function that will be used to recreate the instance
++def recreate_norm_instance(scale_cls, base_norm_cls, params):
++    # Create a norm class
++    norm_class = recreate_norm_class(scale_cls, base_norm_cls)
++    
++    # Create a new instance with the same parameters
++    return norm_class(**params)
++
++# Create a norm class
++norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++
++# Add a __reduce__ method to the class
++norm_class.__reduce__ = classmethod(lambda cls: (recreate_norm_class, (matplotlib.scale.LogitScale, matplotlib.colors.Normalize)))
++
++# Add a __reduce__ method to instances of the class
++def instance_reduce(self):
++    # Get the initialization parameters from the instance
++    params = {}
++    if hasattr(self, '_vmin'):
++        params['vmin'] = self._vmin
++    if hasattr(self, '_vmax'):
++        params['vmax'] = self._vmax
++    if hasattr(self, '_clip'):
++        params['clip'] = self._clip
++    
++    # Return a function that will recreate this instance
++    return (recreate_norm_instance,
++            (matplotlib.scale.LogitScale, matplotlib.colors.Normalize, params))
++
++# Add the instance_reduce method to the class
++norm_class.__reduce__ = instance_reduce
++
++# Try to pickle the class
++try:
++    pickled_class = pickle.dumps(norm_class)
++    print("Successfully pickled the norm class")
++    
++    # Try to unpickle the class
++    unpickled_class = pickle.loads(pickled_class)
++    print("Successfully unpickled the norm class")
++    print(f"Original class: {norm_class}")
++    print(f"Unpickled class: {unpickled_class}")
++    
++except Exception as e:
++    print(f"Error: {e}")
++
++# Create an instance of the class
++norm_instance = norm_class()
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print("Successfully unpickled the norm instance")
++    print(f"Original instance: {norm_instance}")
++    print(f"Unpickled instance: {unpickled_instance}")
++    
++    # Check if the unpickled instance is usable
++    print(f"Original vmin: {norm_instance.vmin}, vmax: {norm_instance.vmax}")
++    print(f"Unpickled vmin: {unpickled_instance.vmin}, vmax: {unpickled_instance.vmax}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/fix_pickle.py b/fix_pickle.py
+new file mode 100644
+index 0000000000..8bedd80cf0
+--- /dev/null
++++ b/fix_pickle.py
+@@ -0,0 +1,52 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Create a function that will be used to recreate the instance
++def recreate_norm_instance(scale_cls, base_norm_cls, params):
++    # Create a norm class
++    norm_class = matplotlib.colors.make_norm_from_scale(scale_cls, base_norm_cls)
++    
++    # Create a new instance with the same parameters
++    return norm_class(**params)
++
++# Create a norm class
++norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++
++# Monkey patch the __reduce__ method
++def __reduce__(self):
++    # Get the initialization parameters from the instance
++    params = {}
++    if hasattr(self, '_vmin'):
++        params['vmin'] = self._vmin
++    if hasattr(self, '_vmax'):
++        params['vmax'] = self._vmax
++    if hasattr(self, '_clip'):
++        params['clip'] = self._clip
++    
++    # Return a function that will recreate this instance
++    return (recreate_norm_instance,
++            (matplotlib.scale.LogitScale, matplotlib.colors.Normalize, params))
++
++norm_class.__reduce__ = __reduce__
++
++# Create an instance of the class
++norm_instance = norm_class()
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print("Successfully unpickled the norm instance")
++    print(f"Original instance: {norm_instance}")
++    print(f"Unpickled instance: {unpickled_instance}")
++    
++    # Check if the unpickled instance is usable
++    print(f"Original vmin: {norm_instance.vmin}, vmax: {norm_instance.vmax}")
++    print(f"Unpickled vmin: {unpickled_instance.vmin}, vmax: {unpickled_instance.vmax}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/lib/matplotlib/colors.py b/lib/matplotlib/colors.py
+index ec206b926a..1564bf22fa 100644
+--- a/lib/matplotlib/colors.py
++++ b/lib/matplotlib/colors.py
+@@ -1516,6 +1516,23 @@ def make_norm_from_scale(scale_cls, base_norm_cls=None, *, init=None):
+         scale_cls, base_norm_cls, inspect.signature(init))
+ 
+ 
++# Registry of dynamically created norm classes
++_norm_classes = {}
++
++# Function to recreate a norm instance during unpickling
++def _recreate_norm_instance(scale_cls, base_norm_cls, params):
++    """
++    Function used for unpickling dynamically generated norm instances.
++    
++    This function creates a new instance of the dynamically generated norm class
++    with the same parameters as the original instance.
++    """
++    # Create a norm class
++    norm_class = make_norm_from_scale(scale_cls, base_norm_cls)
++    
++    # Create a new instance with the same parameters
++    return norm_class(**params)
++
+ @functools.lru_cache(None)
+ def _make_norm_from_scale(scale_cls, base_norm_cls, bound_init_signature):
+     """
+@@ -1525,12 +1542,36 @@ def _make_norm_from_scale(scale_cls, base_norm_cls, bound_init_signature):
+     argument (as signatures are picklable, contrary to arbitrary lambdas);
+     caching is also used so that different unpickles reuse the same class.
+     """
+-
++    
++    # Create a unique key for this class
++    key = (scale_cls, base_norm_cls, bound_init_signature)
++    
++    # Check if we've already created this class
++    if key in _norm_classes:
++        return _norm_classes[key]
++    
++    # Create the Norm class
+     class Norm(base_norm_cls):
++        # Add a class-level __reduce__ method to make the class itself picklable
++        @classmethod
++        def __reduce__(cls):
++            return (_picklable_norm_class_constructor,
++                    (scale_cls, base_norm_cls, bound_init_signature))
++        
++        # Add an instance-level __reduce__ method to make instances picklable
+         def __reduce__(self):
+-            return (_picklable_norm_constructor,
+-                    (scale_cls, base_norm_cls, bound_init_signature),
+-                    self.__dict__)
++            # Get the initialization parameters from the instance
++            params = {}
++            if hasattr(self, '_vmin'):
++                params['vmin'] = self._vmin
++            if hasattr(self, '_vmax'):
++                params['vmax'] = self._vmax
++            if hasattr(self, '_clip'):
++                params['clip'] = self._clip
++            
++            # Return a function that will recreate this instance
++            return (_recreate_norm_instance,
++                    (scale_cls, base_norm_cls, params))
+ 
+         def __init__(self, *args, **kwargs):
+             ba = bound_init_signature.bind(*args, **kwargs)
+@@ -1599,13 +1640,32 @@ def _make_norm_from_scale(scale_cls, base_norm_cls, bound_init_signature):
+             else base_norm_cls.__qualname__)
+     Norm.__module__ = base_norm_cls.__module__
+     Norm.__doc__ = base_norm_cls.__doc__
++    
++    # Add a class-level __reduce__ method to make the class itself picklable
++    Norm.__reduce__ = classmethod(lambda cls: (_picklable_norm_class_constructor,
++                                              (scale_cls, base_norm_cls, bound_init_signature)))
++    
++    # Register the class in the registry
++    _norm_classes[(scale_cls, base_norm_cls, bound_init_signature)] = Norm
+ 
+     return Norm
+ 
+-
+-def _picklable_norm_constructor(*args):
+-    cls = _make_norm_from_scale(*args)
+-    return cls.__new__(cls)
++def _picklable_norm_class_constructor(scale_cls, base_norm_cls, bound_init_signature):
++    """
++    Function used for pickling dynamically generated norm classes.
++    
++    This is similar to _picklable_norm_constructor but returns the class itself
++    rather than creating an instance.
++    """
++    # Create a unique key for this class
++    key = (scale_cls, base_norm_cls, bound_init_signature)
++    
++    # Check if we've already created this class
++    if key in _norm_classes:
++        return _norm_classes[key]
++    
++    # If not, create it
++    return _make_norm_from_scale(scale_cls, base_norm_cls, bound_init_signature)
+ 
+ 
+ @make_norm_from_scale(
+diff --git a/pr_description_example.py b/pr_description_example.py
+new file mode 100644
+index 0000000000..2f9420f3ad
+--- /dev/null
++++ b/pr_description_example.py
+@@ -0,0 +1,33 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Create a function that dynamically generates a norm class
++def create_norm_from_scale(scale_cls):
++    return matplotlib.colors.make_norm_from_scale(scale_cls, matplotlib.colors.Normalize)
++
++# Create a norm class
++norm_class = create_norm_from_scale(matplotlib.scale.LogitScale)
++print(f"Created norm class: {norm_class}")
++
++# Create an instance of the class
++norm_instance = norm_class()
++print(f"Created norm instance: {norm_instance}")
++
++# Try to pickle the instance
++try:
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print("Successfully unpickled the norm instance")
++    print(f"Original instance: {norm_instance}")
++    print(f"Unpickled instance: {unpickled_instance}")
++    
++    # Check if the unpickled instance is usable
++    print(f"Original vmin: {norm_instance.vmin}, vmax: {norm_instance.vmax}")
++    print(f"Unpickled vmin: {unpickled_instance.vmin}, vmax: {unpickled_instance.vmax}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/pr_example.py b/pr_example.py
+new file mode 100644
+index 0000000000..570b9bac7c
+--- /dev/null
++++ b/pr_example.py
+@@ -0,0 +1,28 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# This is the exact example from the PR description
++try:
++    # Create a norm class
++    norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++    
++    # Create an instance of the class
++    norm_instance = norm_class()
++    
++    # Try to pickle the instance
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print("Successfully unpickled the norm instance")
++    print(f"Original instance: {norm_instance}")
++    print(f"Unpickled instance: {unpickled_instance}")
++    
++    # Check if the unpickled instance is usable
++    print(f"Original vmin: {norm_instance.vmin}, vmax: {norm_instance.vmax}")
++    print(f"Unpickled vmin: {unpickled_instance.vmin}, vmax: {unpickled_instance.vmax}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..2d8f961ad9
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,40 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# Try to pickle a dynamically generated norm class
++try:
++    # Create a norm class
++    norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++    print(f"Created norm class: {norm_class}")
++    
++    # Try to pickle the class
++    pickled_class = pickle.dumps(norm_class)
++    print("Successfully pickled the norm class")
++    
++    # Try to unpickle the class
++    unpickled_class = pickle.loads(pickled_class)
++    print(f"Successfully unpickled the norm class: {unpickled_class}")
++    
++except Exception as e:
++    print(f"Error: {e}")
++    
++# Try to pickle a dynamically generated norm instance
++try:
++    # Create a norm class
++    norm_class = matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize)
++    
++    # Create an instance of the class
++    norm_instance = norm_class()
++    print(f"Created norm instance: {norm_instance}")
++    
++    # Try to pickle the instance
++    pickled_instance = pickle.dumps(norm_instance)
++    print("Successfully pickled the norm instance")
++    
++    # Try to unpickle the instance
++    unpickled_instance = pickle.loads(pickled_instance)
++    print(f"Successfully unpickled the norm instance: {unpickled_instance}")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/reproduce_pr.py b/reproduce_pr.py
+new file mode 100644
+index 0000000000..07c9bbf61d
+--- /dev/null
++++ b/reproduce_pr.py
+@@ -0,0 +1,10 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# This is the exact example from the PR description
++try:
++    pickle.dumps(matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize))
++    print("Successfully pickled the norm class")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/reproduce_pr_example.py b/reproduce_pr_example.py
+new file mode 100644
+index 0000000000..139734afe5
+--- /dev/null
++++ b/reproduce_pr_example.py
+@@ -0,0 +1,15 @@
++import pickle
++import matplotlib.colors
++import matplotlib.scale
++
++# This is the exact example from the PR description
++try:
++    pickled_norm = pickle.dumps(matplotlib.colors.make_norm_from_scale(matplotlib.scale.LogitScale, matplotlib.colors.Normalize))
++    print("Successfully pickled the norm class")
++    
++    # Try to unpickle it
++    unpickled_norm = pickle.loads(pickled_norm)
++    print("Successfully unpickled the norm class")
++    
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/test_pickle.py b/test_pickle.py
+new file mode 100644
+index 0000000000..6e0bfb82e0
+--- /dev/null
++++ b/test_pickle.py
+@@ -0,0 +1,54 @@
++import pickle
++
++# Define a simple class
++class MyClass:
++    def __init__(self, x):
++        self.x = x
++
++# Try to pickle the class
++try:
++    pickled = pickle.dumps(MyClass)
++    print("Successfully pickled the class")
++    unpickled = pickle.loads(pickled)
++    print(f"Successfully unpickled the class: {unpickled}")
++except Exception as e:
++    print(f"Error: {e}")
++
++# Create a class dynamically
++def create_class():
++    class DynamicClass:
++        def __init__(self, x):
++            self.x = x
++    return DynamicClass
++
++# Try to pickle the dynamically created class
++try:
++    DynamicClass = create_class()
++    pickled = pickle.dumps(DynamicClass)
++    print("Successfully pickled the dynamic class")
++    unpickled = pickle.loads(pickled)
++    print(f"Successfully unpickled the dynamic class: {unpickled}")
++except Exception as e:
++    print(f"Error: {e}")
++
++# Create a class with a custom __reduce__ method
++def create_class_with_reduce():
++    def _reduce(cls):
++        return (create_class_with_reduce, ())
++    
++    class DynamicClassWithReduce:
++        def __init__(self, x):
++            self.x = x
++    
++    DynamicClassWithReduce.__reduce__ = classmethod(_reduce)
++    return DynamicClassWithReduce
++
++# Try to pickle the dynamically created class with __reduce__
++try:
++    DynamicClassWithReduce = create_class_with_reduce()
++    pickled = pickle.dumps(DynamicClassWithReduce)
++    print("Successfully pickled the dynamic class with __reduce__")
++    unpickled = pickle.loads(pickled)
++    print(f"Successfully unpickled the dynamic class with __reduce__: {unpickled}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file

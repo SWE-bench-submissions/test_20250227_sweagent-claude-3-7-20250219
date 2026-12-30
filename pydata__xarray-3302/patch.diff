@@ -1,0 +1,249 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index a192fe08..289fb22b 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -2022,6 +2022,7 @@ class DataArray(AbstractArray, DataWithCoords):
+         method: str = "linear",
+         limit: int = None,
+         use_coordinate: Union[bool, str] = True,
++        max_gap: int = None,
+         **kwargs: Any,
+     ) -> "DataArray":
+         """Interpolate values according to different methods.
+@@ -2052,6 +2053,10 @@ class DataArray(AbstractArray, DataWithCoords):
+         limit : int, default None
+             Maximum number of consecutive NaNs to fill. Must be greater than 0
+             or None for no limit.
++        max_gap : int, default None
++            Maximum size of NaN blocks to fill. If specified, only blocks of NaNs
++            with size less than or equal to this value will be filled. If None,
++            all blocks will be filled up to the limit.
+ 
+         Returns
+         -------
+@@ -2070,6 +2075,7 @@ class DataArray(AbstractArray, DataWithCoords):
+             method=method,
+             limit=limit,
+             use_coordinate=use_coordinate,
++            max_gap=max_gap,
+             **kwargs,
+         )
+ 
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index 15a7209a..1a9d30d3 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -3900,6 +3900,7 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+         method: str = "linear",
+         limit: int = None,
+         use_coordinate: Union[bool, Hashable] = True,
++        max_gap: int = None,
+         **kwargs: Any,
+     ) -> "Dataset":
+         """Interpolate values according to different methods.
+@@ -3930,6 +3931,10 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+         limit : int, default None
+             Maximum number of consecutive NaNs to fill. Must be greater than 0
+             or None for no limit.
++        max_gap : int, default None
++            Maximum size of NaN blocks to fill. If specified, only blocks of NaNs
++            with size less than or equal to this value will be filled. If None,
++            all blocks will be filled up to the limit.
+         kwargs : any
+             parameters passed verbatim to the underlying interplation function
+ 
+@@ -3951,6 +3956,7 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+             method=method,
+             limit=limit,
+             use_coordinate=use_coordinate,
++            max_gap=max_gap,
+             **kwargs,
+         )
+         return new
+diff --git a/xarray/core/missing.py b/xarray/core/missing.py
+index 77dde664..c7cfb6de 100644
+--- a/xarray/core/missing.py
++++ b/xarray/core/missing.py
+@@ -220,18 +220,60 @@ def get_clean_interp_index(arr, dim, use_coordinate=True):
+ 
+ 
+ def interp_na(
+-    self, dim=None, use_coordinate=True, method="linear", limit=None, **kwargs
++    self, dim=None, use_coordinate=True, method="linear", limit=None, max_gap=None, **kwargs
+ ):
+     """Interpolate values according to different methods.
++    
++    Parameters
++    ----------
++    dim : str
++        Dimension along which to interpolate.
++    use_coordinate : boolean or str, default True
++        Specifies which index to use as the x values in the interpolation.
++    method : str, default "linear"
++        Interpolation method.
++    limit : int, default None
++        Maximum number of consecutive NaNs to fill. Must be greater than 0
++        or None for no limit.
++    max_gap : int, default None
++        Maximum size of NaN blocks to fill. If specified, only blocks of NaNs
++        with size less than or equal to this value will be filled. If None,
++        all blocks will be filled up to the limit.
++    **kwargs : dict
++        Additional keyword arguments to pass to the interpolation function.
+     """
+     if dim is None:
+         raise NotImplementedError("dim is a required argument")
+ 
+-    if limit is not None:
+-        valids = _get_valid_fill_mask(self, dim, limit)
+-
+-    # method
+-    index = get_clean_interp_index(self, dim, use_coordinate=use_coordinate)
++    # Check if we're dealing with dask arrays
++    has_dask = False
++    if hasattr(self, 'chunks') and self.chunks is not None:
++        has_dask = True
++    
++    # First, determine which values we want to fill
++    if max_gap is not None:
++        # Only fill NaN blocks with size <= max_gap
++        is_null = self.isnull()
++        
++        # For dask arrays, we need to compute the mask to avoid chunking issues
++        if has_dask:
++            # Compute the null mask
++            is_null = is_null.compute()
++        
++        fill_mask = _get_blocks_to_fill_mask(is_null, dim, max_gap)
++        
++        # Create a copy of the original data where we only keep NaNs that we want to fill
++        # and set other NaNs to non-NaN values (so they won't be interpolated)
++        to_fill = self.copy()
++        # Set NaNs that we don't want to fill to the original values
++        # (which won't be interpolated since they're not NaN)
++        to_fill = to_fill.where(~(is_null & ~fill_mask), self)
++    else:
++        # Fill all NaNs (subject to limit)
++        to_fill = self
++    
++    # Perform the interpolation
++    index = get_clean_interp_index(to_fill, dim, use_coordinate=use_coordinate)
+     interp_class, kwargs = _get_interpolator(method, **kwargs)
+     interpolator = partial(func_interpolate_na, interp_class, **kwargs)
+ 
+@@ -241,7 +283,7 @@ def interp_na(
+         arr = apply_ufunc(
+             interpolator,
+             index,
+-            self,
++            to_fill,
+             input_core_dims=[[dim], [dim]],
+             output_core_dims=[[dim]],
+             output_dtypes=[self.dtype],
+@@ -250,8 +292,17 @@ def interp_na(
+             keep_attrs=True,
+         ).transpose(*self.dims)
+ 
++    # Apply limit if specified
+     if limit is not None:
++        valids = _get_valid_fill_mask(arr, dim, limit)
+         arr = arr.where(valids)
++        
++    # If we used max_gap, we need to restore the original values for NaNs we didn't want to fill
++    if max_gap is not None:
++        # Get the NaNs that we didn't want to fill
++        dont_fill_mask = is_null & ~fill_mask
++        # Restore the original values (NaNs) for those positions
++        arr = arr.where(~dont_fill_mask, self)
+ 
+     return arr
+ 
+@@ -416,6 +467,88 @@ def _get_interpolator_nd(method, **kwargs):
+     return interp_class, kwargs
+ 
+ 
++def _get_blocks_to_fill_mask(is_null, dim, max_gap):
++    """Helper function to identify NaN blocks with size <= max_gap
++    
++    Parameters
++    ----------
++    is_null : DataArray
++        Boolean DataArray where True indicates NaN values
++    dim : str
++        Dimension along which to identify blocks
++    max_gap : int
++        Maximum size of NaN blocks to fill
++        
++    Returns
++    -------
++    DataArray
++        Boolean mask where True indicates values that should be filled
++        (i.e., they belong to NaN blocks with size <= max_gap)
++    """
++    import numpy as np
++    
++    # Get the axis number for the dimension
++    axis = is_null.get_axis_num(dim)
++    
++    # Convert to numpy array for processing
++    null_values = is_null.values
++    
++    # Create a mask for values to fill (initially all False)
++    fill_mask = np.zeros_like(null_values, dtype=bool)
++    
++    # Process each slice along other dimensions
++    # This handles multi-dimensional arrays correctly
++    if null_values.ndim == 1:
++        # For 1D arrays, just process the array directly
++        slices = [null_values]
++        indices = [(slice(None),)]
++    else:
++        # For multi-dimensional arrays, iterate through all slices along the target dimension
++        shape = null_values.shape
++        dims = list(range(null_values.ndim))
++        dims.remove(axis)
++        
++        # Create a list of all index combinations for the other dimensions
++        other_indices = np.ndindex(tuple(shape[i] for i in dims))
++        
++        slices = []
++        indices = []
++        
++        for idx in other_indices:
++            # Insert the full slice for the target dimension
++            full_idx = list(idx)
++            full_idx.insert(axis, slice(None))
++            indices.append(tuple(full_idx))
++            
++            # Get the slice
++            slices.append(null_values[tuple(full_idx)])
++    
++    # Process each slice
++    for i, (slice_data, idx) in enumerate(zip(slices, indices)):
++        # Find runs of True values (NaN blocks)
++        # This identifies the start and length of each consecutive run of True values
++        runs = np.where(np.concatenate(([slice_data[0]], slice_data[:-1] != slice_data[1:], [True])))[0]
++        run_lengths = np.diff(runs)
++        
++        # For each run of True values (NaNs)
++        for start, length in zip(runs[:-1], run_lengths):
++            # Only process runs of True (NaN) values
++            if slice_data[start] and length <= max_gap:
++                # Mark this block for filling
++                if null_values.ndim == 1:
++                    fill_mask[start:start+length] = True
++                else:
++                    # Create a full index with the current slice
++                    fill_idx = list(idx)
++                    # Replace the dimension slice with the specific range
++                    fill_idx[axis] = slice(start, start+length)
++                    # Set the fill mask
++                    fill_mask[tuple(fill_idx)] = True
++    
++    # Convert back to a DataArray with the same coordinates
++    return is_null.copy(data=fill_mask)
++
++
+ def _get_valid_fill_mask(arr, dim, limit):
+     """helper function to determine values that can be filled when limit is not
+     None"""

@@ -1,0 +1,173 @@
+diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+index 62c055fe..e641b77f 100644
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -53,12 +53,24 @@ def unique_value_groups(ar, sort=True):
+         Each element provides the integer indices in `ar` with values given by
+         the corresponding value in `unique_values`.
+     """
++    # Convert to numpy array for easier handling
++    ar_array = np.asarray(ar)
++    
++    # Check if there are any NaN values
++    has_nan = np.isnan(ar_array).any()
++    
++    # Use pandas factorize to get unique values and their indices
+     inverse, values = pd.factorize(ar, sort=sort)
++    
++    # Create groups for each unique value
+     groups = [[] for _ in range(len(values))]
++    
++    # Assign indices to groups, skipping NaN values
+     for n, g in enumerate(inverse):
+         if g >= 0:
+             # pandas uses -1 to mark NaN, but doesn't include them in values
+             groups[g].append(n)
++    
+     return values, groups
+ 
+ 
+@@ -143,6 +155,7 @@ def _inverse_permutation_indices(positions):
+             return None
+         positions = [np.arange(sl.start, sl.stop, sl.step) for sl in positions]
+ 
++    # Concatenate all positions and use inverse_permutation to handle NaN groups
+     indices = nputils.inverse_permutation(np.concatenate(positions))
+     return indices
+ 
+@@ -687,12 +700,52 @@ class DataArrayGroupBy(GroupBy, ImplementsArrayReduce):
+         applied : DataArray or DataArray
+             The result of splitting, applying and combining this array.
+         """
+-        if shortcut:
+-            grouped = self._iter_grouped_shortcut()
++        # Check if the groupby variable has NaN values
++        if hasattr(self._group, 'values') and np.isnan(self._group.values).any():
++            # Create a copy of the dataset with NaN values dropped from the groupby variable
++            valid_mask = ~np.isnan(self._group.values)
++            
++            # If we have a multi-dimensional group, we need to handle it differently
++            if self._group.ndim > 1:
++                # Create a new groupby object with only valid (non-NaN) values
++                # First, get the indices of valid values
++                valid_indices = np.where(valid_mask)
++                
++                # Create a list of dictionaries for indexing
++                indexers = [{dim: idx} for dim, idx in zip(self._group.dims, valid_indices)]
++                
++                # Flatten the list of dictionaries into a single dictionary
++                flat_indexers = {}
++                for d in indexers:
++                    flat_indexers.update(d)
++                
++                # Create a new dataset with only valid values
++                valid_obj = self._obj.isel(**flat_indexers)
++                valid_group = self._group.isel(**flat_indexers)
++                
++                # Apply the function to the valid groups
++                result = valid_obj.groupby(valid_group).apply(func, shortcut, args, **kwargs)
++                
++                # Return the result
++                return result
++            else:
++                # For 1D groups, we can use boolean indexing
++                valid_obj = self._obj.isel({self._group_dim: valid_mask})
++                valid_group = self._group.isel({self._group_dim: valid_mask})
++                
++                # Apply the function to the valid groups
++                result = valid_obj.groupby(valid_group).apply(func, shortcut, args, **kwargs)
++                
++                # Return the result
++                return result
+         else:
+-            grouped = self._iter_grouped()
+-        applied = (maybe_wrap_array(arr, func(arr, *args, **kwargs)) for arr in grouped)
+-        return self._combine(applied, shortcut=shortcut)
++            # Standard case - no NaN values
++            if shortcut:
++                grouped = self._iter_grouped_shortcut()
++            else:
++                grouped = self._iter_grouped()
++            applied = (maybe_wrap_array(arr, func(arr, *args, **kwargs)) for arr in grouped)
++            return self._combine(applied, shortcut=shortcut)
+ 
+     def _combine(self, applied, restore_coord_dims=False, shortcut=False):
+         """Recombine the applied objects like the original."""
+@@ -851,8 +904,49 @@ class DatasetGroupBy(GroupBy, ImplementsDatasetReduce):
+             The result of splitting, applying and combining this dataset.
+         """
+         # ignore shortcut if set (for now)
+-        applied = (func(ds, *args, **kwargs) for ds in self._iter_grouped())
+-        return self._combine(applied)
++        
++        # Check if the groupby variable has NaN values
++        if hasattr(self._group, 'values') and np.isnan(self._group.values).any():
++            # Create a copy of the dataset with NaN values dropped from the groupby variable
++            valid_mask = ~np.isnan(self._group.values)
++            
++            # If we have a multi-dimensional group, we need to handle it differently
++            if self._group.ndim > 1:
++                # Create a new groupby object with only valid (non-NaN) values
++                # First, get the indices of valid values
++                valid_indices = np.where(valid_mask)
++                
++                # Create a list of dictionaries for indexing
++                indexers = [{dim: idx} for dim, idx in zip(self._group.dims, valid_indices)]
++                
++                # Flatten the list of dictionaries into a single dictionary
++                flat_indexers = {}
++                for d in indexers:
++                    flat_indexers.update(d)
++                
++                # Create a new dataset with only valid values
++                valid_ds = self._obj.isel(**flat_indexers)
++                valid_group = self._group.isel(**flat_indexers)
++                
++                # Apply the function to the valid groups
++                result = valid_ds.groupby(valid_group).apply(func, args, **kwargs)
++                
++                # Return the result
++                return result
++            else:
++                # For 1D groups, we can use boolean indexing
++                valid_ds = self._obj.isel({self._group_dim: valid_mask})
++                valid_group = self._group.isel({self._group_dim: valid_mask})
++                
++                # Apply the function to the valid groups
++                result = valid_ds.groupby(valid_group).apply(func, args, **kwargs)
++                
++                # Return the result
++                return result
++        else:
++            # Standard case - no NaN values
++            applied = (func(ds, *args, **kwargs) for ds in self._iter_grouped())
++            return self._combine(applied)
+ 
+     def _combine(self, applied):
+         """Recombine the applied objects like the original."""
+diff --git a/xarray/core/nputils.py b/xarray/core/nputils.py
+index 3fe2c254..a010b24c 100644
+--- a/xarray/core/nputils.py
++++ b/xarray/core/nputils.py
+@@ -56,8 +56,19 @@ def inverse_permutation(indices):
+         permutation.
+     """
+     # use intp instead of int64 because of windows :(
+-    inverse_permutation = np.empty(len(indices), dtype=np.intp)
+-    inverse_permutation[indices] = np.arange(len(indices), dtype=np.intp)
++    if len(indices) == 0:
++        return np.array([], dtype=np.intp)
++        
++    # Handle case where indices might have gaps (e.g., due to NaN groups)
++    if indices.max() >= len(indices):
++        # Create an array large enough to hold all indices
++        inverse_permutation = np.empty(indices.max() + 1, dtype=np.intp)
++        inverse_permutation[indices] = np.arange(len(indices), dtype=np.intp)
++    else:
++        # Standard case
++        inverse_permutation = np.empty(len(indices), dtype=np.intp)
++        inverse_permutation[indices] = np.arange(len(indices), dtype=np.intp)
++    
+     return inverse_permutation
+ 
+ 

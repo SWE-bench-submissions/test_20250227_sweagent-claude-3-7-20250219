@@ -1,0 +1,52 @@
+diff --git a/edge_case1.png b/edge_case1.png
+new file mode 100644
+index 00000000..b777aa5c
+Binary files /dev/null and b/edge_case1.png differ
+diff --git a/edge_case2.png b/edge_case2.png
+new file mode 100644
+index 00000000..285d0644
+Binary files /dev/null and b/edge_case2.png differ
+diff --git a/edge_case3.png b/edge_case3.png
+new file mode 100644
+index 00000000..60aaa125
+Binary files /dev/null and b/edge_case3.png differ
+diff --git a/edge_case4.png b/edge_case4.png
+new file mode 100644
+index 00000000..bd44ed4b
+Binary files /dev/null and b/edge_case4.png differ
+diff --git a/error_reproduction.png b/error_reproduction.png
+new file mode 100644
+index 00000000..4c4e9494
+Binary files /dev/null and b/error_reproduction.png differ
+diff --git a/final_verification.png b/final_verification.png
+new file mode 100644
+index 00000000..af547fd9
+Binary files /dev/null and b/final_verification.png differ
+diff --git a/fix_verification.png b/fix_verification.png
+new file mode 100644
+index 00000000..91e57879
+Binary files /dev/null and b/fix_verification.png differ
+diff --git a/seaborn/relational.py b/seaborn/relational.py
+index de3cf683..039a4862 100644
+--- a/seaborn/relational.py
++++ b/seaborn/relational.py
+@@ -392,7 +392,18 @@ class _LinePlotter(_RelationalPlotter):
+             if self.sort:
+                 sort_vars = ["units", orient, other]
+                 sort_cols = [var for var in sort_vars if var in self.variables]
+-                sub_data = sub_data.sort_values(sort_cols)
++                
++                # Handle pd.NA values by replacing them with np.nan before sorting
++                # This ensures consistent sorting behavior between pd.NA and np.nan
++                sort_data = sub_data.copy()
++                for col in sort_cols:
++                    if pd.isna(sort_data[col]).any():
++                        # Replace pd.NA with np.nan to ensure consistent sorting
++                        sort_data[col] = sort_data[col].fillna(np.nan)
++                
++                # Get the sorted index and reindex the original data
++                sorted_idx = sort_data.sort_values(sort_cols).index
++                sub_data = sub_data.reindex(sorted_idx)
+ 
+             if (
+                 self.estimator is not None

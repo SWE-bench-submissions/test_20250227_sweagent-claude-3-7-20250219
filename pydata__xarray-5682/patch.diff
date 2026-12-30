@@ -1,0 +1,38 @@
+diff --git a/xarray/plot/utils.py b/xarray/plot/utils.py
+index f2f29609..4f24ee15 100644
+--- a/xarray/plot/utils.py
++++ b/xarray/plot/utils.py
+@@ -490,7 +490,32 @@ def label_from_attrs(da, extra=""):
+     else:
+         units = _get_units_from_attrs(da)
+ 
+-    return "\n".join(textwrap.wrap(name + extra + units, 30))
++    # Check if the name contains LaTeX expressions
++    # If so, don't wrap it to avoid breaking the LaTeX
++    label = name + extra + units
++    
++    # Check for LaTeX expressions: either $...$ or \(...\) or \[...\]
++    # We need to be careful not to break LaTeX expressions when wrapping
++    
++    # Simple check for common LaTeX patterns
++    has_latex = False
++    
++    # Check for $...$ pattern (most common)
++    if name.count('$') >= 2:
++        has_latex = True
++    
++    # Check for other LaTeX delimiters
++    if r'\(' in name and r'\)' in name:
++        has_latex = True
++    if r'\[' in name and r'\]' in name:
++        has_latex = True
++    
++    if has_latex:
++        # Don't wrap text with LaTeX to avoid breaking expressions
++        return label
++    else:
++        # For regular text, wrap as usual
++        return "\n".join(textwrap.wrap(label, 30))
+ 
+ 
+ def _interval_to_mid_points(array):

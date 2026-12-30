@@ -1,0 +1,69 @@
+diff --git a/seaborn/regression.py b/seaborn/regression.py
+index e302149b..c9402189 100644
+--- a/seaborn/regression.py
++++ b/seaborn/regression.py
+@@ -568,7 +568,7 @@ def lmplot(
+     units=None, seed=None, order=1, logistic=False, lowess=False,
+     robust=False, logx=False, x_partial=None, y_partial=None,
+     truncate=True, x_jitter=None, y_jitter=None, scatter_kws=None,
+-    line_kws=None, size=None
++    line_kws=None, size=None, xlim=None, ylim=None
+ ):
+ 
+     # Handle deprecations
+@@ -592,7 +592,8 @@ def lmplot(
+         palette=palette,
+         row_order=row_order, col_order=col_order, hue_order=hue_order,
+         height=height, aspect=aspect, col_wrap=col_wrap,
+-        sharex=sharex, sharey=sharey, legend_out=legend_out
++        sharex=sharex, sharey=sharey, legend_out=legend_out,
++        xlim=xlim, ylim=ylim
+     )
+ 
+     # Add the markers here as FacetGrid has figured out how many levels of the
+@@ -608,12 +609,34 @@ def lmplot(
+                           "for each level of the hue variable"))
+     facets.hue_kws = {"marker": markers}
+ 
+-    # Hack to set the x limits properly, which needs to happen here
++    # Hack to set the x and y limits properly, which needs to happen here
+     # because the extent of the regression estimate is determined
+     # by the limits of the plot
+     if sharex:
+         for ax in facets.axes.flat:
+             ax.scatter(data[x], np.ones(len(data)) * data[y].mean()).remove()
++            
++    # Similar hack for sharey=False to ensure y-axis scales properly
++    if not sharey:
++        for i, ax in enumerate(facets.axes.flat):
++            if i < len(facets.axes.flat):
++                # Get the subset of data for this facet
++                if col is not None and row is None:
++                    facet_data = data[data[col] == facets.col_names[i]]
++                elif row is not None and col is None:
++                    facet_data = data[data[row] == facets.row_names[i]]
++                elif row is not None and col is not None:
++                    row_i = i // len(facets.col_names)
++                    col_i = i % len(facets.col_names)
++                    facet_data = data[(data[row] == facets.row_names[row_i]) & 
++                                     (data[col] == facets.col_names[col_i])]
++                else:
++                    facet_data = data
++                
++                if len(facet_data) > 0:
++                    # Force matplotlib to set the y limits based on this facet's data
++                    ax.scatter(np.ones(len(facet_data)) * data[x].mean(), 
++                              facet_data[y], alpha=0).remove()
+ 
+     # Draw the regression plot on each facet
+     regplot_kws = dict(
+@@ -696,6 +719,9 @@ lmplot.__doc__ = dedent("""\
+     {truncate}
+     {xy_jitter}
+     {scatter_line_kws}
++    xlim, ylim : tuples, optional
++        Limits for the x and y axes. These are passed to the underlying
++        :class:`FacetGrid` instance.
+ 
+     See Also
+     --------

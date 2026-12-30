@@ -1,0 +1,48 @@
+diff --git a/xarray/core/missing.py b/xarray/core/missing.py
+index e6dd8b53..797307c4 100644
+--- a/xarray/core/missing.py
++++ b/xarray/core/missing.py
+@@ -410,6 +410,21 @@ def ffill(arr, dim=None, limit=None):
+     # work around for bottleneck 178
+     _limit = limit if limit is not None else arr.shape[axis]
+ 
++    # Check if we're dealing with a dask array with small chunks
++    if is_duck_dask_array(arr.data):
++        # Get the chunk size along the specified dimension
++        chunks = arr.chunks[axis]
++        # If chunks are too small for effective forward fill, rechunk
++        # For ffill to work properly, we need larger chunks to ensure
++        # values can propagate across what would otherwise be chunk boundaries
++        if min(chunks) < 10:  # Use a reasonable minimum chunk size
++            # Use a single chunk if the array is small enough, otherwise use larger chunks
++            if arr.shape[axis] <= 100:
++                arr = arr.chunk({dim: -1})  # Use a single chunk for the entire dimension
++            else:
++                # Use larger chunks but not too large to maintain parallelism
++                arr = arr.chunk({dim: max(10, min(100, arr.shape[axis] // 10))})
++
+     return apply_ufunc(
+         bn.push,
+         arr,
+@@ -427,6 +442,21 @@ def bfill(arr, dim=None, limit=None):
+     # work around for bottleneck 178
+     _limit = limit if limit is not None else arr.shape[axis]
+ 
++    # Check if we're dealing with a dask array with small chunks
++    if is_duck_dask_array(arr.data):
++        # Get the chunk size along the specified dimension
++        chunks = arr.chunks[axis]
++        # If chunks are too small for effective backfill, rechunk
++        # For backfill to work properly, we need larger chunks to ensure
++        # values can propagate across what would otherwise be chunk boundaries
++        if min(chunks) < 10:  # Use a reasonable minimum chunk size
++            # Use a single chunk if the array is small enough, otherwise use larger chunks
++            if arr.shape[axis] <= 100:
++                arr = arr.chunk({dim: -1})  # Use a single chunk for the entire dimension
++            else:
++                # Use larger chunks but not too large to maintain parallelism
++                arr = arr.chunk({dim: max(10, min(100, arr.shape[axis] // 10))})
++
+     return apply_ufunc(
+         _bfill,
+         arr,

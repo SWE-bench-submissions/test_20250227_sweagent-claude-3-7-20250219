@@ -1,0 +1,207 @@
+diff --git a/lib/matplotlib/backends/backend_pdf.py b/lib/matplotlib/backends/backend_pdf.py
+index 1609185091..56a17e8e65 100644
+--- a/lib/matplotlib/backends/backend_pdf.py
++++ b/lib/matplotlib/backends/backend_pdf.py
+@@ -2156,16 +2156,55 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
+             self._text2path.mathtext_parser.parse(s, 72, prop)
+ 
+         if gc.get_url() is not None:
+-            link_annotation = {
+-                'Type': Name('Annot'),
+-                'Subtype': Name('Link'),
+-                'Rect': (x, y, x + width, y + height),
+-                'Border': [0, 0, 0],
+-                'A': {
+-                    'S': Name('URI'),
+-                    'URI': gc.get_url(),
+-                },
+-            }
++            # Handle rotated text for URL annotations
++            if angle != 0:
++                # Convert angle to radians
++                angle_rad = math.radians(angle)
++                cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
++                
++                # Calculate the four corners of the rotated rectangle
++                # Bottom-left, bottom-right, top-right, top-left
++                corners = [
++                    (x, y),
++                    (x + width * cos_a, y + width * sin_a),
++                    (x + width * cos_a - height * sin_a, y + width * sin_a + height * cos_a),
++                    (x - height * sin_a, y + height * cos_a)
++                ]
++                
++                # Calculate the bounding box that contains the rotated rectangle
++                xs = [p[0] for p in corners]
++                ys = [p[1] for p in corners]
++                bbox_x0, bbox_y0 = min(xs), min(ys)
++                bbox_x1, bbox_y1 = max(xs), max(ys)
++                
++                # Flatten the corners for QuadPoints array (PDF uses bottom-left origin)
++                # Order: bottom-left, bottom-right, top-right, top-left
++                quad_points = [coord for point in corners for coord in point]
++                
++                link_annotation = {
++                    'Type': Name('Annot'),
++                    'Subtype': Name('Link'),
++                    'Rect': (bbox_x0, bbox_y0, bbox_x1, bbox_y1),  # Bounding box for backward compatibility
++                    'QuadPoints': quad_points,  # For PDF 1.6+ viewers
++                    'Border': [0, 0, 0],
++                    'A': {
++                        'S': Name('URI'),
++                        'URI': gc.get_url(),
++                    },
++                }
++            else:
++                # Non-rotated text - use the original rectangle
++                link_annotation = {
++                    'Type': Name('Annot'),
++                    'Subtype': Name('Link'),
++                    'Rect': (x, y, x + width, y + height),
++                    'Border': [0, 0, 0],
++                    'A': {
++                        'S': Name('URI'),
++                        'URI': gc.get_url(),
++                    },
++                }
++            
+             self.file._annotations[-1][1].append(link_annotation)
+ 
+         fonttype = mpl.rcParams['pdf.fonttype']
+@@ -2222,16 +2261,57 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
+             page, = dvi
+ 
+         if gc.get_url() is not None:
+-            link_annotation = {
+-                'Type': Name('Annot'),
+-                'Subtype': Name('Link'),
+-                'Rect': (x, y, x + page.width, y + page.height),
+-                'Border': [0, 0, 0],
+-                'A': {
+-                    'S': Name('URI'),
+-                    'URI': gc.get_url(),
+-                },
+-            }
++            width, height = page.width, page.height
++            
++            # Handle rotated text for URL annotations
++            if angle != 0:
++                # Convert angle to radians
++                angle_rad = math.radians(angle)
++                cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
++                
++                # Calculate the four corners of the rotated rectangle
++                # Bottom-left, bottom-right, top-right, top-left
++                corners = [
++                    (x, y),
++                    (x + width * cos_a, y + width * sin_a),
++                    (x + width * cos_a - height * sin_a, y + width * sin_a + height * cos_a),
++                    (x - height * sin_a, y + height * cos_a)
++                ]
++                
++                # Calculate the bounding box that contains the rotated rectangle
++                xs = [p[0] for p in corners]
++                ys = [p[1] for p in corners]
++                bbox_x0, bbox_y0 = min(xs), min(ys)
++                bbox_x1, bbox_y1 = max(xs), max(ys)
++                
++                # Flatten the corners for QuadPoints array (PDF uses bottom-left origin)
++                # Order: bottom-left, bottom-right, top-right, top-left
++                quad_points = [coord for point in corners for coord in point]
++                
++                link_annotation = {
++                    'Type': Name('Annot'),
++                    'Subtype': Name('Link'),
++                    'Rect': (bbox_x0, bbox_y0, bbox_x1, bbox_y1),  # Bounding box for backward compatibility
++                    'QuadPoints': quad_points,  # For PDF 1.6+ viewers
++                    'Border': [0, 0, 0],
++                    'A': {
++                        'S': Name('URI'),
++                        'URI': gc.get_url(),
++                    },
++                }
++            else:
++                # Non-rotated text - use the original rectangle
++                link_annotation = {
++                    'Type': Name('Annot'),
++                    'Subtype': Name('Link'),
++                    'Rect': (x, y, x + width, y + height),
++                    'Border': [0, 0, 0],
++                    'A': {
++                        'S': Name('URI'),
++                        'URI': gc.get_url(),
++                    },
++                }
++            
+             self.file._annotations[-1][1].append(link_annotation)
+ 
+         # Gather font information and do some setup for combining
+@@ -2332,16 +2412,58 @@ class RendererPdf(_backend_pdf_ps.RendererPDFPSBase):
+         if gc.get_url() is not None:
+             font.set_text(s)
+             width, height = font.get_width_height()
+-            link_annotation = {
+-                'Type': Name('Annot'),
+-                'Subtype': Name('Link'),
+-                'Rect': (x, y, x + width / 64, y + height / 64),
+-                'Border': [0, 0, 0],
+-                'A': {
+-                    'S': Name('URI'),
+-                    'URI': gc.get_url(),
+-                },
+-            }
++            width = width / 64
++            height = height / 64
++            
++            # Handle rotated text for URL annotations
++            if angle != 0:
++                # Convert angle to radians
++                angle_rad = math.radians(angle)
++                cos_a, sin_a = math.cos(angle_rad), math.sin(angle_rad)
++                
++                # Calculate the four corners of the rotated rectangle
++                # Bottom-left, bottom-right, top-right, top-left
++                corners = [
++                    (x, y),
++                    (x + width * cos_a, y + width * sin_a),
++                    (x + width * cos_a - height * sin_a, y + width * sin_a + height * cos_a),
++                    (x - height * sin_a, y + height * cos_a)
++                ]
++                
++                # Calculate the bounding box that contains the rotated rectangle
++                xs = [p[0] for p in corners]
++                ys = [p[1] for p in corners]
++                bbox_x0, bbox_y0 = min(xs), min(ys)
++                bbox_x1, bbox_y1 = max(xs), max(ys)
++                
++                # Flatten the corners for QuadPoints array (PDF uses bottom-left origin)
++                # Order: bottom-left, bottom-right, top-right, top-left
++                quad_points = [coord for point in corners for coord in point]
++                
++                link_annotation = {
++                    'Type': Name('Annot'),
++                    'Subtype': Name('Link'),
++                    'Rect': (bbox_x0, bbox_y0, bbox_x1, bbox_y1),  # Bounding box for backward compatibility
++                    'QuadPoints': quad_points,  # For PDF 1.6+ viewers
++                    'Border': [0, 0, 0],
++                    'A': {
++                        'S': Name('URI'),
++                        'URI': gc.get_url(),
++                    },
++                }
++            else:
++                # Non-rotated text - use the original rectangle
++                link_annotation = {
++                    'Type': Name('Annot'),
++                    'Subtype': Name('Link'),
++                    'Rect': (x, y, x + width, y + height),
++                    'Border': [0, 0, 0],
++                    'A': {
++                        'S': Name('URI'),
++                        'URI': gc.get_url(),
++                    },
++                }
++            
+             self.file._annotations[-1][1].append(link_annotation)
+ 
+         # If fonttype is neither 3 nor 42, emit the whole string at once

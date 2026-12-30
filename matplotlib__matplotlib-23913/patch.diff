@@ -1,0 +1,33 @@
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index 9e5b903d59..c609fca58f 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -138,6 +138,9 @@ loc : str or pair of floats, default: :rc:`legend.loc` ('best' for axes, \
+         'upper center'    9
+         'center'          10
+         ===============   =============
++        
++draggable : bool, default: False
++    Whether the legend can be dragged with the mouse.
+ 
+ bbox_to_anchor : `.BboxBase`, 2-tuple, or 4-tuple of floats
+     Box that is used to position the legend in conjunction with *loc*.
+@@ -341,6 +344,7 @@ class Legend(Artist):
+         handler_map=None,
+         title_fontproperties=None,  # properties for the legend title
+         alignment="center",       # control the alignment within the legend box
++        draggable=False,      # whether the legend can be dragged with the mouse
+         *,
+         ncol=1  # synonym for ncols (backward compatibility)
+     ):
+@@ -539,6 +543,10 @@ class Legend(Artist):
+         self.set_title(title, prop=title_prop_fp)
+         self._draggable = None
+ 
++        # set draggable state if requested
++        if draggable:
++            self.set_draggable(True)
++
+         # set the text color
+ 
+         color_getters = {  # getter function depends on line or patch

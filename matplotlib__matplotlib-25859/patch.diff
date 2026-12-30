@@ -1,0 +1,31 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index aac3d7270a..1585dfa296 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -540,7 +540,8 @@ default: %(va)s
+         rect : tuple (left, bottom, width, height)
+             The dimensions (left, bottom, width, height) of the new
+             `~.axes.Axes`. All quantities are in fractions of figure width and
+-            height.
++            height. This is the only positional argument that should be passed.
++            Additional positional arguments are not supported and will raise a TypeError.
+ 
+         projection : {None, 'aitoff', 'hammer', 'lambert', 'mollweide', \
+ 'polar', 'rectilinear', str}, optional
+@@ -631,8 +632,15 @@ default: %(va)s
+             if not np.isfinite(rect).all():
+                 raise ValueError('all entries in rect must be finite '
+                                  f'not {rect}')
++            
++            # Check for extra positional arguments that would be ignored
++            if len(args) > 1:
++                raise TypeError(
++                    f"add_axes() takes 1 positional argument but {len(args)} were given. "
++                    f"Extra positional arguments {args[1:]} are not supported.")
++                
+             projection_class, pkw = self._process_projection_requirements(
+-                *args, **kwargs)
++                **kwargs)
+ 
+             # create the new axes using the axes class given
+             a = projection_class(self, rect, **pkw)

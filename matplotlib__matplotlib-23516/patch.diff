@@ -1,0 +1,63 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 8b396d7ce7..a3b03014ce 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -4573,11 +4573,28 @@ default: :rc:`scatter.edgecolors`
+             alpha=alpha,
+         )
+         collection.set_transform(mtransforms.IdentityTransform())
++        
++        # Always set colormap-related properties, even if colors is not None
++        # This ensures that parameters like cmap, vmin, vmax are stored
++        # and will be used when set_array is called later
++        collection.set_cmap(cmap)
++        
++        # Create a new norm if needed, with the specified vmin/vmax
++        if norm is None and (vmin is not None or vmax is not None):
++            norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
++        
++        collection.set_norm(norm)
++        
+         if colors is None:
++            # When colors is None, we're using a colormap
+             collection.set_array(c)
+-            collection.set_cmap(cmap)
+-            collection.set_norm(norm)
+-            collection._scale_norm(norm, vmin, vmax)
++        else:
++            # When using explicit colors, we still want to store vmin/vmax
++            # for future use if set_array is called later
++            if vmin is not None or vmax is not None:
++                collection._stored_vmin = vmin
++                collection._stored_vmax = vmax
++            
+         collection._internal_update(kwargs)
+ 
+         # Classic mode only:
+diff --git a/lib/matplotlib/cm.py b/lib/matplotlib/cm.py
+index 2e6741add7..cf560c3b98 100644
+--- a/lib/matplotlib/cm.py
++++ b/lib/matplotlib/cm.py
+@@ -485,6 +485,22 @@ class ScalarMappable:
+                             "converted to float")
+ 
+         self._A = A
++        
++        # If we have stored vmin/vmax values, use them now that we have array data
++        if hasattr(self, '_stored_vmin') or hasattr(self, '_stored_vmax'):
++            vmin = getattr(self, '_stored_vmin', None)
++            vmax = getattr(self, '_stored_vmax', None)
++            
++            # Only set clim if we're not using a custom norm instance
++            if not isinstance(self.norm, colors.Normalize) or isinstance(self.norm, colors.BoundaryNorm):
++                if vmin is not None or vmax is not None:
++                    self.set_clim(vmin, vmax)
++            
++            # Clean up the stored values to avoid using them again
++            if hasattr(self, '_stored_vmin'):
++                del self._stored_vmin
++            if hasattr(self, '_stored_vmax'):
++                del self._stored_vmax
+ 
+     def get_array(self):
+         """

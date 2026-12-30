@@ -1,0 +1,51 @@
+diff --git a/lib/matplotlib/axes/_base.py b/lib/matplotlib/axes/_base.py
+index 8a105f4da6..e438f70b0c 100644
+--- a/lib/matplotlib/axes/_base.py
++++ b/lib/matplotlib/axes/_base.py
+@@ -3073,7 +3073,9 @@ class _AxesBase(martist.Artist):
+         """
+         Efficiently redraw a single artist.
+         """
+-        a.draw(self.figure.canvas.get_renderer())
++        # Skip if the canvas doesn't support get_renderer (e.g., PDF backend)
++        if hasattr(self.figure.canvas, 'get_renderer'):
++            a.draw(self.figure.canvas.get_renderer())
+ 
+     def redraw_in_frame(self):
+         """
+diff --git a/lib/matplotlib/backends/backend_pdf.py b/lib/matplotlib/backends/backend_pdf.py
+index ca1eca24c9..095aaa45b8 100644
+--- a/lib/matplotlib/backends/backend_pdf.py
++++ b/lib/matplotlib/backends/backend_pdf.py
+@@ -2792,6 +2792,7 @@ class FigureCanvasPdf(FigureCanvasBase):
+ 
+     fixed_dpi = 72
+     filetypes = {'pdf': 'Portable Document Format'}
++    supports_blit = False
+ 
+     def get_default_filetype(self):
+         return 'pdf'
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index 6315450a15..9e3119560d 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -1090,6 +1090,9 @@ class CheckButtons(AxesWidget):
+         """Internal event handler to clear the buttons."""
+         if self.ignore(event):
+             return
++        # Skip blitting if the canvas doesn't support it
++        if not hasattr(self.canvas, 'copy_from_bbox') or not hasattr(self.canvas, 'restore_region'):
++            return
+         self._background = self.canvas.copy_from_bbox(self.ax.bbox)
+         self.ax.draw_artist(self._checks)
+         if hasattr(self, '_lines'):
+@@ -1702,6 +1705,9 @@ class RadioButtons(AxesWidget):
+         """Internal event handler to clear the buttons."""
+         if self.ignore(event):
+             return
++        # Skip blitting if the canvas doesn't support it
++        if not hasattr(self.canvas, 'copy_from_bbox') or not hasattr(self.canvas, 'restore_region'):
++            return
+         self._background = self.canvas.copy_from_bbox(self.ax.bbox)
+         self.ax.draw_artist(self._buttons)
+         if hasattr(self, "_circles"):

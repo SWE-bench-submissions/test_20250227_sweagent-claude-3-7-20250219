@@ -1,0 +1,40 @@
+diff --git a/lib/matplotlib/backends/backend_pdf.py b/lib/matplotlib/backends/backend_pdf.py
+index aae5007b55..6b91a85ceb 100644
+--- a/lib/matplotlib/backends/backend_pdf.py
++++ b/lib/matplotlib/backends/backend_pdf.py
+@@ -2671,7 +2671,7 @@ class PdfPages:
+     """
+     __slots__ = ('_file', 'keep_empty')
+ 
+-    def __init__(self, filename, keep_empty=True, metadata=None):
++    def __init__(self, filename, keep_empty=False, metadata=None):
+         """
+         Create a new PdfPages object.
+ 
+@@ -2683,8 +2683,9 @@ class PdfPages:
+             same name is overwritten.
+ 
+         keep_empty : bool, optional
+-            If set to False, then empty pdf files will be deleted automatically
+-            when closed.
++            If set to True, then empty pdf files will not be deleted automatically
++            when closed. This parameter is deprecated and will be removed in a
++            future version. Empty PDF files are not valid PDF documents.
+ 
+         metadata : dict, optional
+             Information dictionary object (see PDF reference section 10.2.1
+@@ -2698,6 +2699,14 @@ class PdfPages:
+         """
+         self._file = PdfFile(filename, metadata=metadata)
+         self.keep_empty = keep_empty
++        if keep_empty:
++            warnings.warn(
++                "The 'keep_empty' parameter to PdfPages is deprecated and will be "
++                "removed in a future version. Empty PDF files are not valid PDF "
++                "documents according to the PDF specification.",
++                _api.MatplotlibDeprecationWarning,
++                stacklevel=2
++            )
+ 
+     def __enter__(self):
+         return self

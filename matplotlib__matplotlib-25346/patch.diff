@@ -1,0 +1,37 @@
+diff --git a/lib/matplotlib/text.py b/lib/matplotlib/text.py
+index 58d071d01e..0b1a95ee16 100644
+--- a/lib/matplotlib/text.py
++++ b/lib/matplotlib/text.py
+@@ -915,7 +915,7 @@ class Text(Artist):
+         """
+         return self._verticalalignment
+ 
+-    def get_window_extent(self, renderer=None, dpi=None):
++    def get_window_extent(self, renderer=None, dpi=None, for_layout_only=False):
+         """
+         Return the `.Bbox` bounding the text, in display units.
+ 
+@@ -936,6 +936,9 @@ class Text(Artist):
+             The dpi value for computing the bbox, defaults to
+             ``self.figure.dpi`` (*not* the renderer dpi); should be set e.g. if
+             to match regions with a figure saved with a custom dpi value.
++            
++        for_layout_only : bool, optional
++            If True, the extent is calculated for layout purposes only.
+         """
+         if not self.get_visible():
+             return Bbox.unit()
+@@ -956,7 +959,12 @@ class Text(Artist):
+                 "want to call 'figure.draw_without_rendering()' first.")
+ 
+         with cbook._setattr_cm(self.figure, dpi=dpi):
+-            bbox, info, descent = self._get_layout(self._renderer)
++            # Use wrapped text for layout calculations to ensure proper spacing
++            if for_layout_only and self.get_wrap():
++                with self._cm_set(text=self._get_wrapped_text()):
++                    bbox, info, descent = self._get_layout(self._renderer)
++            else:
++                bbox, info, descent = self._get_layout(self._renderer)
+             x, y = self.get_unitless_position()
+             x, y = self.get_transform().transform((x, y))
+             bbox = bbox.translated(x, y)

@@ -1,0 +1,65 @@
+diff --git a/lib/matplotlib/axes/_base.py b/lib/matplotlib/axes/_base.py
+index 90b0bf117e..23f9313cb9 100644
+--- a/lib/matplotlib/axes/_base.py
++++ b/lib/matplotlib/axes/_base.py
+@@ -1283,6 +1283,13 @@ class _AxesBase(martist.Artist):
+ 
+         xaxis_visible = self.xaxis.get_visible()
+         yaxis_visible = self.yaxis.get_visible()
++        
++        # Store the current children to unset their .axes attribute later
++        old_children = list(self._children)
++        
++        # Also store any legends
++        if hasattr(self, 'legend_') and self.legend_ is not None:
++            old_children.append(self.legend_)
+ 
+         for axis in self._axis_map.values():
+             axis.clear()  # Also resets the scale to linear.
+@@ -1390,6 +1397,14 @@ class _AxesBase(martist.Artist):
+                 axis._set_lim(0, 1, auto=True)
+         self._update_transScale()
+ 
++        # Now that the axes has been fully cleared and reconfigured,
++        # unset the .axes and .figure attributes of the old artists
++        for artist in old_children:
++            if hasattr(artist, 'axes'):
++                artist.axes = None
++            if hasattr(artist, 'figure'):
++                artist.figure = None
++
+         self.stale = True
+ 
+     def clear(self):
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index 6c18ba1a64..6f7fe58dd5 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -945,6 +945,12 @@ default: %(va)s
+             subfig.clear(keep_observers=keep_observers)
+         self.subfigs = []
+ 
++        # Store all artists to unset their attributes after clearing
++        old_artists = list(self.get_children())
++        
++        # Also include any legends
++        old_artists.extend(self.legends)
++
+         for ax in tuple(self.axes):  # Iterate over the copy.
+             ax.clear()
+             self.delaxes(ax)  # Remove ax from self._axstack.
+@@ -961,6 +967,14 @@ default: %(va)s
+         self._supxlabel = None
+         self._supylabel = None
+ 
++        # Now that the figure has been fully cleared,
++        # unset the .axes and .figure attributes of the old artists
++        for artist in old_artists:
++            if hasattr(artist, 'axes'):
++                artist.axes = None
++            if hasattr(artist, 'figure'):
++                artist.figure = None
++
+         self.stale = True
+ 
+     # synonym for `clear`.

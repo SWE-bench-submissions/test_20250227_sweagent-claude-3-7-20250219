@@ -1,0 +1,56 @@
+diff --git a/requests/models.py b/requests/models.py
+index f82f56a3..712db983 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -527,6 +527,51 @@ class Response(object):
+         #: The amount of time elapsed between sending the request
+         #: and the arrival of the response (as a timedelta)
+         self.elapsed = datetime.timedelta(0)
++        
++    def __getstate__(self):
++        # Prepare the state to be pickled
++        state = dict((k, v) for k, v in self.__dict__.items())
++        
++        # Handle the raw attribute which contains unpicklable objects
++        if state.get('raw', None) is not None:
++            # If the response has been read completely, we can drop the raw object
++            if state.get('_content_consumed', False) and state.get('_content', False) is not False:
++                state['raw'] = None
++            else:
++                # Otherwise, we need to read the content before pickling
++                # This will consume the content, but it's necessary for pickling
++                try:
++                    # Save the content so we can access it after unpickling
++                    if self._content is False:
++                        self._content = self.content
++                except (AttributeError, IOError, RuntimeError):
++                    # In case of errors, just set content to empty bytes
++                    self._content = b''
++                
++                state['raw'] = None
++                state['_content_consumed'] = True
++        
++        # Handle history items that might have raw attributes
++        if state.get('history', None):
++            for response in state['history']:
++                if hasattr(response, 'raw') and response.raw is not None:
++                    # Make sure the content is consumed and saved
++                    if not response._content_consumed:
++                        try:
++                            if response._content is False:
++                                response._content = response.content
++                        except (AttributeError, IOError, RuntimeError):
++                            response._content = b''
++                        response._content_consumed = True
++                    # Remove the raw attribute
++                    response.raw = None
++        
++        return state
++    
++    def __setstate__(self, state):
++        # Restore the state from the unpickled dict
++        for k, v in state.items():
++            self.__dict__[k] = v
+ 
+     def __repr__(self):
+         return '<Response [%s]>' % (self.status_code)

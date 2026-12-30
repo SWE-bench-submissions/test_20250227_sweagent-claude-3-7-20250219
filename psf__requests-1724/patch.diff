@@ -1,0 +1,106 @@
+diff --git a/requests/models.py b/requests/models.py
+index f82f56a3..b5b9f886 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -305,9 +305,34 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+ 
+     def prepare_method(self, method):
+         """Prepares the given HTTP method."""
+-        self.method = method
+-        if self.method is not None:
++        from .utils import to_native_string
++        
++        # Handle None or non-string method names
++        if method is None:
++            self.method = 'GET'
++        elif not isinstance(method, (str, bytes, unicode) if 'unicode' in globals() else (str, bytes)):
++            self.method = str(method)
++        else:
++            self.method = method
++            
++        # Convert to uppercase and then to native string
++        if self.method:  # Skip empty strings
+             self.method = self.method.upper()
++            
++            # For non-ASCII method names, replace with GET
++            # HTTP method names must be ASCII (RFC 7230)
++            try:
++                # Check if the method can be encoded as ASCII
++                if isinstance(self.method, unicode) if 'unicode' in globals() else isinstance(self.method, str):
++                    self.method.encode('ascii')
++            except UnicodeEncodeError:
++                # If the method contains non-ASCII characters, fall back to GET
++                self.method = 'GET'
++                
++            # Convert to native string
++            self.method = to_native_string(self.method)
++        else:
++            self.method = 'GET'  # Default to GET for empty strings
+ 
+     def prepare_url(self, url, params):
+         """Prepares the given HTTP URL."""
+diff --git a/requests/sessions.py b/requests/sessions.py
+index cc72f65d..7f7ef123 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -310,8 +310,36 @@ class Session(SessionRedirectMixin):
+             If Tuple, ('cert', 'key') pair.
+         """
+         # Create the Request.
++        # Convert method to native string to avoid Unicode issues in Python 2.7
++        from .utils import to_native_string
++        
++        # Handle None or non-string method names
++        if method is None:
++            method = 'GET'
++        elif not isinstance(method, (str, bytes, unicode) if 'unicode' in globals() else (str, bytes)):
++            method = str(method)
++            
++        # Convert to uppercase
++        if method:  # Skip empty strings
++            method = method.upper()
++            
++            # For non-ASCII method names, replace with GET
++            # HTTP method names must be ASCII (RFC 7230)
++            try:
++                # Check if the method can be encoded as ASCII
++                if isinstance(method, unicode) if 'unicode' in globals() else isinstance(method, str):
++                    method.encode('ascii')
++            except UnicodeEncodeError:
++                # If the method contains non-ASCII characters, fall back to GET
++                method = 'GET'
++        else:
++            method = 'GET'  # Default to GET for empty strings
++            
++        # Convert to native string
++        method = to_native_string(method)
++            
+         req = Request(
+-            method = method.upper(),
++            method = method,
+             url = url,
+             headers = headers,
+             files = files,
+diff --git a/requests/utils.py b/requests/utils.py
+index 4283560e..05644b85 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -576,8 +576,16 @@ def to_native_string(string, encoding='ascii'):
+         out = string
+     else:
+         if is_py2:
+-            out = string.encode(encoding)
++            try:
++                out = string.encode(encoding)
++            except UnicodeEncodeError:
++                # If we can't encode to ASCII, try to encode to UTF-8 and then to ASCII with errors='ignore'
++                out = string.encode('utf-8').decode('ascii', 'ignore').encode('ascii')
+         else:
+-            out = string.decode(encoding)
++            try:
++                out = string.decode(encoding)
++            except UnicodeDecodeError:
++                # If we can't decode from ASCII, try UTF-8
++                out = string.decode('utf-8', 'ignore')
+ 
+     return out

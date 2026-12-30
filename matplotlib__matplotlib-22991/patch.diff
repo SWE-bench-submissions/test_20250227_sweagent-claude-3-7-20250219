@@ -1,0 +1,18 @@
+diff --git a/lib/matplotlib/pyplot.py b/lib/matplotlib/pyplot.py
+index a06daab90a..95a94263fe 100644
+--- a/lib/matplotlib/pyplot.py
++++ b/lib/matplotlib/pyplot.py
+@@ -1087,7 +1087,12 @@ def sca(ax):
+     """
+     Set the current Axes to *ax* and the current Figure to the parent of *ax*.
+     """
+-    figure(ax.figure)
++    # Handle the case where ax.figure is a SubFigure
++    from matplotlib.figure import SubFigure
++    if isinstance(ax.figure, SubFigure):
++        figure(ax.figure.figure)
++    else:
++        figure(ax.figure)
+     ax.figure.sca(ax)
+ 
+ 

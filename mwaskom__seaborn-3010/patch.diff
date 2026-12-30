@@ -1,0 +1,28 @@
+diff --git a/seaborn/_stats/regression.py b/seaborn/_stats/regression.py
+index 7b7ddc8d..c1915229 100644
+--- a/seaborn/_stats/regression.py
++++ b/seaborn/_stats/regression.py
+@@ -23,12 +23,20 @@ class PolyFit(Stat):
+ 
+         x = data["x"]
+         y = data["y"]
+-        if x.nunique() <= self.order:
++        
++        # Filter out rows with missing values in either x or y
++        valid_mask = ~(x.isna() | y.isna())
++        valid_x = x[valid_mask]
++        valid_y = y[valid_mask]
++        
++        if len(valid_x) <= self.order:
++            # Not enough valid data points to fit polynomial of the given order
+             # TODO warn?
+             xx = yy = []
+         else:
+-            p = np.polyfit(x, y, self.order)
+-            xx = np.linspace(x.min(), x.max(), self.gridsize)
++            p = np.polyfit(valid_x, valid_y, self.order)
++            # Use min/max of valid data for the range
++            xx = np.linspace(valid_x.min(), valid_x.max(), self.gridsize)
+             yy = np.polyval(p, xx)
+ 
+         return pd.DataFrame(dict(x=xx, y=yy))

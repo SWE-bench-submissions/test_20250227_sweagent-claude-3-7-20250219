@@ -1,0 +1,156 @@
+diff --git a/xarray/__init__.py b/xarray/__init__.py
+index 10f16e58..b77e656c 100644
+--- a/xarray/__init__.py
++++ b/xarray/__init__.py
+@@ -16,7 +16,7 @@ from .conventions import SerializationWarning, decode_cf
+ from .core.alignment import align, broadcast
+ from .core.combine import combine_by_coords, combine_nested
+ from .core.common import ALL_DIMS, full_like, ones_like, zeros_like
+-from .core.computation import apply_ufunc, corr, cov, dot, polyval, unify_chunks, where
++from .core.computation import apply_ufunc, corr, cov, cross, dot, polyval, unify_chunks, where
+ from .core.concat import concat
+ from .core.dataarray import DataArray
+ from .core.dataset import Dataset
+@@ -56,6 +56,7 @@ __all__ = (
+     "combine_by_coords",
+     "combine_nested",
+     "concat",
++    "cross",
+     "decode_cf",
+     "dot",
+     "cov",
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 191b7771..afa0b99a 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -1373,6 +1373,78 @@ def _cov_corr(da_a, da_b, dim=None, ddof=0, method=None):
+         return corr
+ 
+ 
++def cross(a, b, spatial_dim, output_dtype=None):
++    """Vector cross product for xarray objects. A wrapper around np.cross.
++
++    Parameters
++    ----------
++    a : DataArray or Variable
++        First array to compute cross product with.
++    b : DataArray or Variable
++        Second array to compute cross product with.
++    spatial_dim : str
++        Dimension along which to compute the cross product.
++    output_dtype : dtype, optional
++        Dtype of the output. If not specified, the dtype of `a` is used.
++
++    Returns
++    -------
++    DataArray or Variable
++        The cross product of a and b along the specified dimension.
++
++    Examples
++    --------
++    >>> a = xr.DataArray(np.empty((10, 3)), dims=['line', 'cartesian'])
++    >>> b = xr.full_like(a, 1)
++    >>> c = xr.cross(a, b, 'cartesian')
++    >>> c.dims
++    ('line', 'cartesian')
++    """
++    from .dataarray import DataArray
++    from .variable import Variable
++
++    if not isinstance(a, (Variable, DataArray)) or not isinstance(b, (Variable, DataArray)):
++        raise TypeError(
++            "Only xr.DataArray and xr.Variable are supported."
++            "Given {}.".format([type(a), type(b)])
++        )
++
++    for d in (a, b):
++        if spatial_dim not in d.dims:
++            raise ValueError('dimension {} not in {}'.format(spatial_dim, d))
++        if d.sizes[spatial_dim] not in (2, 3):
++            raise ValueError('dimension {} must have length 2 or 3 in {}'.format(spatial_dim, d))
++
++    if output_dtype is None:
++        output_dtype = a.dtype
++    
++    # Define a wrapper function to ensure the output dtype
++    def cross_wrapper(a, b):
++        return np.cross(a, b).astype(output_dtype)
++    
++    # Handle 2D vectors specially
++    if a.sizes[spatial_dim] == 2:
++        # For 2D vectors, numpy.cross returns a scalar
++        result = apply_ufunc(
++            cross_wrapper, a, b,
++            input_core_dims=[[spatial_dim], [spatial_dim]],
++            output_core_dims=[[]],
++            dask='parallelized',
++            output_dtypes=[output_dtype]
++        )
++        return result
++    else:
++        # For 3D vectors, use numpy.cross directly
++        result = apply_ufunc(
++            cross_wrapper, a, b,
++            input_core_dims=[[spatial_dim], [spatial_dim]],
++            output_core_dims=[[spatial_dim]],
++            dask='parallelized',
++            output_dtypes=[output_dtype]
++        )
++        return result
++
++
+ def dot(*arrays, dims=None, **kwargs):
+     """Generalized dot product for xarray objects. Like np.einsum, but
+     provides a simpler interface based on array dimensions.
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index 05d06400..e8f2e217 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -3306,6 +3306,47 @@ class DataArray(AbstractArray, DataWithCoords, DataArrayArithmetic):
+     def imag(self) -> "DataArray":
+         return self._replace(self.variable.imag)
+ 
++    def cross(
++        self, other: "DataArray", spatial_dim: Hashable, output_dtype=None
++    ) -> "DataArray":
++        """Perform cross product of two DataArrays along a specified dimension.
++
++        Parameters
++        ----------
++        other : DataArray
++            The other array with which the cross product is performed.
++        spatial_dim : hashable
++            Dimension along which to compute the cross product.
++        output_dtype : dtype, optional
++            Dtype of the output. If not specified, the dtype of this array is used.
++
++        Returns
++        -------
++        result : DataArray
++            Array resulting from the cross product along the specified dimension.
++
++        See Also
++        --------
++        cross
++        numpy.cross
++
++        Examples
++        --------
++        >>> a = xr.DataArray(np.empty((10, 3)), dims=['line', 'cartesian'])
++        >>> b = xr.full_like(a, 1)
++        >>> c = a.cross(b, 'cartesian')
++        >>> c.dims
++        ('line', 'cartesian')
++        """
++        if isinstance(other, Dataset):
++            raise NotImplementedError(
++                "cross products are not yet supported with Dataset objects."
++            )
++        if not isinstance(other, DataArray):
++            raise TypeError("cross only operates on DataArrays.")
++
++        return computation.cross(self, other, spatial_dim, output_dtype=output_dtype)
++
+     def dot(
+         self, other: "DataArray", dims: Union[Hashable, Sequence[Hashable], None] = None
+     ) -> "DataArray":

@@ -1,0 +1,88 @@
+diff --git a/xarray/core/combine.py b/xarray/core/combine.py
+index 65087b05..b3fedc3c 100644
+--- a/xarray/core/combine.py
++++ b/xarray/core/combine.py
+@@ -115,11 +115,8 @@ def _infer_concat_order_from_coords(datasets):
+     return combined_ids, concat_dims
+ 
+ 
+-def _check_shape_tile_ids(combined_tile_ids):
+-    tile_ids = combined_tile_ids.keys()
+-
+-    # Check all tuples are the same length
+-    # i.e. check that all lists are nested to the same depth
++def _check_consistent_depths(tile_ids):
++    """Check that all tuples are the same length (nested to the same depth)."""
+     nesting_depths = [len(tile_id) for tile_id in tile_ids]
+     if not nesting_depths:
+         nesting_depths = [0]
+@@ -128,9 +125,11 @@ def _check_shape_tile_ids(combined_tile_ids):
+             "The supplied objects do not form a hypercube because"
+             " sub-lists do not have consistent depths"
+         )
++    return nesting_depths[0]
+ 
+-    # Check all lists along one dimension are same length
+-    for dim in range(nesting_depths[0]):
++def _check_hypercube_tiles(tile_ids, nesting_depth):
++    """Check that all lists along one dimension are same length (complete hypercube)."""
++    for dim in range(nesting_depth):
+         indices_along_dim = [tile_id[dim] for tile_id in tile_ids]
+         occurrences = Counter(indices_along_dim)
+         if len(set(occurrences.values())) != 1:
+@@ -140,6 +139,27 @@ def _check_shape_tile_ids(combined_tile_ids):
+                 "lengths along dimension" + str(dim)
+             )
+ 
++def _check_shape_tile_ids(combined_tile_ids, check_for_complete_hypercube=True):
++    """Check that the combined tile IDs form a valid shape.
++    
++    Parameters
++    ----------
++    combined_tile_ids : dict
++        Dictionary with keys as tile IDs and values as datasets
++    check_for_complete_hypercube : bool, optional
++        If True, check that the combined tile IDs form a complete hypercube.
++        If False, only check that all tile IDs have the same nesting depth.
++    """
++    tile_ids = combined_tile_ids.keys()
++
++    # Check all tuples are the same length
++    # i.e. check that all lists are nested to the same depth
++    nesting_depth = _check_consistent_depths(tile_ids)
++    
++    # Check all lists along one dimension are same length (complete hypercube)
++    if check_for_complete_hypercube:
++        _check_hypercube_tiles(tile_ids, nesting_depth)
++
+ 
+ def _combine_nd(
+     combined_ids,
+@@ -476,6 +496,7 @@ def combine_by_coords(
+     coords="different",
+     fill_value=dtypes.NA,
+     join="outer",
++    check_for_complete_hypercube=False,
+ ):
+     """
+     Attempt to auto-magically combine the given datasets into one by using
+@@ -550,6 +571,10 @@ def combine_by_coords(
+         - 'override': if indexes are of same size, rewrite indexes to be
+           those of the first object with that dimension. Indexes for the same
+           dimension must have the same size in all objects.
++    check_for_complete_hypercube : bool, optional
++        If True, check that the combined datasets form a complete hypercube.
++        If False (default), allow missing values in the hypercube, which will
++        be filled with `fill_value`.
+ 
+     Returns
+     -------
+@@ -667,7 +692,7 @@ def combine_by_coords(
+             list(datasets_with_same_vars)
+         )
+ 
+-        _check_shape_tile_ids(combined_ids)
++        _check_shape_tile_ids(combined_ids, check_for_complete_hypercube=check_for_complete_hypercube)
+ 
+         # Concatenate along all of concat_dims one by one to create single ds
+         concatenated = _combine_nd(

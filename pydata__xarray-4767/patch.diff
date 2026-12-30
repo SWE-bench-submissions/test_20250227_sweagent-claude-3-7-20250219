@@ -1,0 +1,18 @@
+diff --git a/xarray/core/utils.py b/xarray/core/utils.py
+index bbd80b97..7dfb84c6 100644
+--- a/xarray/core/utils.py
++++ b/xarray/core/utils.py
+@@ -759,7 +759,12 @@ def infix_dims(dims_supplied: Collection, dims_all: Collection) -> Iterator:
+             if d == ...:
+                 yield from other_dims
+             else:
+-                yield d
++                # Only yield dimensions that exist in dims_all
++                if d in dims_all:
++                    yield d
++                else:
++                    # Raise a more informative error message for non-existing dimensions
++                    raise ValueError(f"'{d}' not found in array dimensions {dims_all}")
+     else:
+         if set(dims_supplied) ^ set(dims_all):
+             raise ValueError(

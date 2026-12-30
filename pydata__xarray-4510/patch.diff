@@ -1,0 +1,67 @@
+diff --git a/xarray/core/rolling.py b/xarray/core/rolling.py
+index 0bffc215..2845e177 100644
+--- a/xarray/core/rolling.py
++++ b/xarray/core/rolling.py
+@@ -354,11 +354,28 @@ class DataArrayRolling(Rolling):
+             for d in self.dim
+         }
+         windows = self.construct(rolling_dim)
+-        result = windows.reduce(func, dim=list(rolling_dim.values()), **kwargs)
++        
++        # Get keep_attrs from kwargs or self.keep_attrs
++        keep_attrs = kwargs.get('keep_attrs', None)
++        if keep_attrs is None:
++            keep_attrs = _get_keep_attrs(self.keep_attrs)
++        else:
++            # Remove keep_attrs from kwargs to avoid passing it twice
++            kwargs = {k: v for k, v in kwargs.items() if k != 'keep_attrs'}
++            
++        # Pass keep_attrs to the reduce operation
++        result = windows.reduce(func, dim=list(rolling_dim.values()), keep_attrs=keep_attrs, **kwargs)
+ 
+         # Find valid windows based on count.
+         counts = self._counts()
+-        return result.where(counts >= self.min_periods)
++        result = result.where(counts >= self.min_periods)
++        
++        # Preserve attributes and name if keep_attrs is True
++        if keep_attrs:
++            result.attrs.update(self.obj.attrs)
++            result.name = self.obj.name
++            
++        return result
+ 
+     def _counts(self):
+         """ Number of non-nan entries in each rolling window. """
+@@ -423,7 +440,16 @@ class DataArrayRolling(Rolling):
+         if self.center[0]:
+             values = values[valid]
+         result = DataArray(values, self.obj.coords)
+-
++        
++        # Preserve attributes and name if keep_attrs is True
++        keep_attrs = kwargs.get('keep_attrs', None)
++        if keep_attrs is None:
++            keep_attrs = _get_keep_attrs(self.keep_attrs)
++            
++        if keep_attrs:
++            result.attrs.update(self.obj.attrs)
++            result.name = self.obj.name
++            
+         return result
+ 
+     def _numpy_or_bottleneck_reduce(
+@@ -437,6 +463,13 @@ class DataArrayRolling(Rolling):
+             )
+             del kwargs["dim"]
+ 
++        # Get keep_attrs from kwargs or self.keep_attrs
++        keep_attrs = kwargs.get('keep_attrs', None)
++        if keep_attrs is None:
++            keep_attrs = _get_keep_attrs(self.keep_attrs)
++            kwargs['keep_attrs'] = keep_attrs
++        # We don't need to remove keep_attrs from kwargs here as it will be handled in reduce()
++
+         if (
+             bottleneck_move_func is not None
+             and not is_duck_dask_array(self.obj.data)

@@ -1,0 +1,15 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index ebe5da43e2..0f58f09d91 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -2465,7 +2465,9 @@ class _SelectorWidget(AxesWidget):
+         artist.set(**props)
+         if self.useblit:
+             self.update()
+-        self._props.update(props)
++        # Only update _props if it exists
++        if hasattr(self, '_props'):
++            self._props.update(props)
+ 
+     def set_handle_props(self, **handle_props):
+         """

@@ -1,0 +1,39 @@
+diff --git a/xarray/core/duck_array_ops.py b/xarray/core/duck_array_ops.py
+index 53849a3e..32b8e94b 100644
+--- a/xarray/core/duck_array_ops.py
++++ b/xarray/core/duck_array_ops.py
+@@ -321,7 +321,12 @@ def _create_nan_agg_method(name, dask_module=dask_array, coerce_strings=False):
+             values = values.astype(object)
+ 
+         func = None
+-        if skipna or (skipna is None and values.dtype.kind in "cfO"):
++        # Use nanops functions if:
++        # 1. skipna is True, or
++        # 2. skipna is None and dtype is float, complex, or object, or
++        # 3. min_count is specified (for sum and prod)
++        if (skipna or (skipna is None and values.dtype.kind in "cfO") or 
++            (name in ["sum", "prod"] and "min_count" in kwargs)):
+             nanname = "nan" + name
+             func = getattr(nanops, nanname)
+         else:
+diff --git a/xarray/core/nanops.py b/xarray/core/nanops.py
+index 5eb88bcd..c5a1e3ca 100644
+--- a/xarray/core/nanops.py
++++ b/xarray/core/nanops.py
+@@ -36,9 +36,13 @@ def _maybe_null_out(result, axis, mask, min_count=1):
+             result = result.astype(dtype)
+             result[null_mask] = fill_value
+ 
+-    elif getattr(result, "dtype", None) not in dtypes.NAT_TYPES:
+-        null_mask = mask.size - mask.sum()
+-        if null_mask < min_count:
++    else:
++        # For scalar results, check if we have enough non-NaN values
++        # mask.size is the total number of elements
++        # mask.sum() is the number of NaN elements (that were replaced)
++        # So mask.size - mask.sum() is the number of non-NaN elements
++        non_nan_count = mask.size - mask.sum()
++        if non_nan_count < min_count:
+             result = np.nan
+ 
+     return result

@@ -1,0 +1,26 @@
+diff --git a/lib/matplotlib/pyplot.py b/lib/matplotlib/pyplot.py
+index f11d66844a..a19a199fdf 100644
+--- a/lib/matplotlib/pyplot.py
++++ b/lib/matplotlib/pyplot.py
+@@ -768,6 +768,9 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
+                 f"Consider using `matplotlib.pyplot.close()`.",
+                 RuntimeWarning)
+ 
++        # Store existing figure managers before creating a new one
++        existing_managers = list(_pylab_helpers.Gcf.figs.items())
++        
+         manager = new_figure_manager(
+             num, figsize=figsize, dpi=dpi,
+             facecolor=facecolor, edgecolor=edgecolor, frameon=frameon,
+@@ -776,6 +779,11 @@ def figure(num=None,  # autoincrement if None, else integer from 1-N
+         if fig_label:
+             fig.set_label(fig_label)
+ 
++        # Restore any managers that were removed during the creation of the new figure
++        for n, m in existing_managers:
++            if n != num and n not in _pylab_helpers.Gcf.figs:
++                _pylab_helpers.Gcf.figs[n] = m
++        
+         _pylab_helpers.Gcf._set_new_active_manager(manager)
+ 
+         # make sure backends (inline) that we don't ship that expect this

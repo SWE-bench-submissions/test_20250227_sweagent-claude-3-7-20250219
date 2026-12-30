@@ -1,0 +1,29 @@
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index 9faf74dd..97c0d271 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -4710,8 +4710,22 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+                         **kwargs,
+                     )
+ 
+-        coord_names = {k for k in self.coords if k in variables}
+-        indexes = {k: v for k, v in self.indexes.items() if k in variables}
++        # Get the dimensions that remain after reduction
++        remaining_dims = set()
++        for var in variables.values():
++            remaining_dims.update(var.dims)
++        
++        # Keep coordinates for remaining dimensions
++        coord_names = {k for k in self.coords if k in variables or k in remaining_dims}
++        
++        # Add coordinates for remaining dimensions that aren't already in variables
++        for k, v in self._variables.items():
++            if k in self.coords and k not in variables:
++                # Check if this coordinate depends only on dimensions that remain
++                if set(v.dims).issubset(remaining_dims):
++                    variables[k] = v
++        
++        indexes = {k: v for k, v in self.indexes.items() if k in variables or k in remaining_dims}
+         attrs = self.attrs if keep_attrs else None
+         return self._replace_with_new_dims(
+             variables, coord_names=coord_names, attrs=attrs, indexes=indexes

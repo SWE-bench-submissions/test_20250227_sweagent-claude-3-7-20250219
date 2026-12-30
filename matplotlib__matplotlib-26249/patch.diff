@@ -1,0 +1,67 @@
+diff --git a/lib/mpl_toolkits/mplot3d/axes3d.py b/lib/mpl_toolkits/mplot3d/axes3d.py
+index 25cf17cab1..fe13930e57 100644
+--- a/lib/mpl_toolkits/mplot3d/axes3d.py
++++ b/lib/mpl_toolkits/mplot3d/axes3d.py
+@@ -2249,13 +2249,60 @@ class Axes3D(Axes):
+             *[np.ravel(np.ma.filled(t, np.nan)) for t in [xs, ys, zs]])
+         s = np.ma.ravel(s)  # This doesn't have to match x, y in size.
+ 
+-        xs, ys, zs, s, c = cbook.delete_masked_points(xs, ys, zs, s, c)
++        # Create a mask for NaN values in xs, ys, zs
++        mask = ~(np.isnan(xs) | np.isnan(ys) | np.isnan(zs))
++        
++        # Apply the mask to xs, ys, zs
++        xs = xs[mask]
++        ys = ys[mask]
++        zs = zs[mask]
++        
++        # Apply the mask to s if it's array-like with matching size
++        if np.iterable(s) and len(s) == len(mask):
++            s = s[mask]
++            
++        # Apply the mask to c if it's array-like with matching size
++        # and not a string or a single color
++        if c is not None and np.iterable(c) and not isinstance(c, str):
++            # If c is a list of colors with the same length as the original data
++            if len(c) == len(mask):
++                c = [c[idx] for idx in range(len(c)) if mask[idx]]
++            # If c is a list of colors with a different length, we need to handle it differently
++            # to avoid the "inconsistent with 'x' and 'y'" error
++            elif len(c) != 1:  # If it's not a single color
++                # Use the first color for all points if c has fewer elements than valid points
++                if len(c) < len(xs):
++                    c = c[0] if len(c) > 0 else None
++                # Use only as many colors as we have valid points if c has more elements
++                elif len(c) > len(xs):
++                    c = c[:len(xs)]
++        
++        # Handle 'color' keyword argument similarly
++        if 'color' in kwargs and kwargs['color'] is not None:
++            color = kwargs['color']
++            if np.iterable(color) and not isinstance(color, str):
++                # If color is a list of colors with the same length as the original data
++                if len(color) == len(mask):
++                    kwargs['color'] = [color[idx] for idx in range(len(color)) if mask[idx]]
++                # If color is a list of colors with a different length
++                elif len(color) != 1:  # If it's not a single color
++                    # Use the first color for all points if color has fewer elements than valid points
++                    if len(color) < len(xs):
++                        kwargs['color'] = color[0] if len(color) > 0 else None
++                    # Use only as many colors as we have valid points if color has more elements
++                    elif len(color) > len(xs):
++                        kwargs['color'] = color[:len(xs)]
+ 
+         # For xs and ys, 2D scatter() will do the copying.
+         if np.may_share_memory(zs_orig, zs):  # Avoid unnecessary copies.
+             zs = zs.copy()
+ 
+-        patches = super().scatter(xs, ys, s=s, c=c, *args, **kwargs)
++        # If there are no valid points (all NaN), return an empty collection
++        if len(xs) == 0:
++            patches = super().scatter([], [], s=s, c=c, *args, **kwargs)
++        else:
++            patches = super().scatter(xs, ys, s=s, c=c, *args, **kwargs)
++            
+         art3d.patch_collection_2d_to_3d(patches, zs=zs, zdir=zdir,
+                                         depthshade=depthshade)
+ 

@@ -1,0 +1,15 @@
+diff --git a/lib/matplotlib/markers.py b/lib/matplotlib/markers.py
+index eb689ef661..7fdc11d0a7 100644
+--- a/lib/matplotlib/markers.py
++++ b/lib/matplotlib/markers.py
+@@ -514,8 +514,9 @@ class MarkerStyle:
+         width = xmax - xmin
+         height = ymax - ymin
+         max_dim = max(width, height)
++        # Center the path by translating to the center of the bounding box
+         self._transform = Affine2D() \
+-            .translate(-xmin + 0.5 * -width, -ymin + 0.5 * -height) \
++            .translate(-0.5 * (xmin + xmax), -0.5 * (ymin + ymax)) \
+             .scale(1.0 / max_dim)
+         self._path = text
+         self._snap = False

@@ -1,0 +1,120 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index 24a5bcad98..ba5dca4be0 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -1723,6 +1723,8 @@ class MultiCursor(Widget):
+             useblit
+             and all(canvas.supports_blit for canvas in self._canvas_infos))
+         self.needclear = False
++        # Store the last cursor position to maintain visibility
++        self.last_cursor_position = {'x': xmid, 'y': ymid}
+ 
+         if self.useblit:
+             lineprops['animated'] = True
+@@ -1752,9 +1754,43 @@ class MultiCursor(Widget):
+                 canvas.mpl_connect('motion_notify_event', self.onmove),
+                 canvas.mpl_connect('draw_event', self.clear),
+             ]
+-
++            
++            # For nbagg/webagg backends with useblit=False, we need to ensure the cursor stays visible
++            if not self.useblit:
++                backend_name = canvas.__class__.__module__.split('.')[-1]
++                if backend_name in ('backend_nbagg', 'backend_webagg_core'):
++                    # Add a timer to keep the cursor visible
++                    self._timer = canvas.new_timer(interval=100)
++                    self._timer.add_callback(self._refresh_cursor)
++                    self._timer.start()
++
++    def _refresh_cursor(self):
++        """Refresh the cursor to keep it visible in nbagg/webagg backends."""
++        if not self.visible:
++            return
++            
++        # Update the cursor lines with the last known position
++        if self.vertOn:
++            for line in self.vlines:
++                line.set_xdata((self.last_cursor_position['x'], self.last_cursor_position['x']))
++                line.set_visible(self.visible)
++        if self.horizOn:
++            for line in self.hlines:
++                line.set_ydata((self.last_cursor_position['y'], self.last_cursor_position['y']))
++                line.set_visible(self.visible)
++                
++        # Only update if we need to and avoid excessive redraws to reduce CPU usage
++        if self.needclear:
++            self._update()
++            # Reset the needclear flag to avoid continuous redraws
++            self.needclear = False
++            
+     def disconnect(self):
+         """Disconnect events."""
++        # Stop the timer if it exists
++        if hasattr(self, '_timer'):
++            self._timer.stop()
++            
+         for canvas, info in self._canvas_infos.items():
+             for cid in info["cids"]:
+                 canvas.mpl_disconnect(cid)
+@@ -1772,19 +1808,32 @@ class MultiCursor(Widget):
+ 
+     def onmove(self, event):
+         if (self.ignore(event)
+-                or event.inaxes not in self.axes
+                 or not event.canvas.widgetlock.available(self)):
+             return
++            
++        # Only update if we're in one of the axes
++        in_axes = event.inaxes in self.axes
++        
++        # Always set needclear to ensure the cursor is drawn at least once
+         self.needclear = True
++        
+         if not self.visible:
+             return
++            
++        # Store the current cursor position if we're in the axes
++        if in_axes:
++            if event.xdata is not None:
++                self.last_cursor_position['x'] = event.xdata
++            if event.ydata is not None:
++                self.last_cursor_position['y'] = event.ydata
++            
+         if self.vertOn:
+             for line in self.vlines:
+-                line.set_xdata((event.xdata, event.xdata))
++                line.set_xdata((self.last_cursor_position['x'], self.last_cursor_position['x']))
+                 line.set_visible(self.visible)
+         if self.horizOn:
+             for line in self.hlines:
+-                line.set_ydata((event.ydata, event.ydata))
++                line.set_ydata((self.last_cursor_position['y'], self.last_cursor_position['y']))
+                 line.set_visible(self.visible)
+         self._update()
+ 
+@@ -1802,8 +1851,24 @@ class MultiCursor(Widget):
+             for canvas in self._canvas_infos:
+                 canvas.blit()
+         else:
++            # For non-blitting mode, we need to be more efficient to avoid high CPU usage
++            # Check if we're using nbagg backend
+             for canvas in self._canvas_infos:
+-                canvas.draw_idle()
++                backend_name = canvas.__class__.__module__.split('.')[-1]
++                if backend_name in ('backend_nbagg', 'backend_webagg_core'):
++                    # For nbagg/webagg, we need to be more careful with redraws
++                    # Only redraw the lines, not the entire canvas
++                    for ax in self.axes:
++                        if self.vertOn:
++                            for line in self.vlines:
++                                ax.draw_artist(line)
++                        if self.horizOn:
++                            for line in self.hlines:
++                                ax.draw_artist(line)
++                    canvas.draw_idle()
++                else:
++                    # For other backends, use the standard approach
++                    canvas.draw_idle()
+ 
+ 
+ class _SelectorWidget(AxesWidget):

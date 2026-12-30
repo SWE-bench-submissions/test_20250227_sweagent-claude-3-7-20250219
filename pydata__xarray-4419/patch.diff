@@ -1,0 +1,121 @@
+diff --git a/xarray/core/concat.py b/xarray/core/concat.py
+index 0955a95f..7a59dbed 100644
+--- a/xarray/core/concat.py
++++ b/xarray/core/concat.py
+@@ -343,9 +343,19 @@ def _parse_datasets(
+     data_vars: Set[Hashable] = set()  # list of data_vars
+     dim_coords: Dict[Hashable, Variable] = {}  # maps dim name to variable
+     dims_sizes: Dict[Hashable, int] = {}  # shared dimension sizes to expand variables
+-
+-    for ds in datasets:
+-        dims_sizes.update(ds.dims)
++    
++    # Keep track of the first dataset's dimension order
++    first_ds_dims_order = None
++
++    for i, ds in enumerate(datasets):
++        # For the first dataset, remember the dimension order
++        if i == 0:
++            first_ds_dims_order = list(ds.dims)
++            
++        # Update dimensions sizes while preserving order from the first dataset
++        for dim, size in ds.dims.items():
++            dims_sizes[dim] = size
++            
+         all_coord_names.update(ds.coords)
+         data_vars.update(ds.data_vars)
+ 
+@@ -357,6 +367,20 @@ def _parse_datasets(
+             if dim not in dim_coords:
+                 dim_coords[dim] = ds.coords[dim].variable
+         dims = dims | set(ds.dims)
++    
++    # Ensure dims_sizes has the same order as the first dataset
++    if first_ds_dims_order is not None:
++        # Create a new ordered dict with the same order as the first dataset
++        ordered_dims_sizes = {}
++        # First add dimensions from the first dataset in their original order
++        for dim in first_ds_dims_order:
++            if dim in dims_sizes:
++                ordered_dims_sizes[dim] = dims_sizes[dim]
++        # Then add any remaining dimensions
++        for dim in dims_sizes:
++            if dim not in ordered_dims_sizes:
++                ordered_dims_sizes[dim] = dims_sizes[dim]
++        dims_sizes = ordered_dims_sizes
+ 
+     return dim_coords, dims_sizes, all_coord_names, data_vars
+ 
+@@ -464,6 +488,7 @@ def _dataset_concat(
+             assert isinstance(combined, Variable)
+             result_vars[k] = combined
+ 
++    # Create the result dataset with the variables
+     result = Dataset(result_vars, attrs=result_attrs)
+     absent_coord_names = coord_names - set(result.variables)
+     if absent_coord_names:
+@@ -479,6 +504,30 @@ def _dataset_concat(
+     if coord is not None:
+         # add concat dimension last to ensure that its in the final Dataset
+         result[coord.name] = coord
++    
++    # Ensure the dimension order is preserved from the first dataset
++    # This is needed because SortedKeysDict sorts keys alphabetically
++    if datasets:
++        # Get the original dimension order from the first dataset
++        original_dims_order = list(datasets[0].dims)
++        # Add the concat dimension if it's not already in the original dimensions
++        if dim not in original_dims_order:
++            # If we're concatenating along a new dimension, add it at the beginning
++            original_dims_order = [dim] + original_dims_order
++        
++        # Create a new ordered dictionary with dimensions in the original order
++        ordered_dims = {}
++        # First add dimensions from the original order
++        for d in original_dims_order:
++            if d in result.dims:
++                ordered_dims[d] = result.dims[d]
++        # Then add any remaining dimensions
++        for d in result.dims:
++            if d not in ordered_dims:
++                ordered_dims[d] = result.dims[d]
++        
++        # Replace the _dims attribute to preserve the order
++        result._dims = ordered_dims
+ 
+     return result
+ 
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index ce72d4a5..c4f44909 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -607,7 +607,8 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+         See `Dataset.sizes` and `DataArray.sizes` for consistently named
+         properties.
+         """
+-        return Frozen(SortedKeysDict(self._dims))
++        # Use a regular dict instead of SortedKeysDict to preserve dimension order
++        return Frozen(dict(self._dims))
+ 
+     @property
+     def sizes(self) -> Mapping[Hashable, int]:
+@@ -622,7 +623,8 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+         --------
+         DataArray.sizes
+         """
+-        return self.dims
++        # Use a regular dict instead of SortedKeysDict to preserve dimension order
++        return Frozen(dict(self._dims))
+ 
+     def load(self, **kwargs) -> "Dataset":
+         """Manually trigger loading and/or computation of this dataset's data
+@@ -1711,7 +1713,8 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+                             "This can be fixed by calling unify_chunks()."
+                         )
+                     chunks[dim] = c
+-        return Frozen(SortedKeysDict(chunks))
++        # Use a regular dict instead of SortedKeysDict to preserve dimension order
++        return Frozen(dict(chunks))
+ 
+     def chunk(
+         self,

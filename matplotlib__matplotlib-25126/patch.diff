@@ -1,0 +1,27 @@
+diff --git a/lib/matplotlib/lines.py b/lib/matplotlib/lines.py
+index ef92b975b2..9b37fbf025 100644
+--- a/lib/matplotlib/lines.py
++++ b/lib/matplotlib/lines.py
+@@ -720,6 +720,8 @@ class Line2D(Artist):
+         # docstring inherited
+         self._invalidx = True
+         self._invalidy = True
++        # Ensure the transformed path is recalculated when the transform changes
++        self._transformed_path = None
+         super().set_transform(t)
+ 
+     def _is_sorted(self, x):
+diff --git a/lib/matplotlib/transforms.py b/lib/matplotlib/transforms.py
+index 59428b53e3..c8fe50c650 100644
+--- a/lib/matplotlib/transforms.py
++++ b/lib/matplotlib/transforms.py
+@@ -2771,6 +2771,9 @@ class TransformedPath(TransformNode):
+                 Path._fast_from_codes_and_verts(
+                     self._transform.transform_non_affine(self._path.vertices),
+                     None, self._path)
++        # Always reset the invalid flag, even if we didn't recompute.
++        # This ensures that the path is properly revalidated when the transform changes,
++        # such as when changing scales.
+         self._invalid = 0
+ 
+     def get_transformed_points_and_affine(self):

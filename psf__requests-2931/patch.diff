@@ -1,0 +1,17 @@
+diff --git a/requests/utils.py b/requests/utils.py
+index 132cd2b5..922a4d6a 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -697,7 +697,11 @@ def to_native_string(string, encoding='ascii'):
+         if is_py2:
+             out = string.encode(encoding)
+         else:
+-            out = string.decode(encoding)
++            # Don't try to decode binary data (bytes) that's already encoded
++            if isinstance(string, bytes):
++                out = string
++            else:
++                out = string.decode(encoding)
+ 
+     return out
+ 

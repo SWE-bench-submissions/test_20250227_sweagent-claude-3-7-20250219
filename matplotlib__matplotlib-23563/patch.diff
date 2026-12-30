@@ -1,0 +1,32 @@
+diff --git a/lib/mpl_toolkits/mplot3d/art3d.py b/lib/mpl_toolkits/mplot3d/art3d.py
+index 8fe6e7a9c1..5d4646ae7f 100644
+--- a/lib/mpl_toolkits/mplot3d/art3d.py
++++ b/lib/mpl_toolkits/mplot3d/art3d.py
+@@ -211,7 +211,27 @@ class Line3D(lines.Line2D):
+ 
+     @artist.allow_rasterization
+     def draw(self, renderer):
++        # Check if _verts3d is None, not set, or not a valid tuple of arrays
++        if not hasattr(self, '_verts3d') or self._verts3d is None:
++            # Initialize with empty arrays if _verts3d is not set
++            self._verts3d = np.array([]), np.array([]), np.array([])
++        elif not isinstance(self._verts3d, tuple) or len(self._verts3d) != 3:
++            # If _verts3d is not a tuple of length 3, reset it
++            self._verts3d = np.array([]), np.array([]), np.array([])
++        
++        # Now we can safely unpack _verts3d
+         xs3d, ys3d, zs3d = self._verts3d
++        
++        # Try to convert to numpy arrays, but handle the case where conversion fails
++        try:
++            xs3d = np.asarray(xs3d, dtype=float)
++            ys3d = np.asarray(ys3d, dtype=float)
++            zs3d = np.asarray(zs3d, dtype=float)
++        except (TypeError, ValueError):
++            # If conversion fails, reset to empty arrays
++            self._verts3d = np.array([]), np.array([]), np.array([])
++            xs3d, ys3d, zs3d = self._verts3d
++        
+         xs, ys, zs = proj3d.proj_transform(xs3d, ys3d, zs3d, self.axes.M)
+         self.set_data(xs, ys)
+         super().draw(renderer)

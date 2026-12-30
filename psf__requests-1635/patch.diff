@@ -1,0 +1,51 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 00000000..9549cbef
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,44 @@
++#!/usr/bin/env python
++# -*- coding: utf-8 -*-
++
++import sys
++import os
++
++# Add the current directory to the path so we can import the local requests module
++sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
++
++import requests
++
++def test_cookies_not_persisted():
++    print("Testing cookies not persisted when set via functional API...")
++    
++    # Create a session
++    s = requests.Session()
++    
++    # Make a request with cookies
++    r = s.get('http://httpbin.org/redirect/1', cookies={'Hi': 'There'})
++    
++    # Check if the cookie is in the redirected request
++    try:
++        cookie_header = r.request.headers['Cookie']
++        print(f"SUCCESS: Cookie found in redirected request: {cookie_header}")
++    except KeyError:
++        print("FAIL: Cookie not found in redirected request")
++    
++    # Check if the cookie is in the original request (history[0])
++    try:
++        cookie_header = r.history[0].request.headers['Cookie']
++        print(f"SUCCESS: Cookie found in original request: {cookie_header}")
++    except KeyError:
++        print("FAIL: Cookie not found in original request")
++    
++    # Return True if both tests pass, False otherwise
++    return ('Cookie' in r.request.headers and 'Cookie' in r.history[0].request.headers)
++
++if __name__ == "__main__":
++    result = test_cookies_not_persisted()
++    if result:
++        print("\nAll tests PASSED!")
++    else:
++        print("\nSome tests FAILED!")
++        sys.exit(1)
+\ No newline at end of file

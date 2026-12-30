@@ -1,0 +1,36 @@
+diff --git a/requests/models.py b/requests/models.py
+index 24aa9ae3..77435aa4 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -704,11 +704,16 @@ class Response(object):
+                     raise ConnectionError(e)
+             else:
+                 # Standard file-like object.
+-                while True:
+-                    chunk = self.raw.read(chunk_size)
+-                    if not chunk:
+-                        break
+-                    yield chunk
++                if self.raw is None:
++                    # If self.raw is None, there's nothing to read from
++                    # Return an empty bytes object to avoid AttributeError
++                    yield bytes()
++                else:
++                    while True:
++                        chunk = self.raw.read(chunk_size)
++                        if not chunk:
++                            break
++                        yield chunk
+ 
+             self._content_consumed = True
+ 
+@@ -892,6 +897,9 @@ class Response(object):
+ 
+         *Note: Should not normally need to be called explicitly.*
+         """
++        if self.raw is None:
++            return
++            
+         if not self._content_consumed:
+             self.raw.close()
+ 

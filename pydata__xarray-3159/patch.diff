@@ -1,0 +1,48 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index e3e543b6..995fac41 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -248,12 +248,17 @@ class DataArray(AbstractArray, DataWithCoords):
+         """
+         Parameters
+         ----------
+-        data : array_like
++        data : array_like or scalar
+             Values for this array. Must be an ``numpy.ndarray``, ndarray like,
+             or castable to an ``ndarray``. If a self-described xarray or pandas
+             object, attempts are made to use this array's metadata to fill in
+             other unspecified arguments. A view of the array's data is used
+             instead of a copy if possible.
++            
++            If a scalar value is provided and both `dims` and `coords` are specified,
++            an array will be created with the given shape and filled with the scalar value.
++            This is useful for creating arrays with a default value and filling in
++            specific values later.
+         coords : sequence or dict of array_like objects, optional
+             Coordinates (tick labels) to use for indexing along each dimension.
+             The following notations are accepted:
+@@ -323,6 +328,24 @@ class DataArray(AbstractArray, DataWithCoords):
+             if encoding is None:
+                 encoding = getattr(data, "encoding", None)
+ 
++            # Handle scalar values for data by creating an array filled with the value
++            if (np.isscalar(data) or data is None) and dims is not None:
++                # Get the shape from the coords or create a shape based on dims
++                if coords is not None and utils.is_dict_like(coords):
++                    shape = []
++                    for dim in dims:
++                        if dim in coords:
++                            coord_var = as_variable(coords[dim], name=dim)
++                            shape.append(coord_var.size)
++                        else:
++                            raise ValueError(f"Cannot determine the size of dimension {dim}")
++                    # Create an array filled with the scalar value
++                    # Use np.nan as the default value for None
++                    fill_value = np.nan if data is None else data
++                    data = np.full(shape, fill_value)
++                else:
++                    raise ValueError("Cannot determine the shape for scalar data. Please provide coords.")
++            
+             data = as_compatible_data(data)
+             coords, dims = _infer_coords_and_dims(data.shape, coords, dims)
+             variable = Variable(dims, data, attrs, encoding, fastpath=True)

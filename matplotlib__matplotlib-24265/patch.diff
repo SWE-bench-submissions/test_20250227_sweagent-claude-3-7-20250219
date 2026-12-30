@@ -1,0 +1,38 @@
+diff --git a/lib/matplotlib/style/core.py b/lib/matplotlib/style/core.py
+index fb0a5426e6..0f4290b37a 100644
+--- a/lib/matplotlib/style/core.py
++++ b/lib/matplotlib/style/core.py
+@@ -255,6 +255,33 @@ def reload_library():
+     """Reload the style library."""
+     global library
+     library = update_user_library(_base_library)
++    
++    # Add backward compatibility for seaborn style names
++    seaborn_styles = [
++        "seaborn",
++        "seaborn-bright",
++        "seaborn-colorblind",
++        "seaborn-dark",
++        "seaborn-darkgrid",
++        "seaborn-dark-palette",
++        "seaborn-deep",
++        "seaborn-muted",
++        "seaborn-notebook",
++        "seaborn-paper",
++        "seaborn-pastel",
++        "seaborn-poster",
++        "seaborn-talk",
++        "seaborn-ticks",
++        "seaborn-white",
++        "seaborn-whitegrid",
++    ]
++    
++    # Create aliases for backward compatibility
++    for style_name in seaborn_styles:
++        v0_8_name = style_name.replace("seaborn", "seaborn-v0_8")
++        if v0_8_name in library and style_name not in library:
++            library[style_name] = library[v0_8_name]
++    
+     available[:] = sorted(library.keys())
+ 
+ 

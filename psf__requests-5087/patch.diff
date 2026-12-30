@@ -1,0 +1,52 @@
+diff --git a/requests/models.py b/requests/models.py
+index 62dcd0b7..cd14ad33 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -589,13 +589,14 @@ class Response(object):
+     """
+ 
+     __attrs__ = [
+-        '_content', 'status_code', 'headers', 'url', 'history',
++        '_content', '_content_exception', 'status_code', 'headers', 'url', 'history',
+         'encoding', 'reason', 'cookies', 'elapsed', 'request'
+     ]
+ 
+     def __init__(self):
+         self._content = False
+         self._content_consumed = False
++        self._content_exception = None
+         self._next = None
+ 
+         #: Integer Code of responded HTTP Status, e.g. 404 or 200.
+@@ -816,6 +817,10 @@ class Response(object):
+     def content(self):
+         """Content of the response, in bytes."""
+ 
++        # If we have a stored exception from a previous attempt, raise it again
++        if hasattr(self, '_content_exception') and self._content_exception:
++            raise self._content_exception
++
+         if self._content is False:
+             # Read the contents.
+             if self._content_consumed:
+@@ -825,9 +830,17 @@ class Response(object):
+             if self.status_code == 0 or self.raw is None:
+                 self._content = None
+             else:
+-                self._content = b''.join(self.iter_content(CONTENT_CHUNK_SIZE)) or b''
+-
+-        self._content_consumed = True
++                try:
++                    self._content = b''.join(self.iter_content(CONTENT_CHUNK_SIZE)) or b''
++                    self._content_consumed = True
++                except Exception as e:
++                    # Store the exception for future access attempts
++                    self._content_exception = e
++                    raise
++        else:
++            # Mark as consumed if we have content and no exception
++            self._content_consumed = True
++            
+         # don't need to release the connection; that's been handled by urllib3
+         # since we exhausted the data.
+         return self._content

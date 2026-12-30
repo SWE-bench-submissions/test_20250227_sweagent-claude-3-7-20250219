@@ -1,0 +1,527 @@
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+index d1c4e5446b..ccc7cf3611 100644
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -803,7 +803,53 @@ class Query(object):
+         relabelling any references to them in select columns and the where
+         clause.
+         """
+-        assert set(change_map.keys()).intersection(set(change_map.values())) == set()
++        # Check for circular references in the change_map
++        # If there are circular references, we need to break them
++        # by creating a new set of aliases that don't have circular references
++        circular_references = set(change_map.keys()).intersection(set(change_map.values()))
++        if circular_references:
++            # Create a new change_map without circular references
++            clean_change_map = {}
++            temp_aliases = {}
++            
++            # First, create temporary aliases for all keys that are also values
++            for alias in circular_references:
++                temp_alias = "__" + alias
++                # Make sure the temporary alias doesn't collide with existing aliases
++                while temp_alias in self.alias_map or temp_alias in change_map.values():
++                    temp_alias = "_" + temp_alias
++                temp_aliases[alias] = temp_alias
++            
++            # Create a two-step change map: first to temp aliases, then to final aliases
++            for old_alias, new_alias in six.iteritems(change_map):
++                if old_alias in temp_aliases:
++                    clean_change_map[old_alias] = temp_aliases[old_alias]
++                else:
++                    clean_change_map[old_alias] = new_alias
++            
++            # Apply the first step of the change map
++            self._change_aliases_impl(clean_change_map)
++            
++            # Create the second step change map: from temp aliases to final aliases
++            second_change_map = {}
++            for alias, temp_alias in six.iteritems(temp_aliases):
++                if temp_alias in self.alias_map:
++                    final_alias = change_map[alias]
++                    second_change_map[temp_alias] = final_alias
++            
++            # Apply the second step of the change map if there are any temp aliases to change
++            if second_change_map:
++                self._change_aliases_impl(second_change_map)
++            return
++        
++        # No circular references, proceed with implementation
++        self._change_aliases_impl(change_map)
++        
++    def _change_aliases_impl(self, change_map):
++        """
++        Implementation of the change_aliases method.
++        This method assumes there are no circular references in the change_map.
++        """
+ 
+         # 1. Update references in "select" (normal columns plus aliases),
+         # "group by" and "where".
+diff --git a/fix_query.py b/fix_query.py
+new file mode 100644
+index 0000000000..5880b14f55
+--- /dev/null
++++ b/fix_query.py
+@@ -0,0 +1,70 @@
++import re
++
++# Read the file
++with open('/testbed/django/db/models/sql/query.py', 'r') as f:
++    content = f.read()
++
++# Define the pattern to match the change_aliases method
++pattern = r'def change_aliases\(self, change_map\):\s+""".*?"""\s+assert set\(change_map\.keys\(\)\)\.intersection\(set\(change_map\.values\(\)\)\) == set\(\)'
++replacement = '''def change_aliases(self, change_map):
++        """
++        Changes the aliases in change_map (which maps old-alias -> new-alias),
++        relabelling any references to them in select columns and the where
++        clause.
++        """
++        # Check for circular references in the change_map
++        # If there are circular references, we need to break them
++        # by creating a new set of aliases that don't have circular references
++        circular_references = set(change_map.keys()).intersection(set(change_map.values()))
++        if circular_references:
++            # Create a new change_map without circular references
++            clean_change_map = {}
++            temp_aliases = {}
++            
++            # First, create temporary aliases for all keys that are also values
++            for alias in circular_references:
++                temp_alias = "__" + alias
++                # Make sure the temporary alias doesn't collide with existing aliases
++                while temp_alias in self.alias_map or temp_alias in change_map.values():
++                    temp_alias = "_" + temp_alias
++                temp_aliases[alias] = temp_alias
++            
++            # Create a two-step change map: first to temp aliases, then to final aliases
++            for old_alias, new_alias in six.iteritems(change_map):
++                if old_alias in temp_aliases:
++                    clean_change_map[old_alias] = temp_aliases[old_alias]
++                else:
++                    clean_change_map[old_alias] = new_alias
++            
++            # Apply the first step of the change map
++            self._change_aliases_impl(clean_change_map)
++            
++            # Create the second step change map: from temp aliases to final aliases
++            second_change_map = {}
++            for alias, temp_alias in six.iteritems(temp_aliases):
++                if temp_alias in self.alias_map:
++                    final_alias = change_map[alias]
++                    second_change_map[temp_alias] = final_alias
++            
++            # Apply the second step of the change map if there are any temp aliases to change
++            if second_change_map:
++                self._change_aliases_impl(second_change_map)
++            return
++        
++        # No circular references, proceed with implementation
++        self._change_aliases_impl(change_map)
++        
++    def _change_aliases_impl(self, change_map):
++        """
++        Implementation of the change_aliases method.
++        This method assumes there are no circular references in the change_map.
++        """'''
++
++# Replace the pattern with the new implementation
++modified_content = re.sub(pattern, replacement, content, flags=re.DOTALL)
++
++# Write the modified content back to the file
++with open('/testbed/django/db/models/sql/query.py', 'w') as f:
++    f.write(modified_content)
++
++print("File modified successfully.")
+diff --git a/fix_query_part2.py b/fix_query_part2.py
+new file mode 100644
+index 0000000000..95addb6e4b
+--- /dev/null
++++ b/fix_query_part2.py
+@@ -0,0 +1,14 @@
++import re
++
++# Read the file
++with open('/testbed/django/db/models/sql/query.py', 'r') as f:
++    content = f.read()
++
++# Define the pattern to match the rest of the change_aliases method
++pattern = r'        # 1\. Update references in "select" \(normal columns plus aliases\),\s+# "group by" and "where"\.\s+self\.where\.relabel_aliases\(change_map\).*?del self\.alias_map\[old_alias\]'
++
++# Write the modified content back to the file
++with open('/testbed/django/db/models/sql/query.py', 'w') as f:
++    f.write(content.replace(pattern, '', 1))
++
++print("File modified successfully.")
+diff --git a/fix_query_part3.py b/fix_query_part3.py
+new file mode 100644
+index 0000000000..0e534fddb3
+--- /dev/null
++++ b/fix_query_part3.py
+@@ -0,0 +1,28 @@
++import re
++
++# Read the file
++with open('/testbed/django/db/models/sql/query.py', 'r') as f:
++    content = f.read()
++
++# Define the pattern to match the end of the _change_aliases_impl method
++pattern = r'            self\.alias_refcount\[new_alias\] = self\.alias_refcount\[old_alias\]\s+            del self\.alias_refcount\[old_alias\]\s+            del self\.alias_map\[old_alias\]'
++replacement = '''            self.alias_refcount[new_alias] = self.alias_refcount[old_alias]
++            del self.alias_refcount[old_alias]
++            del self.alias_map[old_alias]
++
++            table_aliases = self.table_map[alias_data.table_name]
++            for pos, alias in enumerate(table_aliases):
++                if alias == old_alias:
++                    table_aliases[pos] = new_alias
++                    break
++        self.external_aliases = {change_map.get(alias, alias)
++                                 for alias in self.external_aliases}'''
++
++# Replace the pattern with the new implementation
++modified_content = content.replace(pattern, replacement)
++
++# Write the modified content back to the file
++with open('/testbed/django/db/models/sql/query.py', 'w') as f:
++    f.write(modified_content)
++
++print("File modified successfully.")
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..607c846741
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,131 @@
++import os
++import sys
++import datetime
++
++# Set up Django environment
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django.conf.settings")
++sys.path.insert(0, "/testbed")
++
++# Configure minimal settings
++from django.conf import settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++        INSTALLED_APPS=[
++            'django.contrib.contenttypes',
++            'django.contrib.auth',
++            'testapp',
++        ],
++    )
++
++import django
++django.setup()
++
++from django.db import models
++from django.db.models import Q
++
++# Create a simple app
++class AppConfig:
++    name = 'testapp'
++    verbose_name = 'Test App'
++
++import sys
++sys.modules['testapp'] = type('testapp', (), {})
++sys.modules['testapp.apps'] = type('apps', (), {'TestAppConfig': AppConfig})
++sys.modules['testapp.models'] = type('models', (), {})
++
++# Create models similar to those in the PR description
++class Customer(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'testapp'
++
++class Invoice(models.Model):
++    customer = models.ForeignKey(Customer)
++    date_created = models.DateField(default=datetime.date.today, db_index=True)
++    date_sent = models.DateField(null=True, blank=True)
++    date_due = models.DateField(null=True, blank=True)
++    date_paid = models.DateField(null=True, blank=True)
++    date_credited = models.DateField(null=True, blank=True)
++    date_collect = models.DateField(null=True, blank=True)
++    invoice_type = models.CharField(default="invoice", max_length=32)
++    reminders = models.ManyToManyField("Invoice", related_name="reminded_set", blank=True)
++    reminder_counter = models.IntegerField(null=True, blank=True)
++    
++    class Meta:
++        app_label = 'testapp'
++
++# Create the schema
++from django.db import connection
++connection.creation.create_test_db(verbosity=0)
++
++# Create a customer
++customer = Customer.objects.create(name="Test Customer")
++
++# Create some invoices
++invoice1 = Invoice.objects.create(
++    customer=customer,
++    date_created=datetime.date.today(),
++    date_sent=datetime.date.today(),
++    date_due=datetime.date.today() + datetime.timedelta(days=30),
++    invoice_type="invoice"
++)
++
++invoice2 = Invoice.objects.create(
++    customer=customer,
++    date_created=datetime.date.today() - datetime.timedelta(days=40),
++    date_sent=datetime.date.today() - datetime.timedelta(days=40),
++    date_due=datetime.date.today() - datetime.timedelta(days=10),
++    invoice_type="invoice"
++)
++
++# Create a reminder
++reminder = Invoice.objects.create(
++    customer=customer,
++    date_created=datetime.date.today() - datetime.timedelta(days=5),
++    invoice_type="reminder",
++    reminder_counter=1
++)
++
++# Add the reminder to invoice2
++invoice2.reminders.add(reminder)
++
++# Now try to reproduce the issue with the query from the PR description
++def run_query():
++    date = datetime.datetime.now()
++    invoices = Invoice.objects.filter(
++        Q(date_created__lte=date),
++        Q(date_paid__gt=date) | Q(date_paid=None),
++        Q(date_credited__gt=date) | Q(date_credited=None),
++        customer=customer,
++    )
++    filtered_invoices = Invoice.objects.none()
++    not_due = Q(date_due__gte=date) | Q(date_due=None)
++    not_reminded_yet = ~Q(reminders__date_created__lte=date)
++    not_collected = Q(date_collect__gt=date) | Q(date_collect=None)
++    filtered_invoices |= invoices.filter(not_due, not_collected, date_sent__lte=date, invoice_type="invoice")
++    filtered_invoices |= invoices.filter(not_collected, not_reminded_yet, date_sent__lte=date, date_due__lt=date, invoice_type="invoice")
++    for r in [1, 2, 3]:
++        qs = invoices.filter(not_collected, reminders__date_created__lte=date, reminders__reminder_counter=r, invoice_type="invoice")
++        for i in range(r + 1, 3 + 1):
++            qs = qs.filter(~Q(reminders__reminder_counter=i) | Q(reminders__reminder_counter=i, reminders__date_created__gt=date))
++        filtered_invoices |= qs
++    
++    # Force evaluation of the queryset
++    list(filtered_invoices)
++
++# Run the query multiple times to try to trigger the issue
++for i in range(100):
++    try:
++        run_query()
++        print("Run {}: OK".format(i+1))
++    except AssertionError as e:
++        print("Run {}: FAILED - {}".format(i+1, e))
++        break
+diff --git a/test_complex_query.py b/test_complex_query.py
+new file mode 100644
+index 0000000000..12299b0bf5
+--- /dev/null
++++ b/test_complex_query.py
+@@ -0,0 +1,148 @@
++import os
++import sys
++import datetime
++
++# Set up Django environment
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django.conf.settings")
++sys.path.insert(0, "/testbed")
++
++# Configure minimal settings
++from django.conf import settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++    )
++
++import django
++django.setup()
++
++from django.db import models, connection
++from django.db.models import Q
++
++# Create models similar to those in the PR description
++class Customer(models.Model):
++    name = models.CharField(max_length=100)
++    
++    class Meta:
++        app_label = 'testapp'
++        db_table = 'customer'
++
++class Invoice(models.Model):
++    customer = models.ForeignKey(Customer, on_delete=models.CASCADE)
++    date_created = models.DateField(default=datetime.date.today, db_index=True)
++    date_sent = models.DateField(null=True, blank=True)
++    date_due = models.DateField(null=True, blank=True)
++    date_paid = models.DateField(null=True, blank=True)
++    date_credited = models.DateField(null=True, blank=True)
++    date_collect = models.DateField(null=True, blank=True)
++    invoice_type = models.CharField(default="invoice", max_length=32)
++    reminders = models.ManyToManyField("self", symmetrical=False, related_name="reminded_set", blank=True)
++    reminder_counter = models.IntegerField(null=True, blank=True)
++    
++    class Meta:
++        app_label = 'testapp'
++        db_table = 'invoice'
++
++# Create the tables manually
++with connection.cursor() as cursor:
++    cursor.execute('''
++    CREATE TABLE customer (
++        id INTEGER PRIMARY KEY,
++        name VARCHAR(100) NOT NULL
++    )
++    ''')
++    
++    cursor.execute('''
++    CREATE TABLE invoice (
++        id INTEGER PRIMARY KEY,
++        customer_id INTEGER NOT NULL,
++        date_created DATE NOT NULL,
++        date_sent DATE,
++        date_due DATE,
++        date_paid DATE,
++        date_credited DATE,
++        date_collect DATE,
++        invoice_type VARCHAR(32) NOT NULL,
++        reminder_counter INTEGER,
++        FOREIGN KEY (customer_id) REFERENCES customer (id)
++    )
++    ''')
++    
++    cursor.execute('''
++    CREATE TABLE invoice_reminders (
++        id INTEGER PRIMARY KEY,
++        from_invoice_id INTEGER NOT NULL,
++        to_invoice_id INTEGER NOT NULL,
++        FOREIGN KEY (from_invoice_id) REFERENCES invoice (id),
++        FOREIGN KEY (to_invoice_id) REFERENCES invoice (id)
++    )
++    ''')
++
++# Insert some test data
++with connection.cursor() as cursor:
++    # Create a customer
++    cursor.execute("INSERT INTO customer (id, name) VALUES (1, 'Test Customer')")
++    
++    # Create some invoices
++    cursor.execute('''
++    INSERT INTO invoice (id, customer_id, date_created, date_sent, date_due, invoice_type)
++    VALUES (1, 1, date('now'), date('now'), date('now', '+30 days'), 'invoice')
++    ''')
++    
++    cursor.execute('''
++    INSERT INTO invoice (id, customer_id, date_created, date_sent, date_due, invoice_type)
++    VALUES (2, 1, date('now', '-40 days'), date('now', '-40 days'), date('now', '-10 days'), 'invoice')
++    ''')
++    
++    # Create a reminder
++    cursor.execute('''
++    INSERT INTO invoice (id, customer_id, date_created, invoice_type, reminder_counter)
++    VALUES (3, 1, date('now', '-5 days'), 'reminder', 1)
++    ''')
++    
++    # Add the reminder to invoice2
++    cursor.execute('''
++    INSERT INTO invoice_reminders (from_invoice_id, to_invoice_id)
++    VALUES (2, 3)
++    ''')
++
++# Now try to reproduce the issue with the query from the PR description
++def run_query():
++    date = datetime.datetime.now()
++    invoices = Invoice.objects.filter(
++        Q(date_created__lte=date),
++        Q(date_paid__gt=date) | Q(date_paid=None),
++        Q(date_credited__gt=date) | Q(date_credited=None),
++        customer_id=1,
++    )
++    filtered_invoices = Invoice.objects.none()
++    not_due = Q(date_due__gte=date) | Q(date_due=None)
++    not_reminded_yet = ~Q(reminders__date_created__lte=date)
++    not_collected = Q(date_collect__gt=date) | Q(date_collect=None)
++    filtered_invoices |= invoices.filter(not_due, not_collected, date_sent__lte=date, invoice_type="invoice")
++    filtered_invoices |= invoices.filter(not_collected, not_reminded_yet, date_sent__lte=date, date_due__lt=date, invoice_type="invoice")
++    for r in [1, 2, 3]:
++        qs = invoices.filter(not_collected, reminders__date_created__lte=date, reminders__reminder_counter=r, invoice_type="invoice")
++        for i in range(r + 1, 3 + 1):
++            qs = qs.filter(~Q(reminders__reminder_counter=i) | Q(reminders__reminder_counter=i, reminders__date_created__gt=date))
++        filtered_invoices |= qs
++    
++    # Force evaluation of the queryset
++    return list(filtered_invoices)
++
++# Run the query multiple times to verify the fix
++for i in range(10):
++    try:
++        results = run_query()
++        print("Run {}: OK".format(i+1))
++    except AssertionError as e:
++        print("Run {}: FAILED - {}".format(i+1, e))
++        break
++
++print("Test completed successfully.")
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..a33fd896aa
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,41 @@
++import os
++import sys
++import datetime
++
++# Set up Django environment
++os.environ.setdefault("DJANGO_SETTINGS_MODULE", "django.conf.settings")
++sys.path.insert(0, "/testbed")
++
++# Configure minimal settings
++from django.conf import settings
++if not settings.configured:
++    settings.configure(
++        DEBUG=True,
++        DATABASES={
++            'default': {
++                'ENGINE': 'django.db.backends.sqlite3',
++                'NAME': ':memory:',
++            }
++        },
++    )
++
++import django
++django.setup()
++
++from django.db import models
++from django.db.models import Q
++from django.db.models.sql.query import Query
++from django.db.models.sql.where import WhereNode
++
++# Create a simple test case with a circular reference in change_map
++query = Query(None)
++change_map = {'a': 'b', 'b': 'c', 'c': 'a'}  # Circular reference
++
++# Test the fix
++try:
++    query.change_aliases(change_map)
++    print("Test passed: No assertion error with circular reference")
++except AssertionError:
++    print("Test failed: Assertion error still occurs with circular reference")
++
++print("Test completed successfully.")

@@ -1,0 +1,26 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index c55864243a..e8b8993ed8 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -3041,6 +3041,9 @@ class Figure(FigureBase):
+                 f"This figure was saved with matplotlib version {version} and "
+                 f"is unlikely to function correctly.")
+ 
++        # Save the original DPI before restoring the state
++        original_dpi = state.get('_dpi', None)
++
+         self.__dict__ = state
+ 
+         # re-initialise some of the unstored state information
+@@ -3056,6 +3059,11 @@ class Figure(FigureBase):
+             pylab_helpers.Gcf._set_new_active_manager(mgr)
+             plt.draw_if_interactive()
+ 
++        # Restore the original DPI if it was changed during unpickling
++        # This fixes an issue on M1 Macs where DPI gets doubled after unpickling
++        if original_dpi is not None and self._dpi != original_dpi:
++            self._dpi = original_dpi
++
+         self.stale = True
+ 
+     def add_axobserver(self, func):

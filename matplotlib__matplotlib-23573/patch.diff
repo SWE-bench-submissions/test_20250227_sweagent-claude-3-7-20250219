@@ -1,0 +1,41 @@
+diff --git a/lib/matplotlib/axes/__init__.py b/lib/matplotlib/axes/__init__.py
+index 4dd998c0d4..4aec0ca540 100644
+--- a/lib/matplotlib/axes/__init__.py
++++ b/lib/matplotlib/axes/__init__.py
+@@ -1,2 +1,13 @@
+-from ._subplots import *
+-from ._axes import *
++# Import the classes but don't expose the private modules
++from ._subplots import SubplotBase, subplot_class_factory, Subplot
++from ._axes import Axes
++from ._base import _AxesBase
++from ._secondary_axes import SecondaryAxis
++
++# Define what's available in the public API
++__all__ = ['Axes', 'SubplotBase', 'subplot_class_factory', 'Subplot', 'SecondaryAxis']
++
++# Update the module attribute of the classes to point to this module
++# This ensures that obj.__class__.__module__ will be 'matplotlib.axes'
++for _cls in [Axes, SubplotBase, Subplot, SecondaryAxis]:
++    _cls.__module__ = 'matplotlib.axes'
+diff --git a/lib/matplotlib/axes/_subplots.py b/lib/matplotlib/axes/_subplots.py
+index b31388a215..230b83d24d 100644
+--- a/lib/matplotlib/axes/_subplots.py
++++ b/lib/matplotlib/axes/_subplots.py
+@@ -111,6 +111,15 @@ class SubplotBase:
+         return twin
+ 
+ 
+-subplot_class_factory = cbook._make_class_factory(
++# Use the original factory function
++_original_factory = cbook._make_class_factory(
+     SubplotBase, "{}Subplot", "_axes_class")
++
++# Create a wrapper that sets the module attribute
++def subplot_class_factory(axes_class):
++    cls = _original_factory(axes_class)
++    # Set the module to 'matplotlib.axes' for consistent import paths
++    cls.__module__ = 'matplotlib.axes'
++    return cls
++
+ Subplot = subplot_class_factory(Axes)  # Provided for backward compatibility.

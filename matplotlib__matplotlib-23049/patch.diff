@@ -1,0 +1,117 @@
+diff --git a/lib/matplotlib/pyplot.py b/lib/matplotlib/pyplot.py
+index 951e6e09b2..9f1aa84bb5 100644
+--- a/lib/matplotlib/pyplot.py
++++ b/lib/matplotlib/pyplot.py
+@@ -1751,7 +1751,7 @@ def ylim(*args, **kwargs):
+     return ret
+ 
+ 
+-def xticks(ticks=None, labels=None, **kwargs):
++def xticks(ticks=None, labels=None, *, minor=False, **kwargs):
+     """
+     Get or set the current tick locations and labels of the x-axis.
+ 
+@@ -1764,6 +1764,8 @@ def xticks(ticks=None, labels=None, **kwargs):
+     labels : array-like, optional
+         The labels to place at the given *ticks* locations.  This argument can
+         only be passed if *ticks* is passed as well.
++    minor : bool, default: False
++        If ``False``, set the major ticks; if ``True``, the minor ticks.
+     **kwargs
+         `.Text` properties can be used to control the appearance of the labels.
+ 
+@@ -1790,28 +1792,38 @@ def xticks(ticks=None, labels=None, **kwargs):
+     >>> xticks([0, 1, 2], ['January', 'February', 'March'],
+     ...        rotation=20)  # Set text labels and properties.
+     >>> xticks([])  # Disable xticks.
++    >>> xticks([1, 2, 3, 4], minor=True)  # Set minor tick locations.
+     """
+     ax = gca()
+ 
+     if ticks is None:
+-        locs = ax.get_xticks()
++        if minor:
++            locs = ax.get_xticks(minor=True)
++        else:
++            locs = ax.get_xticks()
+         if labels is not None:
+             raise TypeError("xticks(): Parameter 'labels' can't be set "
+                             "without setting 'ticks'")
+     else:
+-        locs = ax.set_xticks(ticks)
++        locs = ax.set_xticks(ticks, minor=minor)
+ 
+     if labels is None:
+-        labels = ax.get_xticklabels()
+-        for l in labels:
+-            l._internal_update(kwargs)
++        if minor:
++            labels = ax.get_xticklabels(minor=minor)
++        else:
++            labels = ax.get_xticklabels()
++        # Only apply kwargs to the labels if they are not minor ticks
++        # or if labels were explicitly provided
++        if not minor:
++            for l in labels:
++                l._internal_update(kwargs)
+     else:
+-        labels = ax.set_xticklabels(labels, **kwargs)
++        labels = ax.set_xticklabels(labels, minor=minor, **kwargs)
+ 
+     return locs, labels
+ 
+ 
+-def yticks(ticks=None, labels=None, **kwargs):
++def yticks(ticks=None, labels=None, *, minor=False, **kwargs):
+     """
+     Get or set the current tick locations and labels of the y-axis.
+ 
+@@ -1824,6 +1836,8 @@ def yticks(ticks=None, labels=None, **kwargs):
+     labels : array-like, optional
+         The labels to place at the given *ticks* locations.  This argument can
+         only be passed if *ticks* is passed as well.
++    minor : bool, default: False
++        If ``False``, set the major ticks; if ``True``, the minor ticks.
+     **kwargs
+         `.Text` properties can be used to control the appearance of the labels.
+ 
+@@ -1850,23 +1864,33 @@ def yticks(ticks=None, labels=None, **kwargs):
+     >>> yticks([0, 1, 2], ['January', 'February', 'March'],
+     ...        rotation=45)  # Set text labels and properties.
+     >>> yticks([])  # Disable yticks.
++    >>> yticks([1, 2, 3, 4], minor=True)  # Set minor tick locations.
+     """
+     ax = gca()
+ 
+     if ticks is None:
+-        locs = ax.get_yticks()
++        if minor:
++            locs = ax.get_yticks(minor=True)
++        else:
++            locs = ax.get_yticks()
+         if labels is not None:
+             raise TypeError("yticks(): Parameter 'labels' can't be set "
+                             "without setting 'ticks'")
+     else:
+-        locs = ax.set_yticks(ticks)
++        locs = ax.set_yticks(ticks, minor=minor)
+ 
+     if labels is None:
+-        labels = ax.get_yticklabels()
+-        for l in labels:
+-            l._internal_update(kwargs)
++        if minor:
++            labels = ax.get_yticklabels(minor=minor)
++        else:
++            labels = ax.get_yticklabels()
++        # Only apply kwargs to the labels if they are not minor ticks
++        # or if labels were explicitly provided
++        if not minor:
++            for l in labels:
++                l._internal_update(kwargs)
+     else:
+-        labels = ax.set_yticklabels(labels, **kwargs)
++        labels = ax.set_yticklabels(labels, minor=minor, **kwargs)
+ 
+     return locs, labels
+ 

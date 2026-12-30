@@ -1,0 +1,53 @@
+diff --git a/src/flask/config.py b/src/flask/config.py
+index d4fc310f..7f4e5186 100644
+--- a/src/flask/config.py
++++ b/src/flask/config.py
+@@ -234,6 +234,7 @@ class Config(dict):
+         filename: str,
+         load: t.Callable[[t.IO[t.Any]], t.Mapping],
+         silent: bool = False,
++        mode: str = "",
+     ) -> bool:
+         """Update the values in the config from a file that is loaded
+         using the ``load`` parameter. The loaded data is passed to the
+@@ -247,6 +248,10 @@ class Config(dict):
+             import toml
+             app.config.from_file("config.toml", load=toml.load)
+ 
++            # Python 3.11+ with native TOML support
++            import tomllib
++            app.config.from_file("config.toml", load=tomllib.load, mode="b")
++
+         :param filename: The path to the data file. This can be an
+             absolute path or relative to the config root path.
+         :param load: A callable that takes a file handle and returns a
+@@ -254,14 +259,28 @@ class Config(dict):
+         :type load: ``Callable[[Reader], Mapping]`` where ``Reader``
+             implements a ``read`` method.
+         :param silent: Ignore the file if it doesn't exist.
++        :param mode: The file mode to use when opening the file. The default
++            is an empty string, which means open in text mode (i.e., "r").
++            Other common values are "b" for binary mode (i.e., "rb").
+         :return: ``True`` if the file was loaded successfully.
+ 
+         .. versionadded:: 2.0
++        .. versionchanged:: 2.3
++            Added the ``mode`` parameter.
+         """
+         filename = os.path.join(self.root_path, filename)
+ 
++        # Determine the file mode
++        file_mode = "r"
++        if mode:
++            if "r" in mode or "w" in mode or "a" in mode or "x" in mode:
++                file_mode = mode
++            elif mode == "b" or mode == "t" or mode == "+" or mode == "U":
++                file_mode = "r" + mode
++            # If an invalid mode is provided, let open() handle the error
++
+         try:
+-            with open(filename) as f:
++            with open(filename, mode=file_mode) as f:
+                 obj = load(f)
+         except OSError as e:
+             if silent and e.errno in (errno.ENOENT, errno.EISDIR):

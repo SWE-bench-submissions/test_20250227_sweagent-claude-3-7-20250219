@@ -1,0 +1,63 @@
+diff --git a/xarray/core/formatting.py b/xarray/core/formatting.py
+index 3a9dd772..f31ec29b 100644
+--- a/xarray/core/formatting.py
++++ b/xarray/core/formatting.py
+@@ -435,8 +435,31 @@ def short_numpy_repr(array):
+     else:
+         edgeitems = 1
+     options["edgeitems"] = edgeitems
++    
++    # First try with NumPy's built-in truncation
+     with set_numpy_options(**options):
+-        return repr(array)
++        repr_str = repr(array)
++    
++    # Count the number of lines in the representation
++    lines = repr_str.split('\n')
++    
++    # If the representation is too long, apply our custom truncation
++    max_lines = 40  # Reasonable number of lines as suggested in the PR
++    if len(lines) > max_lines:
++        # If NumPy's truncation is already in use but still too verbose,
++        # or if NumPy's truncation is not in use at all
++        if '...' in repr_str and len(lines) < 100:
++            # NumPy's truncation is already in use and doing a decent job
++            return repr_str
++        
++        # Apply our custom truncation
++        half = (max_lines - 1) // 2
++        truncated_lines = lines[:half]
++        truncated_lines.append(f"\n*** Deleted {len(lines) - max_lines + 1} lines ***\n")
++        truncated_lines.extend(lines[-(max_lines - half - 1):])
++        repr_str = '\n'.join(truncated_lines)
++    
++    return repr_str
+ 
+ 
+ def short_data_repr(array):
+@@ -464,8 +487,24 @@ def array_repr(arr):
+ 
+     summary = [
+         "<xarray.{} {}({})>".format(type(arr).__name__, name_str, dim_summary(arr)),
+-        short_data_repr(arr),
+     ]
++    
++    # Get the data representation
++    data_repr = short_data_repr(arr)
++    
++    # Check if the data representation is too long
++    lines = data_repr.split('\n')
++    max_lines = 40  # Reasonable number of lines as suggested in the PR
++    
++    if len(lines) > max_lines and '...' not in data_repr:
++        # Apply our custom truncation
++        half = (max_lines - 1) // 2
++        truncated_lines = lines[:half]
++        truncated_lines.append(f"\n*** Deleted {len(lines) - max_lines + 1} lines ***\n")
++        truncated_lines.extend(lines[-(max_lines - half - 1):])
++        data_repr = '\n'.join(truncated_lines)
++    
++    summary.append(data_repr)
+ 
+     if hasattr(arr, "coords"):
+         if arr.coords:

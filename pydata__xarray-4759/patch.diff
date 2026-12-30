@@ -1,0 +1,533 @@
+diff --git a/debug_dataset_setitem.py b/debug_dataset_setitem.py
+new file mode 100644
+index 00000000..6dfde7aa
+--- /dev/null
++++ b/debug_dataset_setitem.py
+@@ -0,0 +1,44 @@
++import numpy as np
++import xarray as xr
++
++# Create a dataset with string coordinates
++test = xr.Dataset(coords={'xy': ['x', 'y']})
++print("Before adding variable:")
++print(test)
++print("xy coordinate dtype:", test.coords["xy"].dtype)
++
++# Inspect the internal structure
++print("\nInternal structure before adding variable:")
++print("_variables:", test._variables)
++print("_coord_names:", test._coord_names)
++print("_dims:", test._dims)
++print("xy variable data type:", type(test._variables['xy'].data))
++print("xy variable data:", test._variables['xy'].data)
++
++# Add a variable
++test['test'] = xr.DataArray(np.array([0, 0]), dims=['xy'])
++print("\nAfter adding variable:")
++print(test)
++print("xy coordinate dtype:", test.coords["xy"].dtype)
++
++# Inspect the internal structure
++print("\nInternal structure after adding variable:")
++print("_variables:", test._variables)
++print("_coord_names:", test._coord_names)
++print("_dims:", test._dims)
++print("xy variable data type:", type(test._variables['xy'].data))
++print("xy variable data:", test._variables['xy'].data)
++
++# Try to manually fix the dtype
++from xarray.core.variable import IndexVariable
++if 'xy' in test._variables:
++    print("\nAttempting to fix the dtype...")
++    values = np.array(test._variables['xy'].data)
++    print("Values:", values)
++    print("Values dtype:", values.dtype)
++    if values.dtype.kind == 'O' and all(isinstance(v, str) for v in values):
++        string_dtype = np.dtype('U1')  # Use U1 since we know the strings are single characters
++        data = values.astype(string_dtype)
++        test._variables['xy'] = IndexVariable('xy', data, test._variables['xy'].attrs)
++        print("Fixed dtype:", test._variables['xy'].dtype)
++        print(test)
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 00000000..ef63f67a
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,31 @@
++import numpy as np
++import xarray as xr
++
++# Test case 1: Dataset coordinate dtype changes when adding a variable
++print("Test case 1: Dataset coordinate dtype changes when adding a variable")
++test = xr.Dataset(coords={'xy': ['x', 'y']})
++print("Before adding variable:")
++print(test)
++print("xy coordinate dtype:", test.coords["xy"].dtype)
++
++test['test'] = xr.DataArray(np.array([0, 0]), dims=['xy'])
++print("\nAfter adding variable:")
++print(test)
++print("xy coordinate dtype:", test.coords["xy"].dtype)
++
++# Test case 2: Coordinate dtype changes after concatenation
++print("\n\nTest case 2: Coordinate dtype changes after concatenation")
++da1 = xr.DataArray(data=np.arange(4).reshape([2, 2]),
++                  dims=["x1", "x2"],
++                  coords={"x1": np.array([0, 1]),
++                          "x2": np.array(['a', 'b'])})
++da2 = xr.DataArray(data=np.arange(4).reshape([2, 2]),
++                  dims=["x1", "x2"],
++                  coords={"x1": np.array([1, 2]),
++                          "x2": np.array(['c', 'd'])})
++
++print("coord x2 dtype in da1:", da1.coords["x2"].dtype)
++print("coord x2 dtype in da2:", da2.coords["x2"].dtype)
++
++da_joined = xr.concat([da1, da2], dim="x2")
++print("coord x2 dtype after concat:", da_joined.coords["x2"].dtype)
+\ No newline at end of file
+diff --git a/xarray/core/alignment.py b/xarray/core/alignment.py
+index 21bda8ef..9ae50967 100644
+--- a/xarray/core/alignment.py
++++ b/xarray/core/alignment.py
+@@ -644,6 +644,7 @@ def _broadcast_helper(arg, exclude, dims_map, common_coords):
+ 
+     from .dataarray import DataArray
+     from .dataset import Dataset
++    from .variable import IndexVariable
+ 
+     def _set_dims(var):
+         # Add excluded dims to a copy of dims_map
+@@ -662,10 +663,33 @@ def _broadcast_helper(arg, exclude, dims_map, common_coords):
+         return DataArray(data, coords, data.dims, name=array.name, attrs=array.attrs)
+ 
+     def _broadcast_dataset(ds):
++        # Save original coordinate dtypes
++        original_coord_dtypes = {}
++        for name, var in ds.variables.items():
++            if name in ds.coords and isinstance(var, IndexVariable):
++                if hasattr(var.data, 'dtype') and var.data.dtype.kind in ('U', 'S'):
++                    original_coord_dtypes[name] = var.data.dtype
++        
+         data_vars = {k: _set_dims(ds.variables[k]) for k in ds.data_vars}
+         coords = dict(ds.coords)
+         coords.update(common_coords)
+-        return Dataset(data_vars, coords, ds.attrs)
++        
++        # Create the new dataset
++        new_ds = Dataset(data_vars, coords, ds.attrs)
++        
++        # Restore original string dtypes for coordinates
++        for name, dtype in original_coord_dtypes.items():
++            if name in new_ds.variables and isinstance(new_ds.variables[name], IndexVariable):
++                var = new_ds.variables[name]
++                if hasattr(var.data, 'array') and hasattr(var.data.array, 'dtype'):
++                    # Only convert if the dtype changed to object
++                    if var.data.array.dtype.kind == 'O' and dtype.kind in ('U', 'S'):
++                        # Convert back to the original dtype
++                        import numpy as np
++                        data = np.array(var.data.array).astype(dtype)
++                        new_ds._variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++        
++        return new_ds
+ 
+     if isinstance(arg, DataArray):
+         return _broadcast_array(arg)
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index bcf856e8..64233b18 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -1419,6 +1419,32 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+         else:
+             return self._copy_listed(np.asarray(key))
+ 
++    def _preserve_string_dtypes(self):
++        """Helper method to preserve string dtypes in coordinates."""
++        from .variable import IndexVariable
++        import numpy as np
++        
++        # Find all string coordinates
++        for name, var in self.variables.items():
++            if name in self.coords and isinstance(var, IndexVariable):
++                # Check if the data is a numpy array with object dtype
++                if isinstance(var.data, np.ndarray) and var.data.dtype.kind == 'O':
++                    values = var.data
++                    # Check if all values are strings
++                    if len(values) > 0 and all(isinstance(v, str) for v in values):
++                        # Convert to string dtype
++                        max_len = max(len(v) for v in values)
++                        string_dtype = np.dtype(f'U{max_len}')
++                        data = values.astype(string_dtype)
++                        self._variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++                    # Check if all values are bytes
++                    elif len(values) > 0 and all(isinstance(v, bytes) for v in values):
++                        # Convert to bytes dtype
++                        max_len = max(len(v) for v in values)
++                        bytes_dtype = np.dtype(f'S{max_len}')
++                        data = values.astype(bytes_dtype)
++                        self._variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++    
+     def __setitem__(self, key: Hashable, value) -> None:
+         """Add an array to this dataset.
+ 
+@@ -1435,7 +1461,31 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+                 "cannot yet use a dictionary as a key to set Dataset values"
+             )
+ 
++        # Save original coordinate dtypes
++        from .variable import IndexVariable
++        original_coord_dtypes = {}
++        for name, var in self.variables.items():
++            if name in self.coords and isinstance(var, IndexVariable):
++                if hasattr(var.data, 'dtype') and var.data.dtype.kind in ('U', 'S'):
++                    original_coord_dtypes[name] = var.data.dtype
++        
++        # Update the dataset
+         self.update({key: value})
++        
++        # Restore original string dtypes for coordinates
++        for name, dtype in original_coord_dtypes.items():
++            if name in self.variables and isinstance(self.variables[name], IndexVariable):
++                var = self.variables[name]
++                if hasattr(var.data, 'array') and hasattr(var.data.array, 'dtype'):
++                    # Only convert if the dtype changed to object
++                    if var.data.array.dtype.kind == 'O' and dtype.kind in ('U', 'S'):
++                        # Convert back to the original dtype
++                        import numpy as np
++                        data = np.array(var.data.array).astype(dtype)
++                        self._variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++        
++        # Also try to convert any object dtypes that might be strings
++        self._preserve_string_dtypes()
+ 
+     def __delitem__(self, key: Hashable) -> None:
+         """Remove a variable from this dataset."""
+@@ -3832,8 +3882,33 @@ class Dataset(Mapping, ImplementsDatasetReduce, DataWithCoords):
+             If any dimensions would have inconsistent sizes in the updated
+             dataset.
+         """
++        # Save original coordinate dtypes
++        from .variable import IndexVariable
++        original_coord_dtypes = {}
++        for name, var in self.variables.items():
++            if name in self.coords and isinstance(var, IndexVariable):
++                if hasattr(var.data, 'dtype') and var.data.dtype.kind in ('U', 'S'):
++                    original_coord_dtypes[name] = var.data.dtype
++        
+         merge_result = dataset_update_method(self, other)
+-        return self._replace(inplace=True, **merge_result._asdict())
++        result = self._replace(inplace=True, **merge_result._asdict())
++        
++        # Restore original string dtypes for coordinates
++        for name, dtype in original_coord_dtypes.items():
++            if name in self.variables and isinstance(self.variables[name], IndexVariable):
++                var = self.variables[name]
++                if hasattr(var.data, 'array') and hasattr(var.data.array, 'dtype'):
++                    # Only convert if the dtype changed to object
++                    if var.data.array.dtype.kind == 'O' and dtype.kind in ('U', 'S'):
++                        # Convert back to the original dtype
++                        import numpy as np
++                        data = np.array(var.data.array).astype(dtype)
++                        self._variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++        
++        # Also try to convert any object dtypes that might be strings
++        self._preserve_string_dtypes()
++        
++        return result
+ 
+     def merge(
+         self,
+diff --git a/xarray/core/dtypes.py b/xarray/core/dtypes.py
+index 167f00fa..51f2680d 100644
+--- a/xarray/core/dtypes.py
++++ b/xarray/core/dtypes.py
+@@ -157,8 +157,29 @@ def result_type(*arrays_and_dtypes):
+     -------
+     numpy.dtype for the result.
+     """
+-    types = {np.result_type(t).type for t in arrays_and_dtypes}
+-
++    # Extract the dtypes
++    dtypes = [np.result_type(t) for t in arrays_and_dtypes]
++    types = {dt.type for dt in dtypes}
++    
++    # Special case for string dtypes (U) - preserve them if they're all the same kind
++    if all(dt.kind == 'U' for dt in dtypes):
++        # If all are strings, use the widest string dtype
++        max_itemsize = max(dt.itemsize for dt in dtypes)
++        # Find a dtype with the same kind but potentially different itemsize
++        for dt in dtypes:
++            if dt.kind == 'U' and dt.itemsize == max_itemsize:
++                return dt
++    
++    # Special case for bytes dtypes (S) - preserve them if they're all the same kind
++    if all(dt.kind == 'S' for dt in dtypes):
++        # If all are bytes, use the widest bytes dtype
++        max_itemsize = max(dt.itemsize for dt in dtypes)
++        # Find a dtype with the same kind but potentially different itemsize
++        for dt in dtypes:
++            if dt.kind == 'S' and dt.itemsize == max_itemsize:
++                return dt
++    
++    # Otherwise, follow the standard promotion rules
+     for left, right in PROMOTE_TO_OBJECT:
+         if any(issubclass(t, left) for t in types) and any(
+             issubclass(t, right) for t in types
+diff --git a/xarray/core/duck_array_ops.py b/xarray/core/duck_array_ops.py
+index e6c3aae5..636fc824 100644
+--- a/xarray/core/duck_array_ops.py
++++ b/xarray/core/duck_array_ops.py
+@@ -193,6 +193,23 @@ def as_shared_dtype(scalars_or_arrays):
+         arrays = [asarray(x, xp=cp) for x in scalars_or_arrays]
+     else:
+         arrays = [asarray(x) for x in scalars_or_arrays]
++    
++    # Check if all arrays are string arrays or all are bytes arrays
++    all_string_arrays = all(x.dtype.kind == 'U' for x in arrays)
++    all_bytes_arrays = all(x.dtype.kind == 'S' for x in arrays)
++    
++    if all_string_arrays:
++        # If all arrays are strings, find the widest string dtype
++        max_itemsize = max(x.dtype.itemsize for x in arrays)
++        # Create a new dtype with the same kind but potentially different itemsize
++        out_type = np.dtype(f'U{max_itemsize // 4}')  # Divide by 4 because each character is 4 bytes in UTF-32
++        return [x.astype(out_type, copy=False) for x in arrays]
++    elif all_bytes_arrays:
++        # If all arrays are bytes, find the widest bytes dtype
++        max_itemsize = max(x.dtype.itemsize for x in arrays)
++        out_type = np.dtype(f'S{max_itemsize}')
++        return [x.astype(out_type, copy=False) for x in arrays]
++    
+     # Pass arrays directly instead of dtypes to result_type so scalars
+     # get handled properly.
+     # Note that result_type() safely gets the dtype from dask arrays without
+diff --git a/xarray/core/indexing.py b/xarray/core/indexing.py
+index 843feb04..6e786baa 100644
+--- a/xarray/core/indexing.py
++++ b/xarray/core/indexing.py
+@@ -1395,6 +1395,13 @@ class PandasIndexAdapter(ExplicitlyIndexedNDArrayMixin):
+ 
+     def __init__(self, array: Any, dtype: DTypeLike = None):
+         self.array = utils.safe_cast_to_index(array)
++        
++        # Special handling for numpy arrays with string dtypes
++        if isinstance(array, np.ndarray) and array.dtype.kind in ('U', 'S'):
++            # Preserve the string/bytes dtype when creating the index
++            self.array = pd.Index(array)
++            dtype = array.dtype
++        
+         if dtype is None:
+             if isinstance(array, pd.PeriodIndex):
+                 dtype = np.dtype("O")
+@@ -1404,7 +1411,11 @@ class PandasIndexAdapter(ExplicitlyIndexedNDArrayMixin):
+             elif not utils.is_valid_numpy_dtype(array.dtype):
+                 dtype = np.dtype("O")
+             else:
+-                dtype = array.dtype
++                # Check if the array values have a string dtype that should be preserved
++                if hasattr(array, 'values') and hasattr(array.values, 'dtype') and array.values.dtype.kind in ('U', 'S'):
++                    dtype = array.values.dtype
++                else:
++                    dtype = array.dtype
+         else:
+             dtype = np.dtype(dtype)
+         self._dtype = dtype
+@@ -1414,13 +1425,32 @@ class PandasIndexAdapter(ExplicitlyIndexedNDArrayMixin):
+         return self._dtype
+ 
+     def __array__(self, dtype: DTypeLike = None) -> np.ndarray:
++        # If no dtype is specified, use the original dtype
+         if dtype is None:
+             dtype = self.dtype
++        
+         array = self.array
+         if isinstance(array, pd.PeriodIndex):
+             with suppress(AttributeError):
+                 # this might not be public API
+                 array = array.astype("object")
++        
++        # Special handling for string arrays to preserve their dtype
++        if hasattr(array, 'values') and hasattr(array.values, 'dtype'):
++            values = array.values
++            # If the original dtype is a string or bytes type, preserve it
++            if values.dtype.kind == 'U' and (dtype is None or dtype == self.dtype or dtype == np.dtype('O')):
++                # Preserve the string dtype
++                return values
++            elif values.dtype.kind == 'S' and (dtype is None or dtype == self.dtype or dtype == np.dtype('O')):
++                # Preserve the bytes dtype
++                return values
++        
++        # If we're trying to convert to object dtype but have a string array,
++        # preserve the original string dtype
++        if dtype == np.dtype('O') and self.dtype.kind in ('U', 'S'):
++            return np.asarray(array.values, dtype=self.dtype)
++        
+         return np.asarray(array.values, dtype=dtype)
+ 
+     @property
+diff --git a/xarray/core/merge.py b/xarray/core/merge.py
+index dff00804..babf31cb 100644
+--- a/xarray/core/merge.py
++++ b/xarray/core/merge.py
+@@ -584,9 +584,19 @@ def merge_core(
+     """
+     from .dataarray import DataArray
+     from .dataset import Dataset, calculate_dimensions
++    from .variable import IndexVariable
+ 
+     _assert_compat_valid(compat)
+ 
++    # Save original coordinate dtypes before alignment
++    original_coord_dtypes = {}
++    for obj in objects:
++        if isinstance(obj, Dataset):
++            for name, var in obj.variables.items():
++                if name in obj.coords and isinstance(var, IndexVariable):
++                    if hasattr(var.data, 'dtype') and var.data.dtype.kind in ('U', 'S'):
++                        original_coord_dtypes[name] = var.data.dtype
++
+     coerced = coerce_pandas_values(objects)
+     aligned = deep_align(
+         coerced, join=join, copy=False, indexes=indexes, fill_value=fill_value
+@@ -597,6 +607,17 @@ def merge_core(
+     variables, out_indexes = merge_collected(collected, prioritized, compat=compat)
+     assert_unique_multiindex_level_names(variables)
+ 
++    # Restore original string dtypes for coordinates
++    for name, dtype in original_coord_dtypes.items():
++        if name in variables and isinstance(variables[name], IndexVariable):
++            var = variables[name]
++            if hasattr(var.data, 'array') and hasattr(var.data.array, 'dtype'):
++                # Only convert if the dtype changed to object
++                if var.data.array.dtype.kind == 'O' and dtype.kind in ('U', 'S'):
++                    # Convert back to the original dtype
++                    data = np.array(var.data.array).astype(dtype)
++                    variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++
+     dims = calculate_dimensions(variables)
+ 
+     coord_names, noncoord_names = determine_coords(coerced)
+@@ -916,6 +937,14 @@ def dataset_update_method(
+     """
+     from .dataarray import DataArray
+     from .dataset import Dataset
++    from .variable import IndexVariable
++
++    # Save original coordinate dtypes
++    original_coord_dtypes = {}
++    for name, var in dataset.variables.items():
++        if name in dataset.coords and isinstance(var, IndexVariable):
++            if hasattr(var.data, 'dtype') and var.data.dtype.kind in ('U', 'S'):
++                original_coord_dtypes[name] = var.data.dtype
+ 
+     if not isinstance(other, Dataset):
+         other = dict(other)
+@@ -930,9 +959,29 @@ def dataset_update_method(
+                 if coord_names:
+                     other[key] = value.drop_vars(coord_names)
+ 
+-    return merge_core(
++    result = merge_core(
+         [dataset, other],
+         priority_arg=1,
+         indexes=dataset.indexes,
+         combine_attrs="override",
+     )
++    
++    # Additional step to ensure string dtypes are preserved
++    variables = dict(result.variables)
++    for name, dtype in original_coord_dtypes.items():
++        if name in variables and isinstance(variables[name], IndexVariable):
++            var = variables[name]
++            if hasattr(var.data, 'array') and hasattr(var.data.array, 'dtype'):
++                # Only convert if the dtype changed to object
++                if var.data.array.dtype.kind == 'O' and dtype.kind in ('U', 'S'):
++                    # Convert back to the original dtype
++                    data = np.array(var.data.array).astype(dtype)
++                    variables[name] = IndexVariable(var.dims, data, var.attrs, var.encoding)
++    
++    return _MergeResult(
++        variables=variables,
++        coord_names=result.coord_names,
++        dims=result.dims,
++        indexes=result.indexes,
++        attrs=result.attrs
++    )
+diff --git a/xarray/core/variable.py b/xarray/core/variable.py
+index 0a6eef44..4936e827 100644
+--- a/xarray/core/variable.py
++++ b/xarray/core/variable.py
+@@ -2517,7 +2517,32 @@ class IndexVariable(Variable):
+         if not indexes:
+             data = []
+         else:
+-            data = indexes[0].append(indexes[1:])
++            # Check if all indexes have the same string dtype
++            all_string_dtypes = all(hasattr(idx, 'dtype') and idx.dtype.kind == 'U' for idx in indexes)
++            all_bytes_dtypes = all(hasattr(idx, 'dtype') and idx.dtype.kind == 'S' for idx in indexes)
++            
++            # If all are string or bytes dtypes, convert to numpy arrays and concatenate to preserve dtype
++            if all_string_dtypes or all_bytes_dtypes:
++                # Convert to numpy arrays
++                np_arrays = [np.array(idx) for idx in indexes]
++                
++                # Determine the common dtype (should be the same kind with possibly different itemsize)
++                if all_string_dtypes:
++                    max_itemsize = max(arr.dtype.itemsize for arr in np_arrays)
++                    common_dtype = np.dtype(f'U{max_itemsize // 4}')  # Divide by 4 because each character is 4 bytes in UTF-32
++                else:  # all_bytes_dtypes
++                    max_itemsize = max(arr.dtype.itemsize for arr in np_arrays)
++                    common_dtype = np.dtype(f'S{max_itemsize}')
++                
++                # Concatenate with the common dtype
++                concatenated = np.concatenate([arr.astype(common_dtype) for arr in np_arrays])
++                
++                # Create a pandas Index with the concatenated array
++                import pandas as pd
++                data = pd.Index(concatenated)
++            else:
++                # Use the original pandas append method for other types
++                data = indexes[0].append(indexes[1:])
+ 
+             if positions is not None:
+                 indices = nputils.inverse_permutation(np.concatenate(positions))
+@@ -2733,7 +2758,38 @@ def concat(variables, dim="concat_dim", positions=None, shortcut=False):
+         along the given dimension.
+     """
+     variables = list(variables)
++    
++    # Special handling for string coordinates
+     if all(isinstance(v, IndexVariable) for v in variables):
++        # Check if all variables have string or bytes dtypes
++        all_string_dtypes = all(
++            hasattr(v.data, 'dtype') and v.data.dtype.kind == 'U' 
++            for v in variables
++        )
++        all_bytes_dtypes = all(
++            hasattr(v.data, 'dtype') and v.data.dtype.kind == 'S' 
++            for v in variables
++        )
++        
++        if all_string_dtypes or all_bytes_dtypes:
++            # Convert to numpy arrays
++            arrays = [np.array(v.data) for v in variables]
++            
++            # Determine the common dtype (should be the same kind with possibly different itemsize)
++            if all_string_dtypes:
++                max_itemsize = max(arr.dtype.itemsize for arr in arrays)
++                common_dtype = np.dtype(f'U{max_itemsize // 4}')  # Divide by 4 because each character is 4 bytes in UTF-32
++            else:  # all_bytes_dtypes
++                max_itemsize = max(arr.dtype.itemsize for arr in arrays)
++                common_dtype = np.dtype(f'S{max_itemsize}')
++            
++            # Concatenate with the common dtype
++            concatenated = np.concatenate([arr.astype(common_dtype) for arr in arrays])
++            
++            # Create a new IndexVariable with the concatenated data
++            first_var = variables[0]
++            return IndexVariable(first_var.dims, concatenated, dict(first_var.attrs))
++        
+         return IndexVariable.concat(variables, dim, positions, shortcut)
+     else:
+         return Variable.concat(variables, dim, positions, shortcut)

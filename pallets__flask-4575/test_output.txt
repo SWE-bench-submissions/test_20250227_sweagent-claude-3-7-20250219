@@ -1,0 +1,476 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   src/flask/__init__.py
+	modified:   src/flask/app.py
+	modified:   src/flask/helpers.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit bd56d19b167822a9a23e2e9e2a07ccccc36baa8d
+Merge: 127df57a a74e2664
+Author: David Lord <davidism@gmail.com>
+Date:   Tue May 3 12:17:03 2022 -0600
+
+    Merge pull request #4566 from citramon/improve_coverage
+
++ git -c core.fileMode=false diff bd56d19b167822a9a23e2e9e2a07ccccc36baa8d
+diff --git a/src/flask/__init__.py b/src/flask/__init__.py
+index f4b8c75c..f71a7d42 100644
+--- a/src/flask/__init__.py
++++ b/src/flask/__init__.py
+@@ -1,7 +1,6 @@
+ from markupsafe import escape
+ from markupsafe import Markup
+ from werkzeug.exceptions import abort as abort
+-from werkzeug.utils import redirect as redirect
+ 
+ from . import json as json
+ from .app import Flask as Flask
+@@ -23,6 +22,7 @@ from .helpers import flash as flash
+ from .helpers import get_flashed_messages as get_flashed_messages
+ from .helpers import get_template_attribute as get_template_attribute
+ from .helpers import make_response as make_response
++from .helpers import redirect as redirect
+ from .helpers import send_file as send_file
+ from .helpers import send_from_directory as send_from_directory
+ from .helpers import stream_with_context as stream_with_context
+diff --git a/src/flask/app.py b/src/flask/app.py
+index ac82f72a..ec677992 100644
+--- a/src/flask/app.py
++++ b/src/flask/app.py
+@@ -1668,11 +1668,6 @@ class Flask(Scaffold):
+                 The function is called as a WSGI application. The result is
+                 used to create a response object.
+ 
+-        .. versionchanged:: 0.9
+-           Previously a tuple was interpreted as the arguments for the
+-           response object.
+-        """
+-
+         status = headers = None
+ 
+         # unpack tuple returns
+@@ -1752,6 +1747,15 @@ class Flask(Scaffold):
+ 
+         return rv
+ 
++    def redirect(self, location: str, code: int = 302) -> Response:
++        """Create a redirect response.
++
++        :param location: the location the response should redirect to.
++        :param code: the redirect status code. defaults to 302.
++        """
++        from werkzeug.utils import redirect as werkzeug_redirect
++        return werkzeug_redirect(location, code, Response=self.response_class)
++
+     def create_url_adapter(
+         self, request: t.Optional[Request]
+     ) -> t.Optional[MapAdapter]:
+@@ -1867,7 +1871,7 @@ class Flask(Scaffold):
+ 
+     def process_response(self, response: Response) -> Response:
+         """Can be overridden in order to modify the response object
+-        before it's sent to the WSGI server.  By default this will
++        before it is sent to the WSGI server.  By default this will
+         call all the :meth:`after_request` decorated functions.
+ 
+         .. versionchanged:: 0.5
+@@ -1989,51 +1993,23 @@ class Flask(Scaffold):
+         return RequestContext(self, environ)
+ 
+     def test_request_context(self, *args: t.Any, **kwargs: t.Any) -> RequestContext:
+-        """Create a :class:`~flask.ctx.RequestContext` for a WSGI
+-        environment created from the given values. This is mostly useful
+-        during testing, where you may want to run a function that uses
+-        request data without dispatching a full request.
+-
++        """Create a RequestContext for a WSGI environment.
++        
++        This is mostly useful during testing, where you may want to run a
++        function that uses request data without dispatching a full request.
++        
+         See :doc:`/reqcontext`.
+-
+-        Use a ``with`` block to push the context, which will make
+-        :data:`request` point at the request for the created
+-        environment. ::
+-
+-            with test_request_context(...):
+-                generate_report()
+-
+-        When using the shell, it may be easier to push and pop the
+-        context manually to avoid indentation. ::
+-
+-            ctx = app.test_request_context(...)
+-            ctx.push()
+-            ...
+-            ctx.pop()
+-
+-        Takes the same arguments as Werkzeug's
+-        :class:`~werkzeug.test.EnvironBuilder`, with some defaults from
+-        the application. See the linked Werkzeug docs for most of the
+-        available arguments. Flask-specific behavior is listed here.
+-
++        
++        Takes the same arguments as Werkzeug EnvironBuilder.
++        
+         :param path: URL path being requested.
+-        :param base_url: Base URL where the app is being served, which
+-            ``path`` is relative to. If not given, built from
+-            :data:`PREFERRED_URL_SCHEME`, ``subdomain``,
+-            :data:`SERVER_NAME`, and :data:`APPLICATION_ROOT`.
+-        :param subdomain: Subdomain name to append to
+-            :data:`SERVER_NAME`.
+-        :param url_scheme: Scheme to use instead of
+-            :data:`PREFERRED_URL_SCHEME`.
+-        :param data: The request body, either as a string or a dict of
+-            form keys and values.
+-        :param json: If given, this is serialized as JSON and passed as
+-            ``data``. Also defaults ``content_type`` to
+-            ``application/json``.
+-        :param args: other positional arguments passed to
+-            :class:`~werkzeug.test.EnvironBuilder`.
+-        :param kwargs: other keyword arguments passed to
+-            :class:`~werkzeug.test.EnvironBuilder`.
++        :param base_url: Base URL where the app is being served.
++        :param subdomain: Subdomain name to append to SERVER_NAME.
++        :param url_scheme: Scheme to use instead of PREFERRED_URL_SCHEME.
++        :param data: The request body as a string or dict.
++        :param json: JSON data to serialize as the request body.
++        :param args: Other positional arguments passed to EnvironBuilder.
++        :param kwargs: Other keyword arguments passed to EnvironBuilder.
+         """
+         from .testing import EnvironBuilder
+ 
+diff --git a/src/flask/helpers.py b/src/flask/helpers.py
+index 656dab76..cf715f00 100644
+--- a/src/flask/helpers.py
++++ b/src/flask/helpers.py
+@@ -12,6 +12,7 @@ from threading import RLock
+ import werkzeug.utils
+ from werkzeug.routing import BuildError
+ from werkzeug.urls import url_quote
++from werkzeug.utils import redirect as werkzeug_redirect
+ 
+ from .globals import _app_ctx_stack
+ from .globals import _request_ctx_stack
+@@ -625,6 +626,23 @@ def send_file(
+     )
+ 
+ 
++def redirect(location: str, code: int = 302) -> "Response":
++    """Create a redirect response.
++
++    If there is an active app context, the redirect will be generated
++    by the app's :meth:`~flask.Flask.redirect` method, which may be
++    overridden by subclasses of :class:`~flask.Flask` to change the
++    behavior. Otherwise, the default :func:`werkzeug.utils.redirect`
++    function is used.
++
++    :param location: the location the response should redirect to.
++    :param code: the redirect status code. defaults to 302.
++    """
++    if current_app:
++        return current_app.redirect(location, code)
++    return werkzeug_redirect(location, code)
++
++
+ def send_from_directory(
+     directory: t.Union[os.PathLike, str],
+     path: t.Union[os.PathLike, str],
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: Werkzeug>=2.0 in /opt/miniconda3/envs/testbed/lib/python3.11/site-packages (from Flask==2.2.0.dev0) (2.3.7)
+Requirement already satisfied: Jinja2>=3.0 in /opt/miniconda3/envs/testbed/lib/python3.11/site-packages (from Flask==2.2.0.dev0) (3.1.2)
+Requirement already satisfied: itsdangerous>=2.0 in /opt/miniconda3/envs/testbed/lib/python3.11/site-packages (from Flask==2.2.0.dev0) (2.1.2)
+Requirement already satisfied: click>=8.0 in /opt/miniconda3/envs/testbed/lib/python3.11/site-packages (from Flask==2.2.0.dev0) (8.1.3)
+Requirement already satisfied: MarkupSafe>=2.0 in /opt/miniconda3/envs/testbed/lib/python3.11/site-packages (from Jinja2>=3.0->Flask==2.2.0.dev0) (2.1.1)
+Installing collected packages: Flask
+  Attempting uninstall: Flask
+    Found existing installation: Flask 2.2.0.dev0
+    Uninstalling Flask-2.2.0.dev0:
+      Successfully uninstalled Flask-2.2.0.dev0
+  DEPRECATION: Legacy editable install of Flask==2.2.0.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.1 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for Flask
+Successfully installed Flask-2.2.0.dev0
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout bd56d19b167822a9a23e2e9e2a07ccccc36baa8d tests/test_helpers.py
+Updated 0 paths from fe7f67e5
++ git apply -v -
+Checking patch tests/test_helpers.py...
+Applied patch tests/test_helpers.py cleanly.
++ : '>>>>> Start Test Output'
++ pytest -rA tests/test_helpers.py
+ImportError while loading conftest '/testbed/tests/conftest.py'.
+tests/conftest.py:9: in <module>
+    import flask
+src/flask/__init__.py:6: in <module>
+    from .app import Flask as Flask
+E     File "/testbed/src/flask/app.py", line 2030
+E       It's a better idea to do this instead::
+E         ^
+E   SyntaxError: unterminated string literal (detected at line 2030)
++ : '>>>>> End Test Output'
++ git checkout bd56d19b167822a9a23e2e9e2a07ccccc36baa8d tests/test_helpers.py
+Updated 1 path from fe7f67e5

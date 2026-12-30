@@ -1,0 +1,48 @@
+diff --git a/lib/matplotlib/sphinxext/plot_directive.py b/lib/matplotlib/sphinxext/plot_directive.py
+index 890eca2625..93660bead1 100644
+--- a/lib/matplotlib/sphinxext/plot_directive.py
++++ b/lib/matplotlib/sphinxext/plot_directive.py
+@@ -429,11 +429,22 @@ class ImageFile:
+         return [self.filename(fmt) for fmt in self.formats]
+ 
+ 
+-def out_of_date(original, derived):
++def out_of_date(original, derived, context=False):
+     """
+     Return whether *derived* is out-of-date relative to *original*, both of
+     which are full file paths.
++    
++    If context is True, the plot is considered out-of-date if the RST file
++    is being rebuilt by Sphinx (even if the plot's source file hasn't changed).
++    This ensures that plots with the :context: option set will always be
++    regenerated when included files change.
+     """
++    # If context is True, always consider the plot out of date
++    # This ensures that plots with :context: option are always regenerated
++    # when the RST file is rebuilt (e.g., when an included file changes)
++    if context:
++        return True
++    
+     return (not os.path.exists(derived) or
+             (os.path.exists(original) and
+              os.stat(derived).st_mtime < os.stat(original).st_mtime))
+@@ -549,7 +560,8 @@ def render_figures(code, code_path, output_dir, output_base, context,
+     all_exists = True
+     img = ImageFile(output_base, output_dir)
+     for format, dpi in formats:
+-        if out_of_date(code_path, img.filename(format)):
++        # Pass context to out_of_date to ensure context-dependent plots are always regenerated
++        if out_of_date(code_path, img.filename(format), context=context):
+             all_exists = False
+             break
+         img.formats.append(format)
+@@ -569,7 +581,8 @@ def render_figures(code, code_path, output_dir, output_base, context,
+             else:
+                 img = ImageFile('%s_%02d' % (output_base, j), output_dir)
+             for fmt, dpi in formats:
+-                if out_of_date(code_path, img.filename(fmt)):
++                # Pass context to out_of_date to ensure context-dependent plots are always regenerated
++                if out_of_date(code_path, img.filename(fmt), context=context):
+                     all_exists = False
+                     break
+                 img.formats.append(fmt)

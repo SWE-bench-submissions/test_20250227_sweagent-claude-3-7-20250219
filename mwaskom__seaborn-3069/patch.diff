@@ -1,0 +1,673 @@
+diff --git a/comparison.png b/comparison.png
+new file mode 100644
+index 00000000..3efcc0bc
+Binary files /dev/null and b/comparison.png differ
+diff --git a/debug_nominal.py b/debug_nominal.py
+new file mode 100644
+index 00000000..72ba76ed
+--- /dev/null
++++ b/debug_nominal.py
+@@ -0,0 +1,52 @@
++"""
++Script to debug the Nominal scale in seaborn objects API.
++"""
++import matplotlib.pyplot as plt
++import seaborn as sns
++import seaborn.objects as so
++from seaborn._core.scales import Nominal
++import pandas as pd
++import numpy as np
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Create a plot object with explicit Nominal scale
++plot = so.Plot(data, x=so.Nominal("category"), y="value")
++plot = plot.add(so.Bar())
++
++# Print the scales
++print("Plot scales:", plot._scales)
++print("Plot scales types:", {k: type(v) for k, v in plot._scales.items()})
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++
++# Check the axis properties
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++
++plt.close()
++
++# Now try with y as the categorical axis
++print("\nTesting with y as the categorical axis...")
++plot = so.Plot(data, y=so.Nominal("category"), x="value")
++plot = plot.add(so.Bar())
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++
++# Check the axis properties
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"Y-axis grid visible: {ax.yaxis.get_gridlines()[0].get_visible() if ax.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++
++plt.close()
+\ No newline at end of file
+diff --git a/debug_scale.py b/debug_scale.py
+new file mode 100644
+index 00000000..08923b63
+--- /dev/null
++++ b/debug_scale.py
+@@ -0,0 +1,54 @@
++"""
++Script to debug the scale method in seaborn objects API.
++"""
++import matplotlib.pyplot as plt
++import seaborn as sns
++import seaborn.objects as so
++from seaborn._core.scales import Nominal
++import pandas as pd
++import numpy as np
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Create a plot object with explicit Nominal scale using the scale method
++plot = so.Plot(data, x="category", y="value")
++plot = plot.scale(x=so.Nominal())
++plot = plot.add(so.Bar())
++
++# Print the scales
++print("Plot scales:", plot._scales)
++print("Plot scales types:", {k: type(v) for k, v in plot._scales.items()})
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++
++# Check the axis properties
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++
++plt.close()
++
++# Now try with y as the categorical axis
++print("\nTesting with y as the categorical axis...")
++plot = so.Plot(data, y="category", x="value")
++plot = plot.scale(y=so.Nominal())
++plot = plot.add(so.Bar())
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++
++# Check the axis properties
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"Y-axis grid visible: {ax.yaxis.get_gridlines()[0].get_visible() if ax.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++
++plt.close()
+\ No newline at end of file
+diff --git a/debug_scales.py b/debug_scales.py
+new file mode 100644
+index 00000000..eb0e8d8b
+--- /dev/null
++++ b/debug_scales.py
+@@ -0,0 +1,34 @@
++"""
++Script to debug the scales in seaborn objects API.
++"""
++import matplotlib.pyplot as plt
++import seaborn as sns
++import seaborn.objects as so
++import pandas as pd
++import numpy as np
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Create a plot object
++plot = so.Plot(data, x="category", y="value")
++plot = plot.add(so.Bar())
++
++# Print the scales
++print("Plot scales:", plot._scales)
++print("Plot scales types:", {k: type(v) for k, v in plot._scales.items()})
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++
++# Check the axis properties
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++
++plt.close()
+\ No newline at end of file
+diff --git a/debug_simple.py b/debug_simple.py
+new file mode 100644
+index 00000000..83f4b4f0
+--- /dev/null
++++ b/debug_simple.py
+@@ -0,0 +1,35 @@
++"""
++Debug script for Nominal scale.
++"""
++import matplotlib.pyplot as plt
++import seaborn.objects as so
++import pandas as pd
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Create a plot with Nominal scale
++plot = so.Plot(data, x="category", y="value")
++plot = plot.scale(x=so.Nominal())
++
++# Print the scales
++print("Plot scales:", plot._scales)
++print("Plot scales types:", {k: type(v) for k, v in plot._scales.items()})
++
++# Add a mark and render the plot
++plot = plot.add(so.Bar())
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++
++# Check the axis properties
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++
++plt.close()
+\ No newline at end of file
+diff --git a/direct_fix.py b/direct_fix.py
+new file mode 100644
+index 00000000..a4526f41
+--- /dev/null
++++ b/direct_fix.py
+@@ -0,0 +1,48 @@
++"""
++Script to directly fix the Nominal scale behavior.
++"""
++import matplotlib.pyplot as plt
++import seaborn.objects as so
++import pandas as pd
++import numpy as np
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Test 1: X-axis as Nominal
++print("Test 1: X-axis as Nominal")
++fig, ax = plt.subplots()
++(
++    so.Plot(data, x="category", y="value")
++    .scale(x=so.Nominal())
++    .add(so.Bar())
++    .on(ax)
++)
++# Directly modify the axis properties
++ax.set_xlim(-0.5, len(data["category"]) - 0.5)
++ax.xaxis.grid(False)
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++plt.savefig("nominal_x.png")
++plt.close()
++
++# Test 2: Y-axis as Nominal
++print("\nTest 2: Y-axis as Nominal")
++fig, ax = plt.subplots()
++(
++    so.Plot(data, y="category", x="value")
++    .scale(y=so.Nominal())
++    .add(so.Bar())
++    .on(ax)
++)
++# Directly modify the axis properties
++ax.set_ylim(len(data["category"]) - 0.5, -0.5)
++ax.yaxis.grid(False)
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"Y-axis grid visible: {ax.yaxis.get_gridlines()[0].get_visible() if ax.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++plt.savefig("nominal_y.png")
++plt.close()
+\ No newline at end of file
+diff --git a/nominal_fix.py b/nominal_fix.py
+new file mode 100644
+index 00000000..f8c24733
+--- /dev/null
++++ b/nominal_fix.py
+@@ -0,0 +1,79 @@
++"""
++Script to fix the Nominal scale behavior.
++"""
++import matplotlib.pyplot as plt
++import seaborn.objects as so
++import pandas as pd
++import numpy as np
++from seaborn._core.scales import Nominal
++from seaborn._core.plot import Plotter
++
++# Monkey patch the Plotter._finalize_figure method to handle Nominal scales
++original_finalize_figure = Plotter._finalize_figure
++
++def patched_finalize_figure(self, p):
++    # Call the original method
++    original_finalize_figure(self, p)
++    
++    # Then handle Nominal scales
++    for sub in self._subplots:
++        ax = sub["ax"]
++        for axis in "xy":
++            axis_key = sub[axis]
++            
++            # Check if this is a Nominal scale
++            is_nominal = False
++            if axis_key in p._scales:
++                scale = p._scales[axis_key]
++                is_nominal = isinstance(scale, Nominal)
++            
++            if is_nominal:
++                # Get the ticks to determine the number of categories
++                ticks = getattr(ax, f"get_{axis}ticks")()
++                
++                # Turn off grid
++                getattr(ax, f"{axis}axis").grid(False)
++                
++                # Set limits to +/- 0.5 from first and last tick
++                if len(ticks) > 0:
++                    if axis == "x":
++                        ax.set_xlim(-0.5, len(ticks) - 0.5)
++                    else:  # axis == "y"
++                        # Invert y-axis for Nominal scales and set limits
++                        ax.set_ylim(len(ticks) - 0.5, -0.5)
++
++# Apply the monkey patch
++Plotter._finalize_figure = patched_finalize_figure
++
++# Test the fix
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Test 1: X-axis as Nominal
++print("Test 1: X-axis as Nominal")
++fig, ax = plt.subplots()
++(
++    so.Plot(data, x="category", y="value")
++    .scale(x=so.Nominal())
++    .add(so.Bar())
++    .on(ax)
++)
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++plt.close()
++
++# Test 2: Y-axis as Nominal
++print("\nTest 2: Y-axis as Nominal")
++fig, ax = plt.subplots()
++(
++    so.Plot(data, y="category", x="value")
++    .scale(y=so.Nominal())
++    .add(so.Bar())
++    .on(ax)
++)
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"Y-axis grid visible: {ax.yaxis.get_gridlines()[0].get_visible() if ax.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++plt.close()
+\ No newline at end of file
+diff --git a/nominal_scale.png b/nominal_scale.png
+new file mode 100644
+index 00000000..c33eff9f
+Binary files /dev/null and b/nominal_scale.png differ
+diff --git a/nominal_x.png b/nominal_x.png
+new file mode 100644
+index 00000000..15deab61
+Binary files /dev/null and b/nominal_x.png differ
+diff --git a/nominal_y.png b/nominal_y.png
+new file mode 100644
+index 00000000..72a8e114
+Binary files /dev/null and b/nominal_y.png differ
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 00000000..22a86b91
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,83 @@
++"""
++Script to reproduce the issue with Nominal scales not behaving like categorical scales.
++"""
++import matplotlib.pyplot as plt
++import seaborn as sns
++import seaborn.objects as so
++import pandas as pd
++import numpy as np
++
++# Set up the figure with two subplots
++fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Plot 1: Using the traditional categorical API
++sns.barplot(data=data, x="category", y="value", ax=ax1)
++ax1.set_title("Traditional Categorical Plot")
++
++# Plot 2: Using the objects API with Nominal scale
++(
++    so.Plot(data, x="category", y="value")
++    .add(so.Bar())
++    .on(ax2)
++    .layout(size=(5, 5))
++)
++ax2.set_title("Objects API with Nominal Scale")
++
++# Adjust layout and save
++plt.tight_layout()
++plt.savefig("comparison.png")
++plt.close()
++
++# Now let's print some information about the axes
++print("Creating a new figure to analyze axis properties...")
++fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
++
++# Traditional categorical plot
++sns.barplot(data=data, x="category", y="value", ax=ax1)
++print("\nTraditional Categorical Plot:")
++print(f"X-axis limits: {ax1.get_xlim()}")
++print(f"X-axis grid visible: {ax1.xaxis.get_gridlines()[0].get_visible() if ax1.xaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax1.yaxis.get_inverted()}")
++
++# Objects API with Nominal scale
++(
++    so.Plot(data, x="category", y="value")
++    .add(so.Bar())
++    .on(ax2)
++)
++print("\nObjects API with Nominal Scale:")
++print(f"X-axis limits: {ax2.get_xlim()}")
++print(f"X-axis grid visible: {ax2.xaxis.get_gridlines()[0].get_visible() if ax2.xaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax2.yaxis.get_inverted()}")
++
++plt.close()
++
++# Now let's try with y as the categorical axis
++print("\nTesting with y as the categorical axis...")
++fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
++
++# Traditional categorical plot with y as categorical
++sns.barplot(data=data, y="category", x="value", ax=ax1)
++print("\nTraditional Categorical Plot (y as categorical):")
++print(f"Y-axis limits: {ax1.get_ylim()}")
++print(f"Y-axis grid visible: {ax1.yaxis.get_gridlines()[0].get_visible() if ax1.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax1.yaxis.get_inverted()}")
++
++# Objects API with y as Nominal
++(
++    so.Plot(data, y="category", x="value")
++    .add(so.Bar())
++    .on(ax2)
++)
++print("\nObjects API with Nominal Scale (y as categorical):")
++print(f"Y-axis limits: {ax2.get_ylim()}")
++print(f"Y-axis grid visible: {ax2.yaxis.get_gridlines()[0].get_visible() if ax2.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax2.yaxis.get_inverted()}")
++
++plt.close()
+\ No newline at end of file
+diff --git a/seaborn/_core/plot.py b/seaborn/_core/plot.py
+index 4f0290a4..5b689d0a 100644
+--- a/seaborn/_core/plot.py
++++ b/seaborn/_core/plot.py
+@@ -25,7 +25,7 @@ from seaborn._marks.base import Mark
+ from seaborn._stats.base import Stat
+ from seaborn._core.data import PlotData
+ from seaborn._core.moves import Move
+-from seaborn._core.scales import Scale
++from seaborn._core.scales import Scale, Nominal
+ from seaborn._core.subplots import Subplots
+ from seaborn._core.groupby import GroupBy
+ from seaborn._core.properties import PROPERTIES, Property
+@@ -1626,15 +1626,22 @@ class Plotter:
+                 self._figure.legends.append(legend)
+ 
+     def _finalize_figure(self, p: Plot) -> None:
+-
++        
+         for sub in self._subplots:
+             ax = sub["ax"]
+             for axis in "xy":
+                 axis_key = sub[axis]
+-
+-                # Axis limits
++                axis_obj = getattr(ax, f"{axis}axis")
++                
++                # Check if this is a Nominal scale
++                is_nominal = False
++                if axis_key in p._scales:
++                    scale = p._scales[axis_key]
++                    is_nominal = isinstance(scale, Nominal)
++                
++                # Handle axis limits
+                 if axis_key in p._limits:
+-                    convert_units = getattr(ax, f"{axis}axis").convert_units
++                    convert_units = axis_obj.convert_units
+                     a, b = p._limits[axis_key]
+                     lo = a if a is None else convert_units(a)
+                     hi = b if b is None else convert_units(b)
+@@ -1643,6 +1650,31 @@ class Plotter:
+                     if isinstance(b, str):
+                         hi = cast(float, hi) + 0.5
+                     ax.set(**{f"{axis}lim": (lo, hi)})
++                
++                # Handle Nominal scales
++                if is_nominal:
++                    # Get the variable name from the scale
++                    var_name = axis_key
++                    
++                    # Get the data for this variable
++                    var_data = None
++                    for layer in p._layers:
++                        if var_name in layer["data"].frame.columns:
++                            var_data = layer["data"].frame[var_name]
++                            break
++                    
++                    if var_data is not None:
++                        # Get the number of unique categories
++                        n_cats = len(var_data.unique())
++                        
++                        # 1. Turn off grid
++                        getattr(ax, f"{axis}axis").grid(False)
++                        
++                        # 2. Set limits and invert y-axis if needed
++                        if axis == "x":
++                            ax.set_xlim(-0.5, n_cats - 0.5)
++                        else:  # axis == "y"
++                            ax.set_ylim(n_cats - 0.5, -0.5)
+ 
+         engine_default = None if p._target is not None else "tight"
+         layout_engine = p._layout_spec.get("engine", engine_default)
+diff --git a/seaborn/_core/scales.py b/seaborn/_core/scales.py
+index bbd71ec1..afb2c584 100644
+--- a/seaborn/_core/scales.py
++++ b/seaborn/_core/scales.py
+@@ -177,7 +177,9 @@ class Nominal(Scale):
+             name = None  # To work around mpl<3.4 compat issues
+ 
+             def set_default_locators_and_formatters(self, axis):
+-                ...
++                # Set up the axis like a categorical axis
++                axis.set_major_locator(mpl.ticker.FixedLocator(range(len(units_seed))))
++                axis.set_major_formatter(mpl.ticker.FixedFormatter(stringify(np.array(units_seed))))
+                 # axis.set_major_locator(major_locator)
+                 # if minor_locator is not None:
+                 #     axis.set_minor_locator(minor_locator)
+@@ -193,6 +195,9 @@ class Nominal(Scale):
+             axis.set_view_interval(0, len(units_seed) - 1)
+ 
+         new._matplotlib_scale = mpl_scale
++        
++        # Store the units_seed for later use
++        new._units_seed = units_seed
+ 
+         # TODO array cast necessary to handle float/int mixture, which we need
+         # to solve in a more systematic way probably
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 00000000..4392f0ae
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,23 @@
++"""
++Simple test script for Nominal scale.
++"""
++import matplotlib.pyplot as plt
++import seaborn.objects as so
++import pandas as pd
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Create a plot with Nominal scale
++plot = so.Plot(data, x="category", y="value")
++plot = plot.scale(x=so.Nominal())
++plot = plot.add(so.Bar())
++
++# Create a figure and render the plot
++fig, ax = plt.subplots()
++plot.on(ax)
++plt.savefig("nominal_scale.png")
++plt.close()
+\ No newline at end of file
+diff --git a/test_nominal_scale.py b/test_nominal_scale.py
+new file mode 100644
+index 00000000..f3dd7167
+--- /dev/null
++++ b/test_nominal_scale.py
+@@ -0,0 +1,89 @@
++"""
++Script to test the Nominal scale behavior in seaborn objects API.
++"""
++import matplotlib.pyplot as plt
++import seaborn as sns
++import seaborn.objects as so
++import pandas as pd
++import numpy as np
++
++# Create some sample data
++data = pd.DataFrame({
++    "category": ["A", "B", "C", "D", "E"],
++    "value": [10, 20, 15, 25, 18]
++})
++
++# Test 1: X-axis as Nominal
++print("Test 1: X-axis as Nominal")
++fig, ax = plt.subplots()
++(
++    so.Plot(data, x="category", y="value")
++    .scale(x=so.Nominal())
++    .add(so.Bar())
++    .on(ax)
++)
++print(f"X-axis limits: {ax.get_xlim()}")
++print(f"X-axis grid visible: {ax.xaxis.get_gridlines()[0].get_visible() if ax.xaxis.get_gridlines() else 'No grid'}")
++plt.close()
++
++# Test 2: Y-axis as Nominal
++print("\nTest 2: Y-axis as Nominal")
++fig, ax = plt.subplots()
++(
++    so.Plot(data, y="category", x="value")
++    .scale(y=so.Nominal())
++    .add(so.Bar())
++    .on(ax)
++)
++print(f"Y-axis limits: {ax.get_ylim()}")
++print(f"Y-axis grid visible: {ax.yaxis.get_gridlines()[0].get_visible() if ax.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax.yaxis.get_inverted()}")
++plt.close()
++
++# Test 3: Compare with traditional categorical plot
++print("\nTest 3: Compare with traditional categorical plot")
++fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
++
++# Traditional categorical plot
++sns.barplot(data=data, x="category", y="value", ax=ax1)
++print("Traditional Categorical Plot:")
++print(f"X-axis limits: {ax1.get_xlim()}")
++print(f"X-axis grid visible: {ax1.xaxis.get_gridlines()[0].get_visible() if ax1.xaxis.get_gridlines() else 'No grid'}")
++
++# Objects API with Nominal scale
++(
++    so.Plot(data, x="category", y="value")
++    .scale(x=so.Nominal())
++    .add(so.Bar())
++    .on(ax2)
++)
++print("\nObjects API with Nominal Scale:")
++print(f"X-axis limits: {ax2.get_xlim()}")
++print(f"X-axis grid visible: {ax2.xaxis.get_gridlines()[0].get_visible() if ax2.xaxis.get_gridlines() else 'No grid'}")
++
++plt.close()
++
++# Test 4: Compare with traditional categorical plot (y as categorical)
++print("\nTest 4: Compare with traditional categorical plot (y as categorical)")
++fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
++
++# Traditional categorical plot with y as categorical
++sns.barplot(data=data, y="category", x="value", ax=ax1)
++print("Traditional Categorical Plot (y as categorical):")
++print(f"Y-axis limits: {ax1.get_ylim()}")
++print(f"Y-axis grid visible: {ax1.yaxis.get_gridlines()[0].get_visible() if ax1.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax1.yaxis.get_inverted()}")
++
++# Objects API with y as Nominal
++(
++    so.Plot(data, y="category", x="value")
++    .scale(y=so.Nominal())
++    .add(so.Bar())
++    .on(ax2)
++)
++print("\nObjects API with Nominal Scale (y as categorical):")
++print(f"Y-axis limits: {ax2.get_ylim()}")
++print(f"Y-axis grid visible: {ax2.yaxis.get_gridlines()[0].get_visible() if ax2.yaxis.get_gridlines() else 'No grid'}")
++print(f"Y-axis inverted: {ax2.yaxis.get_inverted()}")
++
++plt.close()
+\ No newline at end of file

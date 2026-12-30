@@ -1,0 +1,106 @@
+diff --git a/xarray/backends/api.py b/xarray/backends/api.py
+index ab6ea3b1..e78889d7 100644
+--- a/xarray/backends/api.py
++++ b/xarray/backends/api.py
+@@ -375,10 +375,12 @@ def open_dataset(
+         scipy.io.netcdf (only netCDF3 supported). Byte-strings or file-like
+         objects are opened by scipy.io.netcdf (netCDF3) or h5py (netCDF4/HDF).
+     engine : {"netcdf4", "scipy", "pydap", "h5netcdf", "pynio", "cfgrib", \
+-        "pseudonetcdf", "zarr"}, optional
++        "pseudonetcdf", "zarr"} or callable, optional
+         Engine to use when reading files. If not provided, the default engine
+         is chosen based on available dependencies, with a preference for
+-        "netcdf4".
++        "netcdf4". If a callable is provided, it will be used to open the file.
++        The callable must accept a filename or file-like object and return a
++        Dataset.
+     chunks : int or dict, optional
+         If chunks is provided, it is used to load the new dataset into dask
+         arrays. ``chunks=-1`` loads the dataset with dask using a single
+@@ -559,10 +561,12 @@ def open_dataarray(
+         scipy.io.netcdf (only netCDF3 supported). Byte-strings or file-like
+         objects are opened by scipy.io.netcdf (netCDF3) or h5py (netCDF4/HDF).
+     engine : {"netcdf4", "scipy", "pydap", "h5netcdf", "pynio", "cfgrib", \
+-        "pseudonetcdf", "zarr"}, optional
++        "pseudonetcdf", "zarr"} or callable, optional
+         Engine to use when reading files. If not provided, the default engine
+         is chosen based on available dependencies, with a preference for
+-        "netcdf4".
++        "netcdf4". If a callable is provided, it will be used to open the file.
++        The callable must accept a filename or file-like object and return a
++        Dataset.
+     chunks : int or dict, optional
+         If chunks is provided, it is used to load the new dataset into dask
+         arrays. ``chunks=-1`` loads the dataset with dask using a single
+@@ -776,11 +780,13 @@ def open_mfdataset(
+         If provided, call this function on each dataset prior to concatenation.
+         You can find the file-name from which each dataset was loaded in
+         ``ds.encoding["source"]``.
+-    engine : {"netcdf4", "scipy", "pydap", "h5netcdf", "pynio", "cfgrib", "zarr"}, \
++    engine : {"netcdf4", "scipy", "pydap", "h5netcdf", "pynio", "cfgrib", "zarr"} or callable, \
+         optional
+         Engine to use when reading files. If not provided, the default engine
+         is chosen based on available dependencies, with a preference for
+-        "netcdf4".
++        "netcdf4". If a callable is provided, it will be used to open the file.
++        The callable must accept a filename or file-like object and return a
++        Dataset.
+     data_vars : {"minimal", "different", "all"} or list of str, optional
+         These data variables will be concatenated together:
+           * "minimal": Only data variables in which the dimension already
+diff --git a/xarray/backends/plugins.py b/xarray/backends/plugins.py
+index f9790cfa..f8f6b332 100644
+--- a/xarray/backends/plugins.py
++++ b/xarray/backends/plugins.py
+@@ -113,7 +113,50 @@ def guess_engine(store_spec):
+ 
+ 
+ def get_backend(engine):
+-    """Select open_dataset method based on current engine"""
++    """Select open_dataset method based on current engine
++    
++    Parameters
++    ----------
++    engine : str or callable
++        If string, it must be one of the registered engines.
++        If callable, it must be a function that implements the backend interface.
++        The function should accept at least a 'filename_or_obj' parameter and
++        return a Dataset object. It can also accept additional parameters like
++        'drop_variables' and others that will be passed from open_dataset.
++        
++    Returns
++    -------
++    backend : object
++        A backend object with an open_dataset method
++        
++    Examples
++    --------
++    >>> # Using a custom engine function
++    >>> from custom_backend import engine_function
++    >>> ds = xr.open_dataset(filename, engine=engine_function)
++    """
++    # If engine is a callable (function), create a simple backend wrapper for it
++    if callable(engine):
++        # Create a dynamic backend that wraps the provided function
++        class DynamicBackend:
++            def __init__(self):
++                self.open_dataset = engine
++                # Detect parameters from the function signature
++                import inspect
++                signature = inspect.signature(engine)
++                parameters = signature.parameters
++                self.open_dataset_parameters = tuple(
++                    name for name, param in parameters.items() 
++                    if name != 'self' and param.kind not in (
++                        inspect.Parameter.VAR_KEYWORD,
++                        inspect.Parameter.VAR_POSITIONAL,
++                    )
++                )
++                self.guess_can_open = getattr(engine, 'guess_can_open', lambda _: False)
++        
++        return DynamicBackend()
++    
++    # Otherwise, use the standard engine lookup
+     engines = list_engines()
+     if engine not in engines:
+         raise ValueError(

@@ -1,0 +1,247 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 00000000..ff48ee48
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,54 @@
++import xarray as xr
++import pandas as pd
++import numpy as np
++
++# Reproduce the issue from the PR description
++da = xr.DataArray([0, 1], dims=['x'], coords={'x': [0, 1], 'y': 'a'})
++db = xr.DataArray([2, 3], dims=['x'], coords={'x': [0, 1], 'y': 'b'})
++data = xr.concat([da, db], dim='x').set_index(xy=['x', 'y'])
++
++print("Original data:")
++print(data)
++print("\nData shape:", data.shape)
++print("Data dims:", data.dims)
++print("Data coords:", data.coords)
++print("Data indexes:", list(data.indexes))
++print("Data _level_coords:", data._level_coords)
++
++# Print the MultiIndex details
++print("\nCoordinates details:")
++for coord_name, coord in data.coords.items():
++    print(f"{coord_name} coord:", coord)
++    print(f"{coord_name} dims:", coord.dims)
++    if hasattr(coord, 'to_index'):
++        index = coord.to_index()
++        print(f"{coord_name} index:", index)
++        if isinstance(index, pd.MultiIndex):
++            print(f"{coord_name} index names:", index.names)
++            print(f"{coord_name} index levels:", index.levels)
++            print(f"{coord_name} index codes:", index.codes)
++
++# Let's try a different approach
++print("\nTrying a different approach:")
++# Get the xy coordinate
++xy_coord = data.coords['xy']
++# Get the MultiIndex
++xy_index = xy_coord.to_index()
++# Get the boolean mask for y='a'
++mask = xy_index.get_level_values('y') == 'a'
++# Convert to integer positions
++positions = np.where(mask)[0]
++print("Positions where y='a':", positions)
++# Select those positions
++result_manual = data.isel(x=positions)
++print("Manual selection result:")
++print(result_manual)
++
++print("\nSelecting y='a':")
++result = data.sel(y='a')
++print(result)
++print("\nResult shape:", result.shape)
++print("Result dims:", result.dims)
++print("Result coords:", result.coords)
++
++print("\nExpected result should only include values [0, 1] where y='a'")
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 00000000..e11d95ec
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,42 @@
++import xarray as xr
++import pandas as pd
++import numpy as np
++
++# Create a test case similar to the one in the PR description
++da = xr.DataArray([0, 1], dims=['x'], coords={'x': [0, 1], 'y': 'a'})
++db = xr.DataArray([2, 3], dims=['x'], coords={'x': [0, 1], 'y': 'b'})
++data = xr.concat([da, db], dim='x').set_index(xy=['x', 'y'])
++
++print("Original data:")
++print(data)
++
++# Try a different approach
++print("\nTrying a different approach:")
++# Get the xy coordinate
++xy_coord = data.coords['xy']
++# Get the MultiIndex
++xy_index = xy_coord.to_index()
++# Get the boolean mask for y='a'
++mask = xy_index.get_level_values('y') == 'a'
++# Convert to integer positions
++positions = np.where(mask)[0]
++print("Positions where y='a':", positions)
++# Select those positions
++result_manual = data.isel(x=positions)
++print("Manual selection result:")
++print(result_manual)
++
++# Let's try to implement the fix directly
++print("\nImplementing the fix directly:")
++# Get the positions where y='a'
++positions = np.where(xy_index.get_level_values('y') == 'a')[0]
++# Select those positions
++result_fixed = data.isel(x=positions)
++print("Fixed result:")
++print(result_fixed)
++
++# Compare with the expected result
++print("\nComparing with the expected result:")
++print("Expected result should only include values [0, 1] where y='a'")
++print("Fixed result has shape:", result_fixed.shape)
++print("Fixed result has values:", result_fixed.values)
+\ No newline at end of file
+diff --git a/test_multiindex_selection.py b/test_multiindex_selection.py
+new file mode 100644
+index 00000000..def4ef31
+--- /dev/null
++++ b/test_multiindex_selection.py
+@@ -0,0 +1,55 @@
++import xarray as xr
++import pandas as pd
++import numpy as np
++
++# Create a test case similar to the one in the PR description
++da = xr.DataArray([0, 1], dims=['x'], coords={'x': [0, 1], 'y': 'a'})
++db = xr.DataArray([2, 3], dims=['x'], coords={'x': [0, 1], 'y': 'b'})
++data = xr.concat([da, db], dim='x').set_index(xy=['x', 'y'])
++
++print("Original data:")
++print(data)
++
++# Try to select using the level name
++print("\nSelecting y='a':")
++result = data.sel(y='a')
++print(result)
++
++# Try a different approach
++print("\nTrying a different approach:")
++# Get the xy coordinate
++xy_coord = data.coords['xy']
++# Get the MultiIndex
++xy_index = xy_coord.to_index()
++# Get the boolean mask for y='a'
++mask = xy_index.get_level_values('y') == 'a'
++# Convert to integer positions
++positions = np.where(mask)[0]
++print("Positions where y='a':", positions)
++# Select those positions
++result_manual = data.isel(x=positions)
++print("Manual selection result:")
++print(result_manual)
++
++# Try to understand how the selection works
++print("\nUnderstanding the selection process:")
++print("data.dims:", data.dims)
++print("data.coords:", data.coords)
++print("data._level_coords:", data._level_coords)
++print("data.indexes:", list(data.indexes))
++
++# Try to understand the get_dim_indexers function
++from xarray.core.indexing import get_dim_indexers
++dim_indexers = get_dim_indexers(data, {'y': 'a'})
++print("dim_indexers:", dim_indexers)
++
++# Try to understand the remap_label_indexers function
++from xarray.core.indexing import remap_label_indexers
++pos_indexers, new_indexes = remap_label_indexers(data, {'y': 'a'})
++print("pos_indexers:", pos_indexers)
++print("new_indexes:", new_indexes)
++
++# Try to understand the isel method
++result_isel = data.isel(x=positions)
++print("\nResult from isel:")
++print(result_isel)
+\ No newline at end of file
+diff --git a/xarray/core/indexing.py b/xarray/core/indexing.py
+index f48c9e72..8672fec6 100644
+--- a/xarray/core/indexing.py
++++ b/xarray/core/indexing.py
+@@ -174,7 +174,10 @@ def convert_label_indexer(index, label, index_name="", method=None, tolerance=No
+         )
+         if label.ndim == 0:
+             if isinstance(index, pd.MultiIndex):
+-                indexer, new_index = index.get_loc_level(label.item(), level=0)
++                if index_name in index.names:
++                    indexer, new_index = index.get_loc_level(label.item(), level=index_name)
++                else:
++                    indexer, new_index = index.get_loc_level(label.item(), level=0)
+             else:
+                 indexer = index.get_loc(
+                     label.item(), method=method, tolerance=tolerance
+@@ -241,6 +244,31 @@ def remap_label_indexers(data_obj, indexers, method=None, tolerance=None):
+     pos_indexers = {}
+     new_indexes = {}
+ 
++    # Make a copy of the indexers to avoid modifying the input
++    indexers = dict(indexers)
++    
++    # Handle the case where we're selecting a level from a MultiIndex
++    # but the dimension name is different from the level name
++    for level_name, dim_name in data_obj._level_coords.items():
++        if level_name in indexers and dim_name in data_obj.coords:
++            coord = data_obj.coords[dim_name]
++            if hasattr(coord, 'to_index') and isinstance(coord.to_index(), pd.MultiIndex):
++                index = coord.to_index()
++                if level_name in index.names:
++                    label = indexers[level_name]
++                    # Get the boolean mask for the level value
++                    mask = index.get_level_values(level_name) == label
++                    # Convert boolean mask to integer positions
++                    positions = np.where(mask)[0]
++                    # Find the dimension that the MultiIndex is indexing
++                    for d in data_obj.dims:
++                        if dim_name in data_obj.coords and d in data_obj.coords[dim_name].dims:
++                            pos_indexers[d] = positions
++                            break
++                    # Remove the level from indexers to avoid processing it again
++                    del indexers[level_name]
++
++    # Process the remaining indexers
+     dim_indexers = get_dim_indexers(data_obj, indexers)
+     for dim, label in dim_indexers.items():
+         try:
+@@ -253,6 +281,26 @@ def remap_label_indexers(data_obj, indexers, method=None, tolerance=None):
+                     "when the indexed dimension does not have "
+                     "an associated coordinate."
+                 )
++            
++            # Special case for MultiIndex level selection
++            if isinstance(label, dict) and dim in data_obj.coords:
++                coord = data_obj.coords[dim]
++                if hasattr(coord, 'to_index') and isinstance(coord.to_index(), pd.MultiIndex):
++                    index = coord.to_index()
++                    # For each level in the MultiIndex
++                    for level_name, level_value in label.items():
++                        if level_name in index.names:
++                            # Get the boolean mask for the level value
++                            mask = index.get_level_values(level_name) == level_value
++                            # Convert boolean mask to integer positions
++                            positions = np.where(mask)[0]
++                            # Find the dimension that the MultiIndex is indexing
++                            for d in data_obj.dims:
++                                if d in data_obj.coords[dim].dims:
++                                    pos_indexers[d] = positions
++                                    break
++                    continue
++            
+             pos_indexers[dim] = label
+         else:
+             coords_dtype = data_obj.coords[dim].dtype

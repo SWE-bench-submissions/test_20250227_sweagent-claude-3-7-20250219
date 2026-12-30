@@ -1,0 +1,49 @@
+diff --git a/lib/matplotlib/backend_bases.py b/lib/matplotlib/backend_bases.py
+index 6cb63c8259..afcff788a8 100644
+--- a/lib/matplotlib/backend_bases.py
++++ b/lib/matplotlib/backend_bases.py
+@@ -1683,6 +1683,9 @@ class FigureCanvasBase:
+     # ``FigureCanvasBase.manager_class = FigureManagerBase``
+     # after defining both classes.)
+     manager_class = _api.classproperty(lambda cls: FigureManagerBase)
++    
++    # Store the backend that created this canvas
++    _created_with_backend = None
+ 
+     events = [
+         'resize_event',
+@@ -1730,6 +1733,8 @@ class FigureCanvasBase:
+         # We don't want to scale up the figure DPI more than once.
+         figure._original_dpi = figure.dpi
+         self._device_pixel_ratio = 1
++        # Store the backend that created this canvas
++        self._created_with_backend = get_backend()
+         super().__init__()  # Typically the GUI widget init (if any).
+ 
+     callbacks = property(lambda self: self.figure._canvas_callbacks)
+diff --git a/lib/matplotlib/pyplot.py b/lib/matplotlib/pyplot.py
+index ef8e54a98c..789d73ac73 100644
+--- a/lib/matplotlib/pyplot.py
++++ b/lib/matplotlib/pyplot.py
+@@ -59,6 +59,7 @@ from matplotlib import _api
+ from matplotlib import (  # Re-exported for typing.
+     cm as cm, get_backend as get_backend, rcParams as rcParams, style as style)
+ from matplotlib import _pylab_helpers, interactive
++from matplotlib._pylab_helpers import Gcf
+ from matplotlib import cbook
+ from matplotlib import _docstring
+ from matplotlib.backend_bases import (
+@@ -420,8 +421,11 @@ def switch_backend(newbackend: str) -> None:
+     # Need to keep a global reference to the backend for compatibility reasons.
+     # See https://github.com/matplotlib/matplotlib/issues/6092
+     matplotlib.backends.backend = newbackend  # type: ignore[attr-defined]
+-    if not cbook._str_equal(old_backend, newbackend):
+-        close("all")
++    
++    # Don't close any figures when switching backends
++    # The previous behavior was to close all figures with:
++    # if not cbook._str_equal(old_backend, newbackend):
++    #     close("all")
+ 
+     # make sure the repl display hook is installed in case we become
+     # interactive

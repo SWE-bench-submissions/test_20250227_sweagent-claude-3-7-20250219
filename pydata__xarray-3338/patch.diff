@@ -1,0 +1,36 @@
+diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+index 3399b27b..02ad012c 100644
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -854,14 +854,27 @@ class DatasetGroupBy(GroupBy, ImplementsDatasetReduce):
+             Array with summarized data and the indicated dimension(s)
+             removed.
+         """
+-        if dim is None:
+-            dim = self._group_dim
+-
+         if keep_attrs is None:
+             keep_attrs = _get_keep_attrs(default=False)
+ 
+         def reduce_dataset(ds):
+-            return ds.reduce(func, dim, keep_attrs, **kwargs)
++            # If dim is None, reduce over all dimensions except the group dimension
++            if dim is None:
++                reduce_dim = [d for d in ds.dims if d != self._group_dim]
++                return ds.reduce(func, reduce_dim, keep_attrs, **kwargs)
++            # If dim is specified, make sure we don't try to reduce over the group dimension
++            elif isinstance(dim, str):
++                if dim != self._group_dim:
++                    return ds.reduce(func, dim, keep_attrs, **kwargs)
++                else:
++                    return ds
++            else:
++                # For a list of dimensions, filter out the group dimension
++                reduce_dim = [d for d in dim if d != self._group_dim]
++                if reduce_dim:
++                    return ds.reduce(func, reduce_dim, keep_attrs, **kwargs)
++                else:
++                    return ds
+ 
+         return self.apply(reduce_dataset)
+ 

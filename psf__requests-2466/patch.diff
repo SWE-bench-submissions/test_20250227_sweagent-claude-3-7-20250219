@@ -1,0 +1,56 @@
+diff --git a/hook-requests.py b/hook-requests.py
+new file mode 100644
+index 00000000..236df965
+--- /dev/null
++++ b/hook-requests.py
+@@ -0,0 +1,20 @@
++"""
++PyInstaller hook for requests
++
++This hook ensures that PyInstaller correctly bundles the requests package
++and its vendored dependencies.
++"""
++from PyInstaller.utils.hooks import collect_submodules, collect_data_files
++
++# Collect all submodules of requests
++hiddenimports = collect_submodules('requests')
++
++# Add specific imports that might be missed
++hiddenimports.extend([
++    'requests.packages.urllib3.packages.six',
++    'requests.packages.urllib3.packages.ssl_match_hostname',
++    'requests.packages.chardet.sys',  # This is the one causing the error
++])
++
++# Collect data files
++datas = collect_data_files('requests')
+\ No newline at end of file
+diff --git a/requests/packages/__init__.py b/requests/packages/__init__.py
+index ec6a9e06..8cca10d2 100644
+--- a/requests/packages/__init__.py
++++ b/requests/packages/__init__.py
+@@ -49,6 +49,12 @@ class VendorAlias(object):
+         if name in sys.modules:
+             return sys.modules[name]
+ 
++        # Special case for 'requests.packages.chardet.sys' which PyInstaller needs
++        if name == 'requests.packages.chardet.sys':
++            import sys as sys_module
++            sys.modules[name] = sys_module
++            return sys_module
++
+         # Check to see if we can import the vendor name
+         try:
+             # We do this dance here because we want to try and import this
+diff --git a/requests/packages/chardet/__init__.py b/requests/packages/chardet/__init__.py
+index 82c2a48d..360930f6 100644
+--- a/requests/packages/chardet/__init__.py
++++ b/requests/packages/chardet/__init__.py
+@@ -16,6 +16,7 @@
+ ######################### END LICENSE BLOCK #########################
+ 
+ __version__ = "2.3.0"
++import sys
+ from sys import version_info
+ 
+ 

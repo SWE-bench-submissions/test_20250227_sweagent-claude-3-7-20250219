@@ -1,0 +1,96 @@
+diff --git a/requests/sessions.py b/requests/sessions.py
+index b11bdb6d..91a0f9cb 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -123,6 +123,25 @@ class SessionRedirectMixin(object):
+             location_url = response.headers['location']
+             method = request.method
+ 
++            # The issue is that HTTP headers are often decoded as latin-1 by default,
++            # but the server might have sent UTF-8 encoded non-ASCII characters.
++            # We need to detect this case and fix the encoding.
++            
++            # Check if this might be a latin-1 decoded string that was originally UTF-8
++            # This happens when a UTF-8 encoded header is incorrectly decoded as latin-1
++            try:
++                # Only attempt this fix if the string contains suspicious byte sequences
++                # that look like UTF-8 bytes decoded as latin-1
++                if 'Ã' in location_url or 'â' in location_url:
++                    # Try to encode as latin-1 and decode as UTF-8
++                    location_bytes = location_url.encode('latin-1')
++                    decoded = location_bytes.decode('utf-8')
++                    if decoded != location_url:
++                        location_url = decoded
++            except (UnicodeEncodeError, UnicodeDecodeError):
++                # If this fails, keep the original URL
++                pass
++
+             # Handle redirection without scheme (see: RFC 1808 Section 4)
+             if location_url.startswith('//'):
+                 parsed_rurl = urlparse(response.url)
+@@ -140,7 +159,7 @@ class SessionRedirectMixin(object):
+             else:
+                 location_url = requote_uri(location_url)
+ 
+-            prepared_request.url = to_native_string(location_url)
++            prepared_request.url = to_native_string(location_url, encoding='utf-8')
+             # Cache the url, unless it redirects to itself.
+             if response.is_permanent_redirect and request.url != prepared_request.url:
+                 self.redirect_cache[request.url] = prepared_request.url
+diff --git a/requests/utils.py b/requests/utils.py
+index c5c3fd01..680b75cd 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -448,6 +448,31 @@ def requote_uri(uri):
+     """
+     safe_with_percent = "!#$%&'()*+,/:;=?@[]~"
+     safe_without_percent = "!#$&'()*+,/:;=?@[]~"
++    
++    # First, ensure the uri is properly encoded as UTF-8 if it contains non-ASCII characters
++    if not all(ord(c) < 128 for c in uri):
++        # If uri contains non-ASCII characters, ensure it's a unicode string
++        if is_py2 and isinstance(uri, str):
++            try:
++                uri = uri.decode('utf-8')
++            except UnicodeDecodeError:
++                # If it's not valid UTF-8, try latin-1 as a fallback
++                uri = uri.decode('latin-1')
++        
++        # Check if this might be a latin-1 decoded string that was originally UTF-8
++        # This happens when a UTF-8 encoded header is incorrectly decoded as latin-1
++        try:
++            # Try to encode as latin-1 and decode as UTF-8
++            # If this works and produces a different result, it was likely
++            # a UTF-8 string incorrectly decoded as latin-1
++            encoded = uri.encode('latin-1')
++            decoded = encoded.decode('utf-8')
++            if decoded != uri:
++                uri = decoded
++        except (UnicodeEncodeError, UnicodeDecodeError):
++            # If this fails, keep the original URI
++            pass
++    
+     try:
+         # Unquote only the unreserved characters
+         # Then quote only illegal characters (do not quote reserved,
+@@ -699,9 +724,18 @@ def to_native_string(string, encoding='ascii'):
+         out = string
+     else:
+         if is_py2:
+-            out = string.encode(encoding)
++            try:
++                out = string.encode(encoding)
++            except UnicodeDecodeError:
++                # If we get a UnicodeDecodeError, the string might already be encoded
++                # Try to decode it first as UTF-8, then encode it to the target encoding
++                out = string.decode('utf-8').encode(encoding)
+         else:
+-            out = string.decode(encoding)
++            try:
++                out = string.decode(encoding)
++            except UnicodeDecodeError:
++                # If we get a UnicodeDecodeError, try UTF-8 instead
++                out = string.decode('utf-8')
+ 
+     return out
+ 

@@ -1,0 +1,31 @@
+diff --git a/lib/mpl_toolkits/mplot3d/art3d.py b/lib/mpl_toolkits/mplot3d/art3d.py
+index 8fe6e7a9c1..19a17a67c4 100644
+--- a/lib/mpl_toolkits/mplot3d/art3d.py
++++ b/lib/mpl_toolkits/mplot3d/art3d.py
+@@ -867,10 +867,24 @@ class Poly3DCollection(PolyCollection):
+         self.stale = True
+ 
+     def get_facecolor(self):
+-        return self._facecolors2d
++        try:
++            return self._facecolors2d
++        except AttributeError:
++            try:
++                return self._facecolor3d
++            except AttributeError:
++                return super().get_facecolor()
++    get_facecolors = get_facecolor
+ 
+     def get_edgecolor(self):
+-        return self._edgecolors2d
++        try:
++            return self._edgecolors2d
++        except AttributeError:
++            try:
++                return self._edgecolor3d
++            except AttributeError:
++                return super().get_edgecolor()
++    get_edgecolors = get_edgecolor
+ 
+ 
+ def poly_collection_2d_to_3d(col, zs=0, zdir='z'):

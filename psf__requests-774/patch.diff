@@ -1,0 +1,20 @@
+diff --git a/requests/models.py b/requests/models.py
+index 136427fe..fd23e3e3 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -413,7 +413,14 @@ class Request(object):
+         if not scheme in SCHEMAS:
+             raise InvalidSchema("Invalid scheme %r" % scheme)
+ 
+-        netloc = netloc.encode('idna').decode('utf-8')
++        try:
++            netloc = netloc.encode('idna').decode('utf-8')
++        except UnicodeError:
++            # If the domain name is invalid (e.g., label empty or too long),
++            # keep the original netloc to allow the request to fail properly later
++            # when the actual connection is attempted rather than raising
++            # an exception here.
++            pass
+ 
+         if not path:
+             path = '/'

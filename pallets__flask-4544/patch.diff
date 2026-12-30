@@ -1,0 +1,55 @@
+diff --git a/src/flask/cli.py b/src/flask/cli.py
+index 972698df..4937858d 100644
+--- a/src/flask/cli.py
++++ b/src/flask/cli.py
+@@ -692,7 +692,12 @@ class CertParamType(click.ParamType):
+             )
+ 
+         try:
+-            return self.path_type(value, param, ctx)
++            cert_path = self.path_type(value, param, ctx)
++            # Check if a key was previously specified using the context attribute
++            if hasattr(ctx, '_key_value'):
++                # If we have a key, return the (cert, key) pair directly
++                return cert_path, ctx._key_value
++            return cert_path
+         except click.BadParameter:
+             value = click.STRING(value, param, ctx).lower()
+ 
+@@ -725,20 +730,22 @@ def _validate_key(ctx, param, value):
+     is_context = ssl and isinstance(cert, ssl.SSLContext)
+ 
+     if value is not None:
+-        if is_adhoc:
+-            raise click.BadParameter(
+-                'When "--cert" is "adhoc", "--key" is not used.', ctx, param
+-            )
+-
+-        if is_context:
+-            raise click.BadParameter(
+-                'When "--cert" is an SSLContext object, "--key is not used.', ctx, param
+-            )
+-
+-        if not cert:
+-            raise click.BadParameter('"--cert" must also be specified.', ctx, param)
+-
+-        ctx.params["cert"] = cert, value
++        if cert is not None:  # Only validate if cert is already provided
++            if is_adhoc:
++                raise click.BadParameter(
++                    'When "--cert" is "adhoc", "--key" is not used.', ctx, param
++                )
++
++            if is_context:
++                raise click.BadParameter(
++                    'When "--cert" is an SSLContext object, "--key is not used.', ctx, param
++                )
++
++            ctx.params["cert"] = cert, value
++        # We'll store the key in a private attribute on the context object
++        # rather than in params to avoid it being passed to the command function
++        if not hasattr(ctx, '_key_value'):
++            ctx._key_value = value
+ 
+     else:
+         if cert and not (is_adhoc or is_context):

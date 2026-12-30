@@ -1,0 +1,173 @@
+diff --git a/xarray/core/duck_array_ops.py b/xarray/core/duck_array_ops.py
+index 9c8c42d0..128f5feb 100644
+--- a/xarray/core/duck_array_ops.py
++++ b/xarray/core/duck_array_ops.py
+@@ -359,6 +359,26 @@ min = _create_nan_agg_method("min", coerce_strings=True)
+ sum = _create_nan_agg_method("sum")
+ sum.numeric_only = True
+ sum.available_min_count = True
++sum.__doc__ = """
++Compute the sum along the specified axis.
++
++Parameters
++----------
++values : array_like
++    Array containing numbers whose sum is desired.
++axis : int, optional
++    Axis along which the sum is computed.
++skipna : bool, optional
++    If True, skip missing values (as marked by NaN). By default, only
++    skips missing values for float dtypes; other dtypes either do not
++    have a sentinel missing value (int) or skipna=True has not been
++    implemented (object, datetime64 or timedelta64).
++min_count : int, default None
++    The required number of valid values to perform the operation. If
++    fewer than min_count non-NA values are present the result will be
++    NA. Works with both lazy (dask) and eager (numpy) arrays.
++"""
++
+ std = _create_nan_agg_method("std")
+ std.numeric_only = True
+ var = _create_nan_agg_method("var")
+@@ -368,6 +388,25 @@ median.numeric_only = True
+ prod = _create_nan_agg_method("prod")
+ prod.numeric_only = True
+ prod.available_min_count = True
++prod.__doc__ = """
++Compute the product along the specified axis.
++
++Parameters
++----------
++values : array_like
++    Array containing numbers whose product is desired.
++axis : int, optional
++    Axis along which the product is computed.
++skipna : bool, optional
++    If True, skip missing values (as marked by NaN). By default, only
++    skips missing values for float dtypes; other dtypes either do not
++    have a sentinel missing value (int) or skipna=True has not been
++    implemented (object, datetime64 or timedelta64).
++min_count : int, default None
++    The required number of valid values to perform the operation. If
++    fewer than min_count non-NA values are present the result will be
++    NA. Works with both lazy (dask) and eager (numpy) arrays.
++"""
+ cumprod_1d = _create_nan_agg_method("cumprod")
+ cumprod_1d.numeric_only = True
+ cumsum_1d = _create_nan_agg_method("cumsum")
+diff --git a/xarray/core/nanops.py b/xarray/core/nanops.py
+index 5eb88bcd..8c446919 100644
+--- a/xarray/core/nanops.py
++++ b/xarray/core/nanops.py
+@@ -107,10 +107,54 @@ def nanargmax(a, axis=None):
+ 
+ 
+ def nansum(a, axis=None, dtype=None, out=None, min_count=None):
++    """
++    Sum of array elements over a given axis treating NaNs as zero.
++    
++    Parameters
++    ----------
++    a : array_like
++        Array containing numbers whose sum is desired.
++    axis : int, optional
++        Axis along which the sum is computed.
++    dtype : dtype, optional
++        The type of the returned array and of the accumulator in which the
++        elements are summed.
++    out : ndarray, optional
++        Alternative output array in which to place the result.
++    min_count : int, optional
++        The required number of valid values to perform the operation. If
++        fewer than min_count non-NA values are present the result will be
++        NA.
++        
++    Returns
++    -------
++    y : ndarray
++        The sum of a, treating NaNs as zero.
++    """
+     a, mask = _replace_nan(a, 0)
+     result = _dask_or_eager_func("sum")(a, axis=axis, dtype=dtype)
+     if min_count is not None:
+-        return _maybe_null_out(result, axis, mask, min_count)
++        if isinstance(a, dask_array_type):
++            # For dask arrays, we need to apply _maybe_null_out lazily
++            # to maintain the lazy evaluation property of dask arrays.
++            # Without this special handling, using min_count would force
++            # immediate computation of the dask array.
++            import dask.array as da
++            
++            def _apply_min_count(result, axis, mask, min_count):
++                return _maybe_null_out(result, axis, mask, min_count)
++            
++            # Apply the function lazily using map_blocks
++            return da.map_blocks(
++                _apply_min_count, 
++                result, 
++                dtype=result.dtype,
++                axis=axis,
++                mask=mask,
++                min_count=min_count
++            )
++        else:
++            return _maybe_null_out(result, axis, mask, min_count)
+     else:
+         return result
+ 
+@@ -181,10 +225,54 @@ def nanstd(a, axis=None, dtype=None, out=None, ddof=0):
+ 
+ 
+ def nanprod(a, axis=None, dtype=None, out=None, min_count=None):
++    """
++    Product of array elements over a given axis treating NaNs as one.
++    
++    Parameters
++    ----------
++    a : array_like
++        Array containing numbers whose product is desired.
++    axis : int, optional
++        Axis along which the product is computed.
++    dtype : dtype, optional
++        The type of the returned array and of the accumulator in which the
++        elements are multiplied.
++    out : ndarray, optional
++        Alternative output array in which to place the result.
++    min_count : int, optional
++        The required number of valid values to perform the operation. If
++        fewer than min_count non-NA values are present the result will be
++        NA.
++        
++    Returns
++    -------
++    y : ndarray
++        The product of a, treating NaNs as one.
++    """
+     a, mask = _replace_nan(a, 1)
+     result = _dask_or_eager_func("nanprod")(a, axis=axis, dtype=dtype, out=out)
+     if min_count is not None:
+-        return _maybe_null_out(result, axis, mask, min_count)
++        if isinstance(a, dask_array_type):
++            # For dask arrays, we need to apply _maybe_null_out lazily
++            # to maintain the lazy evaluation property of dask arrays.
++            # Without this special handling, using min_count would force
++            # immediate computation of the dask array.
++            import dask.array as da
++            
++            def _apply_min_count(result, axis, mask, min_count):
++                return _maybe_null_out(result, axis, mask, min_count)
++            
++            # Apply the function lazily using map_blocks
++            return da.map_blocks(
++                _apply_min_count, 
++                result, 
++                dtype=result.dtype,
++                axis=axis,
++                mask=mask,
++                min_count=min_count
++            )
++        else:
++            return _maybe_null_out(result, axis, mask, min_count)
+     else:
+         return result
+ 

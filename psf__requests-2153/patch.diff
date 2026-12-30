@@ -1,0 +1,30 @@
+diff --git a/requests/adapters.py b/requests/adapters.py
+index 1ce54470..388c6580 100644
+--- a/requests/adapters.py
++++ b/requests/adapters.py
+@@ -386,6 +386,10 @@ class HTTPAdapter(BaseAdapter):
+                     # All is well, return the connection to the pool.
+                     conn._put_conn(low_conn)
+ 
++        # In Python 2.7, socket.timeout is not a subclass of socket.error
++        # so we need to catch it explicitly to convert it to a Timeout exception
++        except socket.timeout as sockerr:
++            raise Timeout(sockerr, request=request)
+         except socket.error as sockerr:
+             raise ConnectionError(sockerr, request=request)
+ 
+diff --git a/requests/models.py b/requests/models.py
+index 2ababaf8..7086fa92 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -641,6 +641,10 @@ class Response(object):
+                     raise ChunkedEncodingError(e)
+                 except DecodeError as e:
+                     raise ContentDecodingError(e)
++                # In Python 2.7, socket.timeout is not a subclass of socket.error
++                # so we need to catch it explicitly to convert it to a Timeout exception
++                except socket.timeout as e:
++                    raise Timeout(e)
+                 except socket.error as e:
+                     raise ConnectionError(e)
+             except AttributeError:

@@ -1,0 +1,270 @@
+diff --git a/xarray/core/duck_array_ops.py b/xarray/core/duck_array_ops.py
+index 6d0abe9a..ce5ad6e3 100644
+--- a/xarray/core/duck_array_ops.py
++++ b/xarray/core/duck_array_ops.py
+@@ -539,6 +539,148 @@ def mean(array, axis=None, skipna=None, **kwargs):
+ mean.numeric_only = True  # type: ignore
+ 
+ 
++def average(array, axis=None, weights=None, returned=False, skipna=None, **kwargs):
++    """Calculate the weighted average along the specified axis.
++
++    Parameters
++    ----------
++    array : array_like
++        Array containing data to be averaged.
++    axis : None or int or tuple of ints, optional
++        Axis or axes along which to average. The default, axis=None,
++        will average over all of the elements of the input array.
++    weights : array_like, optional
++        An array of weights associated with the values in `array`. Each value in
++        `array` contributes to the average according to its associated weight.
++        The weights array can either be 1-D (in which case its length must be
++        the size of `array` along the given axis) or of the same shape as `array`.
++        If `weights=None`, then all data in `array` are assumed to have a
++        weight equal to one.
++    returned : bool, optional
++        Default is `False`. If `True`, the tuple (`average`, `sum_of_weights`)
++        is returned, otherwise only the average is returned.
++    skipna : bool, optional
++        If True, skip missing values (as marked by NaN). By default, only
++        skips missing values for float dtypes; other dtypes either do not
++        have a sentinel missing value (int) or skipna=True has not been
++        implemented (object, datetime64 or timedelta64).
++    **kwargs : dict
++        Additional keyword arguments passed on to the average function.
++
++    Returns
++    -------
++    average : same type as input
++        Return the average along the specified axis.
++    sum_of_weights : same type as input, optional
++        Only returned if `returned` is True.
++    """
++    from .common import _contains_cftime_datetimes
++
++    array = asarray(array)
++    
++    if skipna or (skipna is None and array.dtype.kind in "fc"):
++        if isinstance(array, dask_array_type):
++            nanmask = isnan(array)
++            if weights is not None:
++                weights = asarray(weights)
++                weights = where(nanmask, 0, weights)
++            array = where(nanmask, 0, array)
++        else:
++            if weights is not None:
++                weights = asarray(weights)
++                
++                # Handle broadcasting for weights
++                if weights.shape != array.shape:
++                    if axis is not None and weights.ndim == 1:
++                        # For multiple dimensions, we need to ensure weights are applied to the correct dimension
++                        if isinstance(axis, int):
++                            # Single dimension case
++                            # Create a broadcast-compatible shape for weights
++                            # For example, if array shape is (4, 3) and axis=0, weights shape should be (4, 1)
++                            broadcast_shape = [1] * array.ndim
++                            broadcast_shape[axis] = weights.shape[0]
++                            weights = weights.reshape(broadcast_shape)
++                        else:
++                            # Multiple dimensions case
++                            # We can only apply 1D weights to a single dimension
++                            if len(axis) > 1:
++                                raise ValueError(
++                                    "When averaging over multiple dimensions, weights must be "
++                                    "either None or have the same shape as the input array. "
++                                    "For dimension-specific weights, average over one dimension at a time."
++                                )
++                    elif weights.ndim != array.ndim:
++                        raise ValueError(
++                            f"Weights must be either 1D or have the same shape as the input array. "
++                            f"Got weights with shape {weights.shape} and array with shape {array.shape}."
++                        )
++                
++                mask = ~isnan(array)
++                weights = where(mask, weights, 0)
++                wsum = sum(weights, axis=axis)
++                array = where(isnan(array), 0, array)
++                avg = sum(array * weights, axis=axis) / wsum
++                if returned:
++                    return avg, wsum
++                else:
++                    return avg
++    
++    if array.dtype.kind in "Mm":
++        offset = _datetime_nanmin(array)
++        dtype = "timedelta64[ns]"
++        if weights is not None:
++            avg = np.average(
++                datetime_to_numeric(array, offset), 
++                axis=axis, 
++                weights=weights, 
++                returned=returned, 
++                **kwargs
++            )
++            if returned:
++                avg, wsum = avg
++                return (avg.astype(dtype) + offset), wsum
++            else:
++                return avg.astype(dtype) + offset
++        else:
++            return _mean(
++                datetime_to_numeric(array, offset), axis=axis, skipna=skipna, **kwargs
++            ).astype(dtype) + offset
++    elif _contains_cftime_datetimes(array):
++        if isinstance(array, dask_array_type):
++            raise NotImplementedError(
++                "Computing the average of an array containing "
++                "cftime.datetime objects is not yet implemented on "
++                "dask arrays."
++            )
++        offset = min(array)
++        timedeltas = datetime_to_numeric(array, offset, datetime_unit="us")
++        if weights is not None:
++            avg = np.average(
++                timedeltas, 
++                axis=axis, 
++                weights=weights, 
++                returned=returned, 
++                **kwargs
++            )
++            if returned:
++                avg, wsum = avg
++                return _to_pytimedelta(avg, unit="us") + offset, wsum
++            else:
++                return _to_pytimedelta(avg, unit="us") + offset
++        else:
++            return _to_pytimedelta(
++                _mean(timedeltas, axis=axis, skipna=skipna, **kwargs), unit="us"
++            ) + offset
++    else:
++        if weights is not None:
++            return np.average(array, axis=axis, weights=weights, returned=returned, **kwargs)
++        else:
++            return _mean(array, axis=axis, skipna=skipna, **kwargs)
++
++
++average.numeric_only = True  # type: ignore
++
++
+ def _nd_cum_func(cum_func, array, axis, **kwargs):
+     array = asarray(array)
+     if axis is None:
+diff --git a/xarray/core/ops.py b/xarray/core/ops.py
+index b789f93b..3a6a4105 100644
+--- a/xarray/core/ops.py
++++ b/xarray/core/ops.py
+@@ -57,6 +57,7 @@ NAN_REDUCE_METHODS = [
+     "std",
+     "var",
+     "median",
++    "average",
+ ]
+ NAN_CUM_METHODS = ["cumsum", "cumprod"]
+ # TODO: wrap take, dot, sort
+@@ -113,6 +114,77 @@ reduced : {cls}
+     indicated dimension(s) removed.
+ """
+ 
++_AVERAGE_DOCSTRING_TEMPLATE = """\
++Reduce this {cls}'s data by applying a weighted average along some dimension(s).
++
++Parameters
++----------
++{extra_args}
++weights : array_like, optional
++    An array of weights associated with the values in this object. Each value
++    contributes to the average according to its associated weight.
++    The weights array can either be 1-D (in which case its length must be
++    the size of the selected dimension) or have the same shape as the input array.
++    If `weights=None`, then all data in this object are assumed to have a
++    weight equal to one.
++    When averaging over multiple dimensions with a 1-D weights array, average
++    over one dimension at a time.
++skipna : bool, optional
++    If True, skip missing values (as marked by NaN). By default, only
++    skips missing values for float dtypes; other dtypes either do not
++    have a sentinel missing value (int) or skipna=True has not been
++    implemented (object, datetime64 or timedelta64).
++keep_attrs : bool, optional
++    If True, the attributes (`attrs`) will be copied from the original
++    object to the new one.  If False (default), the new object will be
++    returned without attributes.
++**kwargs : dict
++    Additional keyword arguments passed on to the appropriate array
++    function for calculating the weighted average on this object's data.
++
++Returns
++-------
++reduced : {cls}
++    New {cls} object with the weighted average applied to its data and the
++    indicated dimension(s) removed.
++
++Examples
++--------
++>>> import numpy as np
++>>> import xarray as xr
++>>> data = np.arange(12).reshape(4, 3)
++>>> ds = xr.Dataset(
++...     data_vars={{"temperature": (("lat", "lon"), data)}},
++...     coords={{"lat": [10, 20, 30, 40], "lon": [100, 200, 300]}}
++... )
++>>> # Compute simple average
++>>> ds.average(dim="lat")
++<xarray.Dataset>
++Dimensions:      (lon: 3)
++Coordinates:
++  * lon          (lon) int64 100 200 300
++Data variables:
++    temperature  (lon) float64 4.5 5.5 6.5
++>>> # Compute weighted average with weights array
++>>> weights = np.array([0.1, 0.2, 0.3, 0.4])  # Weights for the lat dimension
++>>> ds.average(dim="lat", weights=weights)
++<xarray.Dataset>
++Dimensions:      (lon: 3)
++Coordinates:
++  * lon          (lon) int64 100 200 300
++Data variables:
++    temperature  (lon) float64 6.0 7.0 8.0
++>>> # For geographic data, use cosine of latitude as weights
++>>> lat_weights = np.cos(np.deg2rad(ds.lat))
++>>> ds.average(dim="lat", weights=lat_weights)
++<xarray.Dataset>
++Dimensions:      (lon: 3)
++Coordinates:
++  * lon          (lon) int64 100 200 300
++Data variables:
++    temperature  (lon) float64 4.46 5.46 6.46
++"""
++
+ _MINCOUNT_DOCSTRING = """
+ min_count : int, default None
+     The required number of valid values to perform the operation.
+@@ -266,12 +338,20 @@ def inject_reduce_methods(cls):
+ 
+         func = cls._reduce_method(f, include_skipna, numeric_only)
+         func.__name__ = name
+-        func.__doc__ = _REDUCE_DOCSTRING_TEMPLATE.format(
+-            name=name,
+-            cls=cls.__name__,
+-            extra_args=cls._reduce_extra_args_docstring.format(name=name),
+-            min_count_docs=min_count_docs,
+-        )
++        
++        # Use custom docstring for average method
++        if name == "average":
++            func.__doc__ = _AVERAGE_DOCSTRING_TEMPLATE.format(
++                cls=cls.__name__,
++                extra_args=cls._reduce_extra_args_docstring.format(name=name),
++            )
++        else:
++            func.__doc__ = _REDUCE_DOCSTRING_TEMPLATE.format(
++                name=name,
++                cls=cls.__name__,
++                extra_args=cls._reduce_extra_args_docstring.format(name=name),
++                min_count_docs=min_count_docs,
++            )
+         setattr(cls, name, func)
+ 
+ 

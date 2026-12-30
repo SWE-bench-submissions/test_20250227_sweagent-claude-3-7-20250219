@@ -1,0 +1,16 @@
+diff --git a/lib/matplotlib/spines.py b/lib/matplotlib/spines.py
+index b07514d324..31c081bb87 100644
+--- a/lib/matplotlib/spines.py
++++ b/lib/matplotlib/spines.py
+@@ -547,6 +547,11 @@ class Spines(MutableMapping):
+         self.__init__(**state)
+ 
+     def __getattr__(self, name):
++        # Special handling for dunder methods to support operations like deepcopy
++        if name.startswith('__') and name.endswith('__'):
++            # Raise AttributeError for special methods instead of ValueError
++            # This allows proper fallback to default behavior
++            raise AttributeError(f"{type(self).__name__} object has no attribute '{name}'")
+         try:
+             return self._dict[name]
+         except KeyError:

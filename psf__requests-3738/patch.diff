@@ -1,0 +1,17 @@
+diff --git a/requests/models.py b/requests/models.py
+index cb44eddd..30fa6234 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -347,9 +347,10 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+         url = url.lstrip()
+ 
+         # Don't do any URL preparation for non-HTTP schemes like `mailto`,
+-        # `data`, `http+unix` etc to work around exceptions from `url_parse`,
++        # `data` etc to work around exceptions from `url_parse`,
+         # which handles RFC 3986 only.
+-        if ':' in url and not url.lower().startswith(('http://', 'https://')):
++        # However, allow schemes that start with 'http' (like http+unix) to have parameters added
++        if ':' in url and not url.lower().startswith('http'):
+             self.url = url
+             return
+ 

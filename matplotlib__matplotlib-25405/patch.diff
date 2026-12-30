@@ -1,0 +1,14 @@
+diff --git a/lib/matplotlib/ticker.py b/lib/matplotlib/ticker.py
+index 9a3f047eb7..02a621c29f 100644
+--- a/lib/matplotlib/ticker.py
++++ b/lib/matplotlib/ticker.py
+@@ -2416,7 +2416,8 @@ class LogLocator(Locator):
+                     ticklocs = np.concatenate(
+                         [subs * decade_start for decade_start in b ** decades])
+                 else:
+-                    ticklocs = np.array([])
++                    # When stride > 1, still use the base ticks instead of returning empty array
++                    ticklocs = b ** decades
+             else:
+                 ticklocs = b ** decades
+ 

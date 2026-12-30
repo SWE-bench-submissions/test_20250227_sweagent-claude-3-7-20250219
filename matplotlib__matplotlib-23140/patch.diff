@@ -1,0 +1,25 @@
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index bf67d9dc5a..7d3c484819 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -888,6 +888,20 @@ class Legend(Artist):
+     def get_title(self):
+         """Return the `.Text` instance for the legend title."""
+         return self._legend_title_box._text
++        
++    def set_title_alignment(self, alignment):
++        """
++        Set the alignment of the legend title.
++        
++        Parameters
++        ----------
++        alignment : {'left', 'center', 'right'}
++            The title alignment.
++        """
++        if alignment not in ['left', 'center', 'right']:
++            raise ValueError("Alignment must be one of {'left', 'center', 'right'}")
++        self._legend_box.align = alignment
++        self.stale = True
+ 
+     def get_window_extent(self, renderer=None):
+         # docstring inherited

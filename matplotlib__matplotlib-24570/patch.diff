@@ -1,0 +1,36 @@
+diff --git a/bug_reproduction.png b/bug_reproduction.png
+new file mode 100644
+index 0000000000..11c8e67313
+Binary files /dev/null and b/bug_reproduction.png differ
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+index 3a506543ac..8e7ff31c16 100644
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -144,6 +144,14 @@ def _get_aligned_offsets(hd_list, height, align="baseline"):
+         is used.
+     align : {'baseline', 'left', 'top', 'right', 'bottom', 'center'}
+         The alignment anchor of the boxes.
++        
++        For horizontal packing (HPacker):
++        - 'bottom': align to the bottom of the container
++        - 'top': align to the top of the container
++        
++        For vertical packing (VPacker):
++        - 'left': align to the left of the container
++        - 'right': align to the right of the container
+ 
+     Returns
+     -------
+@@ -166,10 +174,10 @@ def _get_aligned_offsets(hd_list, height, align="baseline"):
+         descent = max(d for h, d in hd_list)
+         height = height_descent + descent
+         offsets = [0. for h, d in hd_list]
+-    elif align in ["left", "top"]:
++    elif align in ["left", "bottom"]:
+         descent = 0.
+         offsets = [d for h, d in hd_list]
+-    elif align in ["right", "bottom"]:
++    elif align in ["right", "top"]:
+         descent = 0.
+         offsets = [height - h + d for h, d in hd_list]
+     elif align == "center":

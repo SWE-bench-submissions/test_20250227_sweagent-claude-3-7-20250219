@@ -1,0 +1,200 @@
+diff --git a/lib/matplotlib/collections.py b/lib/matplotlib/collections.py
+index bf88dd2b68..cc07099448 100644
+--- a/lib/matplotlib/collections.py
++++ b/lib/matplotlib/collections.py
+@@ -1406,10 +1406,19 @@ class LineCollection(Collection):
+         """
+         # Unfortunately, mplot3d needs this explicit setting of 'facecolors'.
+         kwargs.setdefault('facecolors', 'none')
++        
++        # Extract gapcolor if provided
++        gapcolor = kwargs.pop('gapcolor', None)
++        
+         super().__init__(
+             zorder=zorder,
+             **kwargs)
+         self.set_segments(segments)
++        
++        # Initialize gapcolor
++        self._gapcolor = None
++        if gapcolor is not None:
++            self.set_gapcolor(gapcolor)
+ 
+     def set_segments(self, segments):
+         if segments is None:
+@@ -1478,6 +1487,175 @@ class LineCollection(Collection):
+         return self._edgecolors
+ 
+     get_colors = get_color  # for compatibility with old versions
++    
++    def set_gapcolor(self, gapcolor):
++        """
++        Set a color to fill the gaps in the dashed line style.
++
++        .. note::
++
++            Striped lines are created by drawing two interleaved dashed lines.
++            There can be overlaps between those two, which may result in
++            artifacts when using transparency.
++
++            This functionality is experimental and may change.
++
++        Parameters
++        ----------
++        gapcolor : color or None
++            The color with which to fill the gaps. If None, the gaps are
++            unfilled.
++        """
++        if gapcolor is not None:
++            mcolors._check_color_like(color=gapcolor)
++        self._gapcolor = gapcolor
++        self.stale = True
++        
++    def get_gapcolor(self):
++        """
++        Return the line gapcolor.
++
++        See also `~.LineCollection.set_gapcolor`.
++        """
++        return getattr(self, '_gapcolor', None)
++        
++    @artist.allow_rasterization
++    def draw(self, renderer):
++        if not self.get_visible():
++            return
++        renderer.open_group(self.__class__.__name__, self.get_gid())
++
++        self.update_scalarmappable()
++
++        transform, offset_trf, offsets, paths = self._prepare_points()
++
++        gc = renderer.new_gc()
++        self._set_gc_clip(gc)
++        gc.set_snap(self.get_snap())
++
++        if self._hatch:
++            gc.set_hatch(self._hatch)
++            gc.set_hatch_color(self._hatch_color)
++
++        if self.get_sketch_params() is not None:
++            gc.set_sketch_params(*self.get_sketch_params())
++
++        if self.get_path_effects():
++            from matplotlib.patheffects import PathEffectRenderer
++            renderer = PathEffectRenderer(self.get_path_effects(), renderer)
++
++        # If the collection is made up of a single shape/color/stroke,
++        # it can be rendered once and blitted multiple times, using
++        # `draw_markers` rather than `draw_path_collection`.  This is
++        # *much* faster for Agg, and results in smaller file sizes in
++        # PDF/SVG/PS.
++
++        trans = self.get_transforms()
++        facecolors = self.get_facecolor()
++        edgecolors = self.get_edgecolor()
++        do_single_path_optimization = False
++        if (len(paths) == 1 and len(trans) <= 1 and
++                len(facecolors) == 1 and len(edgecolors) == 1 and
++                len(self._linewidths) == 1 and
++                all(ls[1] is None for ls in self._linestyles) and
++                len(self._antialiaseds) == 1 and len(self._urls) == 1 and
++                self.get_hatch() is None):
++            if len(trans):
++                combined_transform = transforms.Affine2D(trans[0]) + transform
++            else:
++                combined_transform = transform
++            extents = paths[0].get_extents(combined_transform)
++            if (extents.width < self.figure.bbox.width
++                    and extents.height < self.figure.bbox.height):
++                do_single_path_optimization = True
++
++        if self._joinstyle:
++            gc.set_joinstyle(self._joinstyle)
++
++        if self._capstyle:
++            gc.set_capstyle(self._capstyle)
++            
++        # Draw with gapcolor if specified and we have dashed lines
++        gapcolor = self.get_gapcolor()
++        has_dashes = any(ls[1] is not None for ls in self._linestyles)
++        
++        if gapcolor is not None and has_dashes:
++            # First draw with the gap color
++            gc_gap = renderer.new_gc()
++            self._set_gc_clip(gc_gap)
++            gc_gap.set_snap(self.get_snap())
++            if self._hatch:
++                gc_gap.set_hatch(self._hatch)
++                gc_gap.set_hatch_color(self._hatch_color)
++            if self.get_sketch_params() is not None:
++                gc_gap.set_sketch_params(*self.get_sketch_params())
++            if self._joinstyle:
++                gc_gap.set_joinstyle(self._joinstyle)
++            if self._capstyle:
++                gc_gap.set_capstyle(self._capstyle)
++                
++            # Set the gap color
++            gap_rgba = mcolors.to_rgba(gapcolor, self._alpha)
++            gc_gap.set_foreground(gap_rgba, isRGBA=True)
++            
++            # Create inverse dash patterns for the gaps
++            gap_linestyles = []
++            for ls in self._linestyles:
++                if ls[1] is not None:
++                    dashes = ls[1]
++                    # Define the inverse pattern by moving the last gap to the
++                    # start of the sequence
++                    gaps = dashes[-1:] + dashes[:-1]
++                    # Set the offset to skip the first segment
++                    offset = dashes[0] - ls[0]
++                    if offset < 0:
++                        offset = offset + sum(dashes)
++                    gap_linestyles.append((offset, gaps))
++                else:
++                    gap_linestyles.append(ls)  # Solid line, no gaps
++            
++            # Draw the gaps
++            if do_single_path_optimization:
++                gc_gap.set_linewidth(self._linewidths[0])
++                gc_gap.set_dashes(*gap_linestyles[0])
++                gc_gap.set_antialiased(self._antialiaseds[0])
++                gc_gap.set_url(self._urls[0])
++                renderer.draw_markers(
++                    gc_gap, paths[0], combined_transform.frozen(),
++                    mpath.Path(offsets), offset_trf, tuple(facecolors[0]))
++            else:
++                renderer.draw_path_collection(
++                    gc_gap, transform.frozen(), paths,
++                    self.get_transforms(), offsets, offset_trf,
++                    self.get_facecolor(), self.get_edgecolor(),
++                    self._linewidths, gap_linestyles,
++                    self._antialiaseds, self._urls,
++                    "screen")  # offset_position, kept for backcompat.
++            
++            gc_gap.restore()
++
++        # Now draw the normal lines
++        if do_single_path_optimization:
++            gc.set_foreground(tuple(edgecolors[0]))
++            gc.set_linewidth(self._linewidths[0])
++            gc.set_dashes(*self._linestyles[0])
++            gc.set_antialiased(self._antialiaseds[0])
++            gc.set_url(self._urls[0])
++            renderer.draw_markers(
++                gc, paths[0], combined_transform.frozen(),
++                mpath.Path(offsets), offset_trf, tuple(facecolors[0]))
++        else:
++            renderer.draw_path_collection(
++                gc, transform.frozen(), paths,
++                self.get_transforms(), offsets, offset_trf,
++                self.get_facecolor(), self.get_edgecolor(),
++                self._linewidths, self._linestyles,
++                self._antialiaseds, self._urls,
++                "screen")  # offset_position, kept for backcompat.
++
++        gc.restore()
++        renderer.close_group(self.__class__.__name__)
++        self.stale = False
+ 
+ 
+ class EventCollection(LineCollection):

@@ -1,0 +1,166 @@
+diff --git a/src/flask/app.py b/src/flask/app.py
+index cd1c42ad..20ed3a33 100644
+--- a/src/flask/app.py
++++ b/src/flask/app.py
+@@ -23,6 +23,8 @@ from werkzeug.routing import MapAdapter
+ from werkzeug.routing import RequestRedirect
+ from werkzeug.routing import RoutingException
+ from werkzeug.routing import Rule
++
++# We'll use a different approach without subclassing MapAdapter
+ from werkzeug.wrappers import Response as BaseResponse
+ 
+ from . import cli
+@@ -1764,14 +1766,21 @@ class Flask(Scaffold):
+             else:
+                 subdomain = None
+ 
++            # Store a reference to the app in the URL map for our custom adapter
++            self.url_map.app = self
++            
+             return self.url_map.bind_to_environ(
+                 request.environ,
+                 server_name=self.config["SERVER_NAME"],
+                 subdomain=subdomain,
+             )
++            
+         # We need at the very least the server name to be set for this
+         # to work.
+         if self.config["SERVER_NAME"] is not None:
++            # Store a reference to the app in the URL map for our custom adapter
++            self.url_map.app = self
++            
+             return self.url_map.bind(
+                 self.config["SERVER_NAME"],
+                 script_name=self.config["APPLICATION_ROOT"],
+diff --git a/src/flask/blueprints.py b/src/flask/blueprints.py
+index 88883ba7..ee38cbf2 100644
+--- a/src/flask/blueprints.py
++++ b/src/flask/blueprints.py
+@@ -167,6 +167,36 @@ class Blueprint(Scaffold):
+     #: Blueprint local JSON decoder class to use. Set to ``None`` to use
+     #: the app's :class:`~flask.Flask.json_decoder`.
+     json_decoder = None
++    
++    #: Dictionary mapping blueprint names to a list of URL prefixes
++    #: used when registering the blueprint multiple times
++    _blueprint_prefixes = {}
++    
++    @classmethod
++    def get_blueprint_prefix_for_request(cls, app, blueprint_name, request_path):
++        """Find the appropriate URL prefix for a blueprint based on the current request path.
++        
++        This is used when the same blueprint is registered multiple times with different
++        URL prefixes to determine which instance of the blueprint is being used.
++        
++        :param app: The Flask application
++        :param blueprint_name: The name of the blueprint
++        :param request_path: The current request path
++        :return: The URL prefix for the blueprint instance, or None if not found
++        """
++        if app not in cls._blueprint_prefixes or blueprint_name not in cls._blueprint_prefixes[app]:
++            return None
++            
++        # Sort prefixes by length (longest first) to ensure we match the most specific prefix
++        prefixes = sorted(cls._blueprint_prefixes[app][blueprint_name], key=len, reverse=True)
++        
++        # Find the prefix that matches the current request path
++        for prefix in prefixes:
++            if request_path.startswith(prefix):
++                return prefix
++                
++        # If no prefix matches, return the first one (default behavior)
++        return cls._blueprint_prefixes[app][blueprint_name][0]
+ 
+     def __init__(
+         self,
+@@ -283,6 +313,15 @@ class Blueprint(Scaffold):
+             app.blueprints[self.name] = self
+             first_registration = True
+ 
++        # Store the URL prefix for this blueprint registration
++        url_prefix = options.get('url_prefix')
++        if url_prefix:
++            if app not in Blueprint._blueprint_prefixes:
++                Blueprint._blueprint_prefixes[app] = {}
++            if self.name not in Blueprint._blueprint_prefixes[app]:
++                Blueprint._blueprint_prefixes[app][self.name] = []
++            Blueprint._blueprint_prefixes[app][self.name].append(url_prefix)
++
+         self._got_registered_once = True
+         state = self.make_setup_state(app, options, first_registration)
+ 
+diff --git a/src/flask/helpers.py b/src/flask/helpers.py
+index 585b4dea..8e422d0b 100644
+--- a/src/flask/helpers.py
++++ b/src/flask/helpers.py
+@@ -282,6 +282,21 @@ def url_for(endpoint: str, **values: t.Any) -> str:
+ 
+         if endpoint[:1] == ".":
+             if blueprint_name is not None:
++                # Handle the case where the same blueprint is registered multiple times
++                from .blueprints import Blueprint
++                
++                # Get the current request path
++                request_path = request.path
++                
++                # Find the appropriate URL prefix for this blueprint instance
++                prefix = Blueprint.get_blueprint_prefix_for_request(
++                    appctx.app, blueprint_name, request_path
++                )
++                
++                # Store the prefix to use for URL generation
++                if prefix is not None:
++                    values['_blueprint_prefix'] = prefix
++                
+                 endpoint = f"{blueprint_name}{endpoint}"
+             else:
+                 endpoint = endpoint[1:]
+@@ -317,11 +332,46 @@ def url_for(endpoint: str, **values: t.Any) -> str:
+         old_scheme = url_adapter.url_scheme
+         url_adapter.url_scheme = scheme
+ 
++    # Make a copy of values to avoid modifying the original
++    build_values = values.copy()
++    
++    # Extract the blueprint prefix if present
++    blueprint_prefix = None
++    if '_blueprint_prefix' in build_values:
++        blueprint_prefix = build_values.pop('_blueprint_prefix')
++    
+     try:
+         try:
+             rv = url_adapter.build(
+-                endpoint, values, method=method, force_external=external
++                endpoint, build_values, method=method, force_external=external
+             )
++            
++            # Handle the case where the same blueprint is registered multiple times
++            if blueprint_prefix and '.' in endpoint:
++                blueprint_name = endpoint.split('.')[0]
++                
++                # Get the app from the request context
++                app = appctx.app
++                
++                # Import Blueprint class
++                from .blueprints import Blueprint
++                
++                # Check if this blueprint has multiple registrations
++                if (app in Blueprint._blueprint_prefixes and 
++                    blueprint_name in Blueprint._blueprint_prefixes[app]):
++                    
++                    prefixes = Blueprint._blueprint_prefixes[app][blueprint_name]
++                    
++                    # If there are multiple prefixes, check if we need to replace the prefix
++                    if len(prefixes) > 1:
++                        # Check if the result starts with any of the registered prefixes
++                        for prefix in prefixes:
++                            if rv.startswith(prefix):
++                                # If it's not the prefix we want, replace it
++                                if prefix != blueprint_prefix:
++                                    rv = blueprint_prefix + rv[len(prefix):]
++                                break
++            
+         finally:
+             if old_scheme is not None:
+                 url_adapter.url_scheme = old_scheme

@@ -1,0 +1,101 @@
+diff --git a/lib/matplotlib/backends/backend_pgf.py b/lib/matplotlib/backends/backend_pgf.py
+index 3f1cb7b172..760c147240 100644
+--- a/lib/matplotlib/backends/backend_pgf.py
++++ b/lib/matplotlib/backends/backend_pgf.py
+@@ -442,7 +442,8 @@ class RendererPgf(RendererBase):
+         self._print_pgf_path_styles(gc, rgbFace)
+         self._print_pgf_path(gc, path, transform, rgbFace)
+         self._pgf_path_draw(stroke=gc.get_linewidth() != 0.0,
+-                            fill=rgbFace is not None)
++                            fill=rgbFace is not None,
++                            gc=gc)
+         writeln(self.fh, r"\end{pgfscope}")
+ 
+         # if present, draw pattern on top
+@@ -557,6 +558,13 @@ class RendererPgf(RendererBase):
+                     r"\pgfsetdash{%s}{%fpt}"
+                     % ("".join(r"{%fpt}" % dash for dash in dash_list),
+                        dash_offset))
++                       
++        # Apply sketch parameters if available
++        sketch_params = gc.get_sketch_params()
++        if sketch_params is not None:
++            scale, length, randomness = sketch_params
++            # We'll use the decorations.pathmorphing library for sketchy lines
++            # The actual decoration will be applied in _pgf_path_draw
+ 
+     def _print_pgf_path(self, gc, path, transform, rgbFace=None):
+         f = 1. / self.dpi
+@@ -600,13 +608,49 @@ class RendererPgf(RendererBase):
+                         r"{\pgfqpoint{%fin}{%fin}}"
+                         % coords)
+ 
+-    def _pgf_path_draw(self, stroke=True, fill=False):
++    def _pgf_path_draw(self, stroke=True, fill=False, gc=None):
++        # Standard path drawing
+         actions = []
+-        if stroke:
+-            actions.append("stroke")
+         if fill:
+             actions.append("fill")
+-        writeln(self.fh, r"\pgfusepath{%s}" % ",".join(actions))
++            writeln(self.fh, r"\pgfusepath{fill}")
++            
++        # Apply sketch effect if requested
++        if gc is not None and gc.get_sketch_params() is not None and stroke:
++            # If sketch params are provided, use multiple offset paths to create a sketch effect
++            scale, length, randomness = gc.get_sketch_params()
++            
++            # Save the current path
++            writeln(self.fh, r"\pgfsyssoftpath@getcurrentpath\pgfsketchpath")
++            
++            # Set up stroke parameters
++            writeln(self.fh, r"\pgfsetdash{}{0pt}")  # Ensure solid line
++            writeln(self.fh, r"\pgfsetlinewidth{%fpt}" % (gc.get_linewidth() * 0.8 * mpl_pt_to_in * latex_in_to_pt))
++            writeln(self.fh, r"\pgfsetstrokecolor{currentstroke}")
++            
++            # Draw multiple slightly offset copies of the path to create a sketch effect
++            import random
++            random.seed(randomness)  # Use the randomness parameter as a seed
++            
++            # Draw the original path
++            writeln(self.fh, r"\pgfsyssoftpath@setcurrentpath\pgfsketchpath")
++            writeln(self.fh, r"\pgfusepath{stroke}")
++            
++            # Draw several offset copies with reduced opacity
++            writeln(self.fh, r"\pgfsetstrokeopacity{0.3}")
++            for i in range(3):  # Draw 3 additional copies
++                # Calculate random offsets based on scale
++                dx = random.uniform(-scale, scale) * 0.5
++                dy = random.uniform(-scale, scale) * 0.5
++                
++                # Apply the offset and draw
++                writeln(self.fh, r"\pgfsyssoftpath@setcurrentpath\pgfsketchpath")
++                writeln(self.fh, r"\pgftransformshift{\pgfqpoint{%fpt}{%fpt}}" % (dx, dy))
++                writeln(self.fh, r"\pgfusepath{stroke}")
++                writeln(self.fh, r"\pgftransformshift{\pgfqpoint{%fpt}{%fpt}}" % (-dx, -dy))
++        elif stroke:
++            actions.append("stroke")
++            writeln(self.fh, r"\pgfusepath{%s}" % ",".join(actions))
+ 
+     def option_scale_image(self):
+         # docstring inherited
+@@ -777,6 +821,9 @@ class FigureCanvasPgf(FigureCanvasBase):
+ %% Make sure the required packages are loaded in your preamble
+ %%   \\usepackage{pgf}
+ %%
++%% For sketch parameters support, also add:
++%%   \\usetikzlibrary{decorations.pathmorphing}
++%%
+ %% Figures using additional raster images can only be included by \\input if
+ %% they are in the same directory as the main LaTeX file. For loading figures
+ %% from other directories you can use the `import` package
+@@ -853,6 +900,8 @@ class FigureCanvasPgf(FigureCanvasBase):
+                     get_preamble(),
+                     get_fontspec(),
+                     r"\usepackage{pgf}",
++                    r"\usepackage{tikz}",
++                    r"\usetikzlibrary{decorations.pathmorphing}",
+                     r"\begin{document}",
+                     r"\centering",
+                     r"\input{figure.pgf}",

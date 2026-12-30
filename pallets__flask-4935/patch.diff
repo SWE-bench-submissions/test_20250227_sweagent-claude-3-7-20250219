@@ -1,0 +1,356 @@
+diff --git a/check_routes.py b/check_routes.py
+new file mode 100644
+index 00000000..205313d6
+--- /dev/null
++++ b/check_routes.py
+@@ -0,0 +1,52 @@
++from flask import Flask
++from flask import Blueprint
++
++app = Flask(__name__)
++app.config["SERVER_NAME"] = "localhost:5000"
++parent = Blueprint("parent", __name__)
++child = Blueprint("child", __name__)
++
++@app.route('/')
++def index():
++    return "index"
++
++@parent.route('/')
++def parent_index():
++    return "parent"
++
++@child.route('/child/')
++def child_index():
++    return "child"
++
++parent.register_blueprint(child)
++app.register_blueprint(parent, subdomain="api")
++
++print("Routes with subdomain:")
++for rule in app.url_map.iter_rules():
++    print(f"{rule} -> {rule.endpoint}")
++
++print("\n---\n")
++
++# Now let's try with url_prefix instead of subdomain
++app2 = Flask(__name__)
++parent2 = Blueprint("parent", __name__)
++child2 = Blueprint("child", __name__)
++
++@app2.route('/')
++def index2():
++    return "index"
++
++@parent2.route('/')
++def parent_index2():
++    return "parent"
++
++@child2.route('/child/')
++def child_index2():
++    return "child"
++
++parent2.register_blueprint(child2)
++app2.register_blueprint(parent2, url_prefix="/api")
++
++print("Routes with url_prefix:")
++for rule in app2.url_map.iter_rules():
++    print(f"{rule} -> {rule.endpoint}")
+\ No newline at end of file
+diff --git a/debug_routes.py b/debug_routes.py
+new file mode 100644
+index 00000000..a8f2a600
+--- /dev/null
++++ b/debug_routes.py
+@@ -0,0 +1,51 @@
++from flask import Flask
++from flask import Blueprint
++
++# Case 1: Using subdomain
++app1 = Flask(__name__)
++app1.config["SERVER_NAME"] = "localhost:5000"
++parent1 = Blueprint("parent", __name__)
++child1 = Blueprint("child", __name__)
++
++@app1.route('/')
++def index1():
++    return "index"
++
++@parent1.route('/')
++def parent_index1():
++    return "parent"
++
++@child1.route('/child/')
++def child_index1():
++    return "child"
++
++parent1.register_blueprint(child1)
++app1.register_blueprint(parent1, subdomain="api")
++
++print("Routes with subdomain:")
++for rule in app1.url_map.iter_rules():
++    print(f"{rule} -> {rule.endpoint}")
++
++# Case 2: Using url_prefix
++app2 = Flask(__name__)
++parent2 = Blueprint("parent", __name__)
++child2 = Blueprint("child", __name__)
++
++@app2.route('/')
++def index2():
++    return "index"
++
++@parent2.route('/')
++def parent_index2():
++    return "parent"
++
++@child2.route('/child/')
++def child_index2():
++    return "child"
++
++parent2.register_blueprint(child2)
++app2.register_blueprint(parent2, url_prefix="/api")
++
++print("\nRoutes with url_prefix:")
++for rule in app2.url_map.iter_rules():
++    print(f"{rule} -> {rule.endpoint}")
+\ No newline at end of file
+diff --git a/debug_subdomain.py b/debug_subdomain.py
+new file mode 100644
+index 00000000..3ad24f3b
+--- /dev/null
++++ b/debug_subdomain.py
+@@ -0,0 +1,39 @@
++from flask import Flask
++from flask import Blueprint
++
++# Case 1: Using subdomain
++app = Flask(__name__)
++app.config["SERVER_NAME"] = "localhost:5000"
++parent = Blueprint("parent", __name__)
++child = Blueprint("child", __name__)
++
++@app.route('/')
++def index():
++    return "index"
++
++@parent.route('/')
++def parent_index():
++    return "parent"
++
++@child.route('/child/')
++def child_index():
++    return "child"
++
++parent.register_blueprint(child)
++app.register_blueprint(parent, subdomain="api")
++
++print("Routes with subdomain:")
++for rule in app.url_map.iter_rules():
++    print(f"{rule} (subdomain: {rule.subdomain}) -> {rule.endpoint}")
++
++# Let's check the actual URL map
++print("\nURL Map details:")
++for rule in app.url_map.iter_rules():
++    print(f"Rule: {rule}")
++    print(f"  Endpoint: {rule.endpoint}")
++    print(f"  Subdomain: {rule.subdomain}")
++    print(f"  Arguments: {rule.arguments}")
++    print(f"  Defaults: {rule.defaults}")
++    print(f"  Rule: {rule.rule}")
++    print(f"  Methods: {rule.methods}")
++    print("---")
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 00000000..831c7b13
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,25 @@
++from flask import Flask
++from flask import Blueprint
++
++app = Flask(__name__)
++app.config["SERVER_NAME"] = "localhost:5000"
++parent = Blueprint("parent", __name__)
++child = Blueprint("child", __name__)
++
++@app.route('/')
++def index():
++    return "index"
++
++@parent.route('/')
++def parent_index():
++    return "parent"
++
++@child.route('/child/')
++def child_index():
++    return "child"
++
++parent.register_blueprint(child)
++app.register_blueprint(parent, subdomain="api")
++
++if __name__ == '__main__':
++    app.run(debug=True)
+\ No newline at end of file
+diff --git a/test_reproduce.py b/test_reproduce.py
+new file mode 100644
+index 00000000..79db3a4d
+--- /dev/null
++++ b/test_reproduce.py
+@@ -0,0 +1,68 @@
++from flask import Flask
++from flask import Blueprint
++
++app = Flask(__name__)
++app.config["SERVER_NAME"] = "localhost:5000"
++parent = Blueprint("parent", __name__)
++child = Blueprint("child", __name__)
++
++@app.route('/')
++def index():
++    return "index"
++
++@parent.route('/')
++def parent_index():
++    return "parent"
++
++@child.route('/child/')
++def child_index():
++    return "child"
++
++parent.register_blueprint(child)
++app.register_blueprint(parent, subdomain="api")
++
++with app.test_client() as client:
++    # Test the main index route
++    response = client.get('/', server_name="localhost:5000")
++    print(f"Main index route: {response.status_code}, {response.data.decode()}")
++    
++    # Test the parent route on subdomain
++    response = client.get('/', server_name="api.localhost:5000")
++    print(f"Parent route on subdomain: {response.status_code}, {response.data.decode()}")
++    
++    # Test the child route on subdomain - this should fail with 404
++    response = client.get('/child/', server_name="api.localhost:5000")
++    print(f"Child route on subdomain: {response.status_code}, {response.data.decode() if response.status_code == 200 else 'Not Found'}")
++
++# Now let's try with url_prefix instead of subdomain
++app2 = Flask(__name__)
++parent2 = Blueprint("parent", __name__)
++child2 = Blueprint("child", __name__)
++
++@app2.route('/')
++def index2():
++    return "index"
++
++@parent2.route('/')
++def parent_index2():
++    return "parent"
++
++@child2.route('/child/')
++def child_index2():
++    return "child"
++
++parent2.register_blueprint(child2)
++app2.register_blueprint(parent2, url_prefix="/api")
++
++with app2.test_client() as client:
++    # Test the main index route
++    response = client.get('/')
++    print(f"Main index route (url_prefix): {response.status_code}, {response.data.decode()}")
++    
++    # Test the parent route with url_prefix
++    response = client.get('/api/')
++    print(f"Parent route with url_prefix: {response.status_code}, {response.data.decode()}")
++    
++    # Test the child route with url_prefix - this should work
++    response = client.get('/api/child/')
++    print(f"Child route with url_prefix: {response.status_code}, {response.data.decode()}")
+\ No newline at end of file
+diff --git a/test_subdomain.py b/test_subdomain.py
+new file mode 100644
+index 00000000..ea3cc65e
+--- /dev/null
++++ b/test_subdomain.py
+@@ -0,0 +1,79 @@
++import unittest
++from flask import Flask, Blueprint
++
++class TestNestedBlueprints(unittest.TestCase):
++    def test_subdomain(self):
++        app = Flask(__name__)
++        app.config["SERVER_NAME"] = "localhost:5000"
++        parent = Blueprint("parent", __name__)
++        child = Blueprint("child", __name__)
++
++        @app.route('/')
++        def index():
++            return "index"
++
++        @parent.route('/')
++        def parent_index():
++            return "parent"
++
++        @child.route('/child/')
++        def child_index():
++            return "child"
++
++        parent.register_blueprint(child)
++        app.register_blueprint(parent, subdomain="api")
++
++        with app.test_client() as client:
++            # Test the main index route
++            response = client.get('/', server_name="localhost:5000")
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(response.data.decode(), "index")
++            
++            # Test the parent route on subdomain
++            response = client.get('/', server_name="api.localhost:5000")
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(response.data.decode(), "parent")
++            
++            # Test the child route on subdomain - this should work but currently fails
++            response = client.get('/child/', server_name="api.localhost:5000")
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(response.data.decode(), "child")
++
++    def test_url_prefix(self):
++        app = Flask(__name__)
++        parent = Blueprint("parent", __name__)
++        child = Blueprint("child", __name__)
++
++        @app.route('/')
++        def index():
++            return "index"
++
++        @parent.route('/')
++        def parent_index():
++            return "parent"
++
++        @child.route('/child/')
++        def child_index():
++            return "child"
++
++        parent.register_blueprint(child)
++        app.register_blueprint(parent, url_prefix="/api")
++
++        with app.test_client() as client:
++            # Test the main index route
++            response = client.get('/')
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(response.data.decode(), "index")
++            
++            # Test the parent route with url_prefix
++            response = client.get('/api/')
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(response.data.decode(), "parent")
++            
++            # Test the child route with url_prefix - this works
++            response = client.get('/api/child/')
++            self.assertEqual(response.status_code, 200)
++            self.assertEqual(response.data.decode(), "child")
++
++if __name__ == '__main__':
++    unittest.main()
+\ No newline at end of file

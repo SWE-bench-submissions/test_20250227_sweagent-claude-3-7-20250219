@@ -1,0 +1,34 @@
+diff --git a/seaborn/_core/plot.py b/seaborn/_core/plot.py
+index 7cf14ae5..d3b72e5e 100644
+--- a/seaborn/_core/plot.py
++++ b/seaborn/_core/plot.py
+@@ -941,11 +941,24 @@ class Plotter:
+                 # tick labels can be shown on interior shared axes
+                 axis_obj = getattr(ax, f"{axis}axis")
+                 visible_side = {"x": "bottom", "y": "left"}.get(axis)
+-                show_axis_label = (
+-                    sub[visible_side]
+-                    or axis in p._pair_spec and bool(p._pair_spec.get("wrap"))
+-                    or not p._pair_spec.get("cross", True)
+-                )
++                # For wrapped pair plots, we need to show x labels for all columns
++                # and y labels for all rows
++                is_wrapped_pair = bool(p._pair_spec.get("wrap"))
++                
++                if is_wrapped_pair:
++                    # In a wrapped pair plot, we want to show all x-axis labels
++                    # and only the leftmost y-axis labels
++                    if axis == "x":
++                        show_axis_label = True
++                    else:  # axis == "y"
++                        show_axis_label = sub["left"]
++                else:
++                    show_axis_label = (
++                        sub[visible_side]
++                        or axis in p._pair_spec and bool(p._pair_spec.get("wrap"))
++                        or not p._pair_spec.get("cross", True)
++                    )
++                
+                 axis_obj.get_label().set_visible(show_axis_label)
+                 show_tick_labels = (
+                     show_axis_label

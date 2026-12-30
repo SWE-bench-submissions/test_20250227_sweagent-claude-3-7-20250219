@@ -1,0 +1,108 @@
+diff --git a/requests/models.py b/requests/models.py
+index 0dc55568..cb59e752 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -9,6 +9,7 @@ This module contains the primary objects that power Requests.
+ 
+ import collections
+ import datetime
++import socket
+ 
+ from io import BytesIO, UnsupportedOperation
+ from .hooks import default_hooks
+@@ -634,8 +635,11 @@ class Response(object):
+             try:
+                 # Special case for urllib3.
+                 try:
+-                    for chunk in self.raw.stream(chunk_size, decode_content=True):
+-                        yield chunk
++                    try:
++                        for chunk in self.raw.stream(chunk_size, decode_content=True):
++                            yield chunk
++                    except socket.error as e:
++                        raise ConnectionError(e)
+                 except IncompleteRead as e:
+                     raise ChunkedEncodingError(e)
+                 except DecodeError as e:
+@@ -643,10 +647,13 @@ class Response(object):
+             except AttributeError:
+                 # Standard file-like object.
+                 while True:
+-                    chunk = self.raw.read(chunk_size)
+-                    if not chunk:
+-                        break
+-                    yield chunk
++                    try:
++                        chunk = self.raw.read(chunk_size)
++                        if not chunk:
++                            break
++                        yield chunk
++                    except socket.error as e:
++                        raise ConnectionError(e)
+ 
+             self._content_consumed = True
+ 
+@@ -701,7 +708,10 @@ class Response(object):
+                 if self.status_code == 0:
+                     self._content = None
+                 else:
+-                    self._content = bytes().join(self.iter_content(CONTENT_CHUNK_SIZE)) or bytes()
++                    try:
++                        self._content = bytes().join(self.iter_content(CONTENT_CHUNK_SIZE)) or bytes()
++                    except socket.error as e:
++                        raise ConnectionError(e)
+ 
+             except AttributeError:
+                 self._content = None
+diff --git a/requests/packages/urllib3/response.py b/requests/packages/urllib3/response.py
+index 7e0d47fa..46937bb8 100644
+--- a/requests/packages/urllib3/response.py
++++ b/requests/packages/urllib3/response.py
+@@ -1,5 +1,6 @@
+ import zlib
+ import io
++import socket
+ from socket import timeout as SocketTimeout
+ 
+ from ._collections import HTTPHeaderDict
+@@ -209,6 +210,10 @@ class HTTPResponse(io.IOBase):
+             except HTTPException as e:
+                 # This includes IncompleteRead.
+                 raise ProtocolError('Connection broken: %r' % e, e)
++                
++            except socket.error as e:
++                # This is a socket error, which should be wrapped in a ProtocolError
++                raise ProtocolError('Connection broken: %r' % e, e)
+ 
+             self._fp_bytes_read += len(data)
+ 
+diff --git a/requests/sessions.py b/requests/sessions.py
+index 4c6fa2f2..75366779 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -20,10 +20,12 @@ from .models import Request, PreparedRequest, DEFAULT_REDIRECT_LIMIT
+ from .hooks import default_hooks, dispatch_hook
+ from .utils import to_key_val_list, default_headers, to_native_string
+ from .exceptions import (
+-    TooManyRedirects, InvalidSchema, ChunkedEncodingError, ContentDecodingError)
++    TooManyRedirects, InvalidSchema, ChunkedEncodingError, ContentDecodingError,
++    ConnectionError)
+ from .structures import CaseInsensitiveDict
+ 
+ from .adapters import HTTPAdapter
++from .packages.urllib3.exceptions import ProtocolError
+ 
+ from .utils import (
+     requote_uri, get_environ_proxies, get_netrc_auth, should_bypass_proxies,
+@@ -601,7 +603,10 @@ class Session(SessionRedirectMixin):
+             r.history = history
+ 
+         if not stream:
+-            r.content
++            try:
++                r.content
++            except ProtocolError as e:
++                raise ConnectionError(e)
+ 
+         return r
+ 

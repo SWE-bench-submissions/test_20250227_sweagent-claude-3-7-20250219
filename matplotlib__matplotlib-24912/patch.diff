@@ -1,0 +1,45 @@
+diff --git a/lib/matplotlib/contour.py b/lib/matplotlib/contour.py
+index bbcc2a9ce4..737e37964f 100644
+--- a/lib/matplotlib/contour.py
++++ b/lib/matplotlib/contour.py
+@@ -675,6 +675,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
+                  cmap=None, colors=None, norm=None, vmin=None, vmax=None,
+                  extend='neither', antialiased=None, nchunk=0, locator=None,
+                  transform=None, negative_linestyles=None,
++                 override_autoscale=False,
+                  **kwargs):
+         """
+         Draw contour lines or filled regions, depending on
+@@ -732,6 +733,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
+         self.colors = colors
+         self.extend = extend
+         self.antialiased = antialiased
++        self.override_autoscale = override_autoscale
+         if self.antialiased is None and self.filled:
+             # Eliminate artifacts; we are not stroking the boundaries.
+             self.antialiased = False
+@@ -1141,7 +1143,7 @@ class ContourSet(cm.ScalarMappable, ContourLabeler):
+         if not self.filled:
+             inside = (self.levels > self.zmin) & (self.levels < self.zmax)
+             levels_in = self.levels[inside]
+-            if len(levels_in) == 0:
++            if len(levels_in) == 0 and not self.override_autoscale:
+                 self.levels = [self.zmin]
+                 _api.warn_external(
+                     "No contour levels were found within the data range.")
+@@ -1769,6 +1771,15 @@ algorithm : {'mpl2005', 'mpl2014', 'serial', 'threaded'}, optional
+ 
+     The default is taken from :rc:`contour.algorithm`.
+ 
++override_autoscale : bool, default: False
++    *Only applies to* `.contour`.
++    
++    If True, contour levels that fall outside the data range will not be
++    automatically discarded. By default (False), contour levels that do not
++    appear in the data range are replaced with the minimum value of the data
++    range, which can cause misleading contour lines for data with small
++    variations.
++
+ data : indexable object, optional
+     DATA_PARAMETER_PLACEHOLDER
+ 

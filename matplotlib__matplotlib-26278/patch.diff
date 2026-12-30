@@ -1,0 +1,102 @@
+diff --git a/lib/matplotlib/contour.py b/lib/matplotlib/contour.py
+index 625c3524bf..30d4bb412c 100644
+--- a/lib/matplotlib/contour.py
++++ b/lib/matplotlib/contour.py
+@@ -815,6 +815,9 @@ class ContourSet(ContourLabeler, mcoll.Collection):
+         self.extent = extent
+         self.colors = colors
+         self.extend = extend
++        
++        # Initialize kwargs dictionary to store collection properties
++        self._kwargs = {}
+ 
+         self.nchunk = nchunk
+         self.locator = locator
+@@ -923,13 +926,20 @@ class ContourSet(ContourLabeler, mcoll.Collection):
+         self.axes.update_datalim([self._mins, self._maxs])
+         self.axes.autoscale_view(tight=True)
+ 
++        # Store the remaining kwargs to pass to collections
++        self._kwargs = kwargs.copy()
++        
+         self.changed()  # set the colors
+ 
+         if kwargs:
+-            _api.warn_external(
+-                'The following kwargs were not used by contour: ' +
+-                ", ".join(map(repr, kwargs))
+-            )
++            # We'll handle these kwargs when creating collections
++            collection_kwargs = {'clip_path', 'clip_box', 'clip_on', 'path_effects', 'url', 'visible'}
++            unused_kwargs = {k: v for k, v in kwargs.items() if k not in collection_kwargs}
++            if unused_kwargs:
++                _api.warn_external(
++                    'The following kwargs were not used by contour: ' +
++                    ", ".join(map(repr, unused_kwargs))
++                )
+ 
+     allsegs = _api.deprecated("3.8", pending=True)(property(lambda self: [
+         p.vertices for c in self.collections for p in c.get_paths()]))
+@@ -957,17 +967,26 @@ class ContourSet(ContourLabeler, mcoll.Collection):
+             lss = self.get_linestyle()
+             self._old_style_split_collections = []
+             for idx, path in enumerate(self._paths):
++                # Create a dictionary with the collection properties
++                collection_props = {
++                    'alpha': self.get_alpha(),
++                    'antialiaseds': self._antialiaseds[idx % len(self._antialiaseds)],
++                    'transform': self.get_transform(),
++                    'zorder': self.get_zorder(),
++                    'label': "_nolegend_",
++                    'facecolor': fcs[idx] if len(fcs) else "none",
++                    'edgecolor': ecs[idx] if len(ecs) else "none",
++                    'linewidths': [lws[idx % len(lws)]],
++                    'linestyles': [lss[idx % len(lss)]],
++                }
++                
++                # Add any additional kwargs that were passed to contour/contourf
++                if hasattr(self, '_kwargs'):
++                    collection_props.update(self._kwargs)
++                
+                 pc = mcoll.PathCollection(
+                     [path] if len(path.vertices) else [],
+-                    alpha=self.get_alpha(),
+-                    antialiaseds=self._antialiaseds[idx % len(self._antialiaseds)],
+-                    transform=self.get_transform(),
+-                    zorder=self.get_zorder(),
+-                    label="_nolegend_",
+-                    facecolor=fcs[idx] if len(fcs) else "none",
+-                    edgecolor=ecs[idx] if len(ecs) else "none",
+-                    linewidths=[lws[idx % len(lws)]],
+-                    linestyles=[lss[idx % len(lss)]],
++                    **collection_props
+                 )
+                 if self.filled:
+                     pc.set(hatch=self.hatches[idx % len(self.hatches)])
+@@ -1458,6 +1477,26 @@ class ContourSet(ContourLabeler, mcoll.Collection):
+ 
+         return (conmin, segmin, imin, xmin, ymin, d2min)
+ 
++    def set_clip_path(self, path):
++        """
++        Set the clip path for all collections in the contour set.
++        
++        Parameters
++        ----------
++        path : `~matplotlib.patches.Patch` or `~matplotlib.path.Path`
++            The clip path. If a Path is provided, it must be attached to a Transform.
++        """
++        # Store the clip path in kwargs for future collections
++        self._kwargs['clip_path'] = path
++        
++        # Apply to existing collections if they exist
++        if hasattr(self, "_old_style_split_collections"):
++            for collection in self._old_style_split_collections:
++                collection.set_clip_path(path)
++        
++        # Also set on self for consistency
++        super().set_clip_path(path)
++    
+     def draw(self, renderer):
+         paths = self._paths
+         n_paths = len(paths)

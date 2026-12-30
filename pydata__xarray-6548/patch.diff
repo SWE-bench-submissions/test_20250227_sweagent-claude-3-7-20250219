@@ -1,0 +1,42 @@
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 1834622d..264a5c7e 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -1850,6 +1850,7 @@ def polyval(coord, coeffs, degree_dim="degree"):
+     ----------
+     coord : DataArray
+         The 1D coordinate along which to evaluate the polynomial.
++        If coord.name is None, the dimension name will be used as the coordinate name.
+     coeffs : DataArray
+         Coefficients of the polynomials.
+     degree_dim : str, default: "degree"
+@@ -1863,14 +1864,26 @@ def polyval(coord, coeffs, degree_dim="degree"):
+     from .dataarray import DataArray
+     from .missing import get_clean_interp_index
+ 
+-    x = get_clean_interp_index(coord, coord.name, strict=False)
++    # Ensure coord is 1D
++    if len(coord.dims) != 1:
++        raise ValueError("Coordinate must have exactly one dimension")
++    
++    dim_name = coord.dims[0]
++    
++    # If coord doesn't have a name, use its dimension as the name
++    if coord.name is None:
++        coord = coord.rename(dim_name)
++    
++    # Use the dimension name for indexing, not the DataArray name
++    # This allows the DataArray name to be different from its dimension name
++    x = get_clean_interp_index(coord, dim_name, strict=False)
+ 
+     deg_coord = coeffs[degree_dim]
+ 
+     lhs = DataArray(
+         np.vander(x, int(deg_coord.max()) + 1),
+-        dims=(coord.name, degree_dim),
+-        coords={coord.name: coord, degree_dim: np.arange(deg_coord.max() + 1)[::-1]},
++        dims=(dim_name, degree_dim),
++        coords={dim_name: coord, degree_dim: np.arange(deg_coord.max() + 1)[::-1]},
+     )
+     return (lhs * coeffs).sum(degree_dim)
+ 

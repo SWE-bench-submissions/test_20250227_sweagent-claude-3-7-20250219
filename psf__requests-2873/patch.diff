@@ -1,0 +1,15 @@
+diff --git a/requests/models.py b/requests/models.py
+index 639565cf..af943081 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -429,6 +429,10 @@ class PreparedRequest(RequestEncodingMixin, RequestHooksMixin):
+             length = None
+ 
+         if is_stream:
++            # Ensure file-like objects are at the beginning of the file
++            if hasattr(data, 'seek') and hasattr(data, 'tell'):
++                data.seek(0)
++                
+             body = data
+ 
+             if files:

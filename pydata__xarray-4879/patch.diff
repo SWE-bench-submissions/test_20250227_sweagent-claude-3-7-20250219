@@ -1,0 +1,29 @@
+diff --git a/xarray/backends/file_manager.py b/xarray/backends/file_manager.py
+index e49555f7..88cb52d1 100644
+--- a/xarray/backends/file_manager.py
++++ b/xarray/backends/file_manager.py
+@@ -154,6 +154,24 @@ class CachingFileManager(FileManager):
+             "a" if self._mode == "w" else self._mode,
+             tuple(sorted(self._kwargs.items())),
+         )
++        
++        # For file paths, include the file existence and modification time in the key
++        # This ensures that if a file is deleted and recreated, it gets a new cache entry
++        if len(self._args) > 0 and isinstance(self._args[0], (str, bytes)):
++            import os
++            try:
++                path = os.fspath(self._args[0])
++                if os.path.exists(path):
++                    # Include modification time in the key
++                    mtime = os.path.getmtime(path)
++                    value = value + (mtime,)
++                else:
++                    # File doesn't exist, include a special marker
++                    value = value + ("__file_not_exists__",)
++            except (TypeError, ValueError):
++                # Not a path-like object, skip this check
++                pass
++                
+         return _HashedSequence(value)
+ 
+     @contextlib.contextmanager

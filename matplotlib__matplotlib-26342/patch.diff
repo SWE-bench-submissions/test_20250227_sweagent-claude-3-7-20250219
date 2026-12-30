@@ -1,0 +1,22 @@
+diff --git a/lib/matplotlib/contour.py b/lib/matplotlib/contour.py
+index 3f84250b64..6d00fe8d5d 100644
+--- a/lib/matplotlib/contour.py
++++ b/lib/matplotlib/contour.py
+@@ -1474,6 +1474,17 @@ class ContourSet(ContourLabeler, mcoll.Collection):
+                 linestyles=[self.get_linestyles()[idx % len(self.get_linestyles())]],
+             ):
+                 super().draw(renderer)
++    
++    def set_paths(self, paths):
++        """
++        Set the paths of the contour lines.
++        
++        Parameters
++        ----------
++        paths : list of Path
++            The paths to be set.
++        """
++        self._paths = paths
+ 
+ 
+ @_docstring.dedent_interpd

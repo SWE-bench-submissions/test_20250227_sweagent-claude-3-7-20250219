@@ -1,0 +1,56 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 91badadf08..b36e7d1ece 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -3,6 +3,7 @@ import itertools
+ import logging
+ import math
+ from numbers import Integral, Number
++import datetime
+ from datetime import timedelta
+ 
+ import numpy as np
+@@ -1356,7 +1357,17 @@ class Axes(_AxesBase):
+ 
+         if len(positions) > 0:
+             # try to get min/max
+-            min_max = [(np.min(_p), np.max(_p)) for _p in positions
++            # Convert datetime objects to numerical values if necessary
++            numeric_positions = []
++            for _p in positions:
++                if len(_p) > 0:
++                    if isinstance(_p[0], (datetime.date, datetime.datetime)):
++                        from matplotlib import dates
++                        numeric_positions.append(dates.date2num(_p))
++                    else:
++                        numeric_positions.append(_p)
++                        
++            min_max = [(np.min(_p), np.max(_p)) for _p in numeric_positions
+                        if len(_p) > 0]
+             # if we have any non-empty positions, try to autoscale
+             if len(min_max) > 0:
+diff --git a/lib/matplotlib/collections.py b/lib/matplotlib/collections.py
+index 619c62b5ca..e62d86947c 100644
+--- a/lib/matplotlib/collections.py
++++ b/lib/matplotlib/collections.py
+@@ -13,6 +13,7 @@ import inspect
+ import math
+ from numbers import Number
+ import warnings
++import datetime
+ 
+ import numpy as np
+ 
+@@ -1588,6 +1589,12 @@ class EventCollection(LineCollection):
+         linelength = self.get_linelength()
+         pos_idx = 0 if self.is_horizontal() else 1
+         segments = np.empty((len(positions), 2, 2))
++        
++        # Convert datetime objects to numerical values if necessary
++        if len(positions) > 0 and isinstance(positions[0], (datetime.date, datetime.datetime)):
++            from matplotlib import dates
++            positions = dates.date2num(positions)
++            
+         segments[:, :, pos_idx] = np.sort(positions)[:, None]
+         segments[:, 0, 1 - pos_idx] = lineoffset + linelength / 2
+         segments[:, 1, 1 - pos_idx] = lineoffset - linelength / 2

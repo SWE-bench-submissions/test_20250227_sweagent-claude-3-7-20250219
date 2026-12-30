@@ -1,0 +1,22 @@
+diff --git a/requests/models.py b/requests/models.py
+index d8456375..282def23 100644
+--- a/requests/models.py
++++ b/requests/models.py
+@@ -463,7 +463,16 @@ class Request(object):
+     def register_hook(self, event, hook):
+         """Properly register a hook."""
+ 
+-        self.hooks[event].append(hook)
++        if hasattr(hook, '__iter__') and not isinstance(hook, (str, bytes)):
++            for h in hook:
++                # Handle nested lists/iterables
++                if hasattr(h, '__iter__') and not isinstance(h, (str, bytes)):
++                    for inner_h in h:
++                        self.hooks[event].append(inner_h)
++                else:
++                    self.hooks[event].append(h)
++        else:
++            self.hooks[event].append(hook)
+ 
+     def deregister_hook(self, event, hook):
+         """Deregister a previously registered hook.

@@ -1,0 +1,41 @@
+diff --git a/seaborn/axisgrid.py b/seaborn/axisgrid.py
+index 8526f44b..ecb193f5 100644
+--- a/seaborn/axisgrid.py
++++ b/seaborn/axisgrid.py
+@@ -1560,11 +1560,34 @@ class PairGrid(Grid):
+ 
+         x = data[x_var]
+         y = data[y_var]
+-        if self._hue_var is None:
++        
++        # Handle hue parameter
++        if "hue" in kwargs and hasattr(kwargs["hue"], "iloc"):
++            # If hue is a pandas Series, extract the values
++            hue_series = kwargs.pop("hue")
++            
++            # Check if the indices match
++            if hue_series.index.equals(self.data.index):
++                # If indices match, we can use numpy indexing
++                hue_values = hue_series.values
++                if self._dropna:
++                    mask = ~(x.isna() | y.isna())
++                    indices = np.where(mask)[0]
++                    hue_values = hue_values[indices]
++                kwargs["hue"] = hue_values
++            else:
++                # If indices don't match, we need to align the Series with the data
++                # This handles the case of using a subset of the original data
++                aligned_hue = pd.Series(index=data.index)
++                for idx in data.index:
++                    if idx in hue_series.index:
++                        aligned_hue[idx] = hue_series[idx]
++                kwargs["hue"] = aligned_hue.values
++        elif self._hue_var is None:
+             hue = None
+         else:
+             hue = data.get(self._hue_var)
+-
++            
+         if "hue" not in kwargs:
+             kwargs.update({
+                 "hue": hue, "hue_order": self._hue_order, "palette": self._orig_palette,

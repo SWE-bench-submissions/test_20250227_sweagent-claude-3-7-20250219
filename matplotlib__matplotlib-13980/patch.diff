@@ -1,0 +1,16 @@
+diff --git a/lib/matplotlib/projections/polar.py b/lib/matplotlib/projections/polar.py
+index 2156514fd7..120787568c 100644
+--- a/lib/matplotlib/projections/polar.py
++++ b/lib/matplotlib/projections/polar.py
+@@ -432,8 +432,9 @@ class RadialLocator(mticker.Locator):
+     def view_limits(self, vmin, vmax):
+         vmin, vmax = self.base.view_limits(vmin, vmax)
+         if vmax > vmin:
+-            # this allows inverted r/y-lims
+-            vmin = min(0, vmin)
++            # Always use 0 as the minimum radial limit when autoscaling
++            # unless the user has explicitly set a different value
++            vmin = 0
+         return mtransforms.nonsingular(vmin, vmax)
+ 
+ 

@@ -1,0 +1,28 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index a7982246e4..7ac35e5097 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -1592,10 +1592,23 @@ default: 'top'
+ 
+     def _remove_ax(self, ax):
+         def _reset_loc_form(axis):
++            # Store the current default status
++            majfmt_is_default = axis.isDefault_majfmt
++            majloc_is_default = axis.isDefault_majloc
++            minfmt_is_default = axis.isDefault_minfmt
++            minloc_is_default = axis.isDefault_minloc
++            
++            # Reset the formatters and locators
+             axis.set_major_formatter(axis.get_major_formatter())
+             axis.set_major_locator(axis.get_major_locator())
+             axis.set_minor_formatter(axis.get_minor_formatter())
+             axis.set_minor_locator(axis.get_minor_locator())
++            
++            # Restore the default status
++            axis.isDefault_majfmt = majfmt_is_default
++            axis.isDefault_majloc = majloc_is_default
++            axis.isDefault_minfmt = minfmt_is_default
++            axis.isDefault_minloc = minloc_is_default
+ 
+         def _break_share_link(ax, grouper):
+             siblings = grouper.get_siblings(ax)

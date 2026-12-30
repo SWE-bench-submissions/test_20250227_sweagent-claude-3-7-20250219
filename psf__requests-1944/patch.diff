@@ -1,0 +1,35 @@
+diff --git a/requests/adapters.py b/requests/adapters.py
+index 12d23b01..126f5e8d 100644
+--- a/requests/adapters.py
++++ b/requests/adapters.py
+@@ -388,6 +388,15 @@ class HTTPAdapter(BaseAdapter):
+         r = self.build_response(request, resp)
+ 
+         if not stream:
+-            r.content
++            # Don't try to decode the content for redirect responses
++            # This avoids issues with servers that incorrectly claim the content is encoded
++            if r.is_redirect:
++                # Just read the raw response without decoding
++                if hasattr(r.raw, 'read'):
++                    r.raw.read(decode_content=False)
++                r._content_consumed = True
++                r._content = b''  # Set empty content
++            else:
++                r.content
+ 
+         return r
+diff --git a/requests/sessions.py b/requests/sessions.py
+index 6b21b5df..697f8281 100644
+--- a/requests/sessions.py
++++ b/requests/sessions.py
+@@ -99,9 +99,6 @@ class SessionRedirectMixin(object):
+             if i >= self.max_redirects:
+                 raise TooManyRedirects('Exceeded %s redirects.' % self.max_redirects)
+ 
+-            # Release the connection back into the pool.
+-            resp.close()
+-
+             url = resp.headers['location']
+             method = req.method
+ 

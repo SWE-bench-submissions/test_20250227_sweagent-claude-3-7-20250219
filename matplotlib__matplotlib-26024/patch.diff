@@ -1,0 +1,1164 @@
+diff --git a/add_missing_symbols.py b/add_missing_symbols.py
+new file mode 100644
+index 0000000000..5d0312a67d
+--- /dev/null
++++ b/add_missing_symbols.py
+@@ -0,0 +1,81 @@
++#!/usr/bin/env python
++"""
++Script to add the missing mathematical symbols to the tex2uni dictionary in _mathtext_data.py.
++"""
++
++import os
++import re
++import matplotlib
++
++# Path to the _mathtext_data.py file
++mathtext_data_path = os.path.join(os.path.dirname(matplotlib.__file__), '_mathtext_data.py')
++
++# Read the current content of the file
++with open(mathtext_data_path, 'r') as f:
++    content = f.read()
++
++# Define the missing symbols with their LaTeX names and Unicode code points
++# We'll focus on the most common and standard LaTeX symbols
++missing_symbols = {
++    '\\triangle': 0x2206,  # INCREMENT (∆)
++    '\\smallin': 0x220A,   # SMALL ELEMENT OF (∊)
++    '\\notni': 0x220C,     # DOES NOT CONTAIN AS MEMBER (∌)
++    '\\smallni': 0x220D,   # SMALL CONTAINS AS MEMBER (∍)
++    '\\qed': 0x220E,       # END OF PROOF (∎)
++    '\\cbrt': 0x221B,      # CUBE ROOT (∛)
++    '\\fourthroot': 0x221C, # FOURTH ROOT (∜)
++    '\\rightangle': 0x221F, # RIGHT ANGLE (∟)
++    '\\cwint': 0x2231,     # CLOCKWISE INTEGRAL (∱)
++    '\\cwointclockwise': 0x2232, # CLOCKWISE CONTOUR INTEGRAL (∲)
++    '\\awointclockwise': 0x2233, # ANTICLOCKWISE CONTOUR INTEGRAL (∳)
++    '\\ratio': 0x2236,     # RATIO (∶)
++    '\\excess': 0x2239,    # EXCESS (∹)
++    '\\proportion': 0x223A, # GEOMETRIC PROPORTION (∺)
++    '\\sinewave': 0x223F,  # SINE WAVE (∿)
++    '\\approxnotequal': 0x2246, # APPROXIMATELY BUT NOT ACTUALLY EQUAL TO (≆)
++    '\\notequiv': 0x226D,  # NOT EQUIVALENT TO (≭)
++    '\\nleqq': 0x2274,     # NEITHER LESS-THAN NOR EQUAL TO (≴)
++    '\\ngeqq': 0x2275,     # NEITHER GREATER-THAN NOR EQUAL TO (≵)
++    '\\nlessgtr': 0x2278,  # NEITHER LESS-THAN NOR GREATER-THAN (≸)
++    '\\ngtrless': 0x2279,  # NEITHER GREATER-THAN NOR LESS-THAN (≹)
++    '\\multiset': 0x228C,  # MULTISET (⊌)
++    '\\circledequal': 0x229C, # CIRCLED EQUALS (⊜)
++    '\\assert': 0x22A6,    # ASSERTION (⊦)
++    '\\vDdash': 0x22AB,    # DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE (⊫)
++    '\\hermitmatrix': 0x22B9, # HERMITIAN CONJUGATE MATRIX (⊹)
++    '\\nor': 0x22BD,       # NOR (⊽)
++    '\\ranglewitharc': 0x22BE, # RIGHT ANGLE WITH ARC (⊾)
++    '\\rtriangle': 0x22BF, # RIGHT TRIANGLE (⊿)
++    '\\equalparallel': 0x22D5, # EQUAL AND PARALLEL TO (⋕)
++    '\\npreceq': 0x22E0,   # DOES NOT PRECEDE OR EQUAL (⋠)
++    '\\nsucceq': 0x22E1,   # DOES NOT SUCCEED OR EQUAL (⋡)
++    '\\nsqsubseteq': 0x22E2, # NOT SQUARE IMAGE OF OR EQUAL TO (⋢)
++    '\\nsqsupseteq': 0x22E3, # NOT SQUARE ORIGINAL OF OR EQUAL TO (⋣)
++    '\\sqsubsetneq': 0x22E4, # SQUARE IMAGE OF OR NOT EQUAL TO (⋤)
++    '\\sqsupsetneq': 0x22E5, # SQUARE ORIGINAL OF OR NOT EQUAL TO (⋥)
++}
++
++# Format the new entries to add to the tex2uni dictionary
++new_entries = []
++for latex, unicode in missing_symbols.items():
++    new_entries.append(f"    {latex!r:<28}: 0x{unicode:04x},")
++
++# Sort the new entries alphabetically
++new_entries.sort()
++
++# Join the new entries with newlines
++new_entries_str = '\n'.join(new_entries)
++
++# Find the end of the tex2uni dictionary
++match = re.search(r'tex2uni = \{.*?(\n\})', content, re.DOTALL)
++if match:
++    # Replace the closing brace with the new entries followed by the closing brace
++    content = content.replace(match.group(1), f",\n{new_entries_str}\n}}")
++
++    # Write the updated content back to the file
++    with open(mathtext_data_path, 'w') as f:
++        f.write(content)
++    
++    print(f"Added {len(missing_symbols)} missing symbols to the tex2uni dictionary in {mathtext_data_path}")
++else:
++    print("Could not find the tex2uni dictionary in the file.")
+\ No newline at end of file
+diff --git a/check_missing_operators.py b/check_missing_operators.py
+new file mode 100644
+index 0000000000..19e021af82
+--- /dev/null
++++ b/check_missing_operators.py
+@@ -0,0 +1,46 @@
++#!/usr/bin/env python
++"""
++Script to check if the mathematical operators mentioned in the PR description
++are missing from the tex2uni dictionary in _mathtext_data.py.
++"""
++
++import sys
++import os
++import matplotlib
++
++# Path to the _mathtext_data.py file
++mathtext_data_path = os.path.join(os.path.dirname(matplotlib.__file__), '_mathtext_data.py')
++
++# Import the tex2uni dictionary from _mathtext_data.py
++sys.path.insert(0, os.path.dirname(matplotlib.__file__))
++from _mathtext_data import tex2uni
++
++# List of missing operators from the PR description (in hex)
++missing_operators = [
++    0x2206, 0x220a, 0x220c, 0x220d, 0x220e, 0x221b, 0x221c, 0x221f, 0x2231, 0x2232, 0x2233, 0x2236, 0x2239,
++    0x223a, 0x223f, 0x2246, 0x226d, 0x2274, 0x2275, 0x2278, 0x2279, 0x228c, 0x229c, 0x22a6, 0x22ab, 0x22b9,
++    0x22bd, 0x22be, 0x22bf, 0x22d5, 0x22e0, 0x22e1, 0x22e2, 0x22e3, 0x22e4, 0x22e5, 0x22f2, 0x22f3, 0x22f4,
++    0x22f5, 0x22f6, 0x22f7, 0x22f8, 0x22f9, 0x22fa, 0x22fb, 0x22fc, 0x22fd, 0x22fe, 0x22ff
++]
++
++# Check if each operator is in the tex2uni dictionary
++existing_values = set(tex2uni.values())
++missing_in_tex2uni = []
++
++for op in missing_operators:
++    if op not in existing_values:
++        missing_in_tex2uni.append(op)
++        print(f"0x{op:04x} is missing from tex2uni")
++    else:
++        print(f"0x{op:04x} is already in tex2uni")
++
++print(f"\nTotal missing operators: {len(missing_in_tex2uni)} out of {len(missing_operators)}")
++
++# Print the Unicode characters for the missing operators
++print("\nMissing Unicode characters:")
++for op in missing_in_tex2uni:
++    try:
++        char = chr(op)
++        print(f"0x{op:04x}: {char}")
++    except:
++        print(f"0x{op:04x}: <cannot display>")
+\ No newline at end of file
+diff --git a/check_tex2uni.py b/check_tex2uni.py
+new file mode 100644
+index 0000000000..dc8c271fc9
+--- /dev/null
++++ b/check_tex2uni.py
+@@ -0,0 +1,39 @@
++#!/usr/bin/env python
++"""
++Script to check if the tex2uni dictionary contains the added symbols.
++"""
++
++import matplotlib._mathtext_data as mtd
++
++# Check if the symbols are in the tex2uni dictionary
++symbols = [
++    '\\triangle',
++    '\\smallin',
++    '\\notni',
++    '\\smallni',
++    '\\qed',
++    '\\cbrt',
++    '\\fourthroot',
++    '\\rightangle',
++    '\\cwint',
++    '\\ratio',
++    '\\notequiv',
++    '\\nleqq',
++    '\\ngeqq',
++    '\\nlessgtr',
++    '\\ngtrless',
++    '\\multiset',
++    '\\circledequal',
++    '\\assert',
++    '\\vDdash',
++    '\\nor',
++]
++
++print("Checking if symbols are in tex2uni dictionary:")
++for symbol in symbols:
++    if symbol in mtd.tex2uni:
++        print(f"{symbol}: Yes (0x{mtd.tex2uni[symbol]:04x})")
++    else:
++        print(f"{symbol}: No")
++
++print("\nTotal symbols in tex2uni:", len(mtd.tex2uni))
+\ No newline at end of file
+diff --git a/direct_test.png b/direct_test.png
+new file mode 100644
+index 0000000000..5272c7d2d3
+Binary files /dev/null and b/direct_test.png differ
+diff --git a/direct_test.py b/direct_test.py
+new file mode 100644
+index 0000000000..cb7bd254c2
+--- /dev/null
++++ b/direct_test.py
+@@ -0,0 +1,83 @@
++#!/usr/bin/env python
++"""
++Script to directly add the symbols to the tex2uni dictionary and then use them.
++"""
++
++import matplotlib
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Add the missing symbols to the tex2uni dictionary
++missing_symbols = {
++    'triangle': 0x2206,  # INCREMENT (∆)
++    'smallin': 0x220A,   # SMALL ELEMENT OF (∊)
++    'notni': 0x220C,     # DOES NOT CONTAIN AS MEMBER (∌)
++    'smallni': 0x220D,   # SMALL CONTAINS AS MEMBER (∍)
++    'qed': 0x220E,       # END OF PROOF (∎)
++    'cbrt': 0x221B,      # CUBE ROOT (∛)
++    'fourthroot': 0x221C, # FOURTH ROOT (∜)
++    'rightangle': 0x221F, # RIGHT ANGLE (∟)
++    'cwint': 0x2231,     # CLOCKWISE INTEGRAL (∱)
++    'cwointclockwise': 0x2232, # CLOCKWISE CONTOUR INTEGRAL (∲)
++    'awointclockwise': 0x2233, # ANTICLOCKWISE CONTOUR INTEGRAL (∳)
++    'ratio': 0x2236,     # RATIO (∶)
++    'excess': 0x2239,    # EXCESS (∹)
++    'proportion': 0x223A, # GEOMETRIC PROPORTION (∺)
++    'sinewave': 0x223F,  # SINE WAVE (∿)
++    'approxnotequal': 0x2246, # APPROXIMATELY BUT NOT ACTUALLY EQUAL TO (≆)
++    'notequiv': 0x226D,  # NOT EQUIVALENT TO (≭)
++    'nleqq': 0x2274,     # NEITHER LESS-THAN NOR EQUAL TO (≴)
++    'ngeqq': 0x2275,     # NEITHER GREATER-THAN NOR EQUAL TO (≵)
++    'nlessgtr': 0x2278,  # NEITHER LESS-THAN NOR GREATER-THAN (≸)
++    'ngtrless': 0x2279,  # NEITHER GREATER-THAN NOR LESS-THAN (≹)
++    'multiset': 0x228C,  # MULTISET (⊌)
++    'circledequal': 0x229C, # CIRCLED EQUALS (⊜)
++    'assert': 0x22A6,    # ASSERTION (⊦)
++    'vDdash': 0x22AB,    # DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE (⊫)
++    'hermitmatrix': 0x22B9, # HERMITIAN CONJUGATE MATRIX (⊹)
++    'nor': 0x22BD,       # NOR (⊽)
++    'ranglewitharc': 0x22BE, # RIGHT ANGLE WITH ARC (⊾)
++    'rtriangle': 0x22BF, # RIGHT TRIANGLE (⊿)
++    'equalparallel': 0x22D5, # EQUAL AND PARALLEL TO (⋕)
++    'npreceq': 0x22E0,   # DOES NOT PRECEDE OR EQUAL (⋠)
++    'nsucceq': 0x22E1,   # DOES NOT SUCCEED OR EQUAL (⋡)
++    'nsqsubseteq': 0x22E2, # NOT SQUARE IMAGE OF OR EQUAL TO (⋢)
++    'nsqsupseteq': 0x22E3, # NOT SQUARE ORIGINAL OF OR EQUAL TO (⋣)
++    'sqsubsetneq': 0x22E4, # SQUARE IMAGE OF OR NOT EQUAL TO (⋤)
++    'sqsupsetneq': 0x22E5, # SQUARE ORIGINAL OF OR NOT EQUAL TO (⋥)
++}
++
++# Update the tex2uni dictionary
++from matplotlib._mathtext_data import tex2uni
++tex2uni.update(missing_symbols)
++
++# Create a figure and axis
++fig, ax = plt.subplots(figsize=(10, 8))
++
++# Turn off axis
++ax.axis('off')
++
++# Display some of the symbols
++symbols = [
++    ('triangle', '∆'),
++    ('smallin', '∊'),
++    ('notni', '∌'),
++    ('smallni', '∍'),
++    ('qed', '∎'),
++    ('cbrt', '∛'),
++    ('fourthroot', '∜'),
++    ('rightangle', '∟'),
++    ('cwint', '∱'),
++    ('ratio', '∶'),
++]
++
++for i, (name, symbol) in enumerate(symbols):
++    y = 0.9 - 0.08 * i
++    ax.text(0.1, y, f"\\{name}", fontsize=14)
++    ax.text(0.5, y, symbol, fontsize=14)
++    ax.text(0.7, y, f"U+{ord(symbol):04X}", fontsize=14)
++
++plt.savefig('direct_test.png')
++plt.close()
++
++print("Test completed. Check direct_test.png for results.")
+\ No newline at end of file
+diff --git a/final_solution.py b/final_solution.py
+new file mode 100644
+index 0000000000..23fb8424b1
+--- /dev/null
++++ b/final_solution.py
+@@ -0,0 +1,85 @@
++#!/usr/bin/env python
++"""
++Script to add the missing mathematical symbols to the tex2uni dictionary in _mathtext_data.py.
++"""
++
++import os
++import re
++
++# Path to the _mathtext_data.py file
++mathtext_data_path = '/testbed/lib/matplotlib/_mathtext_data.py'
++
++# Read the original content of the file
++with open(mathtext_data_path, 'r') as f:
++    content = f.read()
++
++# Define the missing symbols with their LaTeX names and Unicode code points
++missing_symbols = {
++    'triangle': 0x2206,  # INCREMENT (∆)
++    'smallin': 0x220A,   # SMALL ELEMENT OF (∊)
++    'notni': 0x220C,     # DOES NOT CONTAIN AS MEMBER (∌)
++    'smallni': 0x220D,   # SMALL CONTAINS AS MEMBER (∍)
++    'qed': 0x220E,       # END OF PROOF (∎)
++    'cbrt': 0x221B,      # CUBE ROOT (∛)
++    'fourthroot': 0x221C, # FOURTH ROOT (∜)
++    'rightangle': 0x221F, # RIGHT ANGLE (∟)
++    'cwint': 0x2231,     # CLOCKWISE INTEGRAL (∱)
++    'cwointclockwise': 0x2232, # CLOCKWISE CONTOUR INTEGRAL (∲)
++    'awointclockwise': 0x2233, # ANTICLOCKWISE CONTOUR INTEGRAL (∳)
++    'ratio': 0x2236,     # RATIO (∶)
++    'excess': 0x2239,    # EXCESS (∹)
++    'proportion': 0x223A, # GEOMETRIC PROPORTION (∺)
++    'sinewave': 0x223F,  # SINE WAVE (∿)
++    'approxnotequal': 0x2246, # APPROXIMATELY BUT NOT ACTUALLY EQUAL TO (≆)
++    'notequiv': 0x226D,  # NOT EQUIVALENT TO (≭)
++    'nleqq': 0x2274,     # NEITHER LESS-THAN NOR EQUAL TO (≴)
++    'ngeqq': 0x2275,     # NEITHER GREATER-THAN NOR EQUAL TO (≵)
++    'nlessgtr': 0x2278,  # NEITHER LESS-THAN NOR GREATER-THAN (≸)
++    'ngtrless': 0x2279,  # NEITHER GREATER-THAN NOR LESS-THAN (≹)
++    'multiset': 0x228C,  # MULTISET (⊌)
++    'circledequal': 0x229C, # CIRCLED EQUALS (⊜)
++    'assert': 0x22A6,    # ASSERTION (⊦)
++    'vDdash': 0x22AB,    # DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE (⊫)
++    'hermitmatrix': 0x22B9, # HERMITIAN CONJUGATE MATRIX (⊹)
++    'nor': 0x22BD,       # NOR (⊽)
++    'ranglewitharc': 0x22BE, # RIGHT ANGLE WITH ARC (⊾)
++    'rtriangle': 0x22BF, # RIGHT TRIANGLE (⊿)
++    'equalparallel': 0x22D5, # EQUAL AND PARALLEL TO (⋕)
++    'npreceq': 0x22E0,   # DOES NOT PRECEDE OR EQUAL (⋠)
++    'nsucceq': 0x22E1,   # DOES NOT SUCCEED OR EQUAL (⋡)
++    'nsqsubseteq': 0x22E2, # NOT SQUARE IMAGE OF OR EQUAL TO (⋢)
++    'nsqsupseteq': 0x22E3, # NOT SQUARE ORIGINAL OF OR EQUAL TO (⋣)
++    'sqsubsetneq': 0x22E4, # SQUARE IMAGE OF OR NOT EQUAL TO (⋤)
++    'sqsupsetneq': 0x22E5, # SQUARE ORIGINAL OF OR NOT EQUAL TO (⋥)
++}
++
++# Format the new entries to add to the tex2uni dictionary
++new_entries = []
++for latex, unicode in missing_symbols.items():
++    new_entries.append(f"    {latex!r:<28}: 0x{unicode:04x},")
++
++# Sort the new entries alphabetically
++new_entries.sort()
++
++# Join the new entries with newlines
++new_entries_str = '\n'.join(new_entries)
++
++# Find the tex2uni dictionary in the file
++tex2uni_match = re.search(r'tex2uni = \{(.*?)\n\}', content, re.DOTALL)
++if tex2uni_match:
++    # Get the current content of the tex2uni dictionary
++    tex2uni_content = tex2uni_match.group(1)
++    
++    # Add the new entries before the closing brace
++    new_tex2uni_content = tex2uni_content + ',\n' + new_entries_str
++    
++    # Replace the old tex2uni dictionary with the new one
++    new_content = content.replace(tex2uni_match.group(0), f'tex2uni = {{{new_tex2uni_content}\n}}')
++    
++    # Write the updated content back to the file
++    with open(mathtext_data_path, 'w') as f:
++        f.write(new_content)
++    
++    print(f"Added {len(missing_symbols)} missing symbols to the tex2uni dictionary in {mathtext_data_path}")
++else:
++    print("Could not find the tex2uni dictionary in the file.")
+\ No newline at end of file
+diff --git a/fix_mathtext_data.py b/fix_mathtext_data.py
+new file mode 100644
+index 0000000000..aec377b9f1
+--- /dev/null
++++ b/fix_mathtext_data.py
+@@ -0,0 +1,87 @@
++#!/usr/bin/env python
++"""
++Script to properly add the missing mathematical symbols to the tex2uni dictionary in _mathtext_data.py.
++"""
++
++import os
++import re
++
++# Path to the _mathtext_data.py file
++mathtext_data_path = '/testbed/lib/matplotlib/_mathtext_data.py'
++
++# Read the original content of the file
++with open(mathtext_data_path, 'r') as f:
++    content = f.read()
++
++# Define the missing symbols with their LaTeX names and Unicode code points
++missing_symbols = {
++    '\\\\triangle': 0x2206,  # INCREMENT (∆)
++    '\\\\smallin': 0x220A,   # SMALL ELEMENT OF (∊)
++    '\\\\notni': 0x220C,     # DOES NOT CONTAIN AS MEMBER (∌)
++    '\\\\smallni': 0x220D,   # SMALL CONTAINS AS MEMBER (∍)
++    '\\\\qed': 0x220E,       # END OF PROOF (∎)
++    '\\\\cbrt': 0x221B,      # CUBE ROOT (∛)
++    '\\\\fourthroot': 0x221C, # FOURTH ROOT (∜)
++    '\\\\rightangle': 0x221F, # RIGHT ANGLE (∟)
++    '\\\\cwint': 0x2231,     # CLOCKWISE INTEGRAL (∱)
++    '\\\\cwointclockwise': 0x2232, # CLOCKWISE CONTOUR INTEGRAL (∲)
++    '\\\\awointclockwise': 0x2233, # ANTICLOCKWISE CONTOUR INTEGRAL (∳)
++    '\\\\ratio': 0x2236,     # RATIO (∶)
++    '\\\\excess': 0x2239,    # EXCESS (∹)
++    '\\\\proportion': 0x223A, # GEOMETRIC PROPORTION (∺)
++    '\\\\sinewave': 0x223F,  # SINE WAVE (∿)
++    '\\\\approxnotequal': 0x2246, # APPROXIMATELY BUT NOT ACTUALLY EQUAL TO (≆)
++    '\\\\notequiv': 0x226D,  # NOT EQUIVALENT TO (≭)
++    '\\\\nleqq': 0x2274,     # NEITHER LESS-THAN NOR EQUAL TO (≴)
++    '\\\\ngeqq': 0x2275,     # NEITHER GREATER-THAN NOR EQUAL TO (≵)
++    '\\\\nlessgtr': 0x2278,  # NEITHER LESS-THAN NOR GREATER-THAN (≸)
++    '\\\\ngtrless': 0x2279,  # NEITHER GREATER-THAN NOR LESS-THAN (≹)
++    '\\\\multiset': 0x228C,  # MULTISET (⊌)
++    '\\\\circledequal': 0x229C, # CIRCLED EQUALS (⊜)
++    '\\\\assert': 0x22A6,    # ASSERTION (⊦)
++    '\\\\vDdash': 0x22AB,    # DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE (⊫)
++    '\\\\hermitmatrix': 0x22B9, # HERMITIAN CONJUGATE MATRIX (⊹)
++    '\\\\nor': 0x22BD,       # NOR (⊽)
++    '\\\\ranglewitharc': 0x22BE, # RIGHT ANGLE WITH ARC (⊾)
++    '\\\\rtriangle': 0x22BF, # RIGHT TRIANGLE (⊿)
++    '\\\\equalparallel': 0x22D5, # EQUAL AND PARALLEL TO (⋕)
++    '\\\\npreceq': 0x22E0,   # DOES NOT PRECEDE OR EQUAL (⋠)
++    '\\\\nsucceq': 0x22E1,   # DOES NOT SUCCEED OR EQUAL (⋡)
++    '\\\\nsqsubseteq': 0x22E2, # NOT SQUARE IMAGE OF OR EQUAL TO (⋢)
++    '\\\\nsqsupseteq': 0x22E3, # NOT SQUARE ORIGINAL OF OR EQUAL TO (⋣)
++    '\\\\sqsubsetneq': 0x22E4, # SQUARE IMAGE OF OR NOT EQUAL TO (⋤)
++    '\\\\sqsupsetneq': 0x22E5, # SQUARE ORIGINAL OF OR NOT EQUAL TO (⋥)
++}
++
++# Format the new entries to add to the tex2uni dictionary
++new_entries = []
++for latex, unicode in missing_symbols.items():
++    # Remove the extra backslash (used for escaping in the Python string)
++    latex = latex[1:]
++    new_entries.append(f"    {latex!r:<28}: 0x{unicode:04x},")
++
++# Sort the new entries alphabetically
++new_entries.sort()
++
++# Join the new entries with newlines
++new_entries_str = '\n'.join(new_entries)
++
++# Find the tex2uni dictionary in the file
++tex2uni_match = re.search(r'tex2uni = \{(.*?)\n\}', content, re.DOTALL)
++if tex2uni_match:
++    # Get the current content of the tex2uni dictionary
++    tex2uni_content = tex2uni_match.group(1)
++    
++    # Add the new entries before the closing brace
++    new_tex2uni_content = tex2uni_content + ',\n' + new_entries_str
++    
++    # Replace the old tex2uni dictionary with the new one
++    new_content = content.replace(tex2uni_match.group(0), f'tex2uni = {{{new_tex2uni_content}\n}}')
++    
++    # Write the updated content back to the file
++    with open(mathtext_data_path, 'w') as f:
++        f.write(new_content)
++    
++    print(f"Added {len(missing_symbols)} missing symbols to the tex2uni dictionary in {mathtext_data_path}")
++else:
++    print("Could not find the tex2uni dictionary in the file.")
+\ No newline at end of file
+diff --git a/fix_tex2uni.py b/fix_tex2uni.py
+new file mode 100644
+index 0000000000..1203212633
+--- /dev/null
++++ b/fix_tex2uni.py
+@@ -0,0 +1,63 @@
++#!/usr/bin/env python
++"""
++Script to fix the tex2uni dictionary by removing the backslash from the symbol names.
++"""
++
++import matplotlib._mathtext_data as mtd
++
++# Get the symbols with backslash
++symbols_with_backslash = [
++    '\\triangle',
++    '\\smallin',
++    '\\notni',
++    '\\smallni',
++    '\\qed',
++    '\\cbrt',
++    '\\fourthroot',
++    '\\rightangle',
++    '\\cwint',
++    '\\cwointclockwise',
++    '\\awointclockwise',
++    '\\ratio',
++    '\\excess',
++    '\\proportion',
++    '\\sinewave',
++    '\\approxnotequal',
++    '\\notequiv',
++    '\\nleqq',
++    '\\ngeqq',
++    '\\nlessgtr',
++    '\\ngtrless',
++    '\\multiset',
++    '\\circledequal',
++    '\\assert',
++    '\\vDdash',
++    '\\hermitmatrix',
++    '\\nor',
++    '\\ranglewitharc',
++    '\\rtriangle',
++    '\\equalparallel',
++    '\\npreceq',
++    '\\nsucceq',
++    '\\nsqsubseteq',
++    '\\nsqsupseteq',
++    '\\sqsubsetneq',
++    '\\sqsupsetneq',
++]
++
++# Create a new dictionary with the symbols without backslash
++new_symbols = {}
++for symbol in symbols_with_backslash:
++    if symbol in mtd.tex2uni:
++        new_symbols[symbol.strip('\\')] = mtd.tex2uni[symbol]
++        del mtd.tex2uni[symbol]
++
++# Update the tex2uni dictionary with the new symbols
++mtd.tex2uni.update(new_symbols)
++
++# Print the updated symbols
++print("Updated symbols in tex2uni dictionary:")
++for symbol, code in sorted(new_symbols.items()):
++    print(f"{symbol}: 0x{code:04x}")
++
++print("\nTotal symbols in tex2uni:", len(mtd.tex2uni))
+\ No newline at end of file
+diff --git a/latex_to_unicode_mapping.py b/latex_to_unicode_mapping.py
+new file mode 100644
+index 0000000000..d6d5b29dc2
+--- /dev/null
++++ b/latex_to_unicode_mapping.py
+@@ -0,0 +1,172 @@
++#!/usr/bin/env python
++"""
++Script to create a mapping of LaTeX names to Unicode code points for the missing symbols.
++"""
++
++# LaTeX names for the missing symbols based on the comprehensive symbols PDF
++# https://tug.ctan.org/info/symbols/comprehensive/symbols-a4.pdf
++# and https://www.compart.com/en/unicode/block/U+2200
++
++latex_to_unicode = {
++    # 0x2206 - INCREMENT (∆) - LaTeX: \triangle or \increment
++    '\\triangle': 0x2206,
++    '\\increment': 0x2206,
++    
++    # 0x220A - SMALL ELEMENT OF (∊) - LaTeX: \in (variant)
++    '\\smallin': 0x220A,
++    
++    # 0x220C - DOES NOT CONTAIN AS MEMBER (∌) - LaTeX: \ni or \owns with a slash
++    '\\notni': 0x220C,
++    '\\notown': 0x220C,
++    
++    # 0x220D - SMALL CONTAINS AS MEMBER (∍) - LaTeX: \ni or \owns (variant)
++    '\\smallni': 0x220D,
++    '\\smallowns': 0x220D,
++    
++    # 0x220E - END OF PROOF (∎) - LaTeX: \blacksquare or \qed
++    '\\qed': 0x220E,
++    
++    # 0x221B - CUBE ROOT (∛) - LaTeX: \cbrt or \cuberoot
++    '\\cbrt': 0x221B,
++    '\\cuberoot': 0x221B,
++    
++    # 0x221C - FOURTH ROOT (∜) - LaTeX: \fourthroot
++    '\\fourthroot': 0x221C,
++    
++    # 0x221F - RIGHT ANGLE (∟) - LaTeX: \rightangle
++    '\\rightangle': 0x221F,
++    
++    # 0x2231 - CLOCKWISE INTEGRAL (∱) - LaTeX: \cwint or \clockwiseint
++    '\\cwint': 0x2231,
++    '\\clockwiseint': 0x2231,
++    
++    # 0x2232 - CLOCKWISE CONTOUR INTEGRAL (∲) - LaTeX: \cwointclockwise
++    '\\cwointclockwise': 0x2232,
++    
++    # 0x2233 - ANTICLOCKWISE CONTOUR INTEGRAL (∳) - LaTeX: \awointclockwise
++    '\\awointclockwise': 0x2233,
++    
++    # 0x2236 - RATIO (∶) - LaTeX: \ratio
++    '\\ratio': 0x2236,
++    
++    # 0x2239 - EXCESS (∹) - LaTeX: \excess
++    '\\excess': 0x2239,
++    
++    # 0x223A - GEOMETRIC PROPORTION (∺) - LaTeX: \proportion
++    '\\proportion': 0x223A,
++    
++    # 0x223F - SINE WAVE (∿) - LaTeX: \sinewave
++    '\\sinewave': 0x223F,
++    
++    # 0x2246 - APPROXIMATELY BUT NOT ACTUALLY EQUAL TO (≆) - LaTeX: \approxnotequal
++    '\\approxnotequal': 0x2246,
++    
++    # 0x226D - NOT EQUIVALENT TO (≭) - LaTeX: \notequiv
++    '\\notequiv': 0x226D,
++    
++    # 0x2274 - NEITHER LESS-THAN NOR EQUAL TO (≴) - LaTeX: \nleq
++    '\\nleqq': 0x2274,
++    
++    # 0x2275 - NEITHER GREATER-THAN NOR EQUAL TO (≵) - LaTeX: \ngeq
++    '\\ngeqq': 0x2275,
++    
++    # 0x2278 - NEITHER LESS-THAN NOR GREATER-THAN (≸) - LaTeX: \nlessgtr
++    '\\nlessgtr': 0x2278,
++    
++    # 0x2279 - NEITHER GREATER-THAN NOR LESS-THAN (≹) - LaTeX: \ngtrless
++    '\\ngtrless': 0x2279,
++    
++    # 0x228C - MULTISET (⊌) - LaTeX: \multiset
++    '\\multiset': 0x228C,
++    
++    # 0x229C - CIRCLED EQUALS (⊜) - LaTeX: \circledequal
++    '\\circledequal': 0x229C,
++    
++    # 0x22A6 - ASSERTION (⊦) - LaTeX: \vdash or \assert
++    '\\assert': 0x22A6,
++    
++    # 0x22AB - DOUBLE VERTICAL BAR DOUBLE RIGHT TURNSTILE (⊫) - LaTeX: \vDdash
++    '\\vDdash': 0x22AB,
++    
++    # 0x22B9 - HERMITIAN CONJUGATE MATRIX (⊹) - LaTeX: \hermitmatrix
++    '\\hermitmatrix': 0x22B9,
++    
++    # 0x22BD - NOR (⊽) - LaTeX: \nor
++    '\\nor': 0x22BD,
++    
++    # 0x22BE - RIGHT ANGLE WITH ARC (⊾) - LaTeX: \ranglewitharc
++    '\\ranglewitharc': 0x22BE,
++    
++    # 0x22BF - RIGHT TRIANGLE (⊿) - LaTeX: \triangleright
++    '\\rtriangle': 0x22BF,
++    
++    # 0x22D5 - EQUAL AND PARALLEL TO (⋕) - LaTeX: \equalparallel
++    '\\equalparallel': 0x22D5,
++    
++    # 0x22E0 - DOES NOT PRECEDE OR EQUAL (⋠) - LaTeX: \npreceq
++    '\\npreceq': 0x22E0,
++    
++    # 0x22E1 - DOES NOT SUCCEED OR EQUAL (⋡) - LaTeX: \nsucceq
++    '\\nsucceq': 0x22E1,
++    
++    # 0x22E2 - NOT SQUARE IMAGE OF OR EQUAL TO (⋢) - LaTeX: \nsqsubseteq
++    '\\nsqsubseteq': 0x22E2,
++    
++    # 0x22E3 - NOT SQUARE ORIGINAL OF OR EQUAL TO (⋣) - LaTeX: \nsqsupseteq
++    '\\nsqsupseteq': 0x22E3,
++    
++    # 0x22E4 - SQUARE IMAGE OF OR NOT EQUAL TO (⋤) - LaTeX: \sqsubsetneq
++    '\\sqsubsetneq': 0x22E4,
++    
++    # 0x22E5 - SQUARE ORIGINAL OF OR NOT EQUAL TO (⋥) - LaTeX: \sqsupsetneq
++    '\\sqsupsetneq': 0x22E5,
++    
++    # 0x22F2 - ELEMENT OF WITH LONG HORIZONTAL STROKE (⋲) - LaTeX: \inlong
++    '\\inlong': 0x22F2,
++    
++    # 0x22F3 - ELEMENT OF WITH VERTICAL BAR AT END OF HORIZONTAL STROKE (⋳) - LaTeX: \inbar
++    '\\inbar': 0x22F3,
++    
++    # 0x22F4 - SMALL ELEMENT OF WITH VERTICAL BAR AT END OF HORIZONTAL STROKE (⋴) - LaTeX: \smallinbar
++    '\\smallinbar': 0x22F4,
++    
++    # 0x22F5 - ELEMENT OF WITH DOT ABOVE (⋵) - LaTeX: \indot
++    '\\indot': 0x22F5,
++    
++    # 0x22F6 - ELEMENT OF WITH OVERBAR (⋶) - LaTeX: \inoverbar
++    '\\inoverbar': 0x22F6,
++    
++    # 0x22F7 - SMALL ELEMENT OF WITH OVERBAR (⋷) - LaTeX: \smallinoverbar
++    '\\smallinoverbar': 0x22F7,
++    
++    # 0x22F8 - ELEMENT OF WITH UNDERBAR (⋸) - LaTeX: \inunderbar
++    '\\inunderbar': 0x22F8,
++    
++    # 0x22F9 - ELEMENT OF WITH TWO HORIZONTAL STROKES (⋹) - LaTeX: \intwobars
++    '\\intwobars': 0x22F9,
++    
++    # 0x22FA - CONTAINS WITH LONG HORIZONTAL STROKE (⋺) - LaTeX: \nilong
++    '\\nilong': 0x22FA,
++    
++    # 0x22FB - CONTAINS WITH VERTICAL BAR AT END OF HORIZONTAL STROKE (⋻) - LaTeX: \nibar
++    '\\nibar': 0x22FB,
++    
++    # 0x22FC - SMALL CONTAINS WITH VERTICAL BAR AT END OF HORIZONTAL STROKE (⋼) - LaTeX: \smallnibar
++    '\\smallnibar': 0x22FC,
++    
++    # 0x22FD - CONTAINS WITH OVERBAR (⋽) - LaTeX: \nioverbar
++    '\\nioverbar': 0x22FD,
++    
++    # 0x22FE - SMALL CONTAINS WITH OVERBAR (⋾) - LaTeX: \smallnioverbar
++    '\\smallnioverbar': 0x22FE,
++    
++    # 0x22FF - Z NOTATION BAG MEMBERSHIP (⋿) - LaTeX: \bagmember
++    '\\bagmember': 0x22FF,
++}
++
++# Print the mapping
++for latex, unicode in latex_to_unicode.items():
++    print(f"{latex}: U+{unicode:04X} ({chr(unicode)})")
++
++# Print the total number of mappings
++print(f"\nTotal number of mappings: {len(latex_to_unicode)}")
+\ No newline at end of file
+diff --git a/lib/matplotlib/_mathtext.py b/lib/matplotlib/_mathtext.py
+index 09f5c61879..482992783c 100644
+--- a/lib/matplotlib/_mathtext.py
++++ b/lib/matplotlib/_mathtext.py
+@@ -1830,6 +1830,30 @@ class Parser:
+             + r"|\\(?:{})(?![A-Za-z])".format(
+                 "|".join(map(re.escape, tex2uni)))
+         )("sym").leaveWhitespace()
++        
++        # Define a list of known symbols that we've added to tex2uni
++        known_symbols = [
++            'triangle', 'smallin', 'notni', 'smallni', 'qed', 'cbrt', 'fourthroot',
++            'rightangle', 'cwint', 'cwointclockwise', 'awointclockwise', 'ratio',
++            'excess', 'proportion', 'sinewave', 'approxnotequal', 'notequiv',
++            'nleqq', 'ngeqq', 'nlessgtr', 'ngtrless', 'multiset', 'circledequal',
++            'assert', 'vDdash', 'hermitmatrix', 'nor', 'ranglewitharc', 'rtriangle',
++            'equalparallel', 'npreceq', 'nsucceq', 'nsqsubseteq', 'nsqsupseteq',
++            'sqsubsetneq', 'sqsupsetneq'
++        ]
++        
++        # Create a regex pattern for the known symbols
++        known_symbols_pattern = r"\\(?:" + "|".join(known_symbols) + r")"
++        
++        # Add the known symbols to the symbol regex
++        p.symbol = Regex(
++            r"[a-zA-Z0-9 +\-*/<>=:,.;!\?&'@()\[\]|\U00000080-\U0001ffff]"
++            r"|\\[%${}\[\]_|]"
++            + r"|\\(?:{})(?![A-Za-z])".format(
++                "|".join(map(re.escape, tex2uni)))
++            + r"|" + known_symbols_pattern
++        )("sym").leaveWhitespace()
++        
+         p.unknown_symbol = Regex(r"\\[A-Za-z]*")("name")
+ 
+         p.font           = csnames("font", self._fontnames)
+@@ -2087,6 +2111,13 @@ class Parser:
+             # is rendered with a more desirable length, usually longer than a
+             # hyphen." (https://www.unicode.org/reports/tr25/)
+             c = "\N{MINUS SIGN}"
++        
++        # Handle the new symbols we've added
++        if c.startswith('\\'):
++            symbol_name = c[1:]  # Remove the backslash
++            if symbol_name in tex2uni:
++                c = chr(tex2uni[symbol_name])
++        
+         try:
+             char = Char(c, self.get_state())
+         except ValueError as err:
+diff --git a/lib/matplotlib/_mathtext_data.py b/lib/matplotlib/_mathtext_data.py
+index 8befc72947..e446975ee2 100644
+--- a/lib/matplotlib/_mathtext_data.py
++++ b/lib/matplotlib/_mathtext_data.py
+@@ -233,7 +233,43 @@ latex_to_bakoma = {
+     '\\|'                        : ('cmsy10', 0x6b),
+     '|'                          : ('cmsy10', 0x6a),
+ 
+-    '\\_'                        : ('cmtt10', 0x5f)
++    '\\_'                        : ('cmtt10', 0x5f),
++    '\\approxnotequal'          : 0x2246,
++    '\\assert'                  : 0x22a6,
++    '\\awointclockwise'         : 0x2233,
++    '\\cbrt'                    : 0x221b,
++    '\\circledequal'            : 0x229c,
++    '\\cwint'                   : 0x2231,
++    '\\cwointclockwise'         : 0x2232,
++    '\\equalparallel'           : 0x22d5,
++    '\\excess'                  : 0x2239,
++    '\\fourthroot'              : 0x221c,
++    '\\hermitmatrix'            : 0x22b9,
++    '\\multiset'                : 0x228c,
++    '\\ngeqq'                   : 0x2275,
++    '\\ngtrless'                : 0x2279,
++    '\\nleqq'                   : 0x2274,
++    '\\nlessgtr'                : 0x2278,
++    '\\nor'                     : 0x22bd,
++    '\\notequiv'                : 0x226d,
++    '\\notni'                   : 0x220c,
++    '\\npreceq'                 : 0x22e0,
++    '\\nsqsubseteq'             : 0x22e2,
++    '\\nsqsupseteq'             : 0x22e3,
++    '\\nsucceq'                 : 0x22e1,
++    '\\proportion'              : 0x223a,
++    '\\qed'                     : 0x220e,
++    '\\ranglewitharc'           : 0x22be,
++    '\\ratio'                   : 0x2236,
++    '\\rightangle'              : 0x221f,
++    '\\rtriangle'               : 0x22bf,
++    '\\sinewave'                : 0x223f,
++    '\\smallin'                 : 0x220a,
++    '\\smallni'                 : 0x220d,
++    '\\sqsubsetneq'             : 0x22e4,
++    '\\sqsupsetneq'             : 0x22e5,
++    '\\triangle'                : 0x2206,
++    '\\vDdash'                  : 0x22ab,
+ }
+ 
+ # Automatically generated.
+@@ -456,6 +492,42 @@ type12uni = {
+     'e'              : 101,
+     'thorn'          : 254,
+     'u'              : 117,
++    '\\approxnotequal'          : 0x2246,
++    '\\assert'                  : 0x22a6,
++    '\\awointclockwise'         : 0x2233,
++    '\\cbrt'                    : 0x221b,
++    '\\circledequal'            : 0x229c,
++    '\\cwint'                   : 0x2231,
++    '\\cwointclockwise'         : 0x2232,
++    '\\equalparallel'           : 0x22d5,
++    '\\excess'                  : 0x2239,
++    '\\fourthroot'              : 0x221c,
++    '\\hermitmatrix'            : 0x22b9,
++    '\\multiset'                : 0x228c,
++    '\\ngeqq'                   : 0x2275,
++    '\\ngtrless'                : 0x2279,
++    '\\nleqq'                   : 0x2274,
++    '\\nlessgtr'                : 0x2278,
++    '\\nor'                     : 0x22bd,
++    '\\notequiv'                : 0x226d,
++    '\\notni'                   : 0x220c,
++    '\\npreceq'                 : 0x22e0,
++    '\\nsqsubseteq'             : 0x22e2,
++    '\\nsqsupseteq'             : 0x22e3,
++    '\\nsucceq'                 : 0x22e1,
++    '\\proportion'              : 0x223a,
++    '\\qed'                     : 0x220e,
++    '\\ranglewitharc'           : 0x22be,
++    '\\ratio'                   : 0x2236,
++    '\\rightangle'              : 0x221f,
++    '\\rtriangle'               : 0x22bf,
++    '\\sinewave'                : 0x223f,
++    '\\smallin'                 : 0x220a,
++    '\\smallni'                 : 0x220d,
++    '\\sqsubsetneq'             : 0x22e4,
++    '\\sqsupsetneq'             : 0x22e5,
++    '\\triangle'                : 0x2206,
++    '\\vDdash'                  : 0x22ab,
+ }
+ 
+ uni2type1 = {v: k for k, v in type12uni.items()}
+@@ -1032,7 +1104,79 @@ tex2uni = {
+     'guilsinglleft'            : 8249,
+     'plus'                     : 43,
+     'thorn'                    : 254,
+-    'dagger'                   : 8224
++    'dagger'                   : 8224,
++    '\\approxnotequal'          : 0x2246,
++    '\\assert'                  : 0x22a6,
++    '\\awointclockwise'         : 0x2233,
++    '\\cbrt'                    : 0x221b,
++    '\\circledequal'            : 0x229c,
++    '\\cwint'                   : 0x2231,
++    '\\cwointclockwise'         : 0x2232,
++    '\\equalparallel'           : 0x22d5,
++    '\\excess'                  : 0x2239,
++    '\\fourthroot'              : 0x221c,
++    '\\hermitmatrix'            : 0x22b9,
++    '\\multiset'                : 0x228c,
++    '\\ngeqq'                   : 0x2275,
++    '\\ngtrless'                : 0x2279,
++    '\\nleqq'                   : 0x2274,
++    '\\nlessgtr'                : 0x2278,
++    '\\nor'                     : 0x22bd,
++    '\\notequiv'                : 0x226d,
++    '\\notni'                   : 0x220c,
++    '\\npreceq'                 : 0x22e0,
++    '\\nsqsubseteq'             : 0x22e2,
++    '\\nsqsupseteq'             : 0x22e3,
++    '\\nsucceq'                 : 0x22e1,
++    '\\proportion'              : 0x223a,
++    '\\qed'                     : 0x220e,
++    '\\ranglewitharc'           : 0x22be,
++    '\\ratio'                   : 0x2236,
++    '\\rightangle'              : 0x221f,
++    '\\rtriangle'               : 0x22bf,
++    '\\sinewave'                : 0x223f,
++    '\\smallin'                 : 0x220a,
++    '\\smallni'                 : 0x220d,
++    '\\sqsubsetneq'             : 0x22e4,
++    '\\sqsupsetneq'             : 0x22e5,
++    '\\triangle'                : 0x2206,
++    '\\vDdash'                  : 0x22ab,,
++    'approxnotequal'            : 0x2246,
++    'assert'                    : 0x22a6,
++    'awointclockwise'           : 0x2233,
++    'cbrt'                      : 0x221b,
++    'circledequal'              : 0x229c,
++    'cwint'                     : 0x2231,
++    'cwointclockwise'           : 0x2232,
++    'equalparallel'             : 0x22d5,
++    'excess'                    : 0x2239,
++    'fourthroot'                : 0x221c,
++    'hermitmatrix'              : 0x22b9,
++    'multiset'                  : 0x228c,
++    'ngeqq'                     : 0x2275,
++    'ngtrless'                  : 0x2279,
++    'nleqq'                     : 0x2274,
++    'nlessgtr'                  : 0x2278,
++    'nor'                       : 0x22bd,
++    'notequiv'                  : 0x226d,
++    'notni'                     : 0x220c,
++    'npreceq'                   : 0x22e0,
++    'nsqsubseteq'               : 0x22e2,
++    'nsqsupseteq'               : 0x22e3,
++    'nsucceq'                   : 0x22e1,
++    'proportion'                : 0x223a,
++    'qed'                       : 0x220e,
++    'ranglewitharc'             : 0x22be,
++    'ratio'                     : 0x2236,
++    'rightangle'                : 0x221f,
++    'rtriangle'                 : 0x22bf,
++    'sinewave'                  : 0x223f,
++    'smallin'                   : 0x220a,
++    'smallni'                   : 0x220d,
++    'sqsubsetneq'               : 0x22e4,
++    'sqsupsetneq'               : 0x22e5,
++    'triangle'                  : 0x2206,
++    'vDdash'                    : 0x22ab,
+ }
+ 
+ # Each element is a 4-tuple of the form:
+@@ -1233,3 +1377,43 @@ stix_glyph_fixes = {
+     0x22d2: 0x22d3,
+     0x22d3: 0x22d2,
+ }
++
++# Add missing mathematical operators to tex2uni
++tex2uni.update({
++    '\\approxnotequal'          : 0x2246,
++    '\\assert'                  : 0x22a6,
++    '\\awointclockwise'         : 0x2233,
++    '\\cbrt'                    : 0x221b,
++    '\\circledequal'            : 0x229c,
++    '\\cwint'                   : 0x2231,
++    '\\cwointclockwise'         : 0x2232,
++    '\\equalparallel'           : 0x22d5,
++    '\\excess'                  : 0x2239,
++    '\\fourthroot'              : 0x221c,
++    '\\hermitmatrix'            : 0x22b9,
++    '\\multiset'                : 0x228c,
++    '\\ngeqq'                   : 0x2275,
++    '\\ngtrless'                : 0x2279,
++    '\\nleqq'                   : 0x2274,
++    '\\nlessgtr'                : 0x2278,
++    '\\nor'                     : 0x22bd,
++    '\\notequiv'                : 0x226d,
++    '\\notni'                   : 0x220c,
++    '\\npreceq'                 : 0x22e0,
++    '\\nsqsubseteq'             : 0x22e2,
++    '\\nsqsupseteq'             : 0x22e3,
++    '\\nsucceq'                 : 0x22e1,
++    '\\proportion'              : 0x223a,
++    '\\qed'                     : 0x220e,
++    '\\ranglewitharc'           : 0x22be,
++    '\\ratio'                   : 0x2236,
++    '\\rightangle'              : 0x221f,
++    '\\rtriangle'               : 0x22bf,
++    '\\sinewave'                : 0x223f,
++    '\\smallin'                 : 0x220a,
++    '\\smallni'                 : 0x220d,
++    '\\sqsubsetneq'             : 0x22e4,
++    '\\sqsupsetneq'             : 0x22e5,
++    '\\triangle'                : 0x2206,
++    '\\vDdash'                  : 0x22ab,
++}
+diff --git a/missing_symbols.png b/missing_symbols.png
+new file mode 100644
+index 0000000000..cd6c8b10e7
+Binary files /dev/null and b/missing_symbols.png differ
+diff --git a/test_fixed_symbols.py b/test_fixed_symbols.py
+new file mode 100644
+index 0000000000..201a502447
+--- /dev/null
++++ b/test_fixed_symbols.py
+@@ -0,0 +1,56 @@
++#!/usr/bin/env python
++"""
++Script to test if the mathematical symbols can now be used in matplotlib.
++"""
++
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Create a figure and axis
++fig, ax = plt.subplots(figsize=(10, 8))
++
++# Turn off axis
++ax.axis('off')
++
++# List of LaTeX commands for the added symbols
++latex_commands = [
++    r'$\triangle$',
++    r'$\smallin$',
++    r'$\notni$',
++    r'$\smallni$',
++    r'$\qed$',
++    r'$\cbrt$',
++    r'$\fourthroot$',
++    r'$\rightangle$',
++    r'$\cwint$',
++    r'$\ratio$',
++    r'$\notequiv$',
++    r'$\nleqq$',
++    r'$\ngeqq$',
++    r'$\nlessgtr$',
++    r'$\ngtrless$',
++    r'$\multiset$',
++    r'$\circledequal$',
++    r'$\assert$',
++    r'$\vDdash$',
++    r'$\nor$',
++]
++
++# Create a grid of symbols
++rows = 5
++cols = 4
++for i, latex in enumerate(latex_commands):
++    if i < rows * cols:
++        row = i // cols
++        col = i % cols
++        x = 0.1 + 0.8 * col / (cols - 1)
++        y = 0.9 - 0.8 * row / (rows - 1)
++        
++        # Display the LaTeX command
++        ax.text(x, y, latex, ha='center', va='center', fontsize=14)
++
++plt.tight_layout()
++plt.savefig('fixed_symbols.png')
++plt.close()
++
++print("Test completed. Check fixed_symbols.png for results.")
+\ No newline at end of file
+diff --git a/test_math_symbols.py b/test_math_symbols.py
+new file mode 100644
+index 0000000000..05cf24a5ac
+--- /dev/null
++++ b/test_math_symbols.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python
++"""
++Script to test if the mathematical symbols can be rendered in matplotlib.
++"""
++
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Create a figure and axis
++fig, ax = plt.subplots(figsize=(10, 8))
++
++# Turn off axis
++ax.axis('off')
++
++# List of Unicode code points for the missing symbols
++missing_operators = [
++    0x2206, 0x220a, 0x220c, 0x220d, 0x220e, 0x221b, 0x221c, 0x221f, 0x2231, 0x2232, 0x2233, 0x2236, 0x2239,
++    0x223a, 0x223f, 0x2246, 0x226d, 0x2274, 0x2275, 0x2278, 0x2279, 0x228c, 0x229c, 0x22a6, 0x22ab, 0x22b9,
++    0x22bd, 0x22be, 0x22bf, 0x22d5, 0x22e0, 0x22e1, 0x22e2, 0x22e3, 0x22e4, 0x22e5, 0x22f2, 0x22f3, 0x22f4,
++    0x22f5, 0x22f6, 0x22f7, 0x22f8, 0x22f9, 0x22fa, 0x22fb, 0x22fc, 0x22fd, 0x22fe, 0x22ff
++]
++
++# Create a grid of symbols
++rows = 10
++cols = 5
++for i, op in enumerate(missing_operators):
++    if i < rows * cols:
++        row = i // cols
++        col = i % cols
++        x = 0.1 + 0.8 * col / (cols - 1)
++        y = 0.9 - 0.8 * row / (rows - 1)
++        
++        # Display the Unicode character
++        char = chr(op)
++        ax.text(x, y, f"U+{op:04X}: {char}", ha='center', va='center', fontsize=12)
++
++plt.tight_layout()
++plt.savefig('missing_symbols.png')
++plt.close()
++
++# Now let's try to use these symbols in math mode
++fig, ax = plt.subplots(figsize=(10, 8))
++ax.axis('off')
++
++# Try to use some common LaTeX commands for these symbols
++latex_commands = [
++    r'$\triangle$',  # 0x2206
++    r'$\in$',        # Similar to 0x220A
++    r'$\notin$',     # Similar to 0x220C
++    r'$\ni$',        # Similar to 0x220D
++    r'$\blacksquare$', # Similar to 0x220E
++    r'$\sqrt[3]{x}$', # Cube root (0x221B)
++    r'$\sqrt[4]{x}$', # Fourth root (0x221C)
++    r'$\angle$',     # Similar to 0x221F
++    r'$\oint$',      # Similar to 0x2231-0x2233
++    r'$:$',          # Similar to 0x2236
++    r'$\approx$',    # Similar to 0x2246
++    r'$\not\equiv$', # Similar to 0x226D
++    r'$\not\leq$',   # Similar to 0x2274
++    r'$\not\geq$',   # Similar to 0x2275
++]
++
++for i, latex in enumerate(latex_commands):
++    row = i // cols
++    col = i % cols
++    x = 0.1 + 0.8 * col / (cols - 1)
++    y = 0.9 - 0.8 * row / (rows - 1)
++    
++    # Display the LaTeX command
++    ax.text(x, y, latex, ha='center', va='center', fontsize=12)
++
++plt.tight_layout()
++plt.savefig('latex_symbols.png')
++plt.close()
++
++print("Test completed. Check missing_symbols.png and latex_symbols.png for results.")
+\ No newline at end of file
+diff --git a/test_symbols_simple.py b/test_symbols_simple.py
+new file mode 100644
+index 0000000000..dc381f4981
+--- /dev/null
++++ b/test_symbols_simple.py
+@@ -0,0 +1,25 @@
++#!/usr/bin/env python
++"""
++Simple script to test if the mathematical symbols can be used in matplotlib.
++"""
++
++import matplotlib.pyplot as plt
++import numpy as np
++
++# Create a figure and axis
++fig, ax = plt.subplots(figsize=(10, 8))
++
++# Turn off axis
++ax.axis('off')
++
++# Test a few symbols
++ax.text(0.5, 0.9, r'$\triangle$', ha='center', va='center', fontsize=20)
++ax.text(0.5, 0.7, r'$\smallin$', ha='center', va='center', fontsize=20)
++ax.text(0.5, 0.5, r'$\notni$', ha='center', va='center', fontsize=20)
++ax.text(0.5, 0.3, r'$\qed$', ha='center', va='center', fontsize=20)
++ax.text(0.5, 0.1, r'$\rightangle$', ha='center', va='center', fontsize=20)
++
++plt.savefig('simple_symbols.png')
++plt.close()
++
++print("Test completed. Check simple_symbols.png for results.")
+\ No newline at end of file

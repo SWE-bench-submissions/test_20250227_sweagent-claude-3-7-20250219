@@ -1,0 +1,48 @@
+diff --git a/lib/matplotlib/backends/backend_ps.py b/lib/matplotlib/backends/backend_ps.py
+index b425e1e5ba..ff735e21e0 100644
+--- a/lib/matplotlib/backends/backend_ps.py
++++ b/lib/matplotlib/backends/backend_ps.py
+@@ -80,11 +80,39 @@ papersize = {'letter': (8.5, 11),
+ 
+ 
+ def _get_papertype(w, h):
+-    for key, (pw, ph) in sorted(papersize.items(), reverse=True):
+-        if key.startswith('l'):
+-            continue
+-        if w < pw and h < ph:
++    """
++    Return the paper size that best accommodates the dimensions (w, h).
++    
++    We sort the paper sizes by area and return the smallest paper size
++    that can fit the specified dimensions. If no paper size fits,
++    we return 'a0' as a default.
++    
++    Parameters
++    ----------
++    w, h : float
++        Width and height of the figure in inches.
++        
++    Returns
++    -------
++    str
++        The paper type that best fits the dimensions.
++    """
++    # Handle invalid dimensions
++    if w <= 0 or h <= 0:
++        return 'a0'  # Default for invalid dimensions
++    
++    # Filter out 'l' paper types and sort by area (smallest to largest)
++    sorted_sizes = [(k, dims) for k, dims in papersize.items() 
++                   if not k.startswith('l')]
++    sorted_sizes.sort(key=lambda x: x[1][0] * x[1][1])
++    
++    # Find the smallest paper size that fits the dimensions
++    for key, (pw, ph) in sorted_sizes:
++        # Use <= to handle exact matches
++        if w <= pw and h <= ph:
+             return key
++    
++    # If no paper size fits, return 'a0' as default
+     return 'a0'
+ 
+ 

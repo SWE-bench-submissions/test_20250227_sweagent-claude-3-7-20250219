@@ -1,0 +1,29 @@
+diff --git a/seaborn/relational.py b/seaborn/relational.py
+index 4fa854a6..09e237df 100644
+--- a/seaborn/relational.py
++++ b/seaborn/relational.py
+@@ -943,6 +943,15 @@ def relplot(
+ 
+     # Set up the FacetGrid object
+     facet_kws = {} if facet_kws is None else facet_kws.copy()
++    
++    # Default to False for sharex and sharey if not specified
++    # This helps prevent overlapping labels when using scientific notation
++    # Users can still explicitly set sharex and sharey to True if desired
++    if 'sharex' not in facet_kws:
++        facet_kws['sharex'] = False
++    if 'sharey' not in facet_kws:
++        facet_kws['sharey'] = False
++    
+     g = FacetGrid(
+         data=full_data.dropna(axis=1, how="all"),
+         **grid_kws,
+@@ -1049,6 +1058,8 @@ kind : string
+ {params.facets.aspect}
+ facet_kws : dict
+     Dictionary of other keyword arguments to pass to :class:`FacetGrid`.
++    By default, `sharex` and `sharey` are set to `False` to prevent
++    overlapping labels when using scientific notation.
+ kwargs : key, value pairings
+     Other keyword arguments are passed through to the underlying plotting
+     function.

@@ -1,0 +1,29 @@
+diff --git a/xarray/coding/variables.py b/xarray/coding/variables.py
+index b035ff82..9f02c1ed 100644
+--- a/xarray/coding/variables.py
++++ b/xarray/coding/variables.py
+@@ -316,6 +316,24 @@ class UnsignedIntegerCoder(VariableCoder):
+                     if "_FillValue" in attrs:
+                         new_fill = unsigned_dtype.type(attrs["_FillValue"])
+                         attrs["_FillValue"] = new_fill
++            elif data.dtype.kind == "u":
++                if unsigned == "false":
++                    signed_dtype = np.dtype("i%s" % data.dtype.itemsize)
++                    # Convert from unsigned to signed by subtracting 2^bits if value >= 2^(bits-1)
++                    # This handles the OPeNDAP hack for storing signed bytes
++                    def transform(values):
++                        values = np.asarray(values)
++                        values_signed = np.array(values, dtype=signed_dtype)
++                        # Convert values >= 2^(bits-1) to negative
++                        threshold = 1 << (8 * values.dtype.itemsize - 1)
++                        mask = values >= threshold
++                        values_signed[mask] -= (1 << (8 * values.dtype.itemsize))
++                        return values_signed
++                    
++                    data = lazy_elemwise_func(data, transform, signed_dtype)
++                    if "_FillValue" in attrs:
++                        new_fill = signed_dtype.type(attrs["_FillValue"])
++                        attrs["_FillValue"] = new_fill
+             else:
+                 warnings.warn(
+                     "variable %r has _Unsigned attribute but is not "

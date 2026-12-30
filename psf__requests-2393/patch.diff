@@ -1,0 +1,16 @@
+diff --git a/requests/utils.py b/requests/utils.py
+index 74679414..7ed003fa 100644
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -401,7 +401,10 @@ def unquote_unreserved(uri):
+             try:
+                 c = chr(int(h, 16))
+             except ValueError:
+-                raise InvalidURL("Invalid percent-escape sequence: '%s'" % h)
++                # If we can't convert the sequence to a valid hex value,
++                # it's not a valid percent-encoded sequence, so keep the % sign
++                parts[i] = '%' + parts[i]
++                continue
+ 
+             if c in UNRESERVED_SET:
+                 parts[i] = c + parts[i][2:]

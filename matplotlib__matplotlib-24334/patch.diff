@@ -1,0 +1,33 @@
+diff --git a/lib/matplotlib/axis.py b/lib/matplotlib/axis.py
+index af0815d41d..7cbff50c10 100644
+--- a/lib/matplotlib/axis.py
++++ b/lib/matplotlib/axis.py
+@@ -2021,6 +2021,28 @@ class Axis(martist.Artist):
+         other limits, you should set the limits explicitly after setting the
+         ticks.
+         """
++        # Validate kwargs even if labels is None
++        if kwargs and labels is None:
++            # First, check if kwargs are valid Text properties
++            text_obj = mtext.Text()
++            text_inspector = martist.ArtistInspector(text_obj)
++            valid_props = set(text_inspector.get_setters())
++            # Also include aliases
++            for aliases in text_inspector.aliasd.values():
++                valid_props.update(aliases)
++            
++            invalid_kwargs = [k for k in kwargs if k not in valid_props]
++            if invalid_kwargs:
++                raise ValueError(
++                    f"kwargs {invalid_kwargs} are not valid Text properties. "
++                    f"These take effect only if you pass labels. "
++                    f"In other cases, please use tick_params.")
++            else:
++                # Even if they are valid Text properties, they should not be used without labels
++                raise ValueError(
++                    f"Text properties {list(kwargs.keys())} are only applied when the labels "
++                    f"parameter is provided. In other cases, please use tick_params.")
++        
+         result = self._set_tick_locations(ticks, minor=minor)
+         if labels is not None:
+             self.set_ticklabels(labels, minor=minor, **kwargs)

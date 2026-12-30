@@ -1,0 +1,62 @@
+diff --git a/lib/matplotlib/colorbar.py b/lib/matplotlib/colorbar.py
+index df23d9a82b..045c3bd9ad 100644
+--- a/lib/matplotlib/colorbar.py
++++ b/lib/matplotlib/colorbar.py
+@@ -250,6 +250,13 @@ class Colorbar:
+ 
+     ticklocation : {'auto', 'left', 'right', 'top', 'bottom'}
+ 
++    location : {'left', 'right', 'top', 'bottom'}, optional
++        Sets both the orientation and ticklocation. This is a convenience
++        parameter that allows setting both parameters with a single keyword.
++        If provided, this parameter overrides both orientation and ticklocation.
++        For 'left' and 'right' locations, orientation becomes 'vertical'.
++        For 'top' and 'bottom' locations, orientation becomes 'horizontal'.
++
+     drawedges : bool
+ 
+     filled : bool
+@@ -266,6 +273,7 @@ class Colorbar:
+                  boundaries=None,
+                  orientation='vertical',
+                  ticklocation='auto',
++                 location=None,
+                  extend=None,
+                  spacing='uniform',  # uniform or proportional
+                  ticks=None,
+@@ -305,6 +313,20 @@ class Colorbar:
+         mappable.colorbar_cid = mappable.callbacks.connect(
+             'changed', self.update_normal)
+ 
++        # Handle location parameter if provided
++        if location is not None:
++            _api.check_in_list(
++                ['left', 'right', 'top', 'bottom'], location=location)
++            
++            # Set orientation based on location
++            if location in ['left', 'right']:
++                orientation = 'vertical'
++            else:  # location in ['top', 'bottom']
++                orientation = 'horizontal'
++            
++            # Set ticklocation based on location
++            ticklocation = location
++        
+         _api.check_in_list(
+             ['vertical', 'horizontal'], orientation=orientation)
+         _api.check_in_list(
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index b1e2519402..ebb9397838 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -1222,6 +1222,10 @@ default: %(va)s
+         For more precise control, you can manually specify the positions of the
+         axes objects in which the mappable and the colorbar are drawn.  In this
+         case, do not use any of the axes properties kwargs.
++        
++        When using a manually created axes for the colorbar (by passing the *cax*
++        parameter), you can still use the *location* parameter, which will set
++        both the orientation and ticklocation of the colorbar appropriately.
+ 
+         It is known that some vector graphics viewers (svg and pdf) renders
+         white gaps between segments of the colorbar.  This is due to bugs in

@@ -1,0 +1,25 @@
+diff --git a/lib/matplotlib/widgets.py b/lib/matplotlib/widgets.py
+index 010fd04fd7..bbf74cecb5 100644
+--- a/lib/matplotlib/widgets.py
++++ b/lib/matplotlib/widgets.py
+@@ -2272,10 +2272,19 @@ class SpanSelector(_SelectorWidget):
+ 
+         vmin, vmax = self.extents
+         span = vmax - vmin
++        
++        # Always call onselect for zero-span events (clicks) to maintain
++        # backward compatibility with span_stays=True behavior
+         if span <= self.minspan:
++            # Still hide the selector for small spans
+             self.set_visible(False)
+             self.update()
+-            return
++            # But call onselect anyway to maintain backward compatibility
++            self.onselect(vmin, vmax)
++            # Clean up and return
++            self._pressv = None
++            self._active_handle = None
++            return False
+ 
+         self.onselect(vmin, vmax)
+         self.update()

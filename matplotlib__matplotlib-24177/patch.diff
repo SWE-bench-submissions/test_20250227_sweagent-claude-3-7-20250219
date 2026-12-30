@@ -1,0 +1,37 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index 2412f815cd..1de9abcab2 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -6737,7 +6737,9 @@ such objects
+             hist_kwargs['range'] = bin_range
+ 
+         density = bool(density)
+-        if density and not stacked:
++        # For step histograms with density=True, we need to handle density calculation ourselves
++        # to ensure proper scaling
++        if density and not stacked and not histtype.startswith('step'):
+             hist_kwargs['density'] = density
+ 
+         # List to store all the top coordinates of the histograms
+@@ -6750,6 +6752,13 @@ such objects
+             tops.append(m)
+         tops = np.array(tops, float)  # causes problems later if it's an int
+         bins = np.array(bins, float)  # causes problems if float16
++        
++        # Handle density normalization for step histograms
++        if density and histtype.startswith('step') and not stacked:
++            for i in range(len(tops)):
++                # Normalize each histogram individually
++                tops[i] = tops[i] / (np.sum(tops[i]) * np.diff(bins))
++                
+         if stacked:
+             tops = tops.cumsum(axis=0)
+             # If a stacked density plot, normalize so the area of all the
+@@ -6883,6 +6892,7 @@ such objects
+                     edgecolor=None if fill else c,
+                     fill=fill if fill else None,
+                     zorder=None if fill else mlines.Line2D.zorder))
++            # Always add sticky edge at 0 for the lower bound
+             for patch_list in patches:
+                 for patch in patch_list:
+                     if orientation == 'vertical':

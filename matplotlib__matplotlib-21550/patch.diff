@@ -1,0 +1,85 @@
+diff --git a/fix_matplotlib_inline.py b/fix_matplotlib_inline.py
+new file mode 100644
+index 0000000000..23dcdd7cd3
+--- /dev/null
++++ b/fix_matplotlib_inline.py
+@@ -0,0 +1,78 @@
++"""
++This module provides a fix for the NetworkX drawing issue in matplotlib 3.5.0.
++"""
++from matplotlib_inline.backend_inline import show as original_show
++from matplotlib._pylab_helpers import Gcf
++from IPython.display import display
++import matplotlib
++
++def _fetch_figure_metadata(fig):
++    """Get some metadata to help with displaying a figure."""
++    # determine if a background is needed for legibility
++    from matplotlib import colors
++    if _is_transparent(fig.get_facecolor()):
++        # the background is transparent
++        ticksLight = _is_light([label.get_color()
++                                for axes in fig.axes
++                                for axis in (axes.xaxis, axes.yaxis)
++                                for label in axis.get_ticklabels()])
++        if ticksLight.size and (ticksLight == ticksLight[0]).all():
++            # there are one or more tick labels, all with the same lightness
++            return {'needs_background': 'dark' if ticksLight[0] else 'light'}
++
++    return None
++
++def _is_light(color):
++    """Determines if a color (or each of a sequence of colors) is light (as
++    opposed to dark). Based on ITU BT.601 luminance formula (see
++    https://stackoverflow.com/a/596241)."""
++    from matplotlib import colors
++    rgbaArr = colors.to_rgba_array(color)
++    return rgbaArr[:, :3].dot((.299, .587, .114)) > .5
++
++def _is_transparent(color):
++    """Determine transparency from alpha."""
++    from matplotlib import colors
++    rgba = colors.to_rgba(color)
++    return rgba[3] < .5
++
++def fixed_show(close=None, block=None):
++    """
++    Fixed version of show that ensures proper display of NetworkX graphs.
++    
++    This function is a drop-in replacement for matplotlib_inline.backend_inline.show
++    that fixes the issue with NetworkX graphs not displaying correctly in
++    matplotlib 3.5.0 when used with ipywidgets.
++    
++    Parameters
++    ----------
++    close : bool, optional
++        If true, a ``plt.close('all')`` call is automatically issued after
++        sending all the figures. If this is set, the figures will entirely
++        removed from the internal list of figures.
++    block : Not used.
++        The `block` parameter is a Matplotlib experimental parameter.
++        We accept it in the function signature for compatibility with other
++        backends.
++    """
++    from matplotlib_inline.config import InlineBackend
++    if close is None:
++        close = InlineBackend.instance().close_figures
++    try:
++        for figure_manager in Gcf.get_all_fig_managers():
++            # Force a draw of the figure before displaying it
++            figure_manager.canvas.figure.canvas.draw_idle()
++            display(
++                figure_manager.canvas.figure,
++                metadata=_fetch_figure_metadata(figure_manager.canvas.figure)
++            )
++    finally:
++        original_show._to_draw = []
++        # only call close('all') if any to close
++        # close triggers gc.collect, which can be slow
++        if close and Gcf.get_all_fig_managers():
++            matplotlib.pyplot.close('all')
++
++# Apply the patch
++from matplotlib_inline import backend_inline
++backend_inline.show = fixed_show
+\ No newline at end of file

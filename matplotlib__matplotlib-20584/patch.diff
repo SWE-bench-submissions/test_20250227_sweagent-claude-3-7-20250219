@@ -1,0 +1,33 @@
+diff --git a/lib/matplotlib/collections.py b/lib/matplotlib/collections.py
+index 20ed38948c..bf225b62ba 100644
+--- a/lib/matplotlib/collections.py
++++ b/lib/matplotlib/collections.py
+@@ -1002,7 +1002,13 @@ class PathCollection(_CollectionWithSizes):
+         self.stale = True
+ 
+     def set_paths(self, paths):
+-        self._paths = paths
++        # Make a copy of the paths to avoid modifying the input
++        self._paths = []
++        for path in paths:
++            # Create a new Path with the same vertices and codes, but with simplification disabled
++            new_path = mpath.Path(path.vertices, path.codes)
++            new_path._should_simplify = False
++            self._paths.append(new_path)
+         self.stale = True
+ 
+     def get_paths(self):
+@@ -1444,7 +1450,12 @@ class LineCollection(Collection):
+         if self._uniform_offsets is not None:
+             _segments = self._add_offsets(_segments)
+ 
+-        self._paths = [mpath.Path(_seg) for _seg in _segments]
++        # Create paths with simplification disabled to preserve the original vertices
++        self._paths = []
++        for _seg in _segments:
++            path = mpath.Path(_seg)
++            path._should_simplify = False
++            self._paths.append(path)
+         self.stale = True
+ 
+     set_verts = set_segments  # for compatibility with PolyCollection

@@ -1,0 +1,18 @@
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index 44ab024698..f3e690bb66 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -434,11 +434,11 @@ class Legend(Artist):
+             self.isaxes = True
+             self.axes = parent
+             self.set_figure(parent.figure)
+-        elif isinstance(parent, Figure):
++        elif parent.__class__.__name__ in ['Figure', 'SubFigure'] or parent.__class__.__bases__[0].__name__ == 'FigureBase':
+             self.isaxes = False
+             self.set_figure(parent)
+         else:
+-            raise TypeError("Legend needs either Axes or Figure as parent")
++            raise TypeError("Legend needs either Axes or Figure/SubFigure as parent")
+         self.parent = parent
+ 
+         self._loc_used_default = loc is None

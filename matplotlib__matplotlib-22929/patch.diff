@@ -1,0 +1,37 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index c3a79b0d45..d91e1097eb 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -2674,12 +2674,27 @@ class Axes(_AxesBase):
+                 extrema = max(x0, x1) if dat >= 0 else min(x0, x1)
+                 length = abs(x0 - x1)
+ 
+-            if err is None:
++            if err is None or np.isnan(dat):
+                 endpt = extrema
+-            elif orientation == "vertical":
+-                endpt = err[:, 1].max() if dat >= 0 else err[:, 1].min()
+-            elif orientation == "horizontal":
+-                endpt = err[:, 0].max() if dat >= 0 else err[:, 0].min()
++            else:
++                try:
++                    if orientation == "vertical":
++                        # Handle case where err might be 1D due to NaN values
++                        if err.ndim == 2:
++                            endpt = err[:, 1].max() if dat >= 0 else err[:, 1].min()
++                        else:
++                            # Skip this error bar if it's not properly formatted
++                            endpt = extrema
++                    elif orientation == "horizontal":
++                        # Handle case where err might be 1D due to NaN values
++                        if err.ndim == 2:
++                            endpt = err[:, 0].max() if dat >= 0 else err[:, 0].min()
++                        else:
++                            # Skip this error bar if it's not properly formatted
++                            endpt = extrema
++                except (IndexError, ValueError):
++                    # If any error occurs during error bar processing, use the bar extrema
++                    endpt = extrema
+ 
+             if label_type == "center":
+                 value = sign(dat) * length

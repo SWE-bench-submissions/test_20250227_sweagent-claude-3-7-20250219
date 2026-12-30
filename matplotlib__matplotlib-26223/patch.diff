@@ -1,0 +1,15 @@
+diff --git a/lib/matplotlib/cbook.py b/lib/matplotlib/cbook.py
+index 87656b5c3c..ed56d5094d 100644
+--- a/lib/matplotlib/cbook.py
++++ b/lib/matplotlib/cbook.py
+@@ -675,7 +675,9 @@ def safe_masked_invalid(x, copy=False):
+         # copy with the byte order swapped.
+         x = x.byteswap(inplace=copy).newbyteorder('N')  # Swap to native order.
+     try:
+-        xm = np.ma.masked_invalid(x, copy=False)
++        # Always make a copy when masking to avoid modifying the input mask
++        # This is particularly important for read-only masks (e.g., from broadcast_to)
++        xm = np.ma.masked_invalid(x, copy=True)
+         xm.shrink_mask()
+     except TypeError:
+         return x

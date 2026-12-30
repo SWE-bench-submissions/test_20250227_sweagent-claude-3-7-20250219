@@ -1,0 +1,65 @@
+diff --git a/seaborn/_statistics.py b/seaborn/_statistics.py
+index 597132b1..f2fbc4c8 100644
+--- a/seaborn/_statistics.py
++++ b/seaborn/_statistics.py
+@@ -251,20 +251,55 @@ class Histogram:
+ 
+     def _define_bin_edges(self, x, weights, bins, binwidth, binrange, discrete):
+         """Inner function that takes bin parameters as arguments."""
++        # Handle empty arrays
++        if len(x) == 0:
++            return np.array([0, 1])  # Return a default bin for empty data
++            
++        # Filter out NaN and Inf values for min/max calculation if binrange is None
+         if binrange is None:
+-            start, stop = x.min(), x.max()
++            finite_x = x[np.isfinite(x)]
++            if len(finite_x) == 0:
++                return np.array([0, 1])  # Return a default bin if no finite values
++            start, stop = finite_x.min(), finite_x.max()
+         else:
+             start, stop = binrange
++            
++        # Handle case where start equals stop (all values are identical)
++        if start == stop:
++            if binwidth is not None:
++                # Use binwidth to create a sensible range around the single value
++                start = start - binwidth / 2
++                stop = stop + binwidth / 2
++            else:
++                # Default: create a small range around the value
++                start = start - 0.5
++                stop = stop + 0.5
+ 
+         if discrete:
+             bin_edges = np.arange(start - .5, stop + 1.5)
+         elif binwidth is not None:
+             step = binwidth
+-            bin_edges = np.arange(start, stop + step, step)
++            # Add a small epsilon to ensure the maximum value is included in a bin
++            # This prevents values exactly at bin edges from being excluded
++            epsilon = np.finfo(float).eps * 100  # Use a reasonably sized epsilon
++            
++            # Protect against creating too many bins with very large ranges
++            n_bins = (stop - start) / step
++            if n_bins > 1e6:  # Limit to a reasonable number of bins
++                # Adjust binwidth to create a reasonable number of bins
++                step = (stop - start) / 1e6
++                
++            bin_edges = np.arange(start, stop + step + epsilon, step)
+         else:
+-            bin_edges = np.histogram_bin_edges(
+-                x, bins, binrange, weights,
+-            )
++            # Let numpy handle the bin edges, which has its own error handling
++            try:
++                bin_edges = np.histogram_bin_edges(
++                    x, bins, binrange, weights,
++                )
++            except (ValueError, TypeError):
++                # Fallback for problematic inputs
++                bin_edges = np.linspace(start, stop + 1, 11)  # Create 10 bins
++                
+         return bin_edges
+ 
+     def define_bin_params(self, x1, x2=None, weights=None, cache=True):

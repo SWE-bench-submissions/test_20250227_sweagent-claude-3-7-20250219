@@ -1,0 +1,47 @@
+diff --git a/lib/matplotlib/legend.py b/lib/matplotlib/legend.py
+index 90be3344e8..ac93b275d9 100644
+--- a/lib/matplotlib/legend.py
++++ b/lib/matplotlib/legend.py
+@@ -713,6 +713,42 @@ class Legend(Artist):
+         self.stale = True
+         self._legend_box.set_offset(self._findoffset)
+ 
++    def set_loc(self, loc):
++        """
++        Set the location of the legend.
++
++        The location can be specified by a string or an integer:
++
++        ==================   =============
++        Location String      Location Code
++        ==================   =============
++        'best'               0
++        'upper right'        1
++        'upper left'         2
++        'lower left'         3
++        'lower right'        4
++        'right'              5
++        'center left'        6
++        'center right'       7
++        'lower center'       8
++        'upper center'       9
++        'center'             10
++        ==================   =============
++
++        The location can also be a 2-tuple giving the coordinates of the
++        lower-left corner of the legend in axes coordinates.
++
++        Parameters
++        ----------
++        loc : str or int or tuple of float
++            The legend location or a 2-tuple of floats for axes coordinates.
++        """
++        # Convert string location to numeric code if necessary
++        if isinstance(loc, str):
++            loc = Legend.codes.get(loc, loc)
++        self._set_loc(loc)
++        return self
++
+     def set_ncols(self, ncols):
+         """Set the number of columns."""
+         self._ncols = ncols

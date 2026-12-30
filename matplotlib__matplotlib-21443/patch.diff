@@ -1,0 +1,41 @@
+diff --git a/lib/matplotlib/pyplot.py b/lib/matplotlib/pyplot.py
+index 06719adf3a..94ca9673a8 100644
+--- a/lib/matplotlib/pyplot.py
++++ b/lib/matplotlib/pyplot.py
+@@ -981,6 +981,7 @@ def axes(arg=None, **kwargs):
+         plt.axes()
+         plt.axes(rect, projection=None, polar=False, **kwargs)
+         plt.axes(ax)
++        plt.axes(position=[left, bottom, width, height], **kwargs)
+ 
+     Parameters
+     ----------
+@@ -992,6 +993,11 @@ def axes(arg=None, **kwargs):
+         - 4-tuple of floats *rect* = ``[left, bottom, width, height]``.
+           A new axes is added with dimensions *rect* in normalized
+           (0, 1) units using `~.Figure.add_axes` on the current figure.
++          
++    position : 4-tuple or list of floats, optional
++        If provided as a keyword argument, it is interpreted as
++        ``[left, bottom, width, height]`` in normalized (0, 1) units,
++        same as the *rect* parameter.
+ 
+     projection : {None, 'aitoff', 'hammer', 'lambert', 'mollweide', \
+ 'polar', 'rectilinear', str}, optional
+@@ -1057,9 +1063,16 @@ def axes(arg=None, **kwargs):
+ 
+         # Creating a new axes with specified dimensions and some kwargs
+         plt.axes((left, bottom, width, height), facecolor='w')
++        
++        # Creating a new axes using the position parameter
++        plt.axes(position=[left, bottom, width, height], facecolor='w')
+     """
+     fig = gcf()
+     if arg is None:
++        # Handle the case where position is provided as a keyword argument
++        if 'position' in kwargs:
++            position = kwargs.pop('position')
++            return fig.add_axes(position, **kwargs)
+         return fig.add_subplot(**kwargs)
+     else:
+         return fig.add_axes(arg, **kwargs)

@@ -1,0 +1,77 @@
+diff --git a/xarray/core/formatting_html.py b/xarray/core/formatting_html.py
+index 3392aef8..dc11939c 100644
+--- a/xarray/core/formatting_html.py
++++ b/xarray/core/formatting_html.py
+@@ -6,6 +6,7 @@ from html import escape
+ import pkg_resources
+ 
+ from .formatting import inline_variable_array_repr, short_data_repr
++from .options import OPTIONS
+ 
+ STATIC_FILES = ("static/html/icons-svg-inline.html", "static/css/style.css")
+ 
+@@ -108,6 +109,8 @@ def summarize_variable(name, var, is_index=False, dtype=None, preview=None):
+     attrs_id = "attrs-" + str(uuid.uuid4())
+     data_id = "data-" + str(uuid.uuid4())
+     disabled = "" if len(var.attrs) else "disabled"
++    # Apply the collapse data option
++    data_checked = "" if OPTIONS["display_collapse_data"] else "checked"
+ 
+     preview = preview or escape(inline_variable_array_repr(variable, 35))
+     attrs_ul = summarize_attrs(var.attrs)
+@@ -125,7 +128,7 @@ def summarize_variable(name, var, is_index=False, dtype=None, preview=None):
+         f"type='checkbox' {disabled}>"
+         f"<label for='{attrs_id}' title='Show/Hide attributes'>"
+         f"{attrs_icon}</label>"
+-        f"<input id='{data_id}' class='xr-var-data-in' type='checkbox'>"
++        f"<input id='{data_id}' class='xr-var-data-in' type='checkbox' {data_checked}>"
+         f"<label for='{data_id}' title='Show/Hide data repr'>"
+         f"{data_icon}</label>"
+         f"<div class='xr-var-attrs'>{attrs_ul}</div>"
+@@ -188,7 +191,8 @@ def dim_section(obj):
+ def array_section(obj):
+     # "unique" id to expand/collapse the section
+     data_id = "section-" + str(uuid.uuid4())
+-    collapsed = "checked"
++    # Apply the collapse data option
++    collapsed = "" if OPTIONS["display_collapse_data"] else "checked"
+     variable = getattr(obj, "variable", obj)
+     preview = escape(inline_variable_array_repr(variable, max_width=70))
+     data_repr = short_data_repr_html(obj)
+diff --git a/xarray/core/options.py b/xarray/core/options.py
+index 12969890..db0b9aa5 100644
+--- a/xarray/core/options.py
++++ b/xarray/core/options.py
+@@ -10,6 +10,7 @@ ENABLE_CFTIMEINDEX = "enable_cftimeindex"
+ FILE_CACHE_MAXSIZE = "file_cache_maxsize"
+ KEEP_ATTRS = "keep_attrs"
+ WARN_FOR_UNCLOSED_FILES = "warn_for_unclosed_files"
++DISPLAY_COLLAPSE_DATA = "display_collapse_data"
+ 
+ 
+ OPTIONS = {
+@@ -23,6 +24,7 @@ OPTIONS = {
+     FILE_CACHE_MAXSIZE: 128,
+     KEEP_ATTRS: "default",
+     WARN_FOR_UNCLOSED_FILES: False,
++    DISPLAY_COLLAPSE_DATA: False,
+ }
+ 
+ _JOIN_OPTIONS = frozenset(["inner", "outer", "left", "right", "exact"])
+@@ -42,6 +44,7 @@ _VALIDATORS = {
+     FILE_CACHE_MAXSIZE: _positive_integer,
+     KEEP_ATTRS: lambda choice: choice in [True, False, "default"],
+     WARN_FOR_UNCLOSED_FILES: lambda value: isinstance(value, bool),
++    DISPLAY_COLLAPSE_DATA: lambda value: isinstance(value, bool),
+ }
+ 
+ 
+@@ -108,6 +111,8 @@ class set_options:
+       Default: ``'default'``.
+     - ``display_style``: display style to use in jupyter for xarray objects.
+       Default: ``'text'``. Other options are ``'html'``.
++    - ``display_collapse_data``: whether to collapse the data section in the HTML
++      representation. Default: ``False``.
+ 
+ 
+     You can use ``set_options`` either as a context manager:

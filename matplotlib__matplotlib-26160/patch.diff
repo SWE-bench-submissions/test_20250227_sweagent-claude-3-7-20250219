@@ -1,0 +1,164 @@
+diff --git a/lib/matplotlib/axes/_axes.py b/lib/matplotlib/axes/_axes.py
+index cbfa5d644e..4bb19957f0 100644
+--- a/lib/matplotlib/axes/_axes.py
++++ b/lib/matplotlib/axes/_axes.py
+@@ -920,7 +920,7 @@ class Axes(_AxesBase):
+             # data limits should not be adjusted.
+             datalim = []
+ 
+-        line = mlines._AxLine(xy1, xy2, slope, **kwargs)
++        line = mlines.AxLine(xy1, xy2, slope, **kwargs)
+         # Like add_line, but correctly handling data limits.
+         self._set_artist_props(line)
+         if line.get_clip_path() is None:
+diff --git a/lib/matplotlib/lines.py b/lib/matplotlib/lines.py
+index b2e100919b..cbb305ec23 100644
+--- a/lib/matplotlib/lines.py
++++ b/lib/matplotlib/lines.py
+@@ -1464,10 +1464,13 @@ class Line2D(Artist):
+         return self._linestyle in ('--', '-.', ':')
+ 
+ 
+-class _AxLine(Line2D):
++class AxLine(Line2D):
+     """
+-    A helper class that implements `~.Axes.axline`, by recomputing the artist
++    A class that implements `~.Axes.axline`, by recomputing the artist
+     transform at draw time.
++    
++    The line can be defined either by two points *xy1* and *xy2*, or
++    by one point *xy1* and a *slope*.
+     """
+ 
+     def __init__(self, xy1, xy2, slope, **kwargs):
+@@ -1482,6 +1485,130 @@ class _AxLine(Line2D):
+         self._xy1 = xy1
+         self._xy2 = xy2
+ 
++    @property
++    def xy1(self):
++        """
++        Return the first point (x, y) as a tuple.
++        """
++        return self._xy1
++    
++    @xy1.setter
++    def xy1(self, xy1):
++        """
++        Set the first point (x, y).
++        
++        Parameters
++        ----------
++        xy1 : (float, float)
++            The (x, y) coordinates of the first point.
++            
++        Raises
++        ------
++        ValueError
++            If xy1 is None or not a valid (x, y) pair.
++        """
++        if xy1 is None:
++            raise ValueError("xy1 cannot be None")
++        
++        try:
++            # Check if xy1 can be unpacked into two values
++            x, y = xy1
++        except (TypeError, ValueError):
++            raise ValueError("xy1 must be a 2D point (x, y)")
++            
++        self._xy1 = xy1
++        self._transformed_path = None  # Force regen on next draw
++    
++    @property
++    def xy2(self):
++        """
++        Return the second point (x, y) as a tuple, or None if the line is
++        defined by a slope.
++        """
++        return self._xy2
++    
++    @xy2.setter
++    def xy2(self, xy2):
++        """
++        Set the second point (x, y).
++        
++        Parameters
++        ----------
++        xy2 : (float, float)
++            The (x, y) coordinates of the second point.
++            
++        Raises
++        ------
++        TypeError
++            If the line is defined by a slope.
++        ValueError
++            If xy2 is None or not a valid (x, y) pair.
++        """
++        if self._slope is not None:
++            raise TypeError(
++                "Cannot set xy2 for a line defined by a slope. "
++                "Use slope property instead.")
++        
++        if xy2 is None:
++            raise ValueError("xy2 cannot be None")
++        
++        try:
++            # Check if xy2 can be unpacked into two values
++            x, y = xy2
++        except (TypeError, ValueError):
++            raise ValueError("xy2 must be a 2D point (x, y)")
++            
++        # Check if xy2 is identical to xy1 (would result in undefined line)
++        if (np.allclose(self._xy1[0], xy2[0]) and 
++            np.allclose(self._xy1[1], xy2[1])):
++            raise ValueError(
++                f"Cannot draw a line through two identical points "
++                f"(xy1={self._xy1}, xy2={xy2})")
++            
++        self._xy2 = xy2
++        self._transformed_path = None  # Force regen on next draw
++    
++    @property
++    def slope(self):
++        """
++        Return the slope of the line, or None if the line is defined by two points.
++        """
++        return self._slope
++    
++    @slope.setter
++    def slope(self, slope):
++        """
++        Set the slope of the line.
++        
++        Parameters
++        ----------
++        slope : float
++            The slope of the line.
++            
++        Raises
++        ------
++        TypeError
++            If the line is defined by two points.
++        ValueError
++            If slope is None or not a valid number.
++        """
++        if self._xy2 is not None:
++            raise TypeError(
++                "Cannot set slope for a line defined by two points. "
++                "Use xy2 property instead.")
++            
++        if slope is None:
++            raise ValueError("slope cannot be None")
++            
++        try:
++            # Check if slope is a valid number
++            float(slope)
++        except (TypeError, ValueError):
++            raise ValueError("slope must be a number")
++            
++        self._slope = slope
++        self._transformed_path = None  # Force regen on next draw
++
+     def get_transform(self):
+         ax = self.axes
+         points_transform = self._transform - ax.transData + ax.transScale

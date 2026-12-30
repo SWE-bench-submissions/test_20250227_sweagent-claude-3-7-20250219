@@ -1,0 +1,49 @@
+diff --git a/lib/mpl_toolkits/axes_grid1/axes_grid.py b/lib/mpl_toolkits/axes_grid1/axes_grid.py
+index 2b1b1d3200..feb7d4b60f 100644
+--- a/lib/mpl_toolkits/axes_grid1/axes_grid.py
++++ b/lib/mpl_toolkits/axes_grid1/axes_grid.py
+@@ -13,8 +13,19 @@ from .mpl_axes import Axes
+ def _tick_only(ax, bottom_on, left_on):
+     bottom_off = not bottom_on
+     left_off = not left_on
+-    ax.axis["bottom"].toggle(ticklabels=bottom_off, label=bottom_off)
+-    ax.axis["left"].toggle(ticklabels=left_off, label=left_off)
++    
++    # Check if axis is a property (like in mpl_toolkits.axes_grid1.mpl_axes.Axes)
++    # or a method (like in cartopy.mpl.geoaxes.GeoAxes)
++    axis = ax.axis
++    if callable(axis) and not hasattr(axis, "__getitem__"):
++        # For axes where axis is a method (like GeoAxes)
++        # Use standard matplotlib tick_params instead
++        ax.tick_params(bottom=True, labelbottom=not bottom_off)
++        ax.tick_params(left=True, labelleft=not left_off)
++    else:
++        # For axes where axis is a property with dict-like access (like mpl_axes.Axes)
++        axis["bottom"].toggle(ticklabels=bottom_off, label=bottom_off)
++        axis["left"].toggle(ticklabels=left_off, label=left_off)
+ 
+ 
+ class CbarAxesBase:
+@@ -28,8 +39,20 @@ class CbarAxesBase:
+ 
+     @_api.deprecated("3.8", alternative="ax.tick_params and colorbar.set_label")
+     def toggle_label(self, b):
+-        axis = self.axis[self.orientation]
+-        axis.toggle(ticklabels=b, label=b)
++        axis = self.axis
++        if callable(axis) and not hasattr(axis, "__getitem__"):
++            # For axes where axis is a method (like GeoAxes)
++            if self.orientation == "bottom":
++                self.tick_params(bottom=True, labelbottom=b)
++            elif self.orientation == "top":
++                self.tick_params(top=True, labeltop=b)
++            elif self.orientation == "left":
++                self.tick_params(left=True, labelleft=b)
++            elif self.orientation == "right":
++                self.tick_params(right=True, labelright=b)
++        else:
++            # For axes where axis is a property with dict-like access
++            axis[self.orientation].toggle(ticklabels=b, label=b)
+ 
+ 
+ _cbaraxes_class_factory = cbook._make_class_factory(CbarAxesBase, "Cbar{}")

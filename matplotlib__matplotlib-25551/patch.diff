@@ -1,0 +1,71 @@
+diff --git a/lib/matplotlib/axes/_base.py b/lib/matplotlib/axes/_base.py
+index 05ee45a8f4..8f9ace0ad9 100644
+--- a/lib/matplotlib/axes/_base.py
++++ b/lib/matplotlib/axes/_base.py
+@@ -4012,8 +4012,20 @@ class _AxesBase(martist.Artist):
+             implement :meth:`_get_view` if you implement this method.
+         """
+         xmin, xmax, ymin, ymax = view
++        
++        # Set the limits first
+         self.set_xlim((xmin, xmax))
+         self.set_ylim((ymin, ymax))
++        
++        # Now apply scale-specific limit adjustments if needed
++        # This ensures that log scales properly handle zeros
++        if self.xaxis.get_scale() == 'log':
++            xmin, xmax = self.xaxis.limit_range_for_scale(xmin, xmax)
++            self.set_xlim((xmin, xmax))
++        
++        if self.yaxis.get_scale() == 'log':
++            ymin, ymax = self.yaxis.limit_range_for_scale(ymin, ymax)
++            self.set_ylim((ymin, ymax))
+ 
+     def _prepare_view_from_bbox(self, bbox, direction='in',
+                                 mode=None, twinx=False, twiny=False):
+diff --git a/lib/matplotlib/axis.py b/lib/matplotlib/axis.py
+index 209b8c170b..e822154a59 100644
+--- a/lib/matplotlib/axis.py
++++ b/lib/matplotlib/axis.py
+@@ -809,12 +809,41 @@ class Axis(martist.Artist):
+         name = self._get_axis_name()
+         old_default_lims = (self.get_major_locator()
+                             .nonsingular(-np.inf, np.inf))
++        
++        # Store the old scale type before changing it
++        old_scale = self.get_scale()
++        
++        # Store the current view interval before changing the scale
++        old_vmin, old_vmax = self.get_view_interval()
++        
+         for ax in self._get_shared_axes():
+             ax._axis_map[name]._set_scale(value, **kwargs)
+             ax._update_transScale()
+             ax.stale = True
++            
+         new_default_lims = (self.get_major_locator()
+                             .nonsingular(-np.inf, np.inf))
++                            
++        # If switching from log to linear scale, restore the original view limits
++        # that may include zeros
++        if old_scale == 'log' and value == 'linear':
++            vmin, vmax = self.get_view_interval()
++            if vmin > 0:  # Current limits exclude zero due to log scale
++                if name == 'x':
++                    original_vmin = min(0, self.axes.dataLim.x0)
++                    self.set_view_interval(original_vmin, vmax, ignore=True)
++                else:  # y axis
++                    original_vmin = min(0, self.axes.dataLim.y0)
++                    self.set_view_interval(original_vmin, vmax, ignore=True)
++        
++        # If switching to log scale, apply the scale-specific limit adjustments
++        elif value == 'log':
++            vmin, vmax = self.get_view_interval()
++            minpos = self.get_minpos()
++            # Apply the limit_range_for_scale method to handle zeros properly
++            new_vmin, new_vmax = self.limit_range_for_scale(vmin, vmax)
++            self.set_view_interval(new_vmin, new_vmax, ignore=True)
++        
+         if old_default_lims != new_default_lims:
+             # Force autoscaling now, to take advantage of the scale locator's
+             # nonsingular() before it possibly gets swapped out by the user.

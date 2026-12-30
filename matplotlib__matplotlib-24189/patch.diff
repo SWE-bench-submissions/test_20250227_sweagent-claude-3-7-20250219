@@ -1,0 +1,35 @@
+diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py
+index 1636e20101..650a06b79a 100644
+--- a/lib/matplotlib/figure.py
++++ b/lib/matplotlib/figure.py
+@@ -1867,6 +1867,13 @@ default: %(va)s
+            the axes is left-to-right and top-to-bottom of their position in the
+            total layout.
+ 
++        Notes
++        -----
++        When using nested mosaics, *width_ratios* and *height_ratios* apply only to
++        the top-level mosaic. These parameters are ignored for the nested mosaics
++        to prevent errors with mismatched dimensions. If you need to control the
++        widths or heights of nested mosaic elements, you should create the nested
++        gridspec manually using `~.Figure.add_gridspec` and `~.SubplotSpec.subgridspec`.
+         """
+         subplot_kw = subplot_kw or {}
+         gridspec_kw = gridspec_kw or {}
+@@ -2021,8 +2028,15 @@ default: %(va)s
+                     j, k = key
+                     # recursively add the nested mosaic
+                     rows, cols = nested_mosaic.shape
++                    # Create a copy of gridspec_kw without width_ratios and height_ratios
++                    # to avoid passing them to nested subgridspecs
++                    nested_gridspec_kw = gridspec_kw.copy()
++                    # Remove width_ratios and height_ratios from nested gridspecs
++                    # to avoid errors with mismatched dimensions
++                    nested_gridspec_kw.pop('width_ratios', None)
++                    nested_gridspec_kw.pop('height_ratios', None)
+                     nested_output = _do_layout(
+-                        gs[j, k].subgridspec(rows, cols, **gridspec_kw),
++                        gs[j, k].subgridspec(rows, cols, **nested_gridspec_kw),
+                         nested_mosaic,
+                         *_identify_keys_and_nested(nested_mosaic)
+                     )
