@@ -1,0 +1,164 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 66461181d0..d8f32a0665 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -63,6 +63,48 @@ def _use_unicode(self):
+             return pretty_use_unicode()
+ 
+     def doprint(self, expr):
++        from sympy.vector import Vector
++        
++        # Special handling for Vector objects
++        if isinstance(expr, Vector):
++            # Get the components of the vector
++            components = expr.components
++            
++            # If there's only one component, handle it specially
++            if len(components) == 1:
++                for base_vector, coef in components.items():
++                    # Get the vector symbol
++                    vector_symbol = base_vector._pretty_form
++                    
++                    # Print the coefficient
++                    coef_pform = self._print(coef)
++                    
++                    # Convert to string
++                    coef_str = str(coef_pform)
++                    
++                    # Check if the coefficient has newlines
++                    if '\n' in coef_str:
++                        # Split into lines
++                        lines = coef_str.split('\n')
++                        
++                        # Append the vector symbol to the last non-empty line
++                        last_line_idx = len(lines) - 1
++                        while last_line_idx >= 0 and not lines[last_line_idx].strip():
++                            last_line_idx -= 1
++                        
++                        if last_line_idx >= 0:
++                            lines[last_line_idx] = lines[last_line_idx] + ' ' + vector_symbol
++                        
++                        # Join the lines back together
++                        result_str = '\n'.join(lines)
++                        
++                        # Create a pretty form from the result
++                        return prettyForm(result_str).render(**self._settings)
++                    else:
++                        # For single line expressions, append the vector symbol directly
++                        return prettyForm(coef_str + ' ' + vector_symbol).render(**self._settings)
++        
++        # For other expressions, use the standard pretty printer
+         return self._print(expr).render(**self._settings)
+ 
+     # empty op so _print(stringPict) returns the same
+@@ -1110,24 +1152,63 @@ def _print_BasisDependent(self, expr):
+             inneritems = list(vect.components.items())
+             inneritems.sort(key = lambda x: x[0].__str__())
+             for k, v in inneritems:
+-                #if the coef of the basis vector is 1
+-                #we skip the 1
++                # Get the vector symbol
++                vector_symbol = k._pretty_form
++                
++                # if the coef of the basis vector is 1
++                # we skip the 1
+                 if v == 1:
+-                    o1.append("" +
+-                              k._pretty_form)
+-                #Same for -1
++                    o1.append(vector_symbol)
++                    vectstrs.append(None)  # No separate vector symbol needed
++                # Same for -1
+                 elif v == -1:
+-                    o1.append("(-1) " +
+-                              k._pretty_form)
+-                #For a general expr
++                    o1.append("(-1) " + vector_symbol)
++                    vectstrs.append(None)  # No separate vector symbol needed
++                # For a general expr
+                 else:
+-                    #We always wrap the measure numbers in
+-                    #parentheses
+-                    arg_str = self._print(
+-                        v).parens()[0]
+-
+-                    o1.append(arg_str + ' ' + k._pretty_form)
+-                vectstrs.append(k._pretty_form)
++                    # We always wrap the measure numbers in parentheses
++                    coef_pform = self._print(v).parens()
++                    
++                    # Convert to string representation
++                    if isinstance(coef_pform, tuple):
++                        coef_str = str(coef_pform[0])
++                    else:
++                        coef_str = str(coef_pform)
++                    
++                    # For multiline expressions, we need to append the vector symbol to the last line
++                    if '\n' in coef_str:
++                        # Split into lines
++                        lines = coef_str.split('\n')
++                        
++                        # Find the last non-empty line that's not a closing parenthesis
++                        last_line_idx = len(lines) - 1
++                        while last_line_idx >= 0:
++                            if not lines[last_line_idx].strip():
++                                last_line_idx -= 1
++                                continue
++                            
++                            # If it's just a closing parenthesis, keep looking
++                            if lines[last_line_idx].strip() in ['⎝', '⎠', ')', ']']:
++                                last_line_idx -= 1
++                                continue
++                                
++                            break
++                            
++                        # Append the vector symbol to the last non-empty line
++                        if last_line_idx >= 0:
++                            lines[last_line_idx] = lines[last_line_idx] + ' ' + vector_symbol
++                        else:
++                            # If we couldn't find a suitable line, append to the last line
++                            lines[-1] = lines[-1] + ' ' + vector_symbol
++                            
++                        # Join the lines back together
++                        result_str = '\n'.join(lines)
++                        o1.append(result_str)
++                    else:
++                        # For single line expressions, append the vector symbol directly
++                        o1.append(coef_str + ' ' + vector_symbol)
++                    
++                    vectstrs.append(None)  # No separate vector symbol needed
+ 
+         #outstr = u("").join(o1)
+         if o1[0].startswith(" + "):
+@@ -1140,27 +1221,11 @@ def _print_BasisDependent(self, expr):
+         flag = []
+         for i, partstr in enumerate(o1):
+             flag.append(0)
+-            # XXX: What is this hack?
++            # Handle expressions with newlines
+             if '\n' in partstr:
+-                tempstr = partstr
+-                tempstr = tempstr.replace(vectstrs[i], '')
+-                if '\N{right parenthesis extension}' in tempstr:   # If scalar is a fraction
+-                    for paren in range(len(tempstr)):
+-                        flag[i] = 1
+-                        if tempstr[paren] == '\N{right parenthesis extension}':
+-                            tempstr = tempstr[:paren] + '\N{right parenthesis extension}'\
+-                                         + ' '  + vectstrs[i] + tempstr[paren + 1:]
+-                            break
+-                elif '\N{RIGHT PARENTHESIS LOWER HOOK}' in tempstr:
+-                    flag[i] = 1
+-                    tempstr = tempstr.replace('\N{RIGHT PARENTHESIS LOWER HOOK}',
+-                                        '\N{RIGHT PARENTHESIS LOWER HOOK}'
+-                                        + ' ' + vectstrs[i])
+-                else:
+-                    tempstr = tempstr.replace('\N{RIGHT PARENTHESIS UPPER HOOK}',
+-                                        '\N{RIGHT PARENTHESIS UPPER HOOK}'
+-                                        + ' ' + vectstrs[i])
+-                o1[i] = tempstr
++                # We've already handled the vector symbols in the _print_BasisDependent method
++                # Just set the flag to indicate this is a multiline expression
++                flag[i] = 1
+ 
+         o1 = [x.split('\n') for x in o1]
+         n_newlines = max([len(x) for x in o1])  # Width of part in its pretty form

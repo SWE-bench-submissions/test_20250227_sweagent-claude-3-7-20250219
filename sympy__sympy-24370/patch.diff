@@ -1,0 +1,22 @@
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index 3b1aec2429..eff458f786 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -2423,7 +2423,16 @@ def __floordiv__(self, other):
+             return NotImplemented
+         if isinstance(other, Integer):
+             return Integer(self.p // other)
+-        return Integer(divmod(self, other)[0])
++        
++        # Get the quotient from divmod
++        quotient = divmod(self, other)[0]
++        
++        # If the quotient is a numeric type, convert it to Integer
++        # Otherwise, return the symbolic expression directly
++        try:
++            return Integer(quotient)
++        except TypeError:
++            return quotient
+ 
+     def __rfloordiv__(self, other):
+         return Integer(Integer(other).p // self.p)

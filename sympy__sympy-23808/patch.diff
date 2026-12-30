@@ -1,0 +1,46 @@
+diff --git a/sympy/solvers/diophantine/diophantine.py b/sympy/solvers/diophantine/diophantine.py
+index 724a3e31f3..82c978548f 100644
+--- a/sympy/solvers/diophantine/diophantine.py
++++ b/sympy/solvers/diophantine/diophantine.py
+@@ -3891,15 +3891,33 @@ def power_representation(n, p, k, zeros=False):
+ 
+ 
+ def pow_rep_recursive(n_i, k, n_remaining, terms, p):
+-
+-    if k == 0 and n_remaining == 0:
+-        yield tuple(terms)
+-    else:
+-        if n_i >= 1 and k > 0:
+-            yield from pow_rep_recursive(n_i - 1, k, n_remaining, terms, p)
+-            residual = n_remaining - pow(n_i, p)
++    """
++    Return solutions where each term is <= n_i and there are at most
++    k terms whose p-th powers sum to n_remaining.
++    
++    This is an iterative implementation that avoids recursion depth issues
++    for large values of n_i.
++    """
++    # Initialize the stack with the initial state
++    stack = [(n_i, k, n_remaining, terms)]
++    
++    while stack:
++        current_n_i, current_k, current_n_remaining, current_terms = stack.pop()
++        
++        # Base case: if we've used exactly k terms and the remaining sum is 0
++        if current_k == 0 and current_n_remaining == 0:
++            yield tuple(current_terms)
++            continue
++            
++        # If we can still add terms
++        if current_n_i >= 1 and current_k > 0:
++            # First recursive branch: try with n_i - 1
++            stack.append((current_n_i - 1, current_k, current_n_remaining, current_terms))
++            
++            # Second recursive branch: include current_n_i in the solution
++            residual = current_n_remaining - pow(current_n_i, p)
+             if residual >= 0:
+-                yield from pow_rep_recursive(n_i, k - 1, residual, terms + [n_i], p)
++                stack.append((current_n_i, current_k - 1, residual, current_terms + [current_n_i]))
+ 
+ 
+ def sum_of_squares(n, k, zeros=False):

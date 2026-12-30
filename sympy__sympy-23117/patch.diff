@@ -1,0 +1,73 @@
+diff --git a/sympy/tensor/array/dense_ndim_array.py b/sympy/tensor/array/dense_ndim_array.py
+index 6019daf787..e4518da690 100644
+--- a/sympy/tensor/array/dense_ndim_array.py
++++ b/sympy/tensor/array/dense_ndim_array.py
+@@ -147,7 +147,11 @@ def _new(cls, iterable, shape, **kwargs):
+         self._shape = shape
+         self._array = list(flat_list)
+         self._rank = len(shape)
+-        self._loop_size = functools.reduce(lambda x,y: x*y, shape, 1)
++        # If any dimension is 0, the total size is 0
++        if any(dim == 0 for dim in shape):
++            self._loop_size = 0
++        else:
++            self._loop_size = functools.reduce(lambda x,y: x*y, shape, 1)
+         return self
+ 
+     def __setitem__(self, index, value):
+@@ -173,7 +177,11 @@ def _new(cls, iterable, shape, **kwargs):
+         self._shape = shape
+         self._array = list(flat_list)
+         self._rank = len(shape)
+-        self._loop_size = functools.reduce(lambda x,y: x*y, shape) if shape else len(flat_list)
++        # If any dimension is 0, the total size is 0
++        if any(dim == 0 for dim in shape):
++            self._loop_size = 0
++        else:
++            self._loop_size = functools.reduce(lambda x,y: x*y, shape) if shape else len(flat_list)
+         return self
+ 
+     def __setitem__(self, index, value):
+diff --git a/sympy/tensor/array/ndim_array.py b/sympy/tensor/array/ndim_array.py
+index 6490a655a4..b1a8da1084 100644
+--- a/sympy/tensor/array/ndim_array.py
++++ b/sympy/tensor/array/ndim_array.py
+@@ -195,6 +195,10 @@ def f(pointer):
+                 return [pointer], ()
+ 
+             result = []
++            # Handle empty iterables
++            if not pointer:
++                return result, (0,)
++
+             elems, shapes = zip(*[f(i) for i in pointer])
+             if len(set(shapes)) != 1:
+                 raise ValueError("could not determine shape unambiguously")
+@@ -349,11 +353,27 @@ def f(sh, shape_left, i, j):
+             if len(shape_left) == 1:
+                 return "["+", ".join([printer._print(self[self._get_tuple_index(e)]) for e in range(i, j)])+"]"
+ 
++            # Handle case where shape_left[0] is 0
++            if shape_left[0] == 0:
++                return "[]"
++                
+             sh //= shape_left[0]
+             return "[" + ", ".join([f(sh, shape_left[1:], i+e*sh, i+(e+1)*sh) for e in range(shape_left[0])]) + "]" # + "\n"*len(shape_left)
+ 
+         if self.rank() == 0:
+             return printer._print(self[()])
++            
++        # Handle empty arrays
++        if any(dim == 0 for dim in self.shape):
++            if len(self.shape) == 1:
++                return "[]"
++            else:
++                result = "[]"
++                for i in range(len(self.shape) - 1):
++                    if self.shape[i] == 0:
++                        return "[" + ", ".join(["[]" for _ in range(self.shape[i-1] if i > 0 else 1)]) + "]"
++                    result = "[" + ", ".join([result for _ in range(self.shape[i])]) + "]"
++                return result
+ 
+         return f(self._loop_size, self.shape, 0, self._loop_size)
+ 

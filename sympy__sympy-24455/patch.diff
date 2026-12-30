@@ -1,0 +1,33 @@
+diff --git a/sympy/combinatorics/perm_groups.py b/sympy/combinatorics/perm_groups.py
+index 6edab2b915..4de39f14e2 100644
+--- a/sympy/combinatorics/perm_groups.py
++++ b/sympy/combinatorics/perm_groups.py
+@@ -3219,17 +3219,17 @@ def is_cyclic(self):
+                 self._is_abelian = True
+                 return True
+ 
+-        for p in factors:
+-            pgens = []
+-            for g in self.generators:
+-                pgens.append(g**p)
+-            if self.index(self.subgroup(pgens)) != p:
+-                self._is_cyclic = False
+-                return False
+-
+-        self._is_cyclic = True
+-        self._is_abelian = True
+-        return True
++        # Check if there's an element whose order equals the order of the group
++        # This is a necessary and sufficient condition for a group to be cyclic
++        n = order
++        for g in self.elements:
++            if g.order() == n:
++                self._is_cyclic = True
++                self._is_abelian = True
++                return True
++                
++        self._is_cyclic = False
++        return False
+ 
+     @property
+     def is_dihedral(self):

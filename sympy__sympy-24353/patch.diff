@@ -1,0 +1,308 @@
+diff --git a/sympy/testing/benchmarking.py b/sympy/testing/benchmarking.py
+index b9c9915ac4..b446c86cad 100644
+--- a/sympy/testing/benchmarking.py
++++ b/sympy/testing/benchmarking.py
+@@ -1,8 +1,32 @@
+ """benchmarking through py.test"""
+ 
+ import py
+-from py.__.test.item import Item
+-from py.__.test.terminal.terminal import TerminalSession
++import sys
++
++# Handle different versions of py package
++try:
++    # For older versions (like 1.1.1)
++    from py.__.test.item import Item
++    from py.__.test.terminal.terminal import TerminalSession
++except ImportError:
++    # For newer versions
++    try:
++        from py.test.item import Item
++        from py.test.terminal.terminal import TerminalSession
++    except ImportError:
++        # For even newer versions or pytest
++        import pytest
++        Item = pytest.Item
++        # TerminalSession might not be directly available, we'll handle this later
++        TerminalSession = getattr(pytest, "TerminalSession", None)
++        if TerminalSession is None:
++            # Fallback to a basic implementation if needed
++            from py.io import TerminalWriter
++            class TerminalSession:
++                def __init__(self, config):
++                    self.config = config
++                    self.out = TerminalWriter()
++                    self._memo = []
+ 
+ from math import ceil as _ceil, floor as _floor, log10
+ import timeit
+@@ -19,8 +43,26 @@
+ precision = 3
+ 
+ 
++# Get the appropriate Directory and Module classes based on py version
++try:
++    # For older versions
++    Directory_base = py.test.collect.Directory
++    Module_base = py.test.collect.Module
++except (ImportError, AttributeError):
++    try:
++        # For newer versions
++        import pytest
++        # In newer pytest versions, these might be in different locations
++        # or have different names
++        Directory_base = getattr(pytest, "Directory", object)
++        Module_base = getattr(pytest, "Module", object)
++    except (ImportError, AttributeError):
++        # Fallback to base classes if we can't find the proper ones
++        Directory_base = object
++        Module_base = object
++
+ # like py.test Directory but scan for 'bench_<smth>.py'
+-class Directory(py.test.collect.Directory):
++class Directory(Directory_base):
+ 
+     def filefilter(self, path):
+         b = path.purebasename
+@@ -28,8 +70,8 @@ def filefilter(self, path):
+         return b.startswith('bench_') and ext == '.py'
+ 
+ 
+-# like py.test Module but scane for 'bench_<smth>' and 'timeit_<smth>'
+-class Module(py.test.collect.Module):
++# like py.test Module but scan for 'bench_<smth>' and 'timeit_<smth>'
++class Module(Module_base):
+ 
+     def funcnamefilter(self, name):
+         return name.startswith('bench_') or name.startswith('timeit_')
+@@ -39,24 +81,44 @@ def funcnamefilter(self, name):
+ class Timer(timeit.Timer):
+ 
+     def __init__(self, stmt, setup='pass', timer=timeit.default_timer, globals=globals()):
+-        # copy of timeit.Timer.__init__
+-        # similarity index 95%
+-        self.timer = timer
+-        stmt = timeit.reindent(stmt, 8)
+-        setup = timeit.reindent(setup, 4)
+-        src = timeit.template % {'stmt': stmt, 'setup': setup}
+-        self.src = src  # Save for traceback display
+-        code = compile(src, timeit.dummy_src_name, "exec")
+-        ns = {}
+-        #exec(code, globals(), ns)      -- original timeit code
+-        exec(code, globals, ns)  # -- we use caller-provided globals instead
+-        self.inner = ns["inner"]
+-
+-
+-class Function(py.__.test.item.Function):
++        # Use the standard timeit.Timer initialization for compatibility with different Python versions
++        super().__init__(stmt=stmt, setup=setup, timer=timer, globals=globals)
++
++
++# Try to get the Function class from the appropriate location based on py version
++try:
++    # For older versions
++    Function_base = py.__.test.item.Function
++except (ImportError, AttributeError):
++    try:
++        # For newer versions
++        Function_base = py.test.Function
++    except (ImportError, AttributeError):
++        try:
++            # For even newer versions or pytest
++            import pytest
++            Function_base = getattr(pytest, "Function", Item)
++        except (ImportError, AttributeError):
++            # Fallback to a simple class if we can't find any suitable base
++            class Function_base:
++                def __init__(self, name, parent=None):
++                    self.name = name
++                    self.parent = parent
++                    self._obj = None
++
++class Function(Function_base):
+ 
+     def __init__(self, *args, **kw):
+-        super().__init__(*args, **kw)
++        try:
++            super().__init__(*args, **kw)
++        except Exception:
++            # Handle the case when we're using our fallback base class
++            if len(args) >= 1:
++                self.name = args[0]
++            if len(args) >= 2:
++                self.parent = args[1]
++            self._obj = None
++            
+         self.benchtime = None
+         self.benchtitle = None
+ 
+@@ -207,15 +269,156 @@ def print_bench_results(self):
+ 
+ 
+ def main(args=None):
+-    # hook our Directory/Module/Function as defaults
+-    from py.__.test import defaultconftest
+-
+-    defaultconftest.Directory = Directory
+-    defaultconftest.Module = Module
+-    defaultconftest.Function = Function
+-
+-    # hook BenchSession as py.test session
+-    config = py.test.config
+-    config._getsessionclass = lambda: BenchSession
+-
+-    py.test.cmdline.main(args)
++    """
++    Run benchmarks using the appropriate test runner based on the available py/pytest version.
++    
++    This function tries to maintain compatibility with different versions of py.test/pytest.
++    """
++    import sys
++    import os
++    
++    # If no arguments provided, use sys.argv[1:]
++    if args is None:
++        args = sys.argv[1:]
++    
++    # For newer pytest versions, we'll use a simpler approach
++    # that focuses on running the benchmark functions without all the custom collection logic
++    
++    # First, try to run the benchmark using the original approach for backward compatibility
++    try:
++        # For older versions
++        from py.__.test import defaultconftest
++        defaultconftest.Directory = Directory
++        defaultconftest.Module = Module
++        defaultconftest.Function = Function
++
++        # hook BenchSession as py.test session
++        config = py.test.config
++        config._getsessionclass = lambda: BenchSession
++
++        py.test.cmdline.main(args)
++        return
++    except ImportError:
++        pass
++    
++    try:
++        # For newer versions
++        from py.test import config
++        config.Directory = Directory
++        config.Module = Module
++        config.Function = Function
++
++        # hook BenchSession as py.test session
++        config._getsessionclass = lambda: BenchSession
++
++        py.test.cmdline.main(args)
++        return
++    except (ImportError, AttributeError):
++        pass
++    
++    # If we get here, we need to use a simpler approach with modern pytest
++    
++    # Create a simple benchmark runner that doesn't rely on pytest's collection
++    def run_benchmarks(file_paths):
++        results = []
++        
++        for file_path in file_paths:
++            if not os.path.isfile(file_path) or not file_path.endswith('.py'):
++                print(f"Skipping {file_path} - not a Python file")
++                continue
++                
++            # Get the module name from the file path
++            module_name = os.path.basename(file_path)
++            if module_name.endswith('.py'):
++                module_name = module_name[:-3]
++            
++            # Import the module
++            import importlib.util
++            spec = importlib.util.spec_from_file_location(module_name, file_path)
++            if spec is None:
++                print(f"Could not load {file_path}")
++                continue
++                
++            module = importlib.util.module_from_spec(spec)
++            spec.loader.exec_module(module)
++            
++            # Find benchmark functions
++            for name in dir(module):
++                if name.startswith('bench_') or name.startswith('timeit_'):
++                    func = getattr(module, name)
++                    if callable(func):
++                        print(f"Running benchmark: {name}")
++                        
++                        # Create a simple object to handle the benchmark
++                        class SimpleBenchFunc:
++                            def __init__(self, name):
++                                self.name = name
++                                self.benchtime = None
++                                self.benchtitle = None
++                                
++                            def execute(self, target):
++                                # Extract benchmark title
++                                if target.__doc__ is not None:
++                                    self.benchtitle = target.__doc__
++                                else:
++                                    self.benchtitle = "Benchmark"
++                                
++                                # Create timer with the function itself, not its source
++                                timer = Timer(target)
++                                
++                                if self.name.startswith('timeit_'):
++                                    # Similar to the original Function.execute
++                                    repeat = 3
++                                    number = 1
++                                    for i in range(1, 10):
++                                        t = timer.timeit(number)
++                                        
++                                        if t >= 0.2:
++                                            number *= (0.2 / t)
++                                            number = int(_ceil(number))
++                                            break
++                                            
++                                        if t <= 0.02:
++                                            number *= 10
++                                        else:
++                                            number *= (0.2 / t)
++                                            number = int(_ceil(number))
++                                            break
++                                            
++                                    self.benchtime = min(timer.repeat(repeat, number)) / number
++                                else:
++                                    # 'bench_<smth>'
++                                    self.benchtime = timer.timeit(1)
++                        
++                        # Use our simple benchmark function
++                        bench_func = SimpleBenchFunc(name)
++                        bench_func.execute(func)
++                        
++                        # Store the result
++                        if bench_func.benchtime is not None:
++                            best = bench_func.benchtime
++                            
++                            # Format the time
++                            if best > 0.0:
++                                order = min(-int(_floor(log10(best)) // 3), 3)
++                            else:
++                                order = 3
++                            
++                            tstr = "%.*g %s" % (precision, best * scaling[order], units[order])
++                            
++                            results.append([name, tstr, bench_func.benchtitle or ""])
++        
++        # Print results
++        print("\n==============================")
++        print(" *** BENCHMARKING RESULTS *** ")
++        print("==============================\n")
++        
++        if results:
++            # Format the results similar to the original BenchSession
++            for s in results:
++                print(f"{s[0]}  |  {s[1]}  |  {s[2]}")
++        else:
++            print("No benchmark results found.")
++    
++    # Run the benchmarks with our custom runner
++    run_benchmarks(args)

@@ -1,0 +1,40 @@
+diff --git a/sympy/functions/elementary/complexes.py b/sympy/functions/elementary/complexes.py
+index 946c91142a..82a1997364 100644
+--- a/sympy/functions/elementary/complexes.py
++++ b/sympy/functions/elementary/complexes.py
+@@ -731,24 +731,28 @@ class arg(Function):
+     _singularities = True  # non-holomorphic
+ 
+     @classmethod
+-    def eval(cls, arg):
+-        if isinstance(arg, exp_polar):
+-            return periodic_argument(arg, oo)
+-        if not arg.is_Atom:
+-            c, arg_ = factor_terms(arg).as_coeff_Mul()
++    def eval(cls, arg_param):
++        # Handle nested arg calls - arg(arg(x)) = arg(x) since arg(x) is always real
++        if arg_param.func == cls:
++            return arg_param
++            
++        if isinstance(arg_param, exp_polar):
++            return periodic_argument(arg_param, oo)
++        if not arg_param.is_Atom:
++            c, arg_ = factor_terms(arg_param).as_coeff_Mul()
+             if arg_.is_Mul:
+                 arg_ = Mul(*[a if (sign(a) not in (-1, 1)) else
+                     sign(a) for a in arg_.args])
+             arg_ = sign(c)*arg_
+         else:
+-            arg_ = arg
++            arg_ = arg_param
+         if any(i.is_extended_positive is None for i in arg_.atoms(AppliedUndef)):
+             return
+         x, y = arg_.as_real_imag()
+         rv = atan2(y, x)
+         if rv.is_number:
+             return rv
+-        if arg_ != arg:
++        if arg_ != arg_param:
+             return cls(arg_, evaluate=False)
+ 
+     def _eval_derivative(self, t):

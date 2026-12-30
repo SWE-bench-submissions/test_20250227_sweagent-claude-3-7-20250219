@@ -1,0 +1,45 @@
+diff --git a/sympy/polys/domains/fractionfield.py b/sympy/polys/domains/fractionfield.py
+index 4e8ec4195a..749e63cd4f 100644
+--- a/sympy/polys/domains/fractionfield.py
++++ b/sympy/polys/domains/fractionfield.py
+@@ -182,3 +182,40 @@ def denom(self, a):
+     def factorial(self, a):
+         """Returns factorial of ``a``. """
+         return self.dtype(self.domain.factorial(a))
++        
++    def __contains__(self, a):
++        """Check if ``a`` belongs to this domain.
++        
++        For a fraction field, an element belongs to the domain if it can be
++        expressed as a fraction of elements from the base ring.
++        """
++        try:
++            self.convert(a)
++            return True
++        except CoercionFailed:
++            # For a fraction field K(x), any rational expression in x should be in the field
++            # This includes cases like K(1/x) where x should also be in the field
++            try:
++                from sympy import sympify
++                from sympy.polys import Poly, cancel
++                
++                # Try to create a field with all symbols in the expression
++                if not hasattr(a, 'free_symbols'):
++                    a = sympify(a)
++                
++                # Get all symbols in the expression
++                symbols_in_expr = a.free_symbols
++                
++                # Get all symbols in the field
++                field_symbols = set()
++                for gen in self.gens:
++                    gen_expr = gen.as_expr()
++                    field_symbols.update(gen_expr.free_symbols)
++                
++                # If all symbols in the expression are in the field, it should be in the field
++                if symbols_in_expr.issubset(field_symbols):
++                    return True
++                
++                return False
++            except Exception:
++                return False

@@ -1,0 +1,26 @@
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index 52f7ea45ad..500200b903 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -1624,6 +1624,21 @@ def __new__(cls, p, q=None, gcd=None):
+ 
+             q = 1
+             gcd = 1
++        elif isinstance(q, str):
++            # Handle the case where q is a string
++            try:
++                q = fractions.Fraction(q)
++            except ValueError:
++                raise TypeError('invalid input: %s' % q)
++            
++            if isinstance(p, str):
++                try:
++                    p = fractions.Fraction(p)
++                except ValueError:
++                    raise TypeError('invalid input: %s' % p)
++                
++                # Now both p and q are Fractions
++                return Rational(p.numerator * q.denominator, p.denominator * q.numerator, 1)
+ 
+         if not isinstance(p, SYMPY_INTS):
+             p = Rational(p)

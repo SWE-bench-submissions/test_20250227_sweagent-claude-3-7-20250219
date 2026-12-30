@@ -1,0 +1,30 @@
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index 1877c3f92a..3c32652205 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -310,6 +310,12 @@ def _print_Return(self, ret):
+         arg, = ret.args
+         return 'return %s' % self._print(arg)
+ 
++    def _print_tuple(self, expr):
++        if len(expr) == 1:
++            return "(%s,)" % self._print(expr[0])
++        else:
++            return "(%s)" % self.stringify(expr, ", ")
++
+     def _print_Print(self, prnt):
+         print_args = ', '.join(map(lambda arg: self._print(arg), prnt.print_args))
+         if prnt.format_string != None: # Must be '!= None', cannot be 'is not None'
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index da67263b19..f3148e308e 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -959,6 +959,8 @@ def _recursive_to_string(doprint, arg):
+             left, right = "[]"
+         elif isinstance(arg, tuple):
+             left, right = "()"
++            if len(arg) == 1:
++                return left + _recursive_to_string(doprint, arg[0]) + "," + right
+         else:
+             raise NotImplementedError("unhandled type: %s, %s" % (type(arg), arg))
+         return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right

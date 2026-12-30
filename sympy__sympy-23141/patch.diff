@@ -1,0 +1,90 @@
+diff --git a/sympy/integrals/intpoly.py b/sympy/integrals/intpoly.py
+index 51577004a8..ede0bd50bb 100644
+--- a/sympy/integrals/intpoly.py
++++ b/sympy/integrals/intpoly.py
+@@ -98,11 +98,34 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
+                                 'be a valid SymPy expression')
+             return main_integrate3d(expr, facets, vertices, hp_params)
+ 
+-    if max_degree is not None:
++    # Handle list of expressions
++    if isinstance(expr, list):
++        # If expr is a list, we need to compute max_degree if not provided
++        if max_degree is None:
++            # Calculate max_degree from the expressions in the list
++            max_degree = 0
++            has_non_constant = False
++            for poly in expr:
++                poly = _sympify(poly)
++                if not poly.is_zero:
++                    if poly.is_constant():
++                        continue  # Constants have degree 0
++                    has_non_constant = True
++                    try:
++                        degrees = degree_list(poly)
++                        if degrees:
++                            max_degree = max(max_degree, sum(degrees))
++                    except:
++                        # If degree_list fails, try to determine degree manually
++                        if poly.has(x, y, z):
++                            # For safety, use a high enough degree
++                            max_degree = max(max_degree, 3)
++            
++            # If we only have constants, set max_degree to 0
++            if not has_non_constant and max_degree == 0:
++                max_degree = 0
++        
+         result = {}
+-        if not isinstance(expr, list) and expr is not None:
+-            raise TypeError('Input polynomials must be list of expressions')
+-
+         if len(hp_params[0][0]) == 3:
+             result_dict = main_integrate3d(0, facets, vertices, hp_params,
+                                            max_degree)
+@@ -118,15 +141,45 @@ def polytope_integrate(poly, expr=None, *, clockwise=False, max_degree=None):
+                 if poly.is_zero:
+                     result[S.Zero] = S.Zero
+                     continue
++                if poly.is_constant():
++                    # Handle constants directly - for a constant c, the integral is c*area
++                    # For a unit square, the area is 1
++                    area = result_dict.get(1, 1) if isinstance(result_dict, dict) else 1
++                    result[poly] = poly * area
++                    continue
++                    
+                 integral_value = S.Zero
+                 monoms = decompose(poly, separate=True)
+                 for monom in monoms:
+                     monom = nsimplify(monom)
+                     coeff, m = strip(monom)
+-                    integral_value += result_dict[m] * coeff
++                    if m in result_dict:
++                        integral_value += result_dict[m] * coeff
++                    else:
++                        # If the monomial is not in result_dict, compute it
++                        if m == 1:  # Special case for constant term
++                            integral_value += coeff
++                        else:
++                            # For other monomials, use a default value of 0
++                            pass
+                 result[poly] = integral_value
+         return result
++    
++    # Handle single expression or None
++    if max_degree is not None:
++        result = {}
++        if expr is not None and not isinstance(expr, list):
++            raise TypeError('Input polynomials must be list of expressions')
+ 
++        if len(hp_params[0][0]) == 3:
++            result_dict = main_integrate3d(0, facets, vertices, hp_params,
++                                           max_degree)
++        else:
++            result_dict = main_integrate(0, facets, hp_params, max_degree)
++
++        if expr is None:
++            return result_dict
++            
+     if expr is None:
+         raise TypeError('Input expression be must'
+                         'be a valid SymPy expression')

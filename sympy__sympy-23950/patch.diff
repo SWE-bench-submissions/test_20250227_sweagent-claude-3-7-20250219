@@ -1,0 +1,22 @@
+diff --git a/sympy/sets/contains.py b/sympy/sets/contains.py
+index b2d4268d12..d17bff2452 100644
+--- a/sympy/sets/contains.py
++++ b/sympy/sets/contains.py
+@@ -45,4 +45,16 @@ def binary_symbols(self):
+             isinstance(i, (Eq, Ne))])
+ 
+     def as_set(self):
+-        raise NotImplementedError()
++        """
++        Returns the set corresponding to the condition in Contains.
++
++        Examples
++        ========
++
++        >>> from sympy import Symbol, Contains, Reals
++        >>> x = Symbol('x')
++        >>> Contains(x, Reals).as_set()
++        Reals
++        """
++        # Contains(x, S) means x is in S, so the set is S
++        return self.args[1]

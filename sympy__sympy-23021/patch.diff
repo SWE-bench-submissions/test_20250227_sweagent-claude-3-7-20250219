@@ -1,0 +1,70 @@
+diff --git a/sympy/solvers/decompogen.py b/sympy/solvers/decompogen.py
+index b019332e75..20caccc818 100644
+--- a/sympy/solvers/decompogen.py
++++ b/sympy/solvers/decompogen.py
+@@ -1,6 +1,7 @@
+ from sympy.core import (Function, Pow, sympify, Expr)
+ from sympy.core.relational import Relational
+ from sympy.core.singleton import S
++from sympy.core.operations import LatticeOp
+ from sympy.polys import Poly, decompose
+ from sympy.utilities.misc import func_name
+ 
+@@ -40,7 +41,7 @@ def decompogen(f, symbol):
+ 
+     result = []
+ 
+-    # ===== Simple Functions ===== #
++    # ===== Simple Functions and Min/Max ===== #
+     if isinstance(f, (Function, Pow)):
+         if f.is_Pow and f.base == S.Exp1:
+             arg = f.exp
+@@ -50,6 +51,11 @@ def decompogen(f, symbol):
+             return [f]
+         result += [f.subs(arg, symbol)] + decompogen(arg, symbol)
+         return result
++    
++    # ===== Min/Max Functions ===== #
++    if isinstance(f, LatticeOp):
++        # For Min/Max, return the function and its arguments
++        return [f.func] + list(f.args)
+ 
+     # ===== Convert to Polynomial ===== #
+     fp = Poly(f)
+@@ -84,7 +90,7 @@ def compogen(g_s, symbol):
+ 
+     >>> from sympy.solvers.decompogen import compogen
+     >>> from sympy.abc import x
+-    >>> from sympy import sqrt, sin, cos
++    >>> from sympy import sqrt, sin, cos, Min, Max
+     >>> compogen([sin(x), cos(x)], x)
+     sin(cos(x))
+     >>> compogen([x**2 + x + 1, sin(x)], x)
+@@ -95,10 +101,27 @@ def compogen(g_s, symbol):
+     sin(sqrt(cos(x**2 + 1)))
+     >>> compogen([x**2 - x - 1, x**2 + x], x)
+     -x**2 - x + (x**2 + x)**2 - 1
++    >>> compogen([Min, 5, x], x)
++    Min(5, x)
++    >>> compogen([Max, 5, x], x)
++    Max(5, x)
+     """
+     if len(g_s) == 1:
+         return g_s[0]
+ 
++    # Special handling for Min/Max and other class-based functions
++    if callable(g_s[0]) and not isinstance(g_s[0], Expr):
++        # If the first element is a class (like Min or Max), apply it to the rest of the arguments
++        result = g_s[0](*g_s[1:])
++        return result
++
++    # Handle the case where g_s[1] is a class (like Min or Max)
++    if len(g_s) > 1 and callable(g_s[1]) and not isinstance(g_s[1], Expr):
++        # Construct the inner function first
++        inner = compogen(g_s[1:], symbol)
++        # Then substitute it into the outer function
++        return g_s[0].subs(symbol, inner)
++
+     foo = g_s[0].subs(symbol, g_s[1])
+ 
+     if len(g_s) == 2:
