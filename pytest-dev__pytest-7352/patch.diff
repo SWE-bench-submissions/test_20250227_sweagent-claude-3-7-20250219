@@ -1,0 +1,46 @@
+diff --git a/src/_pytest/pathlib.py b/src/_pytest/pathlib.py
+index 29d8c4dc9..de6d75660 100644
+--- a/src/_pytest/pathlib.py
++++ b/src/_pytest/pathlib.py
+@@ -143,9 +143,13 @@ def rm_rf(path: Path) -> None:
+ def find_prefixed(root: Path, prefix: str) -> Iterator[Path]:
+     """finds all elements in root that begin with the prefix, case insensitive"""
+     l_prefix = prefix.lower()
+-    for x in root.iterdir():
+-        if x.name.lower().startswith(l_prefix):
+-            yield x
++    try:
++        for x in root.iterdir():
++            if x.name.lower().startswith(l_prefix):
++                yield x
++    except FileNotFoundError:
++        # The root directory might have been deleted by another process
++        return
+ 
+ 
+ def extract_suffixes(iter: Iterable[PurePath], prefix: str) -> Iterator[str]:
+@@ -201,7 +205,9 @@ def make_numbered_dir(root: Path, prefix: str) -> Path:
+         # try up to 10 times to create the folder
+         max_existing = max(map(parse_num, find_suffixes(root, prefix)), default=-1)
+         new_number = max_existing + 1
+-        new_path = root.joinpath("{}{}".format(prefix, new_number))
++        # Add a random suffix to avoid race conditions
++        random_suffix = uuid.uuid4().hex[:8]
++        new_path = root.joinpath("{}{}-{}".format(prefix, new_number, random_suffix))
+         try:
+             new_path.mkdir()
+         except Exception:
+@@ -290,7 +296,12 @@ def ensure_deletable(path: Path, consider_lock_dead_if_created_before: float) ->
+         return False
+     else:
+         if lock_time < consider_lock_dead_if_created_before:
+-            lock.unlink()
++            try:
++                lock.unlink()
++            except FileNotFoundError:
++                # Another process might have deleted the lock file
++                # between our check and the unlink operation
++                pass
+             return True
+         else:
+             return False

@@ -1,0 +1,19 @@
+diff --git a/sklearn/naive_bayes.py b/sklearn/naive_bayes.py
+index 5427c0002..6a82b9dcc 100644
+--- a/sklearn/naive_bayes.py
++++ b/sklearn/naive_bayes.py
+@@ -461,8 +461,12 @@ class BaseDiscreteNB(BaseNB):
+             self.class_log_prior_ = np.log(class_prior)
+         elif self.fit_prior:
+             # empirical prior, with sample_weight taken into account
+-            self.class_log_prior_ = (np.log(self.class_count_) -
+-                                     np.log(self.class_count_.sum()))
++            # Apply Laplace smoothing to avoid zero probabilities for unobserved classes
++            alpha = self._check_alpha()
++            # Use the same alpha value for class prior smoothing as for feature smoothing
++            smoothed_class_count = self.class_count_ + alpha
++            self.class_log_prior_ = (np.log(smoothed_class_count) -
++                                     np.log(smoothed_class_count.sum()))
+         else:
+             self.class_log_prior_ = np.full(n_classes, -np.log(n_classes))
+ 

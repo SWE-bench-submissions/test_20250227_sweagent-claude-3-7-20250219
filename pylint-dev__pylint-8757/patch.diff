@@ -1,0 +1,78 @@
+diff --git a/pylint/lint/parallel.py b/pylint/lint/parallel.py
+index 72f770043..82587a0ff 100644
+--- a/pylint/lint/parallel.py
++++ b/pylint/lint/parallel.py
+@@ -73,18 +73,38 @@ def _worker_check_single_file(
+     int,
+     defaultdict[str, list[Any]],
+ ]:
++    """Process a single file in a worker process.
++    
++    This function is called in a separate process for each file when using
++    parallel processing. It returns the results back to the main process.
++    """
+     if not _worker_linter:
+         raise RuntimeError("Worker linter not yet initialised")
++    
++    # Open the linter for this file
+     _worker_linter.open()
++    
++    # Process the file
+     _worker_linter.check_single_file_item(file_item)
++    
++    # Collect map/reduce data from checkers
+     mapreduce_data = defaultdict(list)
+     for checker in _worker_linter.get_checkers():
+         data = checker.get_map_data()
+         if data is not None:
+             mapreduce_data[checker.name].append(data)
+-    msgs = _worker_linter.reporter.messages
++    
++    # Make sure we're using a CollectingReporter
+     assert isinstance(_worker_linter.reporter, reporters.CollectingReporter)
++    
++    # Get a deep copy of the messages to ensure they're properly transferred
++    # between processes and not affected by subsequent operations
++    msgs = list(_worker_linter.reporter.messages)
++    
++    # Reset the reporter for the next file
+     _worker_linter.reporter.reset()
++    
++    # Return all the necessary data to the main process
+     return (
+         id(multiprocessing.current_process()),
+         _worker_linter.current_name,
+@@ -150,6 +170,14 @@ def check_parallel(
+         # Maps each file to be worked on by a single _worker_check_single_file() call,
+         # collecting any map/reduce data by checker module so that we can 'reduce' it
+         # later.
++        results = list(executor.map(_worker_check_single_file, files))
++        
++        # Process results in a deterministic order to ensure consistent output
++        # regardless of the number of jobs
++        
++        # Sort results by file path for deterministic processing order
++        sorted_results = sorted(results, key=lambda x: x[2])
++        
+         for (
+             worker_idx,  # used to merge map/reduce data across workers
+             module,
+@@ -159,12 +187,17 @@ def check_parallel(
+             stats,
+             msg_status,
+             mapreduce_data,
+-        ) in executor.map(_worker_check_single_file, files):
++        ) in sorted_results:
++            # Set up the file state in the main linter
+             linter.file_state.base_name = base_name
+             linter.file_state._is_base_filestate = False
+             linter.set_current_module(module, file_path)
++            
++            # Process each message
+             for msg in messages:
+                 linter.reporter.handle_message(msg)
++            
++            # Collect statistics and other data
+             all_stats.append(stats)
+             all_mapreduce_data[worker_idx].append(mapreduce_data)
+             linter.msg_status |= msg_status

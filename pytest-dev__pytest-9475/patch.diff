@@ -1,0 +1,113 @@
+diff --git a/src/_pytest/pytester.py b/src/_pytest/pytester.py
+index 5db896c1f..e877904df 100644
+--- a/src/_pytest/pytester.py
++++ b/src/_pytest/pytester.py
+@@ -598,9 +598,15 @@ class RunResult:
+         xfailed: int = 0,
+         warnings: int = 0,
+         deselected: int = 0,
++        *,
++        strict: bool = False,
+     ) -> None:
+         """Assert that the specified outcomes appear with the respective
+-        numbers (0 means it didn't occur) in the text output from a test run."""
++        numbers (0 means it didn't occur) in the text output from a test run.
++        
++        By default, only checks the outcomes that are explicitly specified in the function call.
++        If strict=True, checks all possible outcomes and requires exact matches.
++        """
+         __tracebackhide__ = True
+         from _pytest.pytester_assertions import assert_outcomes
+ 
+@@ -615,6 +621,7 @@ class RunResult:
+             xfailed=xfailed,
+             warnings=warnings,
+             deselected=deselected,
++            strict=strict,
+         )
+ 
+ 
+diff --git a/src/_pytest/pytester_assertions.py b/src/_pytest/pytester_assertions.py
+index 6a5aabece..5ee76607e 100644
+--- a/src/_pytest/pytester_assertions.py
++++ b/src/_pytest/pytester_assertions.py
+@@ -3,6 +3,7 @@
+ # contain them itself, since it is imported by the `pytest` module,
+ # hence cannot be subject to assertion rewriting, which requires a
+ # module to not be already imported.
++import sys
+ from typing import Dict
+ from typing import Sequence
+ from typing import Tuple
+@@ -44,9 +45,15 @@ def assert_outcomes(
+     xfailed: int = 0,
+     warnings: int = 0,
+     deselected: int = 0,
++    *,
++    strict: bool = False,
+ ) -> None:
+     """Assert that the specified outcomes appear with the respective
+-    numbers (0 means it didn't occur) in the text output from a test run."""
++    numbers (0 means it didn't occur) in the text output from a test run.
++    
++    By default, only checks the outcomes that are explicitly specified in the function call.
++    If strict=True, checks all possible outcomes and requires exact matches.
++    """
+     __tracebackhide__ = True
+ 
+     obtained = {
+@@ -59,14 +66,43 @@ def assert_outcomes(
+         "warnings": outcomes.get("warnings", 0),
+         "deselected": outcomes.get("deselected", 0),
+     }
+-    expected = {
+-        "passed": passed,
+-        "skipped": skipped,
+-        "failed": failed,
+-        "errors": errors,
+-        "xpassed": xpassed,
+-        "xfailed": xfailed,
+-        "warnings": warnings,
+-        "deselected": deselected,
+-    }
+-    assert obtained == expected
++    
++    if strict:
++        # In strict mode, check all outcomes
++        expected = {
++            "passed": passed,
++            "skipped": skipped,
++            "failed": failed,
++            "errors": errors,
++            "xpassed": xpassed,
++            "xfailed": xfailed,
++            "warnings": warnings,
++            "deselected": deselected,
++        }
++        assert obtained == expected, f"Outcomes {obtained} do not match expected {expected}"
++    else:
++        # In non-strict mode, only check passed, skipped, failed by default
++        # and any other outcomes that were explicitly specified (non-zero)
++        to_check = {
++            "passed": passed,
++            "skipped": skipped,
++            "failed": failed,
++        }
++        
++        # Add other non-zero outcomes to check
++        if errors != 0:
++            to_check["errors"] = errors
++        if xpassed != 0:
++            to_check["xpassed"] = xpassed
++        if xfailed != 0:
++            to_check["xfailed"] = xfailed
++        if warnings != 0:
++            to_check["warnings"] = warnings
++        if deselected != 0:
++            to_check["deselected"] = deselected
++            
++        # Check each specified outcome
++        for key, expected_value in to_check.items():
++            obtained_value = obtained.get(key, 0)
++            assert obtained_value == expected_value, \
++                f"Outcome '{key}' has value {obtained_value}, expected {expected_value}"

@@ -1,0 +1,21 @@
+diff --git a/src/_pytest/stepwise.py b/src/_pytest/stepwise.py
+index 97eae18fd..e8c3864d3 100644
+--- a/src/_pytest/stepwise.py
++++ b/src/_pytest/stepwise.py
+@@ -19,6 +19,7 @@ def pytest_addoption(parser: Parser) -> None:
+         help="exit on test failure and continue from last failing test next time",
+     )
+     group.addoption(
++        "--sw-skip",
+         "--stepwise-skip",
+         action="store_true",
+         dest="stepwise_skip",
+@@ -34,7 +35,7 @@ def pytest_configure(config: Config) -> None:
+ class StepwisePlugin:
+     def __init__(self, config: Config) -> None:
+         self.config = config
+-        self.active = config.getvalue("stepwise")
++        self.active = config.getvalue("stepwise") or config.getvalue("stepwise_skip")
+         self.session: Optional[Session] = None
+         self.report_status = ""
+ 

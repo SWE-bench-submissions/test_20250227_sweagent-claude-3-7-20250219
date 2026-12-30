@@ -1,0 +1,228 @@
+diff --git a/src/_pytest/fixtures.py b/src/_pytest/fixtures.py
+index 7761c4af8..c657f1d46 100644
+--- a/src/_pytest/fixtures.py
++++ b/src/_pytest/fixtures.py
+@@ -322,20 +322,65 @@ class FuncFixtureInfo(object):
+         tree. In this way the dependency tree can get pruned, and the closure
+         of argnames may get reduced.
+         """
++        # Find directly parametrized fixtures
++        parametrized_fixtures = set()
++        for argname in self.initialnames:
++            if argname in self.name2fixturedefs:
++                fixturedef = self.name2fixturedefs[argname][-1]
++                if fixturedef.func is get_direct_param_fixture_func:
++                    parametrized_fixtures.add(argname)
++        
++        # Find all fixtures that are dependencies of parametrized fixtures
++        # These should be removed from the closure
++        fixtures_to_remove = set()
++        for fixture in parametrized_fixtures:
++            # Find all fixtures that this parametrized fixture depends on
++            deps_to_check = set()
++            for name in self.names_closure:
++                if name in self.name2fixturedefs:
++                    # Check if this fixture is used by the parametrized fixture
++                    fixturedef = self.name2fixturedefs[name][-1]
++                    if fixture in fixturedef.argnames:
++                        deps_to_check.add(name)
++                        fixtures_to_remove.add(name)
++            
++            # Recursively find all dependencies
++            while deps_to_check:
++                dep = deps_to_check.pop()
++                if dep in self.name2fixturedefs:
++                    fixturedef = self.name2fixturedefs[dep][-1]
++                    for arg in fixturedef.argnames:
++                        if arg in self.names_closure and arg not in fixtures_to_remove:
++                            deps_to_check.add(arg)
++                            fixtures_to_remove.add(arg)
++        
++        # Start with a clean closure
+         closure = set()
+         working_set = set(self.initialnames)
++        
++        # Process all fixtures
+         while working_set:
+             argname = working_set.pop()
+-            # argname may be smth not included in the original names_closure,
+-            # in which case we ignore it. This currently happens with pseudo
+-            # FixtureDefs which wrap 'get_direct_param_fixture_func(request)'.
+-            # So they introduce the new dependency 'request' which might have
+-            # been missing in the original tree (closure).
+-            if argname not in closure and argname in self.names_closure:
+-                closure.add(argname)
+-                if argname in self.name2fixturedefs:
+-                    working_set.update(self.name2fixturedefs[argname][-1].argnames)
++            # Skip if already processed or not in original closure
++            if argname in closure or argname not in self.names_closure:
++                continue
++                
++            # Skip fixtures that should be removed
++            if argname in fixtures_to_remove:
++                continue
++                
++            # Add to closure
++            closure.add(argname)
++            
++            # If this is a parametrized fixture, don't add its dependencies
++            if argname in parametrized_fixtures:
++                continue
++                
++            # Add dependencies for non-parametrized fixtures
++            if argname in self.name2fixturedefs:
++                working_set.update(self.name2fixturedefs[argname][-1].argnames)
+ 
++        # Update names_closure while preserving order
+         self.names_closure[:] = sorted(closure, key=self.names_closure.index)
+ 
+ 
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 06d853f78..7bb3d6676 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -19,6 +19,7 @@ import six
+ import _pytest
+ from _pytest import deprecated
+ from _pytest import fixtures
++from _pytest.fixtures import get_direct_param_fixture_func
+ from _pytest import nodes
+ from _pytest._code import filter_traceback
+ from _pytest.compat import ascii_escaped
+@@ -421,17 +422,76 @@ class PyCollector(PyobjMixin, nodes.Collector):
+             # function really needs.
+             fixtureinfo.prune_dependency_tree()
+ 
+-            for callspec in metafunc._calls:
+-                subname = "%s[%s]" % (name, callspec.id)
+-                yield Function(
+-                    name=subname,
+-                    parent=self,
+-                    callspec=callspec,
+-                    callobj=funcobj,
+-                    fixtureinfo=fixtureinfo,
+-                    keywords={callspec.id: True},
+-                    originalname=name,
+-                )
++            # Find directly parametrized fixtures
++            parametrized_fixtures = set()
++            for argname in fixtureinfo.initialnames:
++                if argname in fixtureinfo.name2fixturedefs:
++                    fixturedef = fixtureinfo.name2fixturedefs[argname][-1]
++                    if fixturedef.func is get_direct_param_fixture_func:
++                        parametrized_fixtures.add(argname)
++            
++            # Check if we need to deduplicate test functions
++            need_deduplication = False
++            for fixture in parametrized_fixtures:
++                # Check if this fixture has dependencies
++                if fixture in fixtureinfo.name2fixturedefs:
++                    fixturedef = fixtureinfo.name2fixturedefs[fixture][-1]
++                    if fixturedef.argnames:
++                        need_deduplication = True
++                        break
++            
++            # If we need to deduplicate, group by the parameters of directly parametrized fixtures
++            if need_deduplication:
++                # Group callspecs by the values of directly parametrized fixtures
++                grouped_callspecs = {}
++                for callspec in metafunc._calls:
++                    # Create a key based on the values of directly parametrized fixtures
++                    key_parts = []
++                    for fixture in parametrized_fixtures:
++                        if fixture in callspec.params:
++                            key_parts.append((fixture, callspec.params[fixture]))
++                    key = tuple(key_parts)
++                    
++                    # Add to the group
++                    if key not in grouped_callspecs:
++                        grouped_callspecs[key] = []
++                    grouped_callspecs[key].append(callspec)
++                
++                # For each group, yield only the first callspec
++                for group in grouped_callspecs.values():
++                    callspec = group[0]
++                    
++                    # Create a test ID that only includes the directly parametrized fixtures
++                    id_parts = []
++                    for fixture in parametrized_fixtures:
++                        if fixture in callspec.params:
++                            id_parts.append(str(callspec.params[fixture]))
++                    
++                    filtered_id = "-".join(filter(None, id_parts))
++                    subname = "%s[%s]" % (name, filtered_id)
++                    
++                    yield Function(
++                        name=subname,
++                        parent=self,
++                        callspec=callspec,
++                        callobj=funcobj,
++                        fixtureinfo=fixtureinfo,
++                        keywords={filtered_id: True},
++                        originalname=name,
++                    )
++            else:
++                # Standard case: yield all callspecs
++                for callspec in metafunc._calls:
++                    subname = "%s[%s]" % (name, callspec.id)
++                    yield Function(
++                        name=subname,
++                        parent=self,
++                        callspec=callspec,
++                        callobj=funcobj,
++                        fixtureinfo=fixtureinfo,
++                        keywords={callspec.id: True},
++                        originalname=name,
++                    )
+ 
+ 
+ class Module(nodes.File, PyCollector):
+@@ -1023,10 +1083,20 @@ class Metafunc(fixtures.FuncargnamesCompatAttr):
+         # more than once) then we accumulate those calls generating the cartesian product
+         # of all calls
+         newcalls = []
+-        for callspec in self._calls or [CallSpec2(self)]:
++        
++        # Check if we're parametrizing a fixture
++        parametrizing_fixture = False
++        for argname in argnames:
++            if argname in self._arg2fixturedefs:
++                parametrizing_fixture = True
++                break
++        
++        # If we're parametrizing a fixture, we need to handle it specially
++        if parametrizing_fixture and not self._calls:
++            # Create a single call spec for each parameter value
+             for param_index, (param_id, param_set) in enumerate(zip(ids, parameters)):
+-                newcallspec = callspec.copy()
+-                newcallspec.setmulti2(
++                callspec = CallSpec2(self)
++                callspec.setmulti2(
+                     arg_values_types,
+                     argnames,
+                     param_set.values,
+@@ -1035,7 +1105,23 @@ class Metafunc(fixtures.FuncargnamesCompatAttr):
+                     scopenum,
+                     param_index,
+                 )
+-                newcalls.append(newcallspec)
++                newcalls.append(callspec)
++        else:
++            # Standard case: create the cartesian product
++            for callspec in self._calls or [CallSpec2(self)]:
++                for param_index, (param_id, param_set) in enumerate(zip(ids, parameters)):
++                    newcallspec = callspec.copy()
++                    newcallspec.setmulti2(
++                        arg_values_types,
++                        argnames,
++                        param_set.values,
++                        param_id,
++                        param_set.marks,
++                        scopenum,
++                        param_index,
++                    )
++                    newcalls.append(newcallspec)
++        
+         self._calls = newcalls
+ 
+     def _resolve_arg_ids(self, argnames, ids, parameters, item):

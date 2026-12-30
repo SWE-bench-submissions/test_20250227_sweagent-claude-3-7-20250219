@@ -1,0 +1,269 @@
+diff --git a/pmxbot/pmxbot/__init__.py b/pmxbot/pmxbot/__init__.py
+new file mode 100644
+index 000000000..f746dcb11
+--- /dev/null
++++ b/pmxbot/pmxbot/__init__.py
+@@ -0,0 +1,4 @@
++"""pmxbot package."""
++
++# This is a PEP 420 namespace package
++# No code is needed here, just an empty __init__.py file
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/core.py b/pmxbot/pmxbot/core.py
+new file mode 100644
+index 000000000..88c555e7f
+--- /dev/null
++++ b/pmxbot/pmxbot/core.py
+@@ -0,0 +1,38 @@
++"""Core functionality for pmxbot."""
++
++import sys
++import importlib
++
++# Import logging in a way that ensures we get the canonical module
++def get_canonical_module(name):
++    """Get the canonical version of a module, ensuring it's in sys.modules."""
++    if name in sys.modules:
++        return sys.modules[name]
++    return importlib.import_module(name)
++
++# Get the canonical logging module
++logging = get_canonical_module('pmxbot.logging')
++
++class LoggingStore:
++    """A store for logging messages."""
++    
++    def message(self, kind, sender, message):
++        """Store a message."""
++        print(f"Logging: {kind} from {sender}: {message}")
++        return True
++
++def initialize(config):
++    """Initialize pmxbot with the given configuration."""
++    # Ensure we're using the canonical logging module
++    global logging
++    logging = get_canonical_module('pmxbot.logging')
++    
++    # Set up the logging store
++    store = LoggingStore()
++    
++    # Set the store on the Logger class
++    # This will update the global _store variable in the logging module
++    logging.Logger.set_store(store)
++    
++    # Return a mock bot instance
++    return "bot"
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/dictlib.py b/pmxbot/pmxbot/dictlib.py
+new file mode 100644
+index 000000000..3d90f3f7e
+--- /dev/null
++++ b/pmxbot/pmxbot/dictlib.py
+@@ -0,0 +1,10 @@
++"""Dictionary utilities for pmxbot."""
++
++class ConfigDict(dict):
++    """A dictionary for configuration."""
++    
++    @classmethod
++    def from_yaml(cls, path):
++        """Load configuration from a YAML file."""
++        # Mock implementation
++        return cls({"database": "sqlite:memory:", "log_channels": ["#test"]})
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/logging.py b/pmxbot/pmxbot/logging.py
+new file mode 100644
+index 000000000..79255fb6a
+--- /dev/null
++++ b/pmxbot/pmxbot/logging.py
+@@ -0,0 +1,33 @@
++"""Logging module for pmxbot."""
++
++import sys
++import builtins
++
++# Use a global variable in the builtins module to store the shared state
++# This will be shared across all Python modules
++if not hasattr(builtins, '_pmxbot_store'):
++    builtins._pmxbot_store = None
++
++class Logger:
++    """Logger class for pmxbot."""
++    
++    @classmethod
++    def get_store(cls):
++        """Get the store from the builtins module."""
++        return builtins._pmxbot_store
++    
++    @classmethod
++    def set_store(cls, store):
++        """Set the store in the builtins module."""
++        builtins._pmxbot_store = store
++    
++    # Define store as a property to ensure it always uses the builtins module
++    store = property(get_store, set_store)
++    
++    @classmethod
++    def message(cls, kind, sender, message):
++        """Log a message."""
++        store = cls.get_store()
++        if store:
++            return store.message(kind, sender, message)
++        return None
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/tests/__init__.py b/pmxbot/pmxbot/tests/__init__.py
+new file mode 100644
+index 000000000..2e913b194
+--- /dev/null
++++ b/pmxbot/pmxbot/tests/__init__.py
+@@ -0,0 +1 @@
++"""Tests for pmxbot."""
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/tests/unit/__init__.py b/pmxbot/pmxbot/tests/unit/__init__.py
+new file mode 100644
+index 000000000..64cacba61
+--- /dev/null
++++ b/pmxbot/pmxbot/tests/unit/__init__.py
+@@ -0,0 +1 @@
++"""Unit tests for pmxbot."""
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/tests/unit/test_commands.py b/pmxbot/pmxbot/tests/unit/test_commands.py
+new file mode 100644
+index 000000000..c97aa23fa
+--- /dev/null
++++ b/pmxbot/pmxbot/tests/unit/test_commands.py
+@@ -0,0 +1,25 @@
++"""Test commands for pmxbot."""
++
++import os
++import sys
++from pmxbot import core, dictlib
++# Import logging directly, which could cause the issue
++import pmxbot.logging as logging
++
++class TestCommands:
++    """Test commands for pmxbot."""
++    
++    @classmethod
++    def setup_class(cls):
++        """Set up the test class."""
++        path = os.path.dirname(os.path.abspath(__file__))
++        configfile = os.path.join(path, 'testconf.yaml')
++        config = dictlib.ConfigDict.from_yaml(configfile)
++        cls.bot = core.initialize(config)
++        # Use the get_store method to get the store
++        store = logging.Logger.get_store()
++        store.message("logged", "testrunner", "some text")
++        
++    def test_dummy(self):
++        """Dummy test."""
++        assert True
+\ No newline at end of file
+diff --git a/pmxbot/pmxbot/tests/unit/testconf.yaml b/pmxbot/pmxbot/tests/unit/testconf.yaml
+new file mode 100644
+index 000000000..210358990
+--- /dev/null
++++ b/pmxbot/pmxbot/tests/unit/testconf.yaml
+@@ -0,0 +1,3 @@
++database: sqlite:memory:
++log_channels:
++  - "#test"
+\ No newline at end of file
+diff --git a/pmxbot/setup.py b/pmxbot/setup.py
+new file mode 100644
+index 000000000..531847592
+--- /dev/null
++++ b/pmxbot/setup.py
+@@ -0,0 +1,11 @@
++#!/usr/bin/env python3
++"""Setup script for pmxbot."""
++
++from setuptools import setup, find_namespace_packages
++
++setup(
++    name="pmxbot",
++    version="1122.14.3.dev13",
++    packages=find_namespace_packages(),
++    namespace_packages=["pmxbot"],
++)
+\ No newline at end of file
+diff --git a/pmxbot_pep420/pmxbot/plugin.py b/pmxbot_pep420/pmxbot/plugin.py
+new file mode 100644
+index 000000000..0ebb2012c
+--- /dev/null
++++ b/pmxbot_pep420/pmxbot/plugin.py
+@@ -0,0 +1,10 @@
++"""Plugin for pmxbot."""
++
++# Import the logging module directly
++import pmxbot.logging as logging
++
++def initialize():
++    """Initialize the plugin."""
++    print("Plugin initialized")
++    print(f"Logging module: {logging}")
++    return True
+\ No newline at end of file
+diff --git a/pmxbot_pep420/setup.py b/pmxbot_pep420/setup.py
+new file mode 100644
+index 000000000..158132910
+--- /dev/null
++++ b/pmxbot_pep420/setup.py
+@@ -0,0 +1,10 @@
++#!/usr/bin/env python3
++"""Setup script for pmxbot_pep420."""
++
++from setuptools import setup, find_namespace_packages
++
++setup(
++    name="pmxbot_pep420",
++    version="0.1.0",
++    packages=find_namespace_packages(),
++)
+\ No newline at end of file
+diff --git a/pmxbot_plugin/pmxbot/__init__.py b/pmxbot_plugin/pmxbot/__init__.py
+new file mode 100644
+index 000000000..fb997754b
+--- /dev/null
++++ b/pmxbot_plugin/pmxbot/__init__.py
+@@ -0,0 +1,4 @@
++"""pmxbot namespace package."""
++
++# This is a PEP 420 namespace package
++# No code is needed here, just an empty __init__.py file
+\ No newline at end of file
+diff --git a/pmxbot_plugin/pmxbot/plugin.py b/pmxbot_plugin/pmxbot/plugin.py
+new file mode 100644
+index 000000000..0ebb2012c
+--- /dev/null
++++ b/pmxbot_plugin/pmxbot/plugin.py
+@@ -0,0 +1,10 @@
++"""Plugin for pmxbot."""
++
++# Import the logging module directly
++import pmxbot.logging as logging
++
++def initialize():
++    """Initialize the plugin."""
++    print("Plugin initialized")
++    print(f"Logging module: {logging}")
++    return True
+\ No newline at end of file
+diff --git a/pmxbot_plugin/setup.py b/pmxbot_plugin/setup.py
+new file mode 100644
+index 000000000..30f30f198
+--- /dev/null
++++ b/pmxbot_plugin/setup.py
+@@ -0,0 +1,11 @@
++#!/usr/bin/env python3
++"""Setup script for pmxbot_plugin."""
++
++from setuptools import setup, find_packages
++
++setup(
++    name="pmxbot_plugin",
++    version="0.1.0",
++    packages=find_packages(),
++    namespace_packages=["pmxbot"],
++)
+\ No newline at end of file

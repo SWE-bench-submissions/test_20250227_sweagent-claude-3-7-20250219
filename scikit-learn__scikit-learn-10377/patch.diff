@@ -1,0 +1,43 @@
+diff --git a/sklearn/metrics/classification.py b/sklearn/metrics/classification.py
+index 8124b7d44..d03c8c2f4 100644
+--- a/sklearn/metrics/classification.py
++++ b/sklearn/metrics/classification.py
+@@ -1053,8 +1053,10 @@ def precision_recall_fscore_support(y_true, y_pred, beta=1.0, labels=None,
+         n_labels = None
+     else:
+         n_labels = len(labels)
+-        labels = np.hstack([labels, np.setdiff1d(present_labels, labels,
+-                                                 assume_unique=True)])
++        # For multilabel targets, we need to keep the original labels order for accurate slicing
++        if not y_type.startswith('multilabel'):
++            labels = np.hstack([labels, np.setdiff1d(present_labels, labels,
++                                                     assume_unique=True)])
+ 
+     # Calculate tp_sum, pred_sum, true_sum ###
+ 
+@@ -1063,15 +1065,16 @@ def precision_recall_fscore_support(y_true, y_pred, beta=1.0, labels=None,
+ 
+         # All labels are index integers for multilabel.
+         # Select labels:
+-        if not np.all(labels == present_labels):
+-            if np.max(labels) > np.max(present_labels):
+-                raise ValueError('All labels must be in [0, n labels). '
+-                                 'Got %d > %d' %
+-                                 (np.max(labels), np.max(present_labels)))
+-            if np.min(labels) < 0:
+-                raise ValueError('All labels must be in [0, n labels). '
+-                                 'Got %d < 0' % np.min(labels))
+-
++        if np.max(labels) > np.max(present_labels):
++            raise ValueError('All labels must be in [0, n labels). '
++                             'Got %d > %d' %
++                             (np.max(labels), np.max(present_labels)))
++        if np.min(labels) < 0:
++            raise ValueError('All labels must be in [0, n labels). '
++                             'Got %d < 0' % np.min(labels))
++
++        # For multilabel, always filter based on the provided labels
++        if n_labels is not None:
+             y_true = y_true[:, labels[:n_labels]]
+             y_pred = y_pred[:, labels[:n_labels]]
+ 

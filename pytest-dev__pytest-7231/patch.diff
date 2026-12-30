@@ -1,0 +1,62 @@
+diff --git a/src/_pytest/logging.py b/src/_pytest/logging.py
+index e2f691a31..e60623644 100644
+--- a/src/_pytest/logging.py
++++ b/src/_pytest/logging.py
+@@ -308,6 +308,28 @@ class LogCaptureHandler(logging.StreamHandler):
+         self.records.append(record)
+         super().emit(record)
+ 
++    def handleError(self, record: logging.LogRecord) -> None:
++        """Called when an error occurs during logging.
++        
++        Emits a warning in addition to the standard error handling so that
++        pytest can detect and report logging errors.
++        """
++        import warnings
++        from _pytest.warning_types import PytestWarning
++
++        t, v, tb = sys.exc_info()
++        try:
++            # First, perform the standard error handling
++            super().handleError(record)
++            
++            # Then emit a warning that pytest will detect
++            msg = f"Logging error: {v}"
++            if hasattr(record, 'msg') and hasattr(record, 'args'):
++                msg += f" (Message: {record.msg!r}, Arguments: {record.args!r})"
++            warnings.warn(PytestWarning(msg), stacklevel=2)
++        finally:
++            del t, v, tb
++
+     def reset(self) -> None:
+         self.records = []
+         self.stream = StringIO()
+@@ -736,6 +758,28 @@ class _LiveLoggingStreamHandler(logging.StreamHandler):
+                 self.stream.section("live log " + self._when, sep="-", bold=True)
+                 self._section_name_shown = True
+             super().emit(record)
++            
++    def handleError(self, record: logging.LogRecord) -> None:
++        """Called when an error occurs during logging.
++        
++        Emits a warning in addition to the standard error handling so that
++        pytest can detect and report logging errors.
++        """
++        import warnings
++        from _pytest.warning_types import PytestWarning
++
++        t, v, tb = sys.exc_info()
++        try:
++            # First, perform the standard error handling
++            super().handleError(record)
++            
++            # Then emit a warning that pytest will detect
++            msg = f"Logging error: {v}"
++            if hasattr(record, 'msg') and hasattr(record, 'args'):
++                msg += f" (Message: {record.msg!r}, Arguments: {record.args!r})"
++            warnings.warn(PytestWarning(msg), stacklevel=2)
++        finally:
++            del t, v, tb
+ 
+ 
+ class _LiveLoggingNullHandler(logging.NullHandler):

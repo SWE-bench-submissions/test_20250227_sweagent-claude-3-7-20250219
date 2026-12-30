@@ -1,0 +1,162 @@
+diff --git a/pylint/pyreverse/diagrams.py b/pylint/pyreverse/diagrams.py
+index bf9f67af6..faa6a0e19 100644
+--- a/pylint/pyreverse/diagrams.py
++++ b/pylint/pyreverse/diagrams.py
+@@ -84,6 +84,8 @@ class ClassDiagram(Figure, FilterMixIn):
+             for n, m in node.items()
+             if isinstance(m, astroid.FunctionDef) and decorated_with_property(m)
+         ]
++        
++        # Process instance attributes and their types
+         for node_name, associated_nodes in (
+             list(node.instance_attrs_type.items())
+             + list(node.locals_type.items())
+@@ -91,9 +93,55 @@ class ClassDiagram(Figure, FilterMixIn):
+         ):
+             if not self.show_attr(node_name):
+                 continue
+-            names = self.class_names(associated_nodes)
+-            if names:
+-                node_name = "{} : {}".format(node_name, ", ".join(names))
++                
++            # First check if we have a stored type annotation string
++            has_annotation = False
++            if hasattr(node, 'type_annotations') and node_name in node.type_annotations:
++                annotation_str = node.type_annotations[node_name]
++                # Clean up the annotation string
++                if annotation_str.startswith('typing.'):
++                    annotation_str = annotation_str[7:]  # Remove 'typing.' prefix
++                node_name = "{} : {}".format(node_name, annotation_str)
++                has_annotation = True
++            else:
++                # Check if any of the associated nodes is a type annotation
++                for node_obj in associated_nodes:
++                    if hasattr(node_obj, 'as_string'):
++                        # Try to get the string representation of the annotation
++                        try:
++                            annotation_str = node_obj.as_string()
++                            # Clean up the annotation string
++                            if annotation_str.startswith('typing.'):
++                                annotation_str = annotation_str[7:]  # Remove 'typing.' prefix
++                            if annotation_str != 'NoneType':
++                                node_name = "{} : {}".format(node_name, annotation_str)
++                                has_annotation = True
++                                break
++                        except (AttributeError, TypeError):
++                            pass
++                            
++                    if isinstance(node_obj, astroid.Name) and node_obj.name != 'NoneType':
++                        # This is likely a type annotation
++                        node_name = "{} : {}".format(node_name, node_obj.name)
++                        has_annotation = True
++                        break
++                    elif isinstance(node_obj, astroid.ClassDef) and node_obj.name != 'NoneType':
++                        # This is a class reference
++                        node_name = "{} : {}".format(node_name, node_obj.name)
++                        has_annotation = True
++                        break
++            
++            # If no type annotation was found, fall back to class names
++            if not has_annotation:
++                names = self.class_names(associated_nodes)
++                if names:
++                    # Filter out NoneType if there are other types
++                    filtered_names = [name for name in names if name != 'NoneType']
++                    if filtered_names:
++                        node_name = "{} : {}".format(node_name, ", ".join(filtered_names))
++                    else:
++                        node_name = "{} : {}".format(node_name, ", ".join(names))
++                        
+             attrs.append(node_name)
+         return sorted(attrs)
+ 
+diff --git a/pylint/pyreverse/inspector.py b/pylint/pyreverse/inspector.py
+index 8fa122022..57d132777 100644
+--- a/pylint/pyreverse/inspector.py
++++ b/pylint/pyreverse/inspector.py
+@@ -149,6 +149,7 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
+         * set the locals_type and instance_attrs_type mappings
+         * set the implements list and build it
+         * optionally tag the node with a unique id
++        * handle class variable annotations
+         """
+         if hasattr(node, "locals_type"):
+             return
+@@ -166,6 +167,26 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
+             for assignattr in assignattrs:
+                 if not isinstance(assignattr, astroid.Unknown):
+                     self.handle_assignattr_type(assignattr, node)
++                    
++        # Handle class variable annotations
++        for child in node.body:
++            if isinstance(child, astroid.AnnAssign):
++                # This is a variable with a type annotation
++                target_name = child.target.name
++                annotation = child.annotation
++                if annotation:
++                    node.locals_type[target_name].append(annotation)
++                    
++                    # Store the original annotation string for complex types
++                    if hasattr(annotation, 'as_string'):
++                        try:
++                            annotation_str = annotation.as_string()
++                            if not hasattr(node, 'type_annotations'):
++                                node.type_annotations = {}
++                            node.type_annotations[target_name] = annotation_str
++                        except (AttributeError, TypeError):
++                            pass
++                    
+         # resolve implemented interface
+         try:
+             node.implements = list(interfaces(node, self.inherited_interfaces))
+@@ -177,12 +198,50 @@ class Linker(IdGeneratorMixIn, utils.LocalsVisitor):
+ 
+         * set the locals_type mapping
+         * optionally tag the node with a unique id
++        * handle type annotations for parameters
+         """
+         if hasattr(node, "locals_type"):
+             return
+         node.locals_type = collections.defaultdict(list)
+         if self.tag:
+             node.uid = self.generate_id()
++            
++        # Handle type annotations for parameters if this is an __init__ method
++        if node.name == "__init__" and isinstance(node.parent, astroid.ClassDef):
++            parent_class = node.parent
++            if not hasattr(parent_class, "instance_attrs_type"):
++                parent_class.instance_attrs_type = collections.defaultdict(list)
++                
++            # Process parameter annotations
++            if hasattr(node.args, 'annotations') and node.args.annotations and hasattr(node.args, 'args') and node.args.args:
++                for i, arg in enumerate(node.args.args):
++                    # Skip 'self' parameter
++                    if i == 0 or arg.name == 'self':
++                        continue
++                    
++                    # If parameter has a type annotation
++                    if i < len(node.args.annotations) and node.args.annotations[i]:
++                        annotation = node.args.annotations[i]
++                        # Check if this parameter is assigned to an instance attribute
++                        for child in node.body:
++                            if isinstance(child, astroid.Assign):
++                                for target in child.targets:
++                                    if (isinstance(target, astroid.AssignAttr) and 
++                                        hasattr(target.expr, 'name') and
++                                        target.expr.name == 'self' and 
++                                        target.attrname == arg.name):
++                                        # Add the type annotation to instance_attrs_type
++                                        parent_class.instance_attrs_type[arg.name].append(annotation)
++                                        
++                                        # Store the original annotation string for complex types
++                                        if hasattr(annotation, 'as_string'):
++                                            try:
++                                                annotation_str = annotation.as_string()
++                                                if not hasattr(parent_class, 'type_annotations'):
++                                                    parent_class.type_annotations = {}
++                                                parent_class.type_annotations[arg.name] = annotation_str
++                                            except (AttributeError, TypeError):
++                                                pass
+ 
+     link_project = visit_project
+     link_module = visit_module

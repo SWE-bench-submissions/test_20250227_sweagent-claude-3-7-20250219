@@ -1,0 +1,59 @@
+diff --git a/sklearn/ensemble/gradient_boosting.py b/sklearn/ensemble/gradient_boosting.py
+index 413cc8a5a..d16ffb47d 100644
+--- a/sklearn/ensemble/gradient_boosting.py
++++ b/sklearn/ensemble/gradient_boosting.py
+@@ -1419,11 +1419,29 @@ class BaseGradientBoosting(BaseEnsemble, metaclass=ABCMeta):
+             # init state
+             self._init_state()
+ 
+-            # fit initial model - FIXME make sample_weight optional
+-            self.init_.fit(X, y, sample_weight)
++            # fit initial model
++            try:
++                self.init_.fit(X, y, sample_weight)
++            except TypeError:
++                # if sample_weight is not None, and estimator doesn't
++                # support it, raise error if weights are not uniform
++                if sample_weight is not None:
++                    # Check if sample_weight is uniform
++                    # We need to check if all weights are equal, not necessarily equal to 1.0
++                    if not np.allclose(sample_weight, sample_weight[0] * np.ones_like(sample_weight)):
++                        raise ValueError(
++                            "The initial estimator %s does not support"
++                            " sample weights." % self.init_.__class__.__name__
++                        )
++                self.init_.fit(X, y)
+ 
+             # init predictions
+             y_pred = self.init_.predict(X)
++            
++            # ensure y_pred has the correct shape and dtype
++            if y_pred.ndim == 1:
++                y_pred = y_pred.reshape(-1, 1)
++            y_pred = y_pred.astype(np.float64)
+             begin_at_stage = 0
+ 
+             # The rng state must be preserved if warm_start is True
+@@ -1444,6 +1462,11 @@ class BaseGradientBoosting(BaseEnsemble, metaclass=ABCMeta):
+             # matrices.
+             X = check_array(X, dtype=DTYPE, order="C", accept_sparse='csr')
+             y_pred = self._decision_function(X)
++            
++            # ensure y_pred has the correct shape and dtype
++            if y_pred.ndim == 1:
++                y_pred = y_pred.reshape(-1, 1)
++            y_pred = y_pred.astype(np.float64)
+             self._resize_state()
+ 
+         if self.presort is True and issparse(X):
+@@ -1580,6 +1603,10 @@ class BaseGradientBoosting(BaseEnsemble, metaclass=ABCMeta):
+             raise ValueError("X.shape[1] should be {0:d}, not {1:d}.".format(
+                 self.n_features_, X.shape[1]))
+         score = self.init_.predict(X).astype(np.float64)
++        
++        # Reshape if necessary (for sklearn estimators that return 1d array)
++        if score.ndim == 1:
++            score = score.reshape(-1, 1)
+         return score
+ 
+     def _decision_function(self, X):

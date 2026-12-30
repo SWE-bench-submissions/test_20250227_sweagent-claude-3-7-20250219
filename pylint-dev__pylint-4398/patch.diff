@@ -1,0 +1,72 @@
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index a151c4451..8036a3974 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -264,6 +264,17 @@ class PyLinter(
+                     "help": "Specify a score threshold to be exceeded before program exits with error.",
+                 },
+             ),
++            (
++                "fail-on",
++                {
++                    "default": "",
++                    "type": "string",
++                    "metavar": "<msg_ids>",
++                    "help": "Return non-zero exit code if any of these messages/categories are detected, "
++                           "even if score is above --fail-under value. "
++                           "Syntax: <msg_ids> is a comma-separated list of message ids or message categories.",
++                },
++            ),
+             (
+                 "confidence",
+                 {
+diff --git a/pylint/lint/run.py b/pylint/lint/run.py
+index 073af8560..c03116b42 100644
+--- a/pylint/lint/run.py
++++ b/pylint/lint/run.py
+@@ -6,7 +6,7 @@ import sys
+ import warnings
+ 
+ from pylint import __pkginfo__, config, extensions, interfaces
+-from pylint.constants import full_version
++from pylint.constants import full_version, MSG_TYPES, MSG_TYPES_STATUS
+ from pylint.lint.pylinter import PyLinter
+ from pylint.lint.utils import ArgumentPreprocessingError, preprocess_options
+ from pylint.utils import utils
+@@ -392,9 +392,34 @@ group are mutually exclusive.",
+             if linter.config.exit_zero:
+                 sys.exit(0)
+             else:
+-                if score_value and score_value >= linter.config.fail_under:
++                # Check if any specified message types or IDs were detected
++                fail_on_exit_code = 0
++                if linter.config.fail_on:
++                    fail_on_items = [item.strip() for item in linter.config.fail_on.split(",")]
++                    
++                    # Check for message categories (E, W, I, C, R, F)
++                    for category in fail_on_items:
++                        if len(category) == 1 and category in MSG_TYPES:
++                            # If this category has messages, set the exit code
++                            if self.linter.msg_status & MSG_TYPES_STATUS[category]:
++                                fail_on_exit_code = self.linter.msg_status
++                                break
++                    
++                    # If no category match, check for specific message IDs
++                    if fail_on_exit_code == 0:
++                        for msgid in fail_on_items:
++                            if msgid in self.linter.stats.by_msg:
++                                fail_on_exit_code = 1
++                                break
++                
++                # If --fail-on triggered, use that exit code
++                if fail_on_exit_code != 0:
++                    sys.exit(fail_on_exit_code)
++                # Otherwise use the standard logic
++                elif score_value and score_value >= linter.config.fail_under:
+                     sys.exit(0)
+-                sys.exit(self.linter.msg_status)
++                else:
++                    sys.exit(self.linter.msg_status)
+ 
+     def version_asked(self, _, __):
+         """callback for version (i.e. before option parsing)"""

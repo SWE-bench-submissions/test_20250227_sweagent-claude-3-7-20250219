@@ -1,0 +1,22 @@
+diff --git a/src/_pytest/pytester.py b/src/_pytest/pytester.py
+index af73b6392..d50de08e1 100644
+--- a/src/_pytest/pytester.py
++++ b/src/_pytest/pytester.py
+@@ -604,6 +604,17 @@ class RunResult:
+             xpassed=xpassed,
+             xfailed=xfailed,
+         )
++        
++    def assert_warnings(self, count: int = 0) -> None:
++        """Assert that the specified number of warnings appear in the text output from a test run.
++        
++        Args:
++            count: Expected number of warnings (0 means no warnings).
++        """
++        __tracebackhide__ = True
++        outcomes = self.parseoutcomes()
++        warnings_count = outcomes.get("warnings", 0)
++        assert warnings_count == count, f"Expected {count} warnings but got {warnings_count}"
+ 
+ 
+ class CwdSnapshot:

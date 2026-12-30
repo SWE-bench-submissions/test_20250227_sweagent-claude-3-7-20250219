@@ -1,0 +1,630 @@
+diff --git a/debug_single_output.py b/debug_single_output.py
+new file mode 100644
+index 000000000..e69de29bb
+diff --git a/debug_single_output2.py b/debug_single_output2.py
+new file mode 100644
+index 000000000..e7ecde4b1
+--- /dev/null
++++ b/debug_single_output2.py
+@@ -0,0 +1,52 @@
++import numpy as np
++from sklearn.ensemble import RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Single output string values
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++
++# Try with RandomForestRegressor
++print("Testing with RandomForestRegressor for single output string values")
++reg = RandomForestRegressor(random_state=0, bootstrap=False)
++reg.fit(X_train, y_single)
++
++# Print internal state
++print("Classes:", reg.classes_)
++print("n_classes:", reg.n_classes_)
++print("n_outputs:", reg.n_outputs_)
++print("Has _y_encoded:", hasattr(reg, '_y_encoded'))
++if hasattr(reg, '_y_encoded'):
++    print("_y_encoded value:", reg._y_encoded)
++
++# Make predictions
++print("\nBefore predict:")
++print("Estimators:", len(reg.estimators_))
++for i, est in enumerate(reg.estimators_[:2]):  # Just show first 2
++    print(f"Estimator {i} predict output type:", type(est.predict(X_test)))
++    print(f"Estimator {i} predict output:", est.predict(X_test))
++
++# Add debug to the predict method
++original_predict = reg.predict
++
++def debug_predict(self, X):
++    print("\nInside predict method:")
++    result = original_predict(X)
++    print("Raw result:", result)
++    print("Result type:", type(result))
++    print("Result shape:", result.shape if hasattr(result, 'shape') else "no shape")
++    return result
++
++# Monkey patch the predict method
++import types
++reg.predict = types.MethodType(debug_predict, reg)
++
++# Make predictions
++y_pred = reg.predict(X_test)
++print("\nFinal predictions:", y_pred)
++print("Prediction type:", type(y_pred))
++print("Prediction shape:", y_pred.shape if hasattr(y_pred, 'shape') else "no shape")
+\ No newline at end of file
+diff --git a/debug_single_output3.py b/debug_single_output3.py
+new file mode 100644
+index 000000000..1d39e3dd1
+--- /dev/null
++++ b/debug_single_output3.py
+@@ -0,0 +1,45 @@
++import numpy as np
++from sklearn.ensemble import RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Single output string values
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++
++# Try with RandomForestRegressor
++print("Testing with RandomForestRegressor for single output string values")
++reg = RandomForestRegressor(random_state=0, bootstrap=False)
++
++# Monkey patch the predict method to debug
++original_predict = RandomForestRegressor.predict
++
++def debug_predict(self, X):
++    print("\nInside predict method:")
++    print("self.n_outputs_:", self.n_outputs_)
++    print("hasattr(self, '_y_encoded'):", hasattr(self, '_y_encoded'))
++    if hasattr(self, '_y_encoded'):
++        print("self._y_encoded:", self._y_encoded)
++    print("self.classes_:", self.classes_)
++    
++    # Call the original method
++    result = original_predict(self, X)
++    
++    print("Result:", result)
++    print("Result type:", type(result))
++    print("Result shape:", result.shape if hasattr(result, 'shape') else "no shape")
++    return result
++
++# Replace the method
++RandomForestRegressor.predict = debug_predict
++
++# Fit and predict
++reg.fit(X_train, y_single)
++y_pred = reg.predict(X_test)
++
++print("\nFinal predictions:", y_pred)
++print("Prediction type:", type(y_pred))
++print("Prediction shape:", y_pred.shape if hasattr(y_pred, 'shape') else "no shape")
+\ No newline at end of file
+diff --git a/debug_single_output4.py b/debug_single_output4.py
+new file mode 100644
+index 000000000..e8903b645
+--- /dev/null
++++ b/debug_single_output4.py
+@@ -0,0 +1,38 @@
++import numpy as np
++from sklearn.ensemble import RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Single output string values
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++
++# Try with RandomForestRegressor
++print("Testing with RandomForestRegressor for single output string values")
++reg = RandomForestRegressor(random_state=0, bootstrap=False)
++reg.fit(X_train, y_single)
++
++# Print internal state
++print("Classes:", reg.classes_)
++print("n_classes:", reg.n_classes_)
++print("n_outputs:", reg.n_outputs_)
++print("Has _y_encoded:", hasattr(reg, '_y_encoded'))
++if hasattr(reg, '_y_encoded'):
++    print("_y_encoded value:", reg._y_encoded)
++print("Has _is_1d_output:", hasattr(reg, '_is_1d_output'))
++if hasattr(reg, '_is_1d_output'):
++    print("_is_1d_output value:", reg._is_1d_output)
++
++# Get raw predictions from estimators
++print("\nRaw predictions from estimators:")
++for i, est in enumerate(reg.estimators_[:3]):  # Just show first 3
++    print(f"Estimator {i} predict:", est.predict(X_test))
++
++# Make predictions
++y_pred = reg.predict(X_test)
++print("\nFinal predictions:", y_pred)
++print("Prediction type:", type(y_pred))
++print("Prediction shape:", y_pred.shape if hasattr(y_pred, 'shape') else "no shape")
+\ No newline at end of file
+diff --git a/debug_single_output5.py b/debug_single_output5.py
+new file mode 100644
+index 000000000..9aa46cf62
+--- /dev/null
++++ b/debug_single_output5.py
+@@ -0,0 +1,33 @@
++import numpy as np
++from sklearn.ensemble import RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Single output string values
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++
++# Try with RandomForestRegressor
++print("Testing with RandomForestRegressor for single output string values")
++reg = RandomForestRegressor(random_state=0, bootstrap=False)
++reg.fit(X_train, y_single)
++
++# Print internal state
++print("Classes:", reg.classes_)
++print("Classes type:", type(reg.classes_))
++print("Classes[0] type:", type(reg.classes_[0]))
++print("Classes[0][0] type:", type(reg.classes_[0][0]))
++print("Classes[0][0]:", repr(reg.classes_[0][0]))
++print("Classes[0][1]:", repr(reg.classes_[0][1]))
++print("Classes[0][2]:", repr(reg.classes_[0][2]))
++print("Classes[0][3]:", repr(reg.classes_[0][3]))
++
++# Make predictions
++y_pred = reg.predict(X_test)
++print("\nPredictions:", y_pred)
++print("Predictions type:", type(y_pred))
++print("Predictions[0] type:", type(y_pred[0]))
++print("Predictions[0]:", repr(y_pred[0]))
+\ No newline at end of file
+diff --git a/debug_single_output6.py b/debug_single_output6.py
+new file mode 100644
+index 000000000..db575c3a7
+--- /dev/null
++++ b/debug_single_output6.py
+@@ -0,0 +1,59 @@
++import numpy as np
++from sklearn.ensemble import RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Single output string values
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++
++# Try with RandomForestRegressor
++print("Testing with RandomForestRegressor for single output string values")
++reg = RandomForestRegressor(random_state=0, bootstrap=False)
++reg.fit(X_train, y_single)
++
++# Print internal state
++print("Classes:", reg.classes_)
++print("Classes type:", type(reg.classes_))
++print("Classes[0] type:", type(reg.classes_[0]))
++print("Classes[0][0] type:", type(reg.classes_[0][0]))
++print("Classes[0][0]:", repr(reg.classes_[0][0]))
++print("Classes[0][1]:", repr(reg.classes_[0][1]))
++print("Classes[0][2]:", repr(reg.classes_[0][2]))
++print("Classes[0][3]:", repr(reg.classes_[0][3]))
++
++# Get raw predictions from estimators
++print("\nRaw predictions from estimators:")
++for i, est in enumerate(reg.estimators_[:3]):  # Just show first 3
++    preds = est.predict(X_test)
++    print(f"Estimator {i} predict:", preds)
++    print(f"Estimator {i} predict type:", type(preds))
++    print(f"Estimator {i} predict[0] type:", type(preds[0]))
++
++# Add debug to the predict method
++original_predict = reg.predict
++
++def debug_predict(self, X):
++    print("\nInside predict method:")
++    # Call the original method
++    result = original_predict(X)
++    
++    print("Result:", result)
++    print("Result type:", type(result))
++    print("Result shape:", result.shape if hasattr(result, 'shape') else "no shape")
++    print("Result[0] type:", type(result[0]))
++    print("Result[0]:", repr(result[0]))
++    return result
++
++# Monkey patch the predict method
++import types
++reg.predict = types.MethodType(debug_predict, reg)
++
++# Make predictions
++y_pred = reg.predict(X_test)
++print("\nFinal predictions:", y_pred)
++print("Prediction type:", type(y_pred))
++print("Prediction shape:", y_pred.shape if hasattr(y_pred, 'shape') else "no shape")
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 000000000..3e56e7c8b
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,32 @@
++import numpy as np
++from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++y_train = [["red", "blue"], ["red", "blue"], ["red", "blue"], ["green", "green"],
++           ["green", "green"], ["green", "green"], ["red", "purple"],
++           ["red", "purple"], ["red", "purple"], ["green", "yellow"],
++           ["green", "yellow"], ["green", "yellow"]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++y_test = [["red", "blue"], ["green", "green"], ["red", "purple"], ["green", "yellow"]]
++
++# Try with RandomForestClassifier
++print("Testing with RandomForestClassifier...")
++try:
++    clf = RandomForestClassifier(random_state=0, bootstrap=False)
++    clf.fit(X_train, y_train)
++    y_pred = clf.predict(X_test)
++    print("Success! Predictions:", y_pred)
++except Exception as e:
++    print("Error:", str(e))
++
++# Try with RandomForestRegressor
++print("\nTesting with RandomForestRegressor...")
++try:
++    reg = RandomForestRegressor(random_state=0, bootstrap=False)
++    reg.fit(X_train, y_train)
++    y_pred = reg.predict(X_test)
++    print("Success! Predictions:", y_pred)
++except Exception as e:
++    print("Error:", str(e))
+\ No newline at end of file
+diff --git a/reproduce_error_fixed.py b/reproduce_error_fixed.py
+new file mode 100644
+index 000000000..82b0b2138
+--- /dev/null
++++ b/reproduce_error_fixed.py
+@@ -0,0 +1,34 @@
++import numpy as np
++from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++y_train = [["red", "blue"], ["red", "blue"], ["red", "blue"], ["green", "green"],
++           ["green", "green"], ["green", "green"], ["red", "purple"],
++           ["red", "purple"], ["red", "purple"], ["green", "yellow"],
++           ["green", "yellow"], ["green", "yellow"]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++y_test = [["red", "blue"], ["green", "green"], ["red", "purple"], ["green", "yellow"]]
++
++# Try with RandomForestClassifier
++print("Testing with RandomForestClassifier...")
++try:
++    clf = RandomForestClassifier(random_state=0, bootstrap=False)
++    clf.fit(X_train, y_train)
++    y_pred = clf.predict(X_test)
++    print("Success! Predictions:", y_pred)
++    print("Matches expected:", np.array_equal(y_pred, y_test))
++except Exception as e:
++    print("Error:", str(e))
++
++# Try with RandomForestRegressor
++print("\nTesting with RandomForestRegressor...")
++try:
++    reg = RandomForestRegressor(random_state=0, bootstrap=False)
++    reg.fit(X_train, y_train)
++    y_pred = reg.predict(X_test)
++    print("Success! Predictions:", y_pred)
++    print("Matches expected:", np.array_equal(y_pred, y_test))
++except Exception as e:
++    print("Error:", str(e))
+\ No newline at end of file
+diff --git a/sklearn/ensemble/forest.py b/sklearn/ensemble/forest.py
+index 33d166d00..a0969bca4 100644
+--- a/sklearn/ensemble/forest.py
++++ b/sklearn/ensemble/forest.py
+@@ -49,7 +49,7 @@ import numpy as np
+ from scipy.sparse import issparse
+ from scipy.sparse import hstack as sparse_hstack
+ 
+-from ..base import ClassifierMixin, RegressorMixin
++from ..base import ClassifierMixin, RegressorMixin, is_classifier
+ from ..utils._joblib import Parallel, delayed
+ from ..externals import six
+ from ..metrics import r2_score
+@@ -275,8 +275,20 @@ class BaseForest(six.with_metaclass(ABCMeta, BaseEnsemble)):
+ 
+         y, expanded_class_weight = self._validate_y_class_weight(y)
+ 
+-        if getattr(y, "dtype", None) != DOUBLE or not y.flags.contiguous:
+-            y = np.ascontiguousarray(y, dtype=DOUBLE)
++        # For classification, y is already converted to indices by _validate_y_class_weight
++        # For regression with non-numeric outputs, we need to handle it differently
++        if is_classifier(self):
++            if getattr(y, "dtype", None) != DOUBLE or not y.flags.contiguous:
++                y = np.ascontiguousarray(y, dtype=DOUBLE)
++        else:
++            # For regression, only convert to float if the data type is numeric
++            try:
++                if getattr(y, "dtype", None) != DOUBLE or not y.flags.contiguous:
++                    y = np.ascontiguousarray(y, dtype=DOUBLE)
++            except (ValueError, TypeError):
++                # If conversion fails, it means we have non-numeric data
++                # We'll handle this in the regressor's _validate_y_class_weight method
++                pass
+ 
+         if expanded_class_weight is not None:
+             if sample_weight is not None:
+@@ -547,7 +559,8 @@ class ForestClassifier(six.with_metaclass(ABCMeta, BaseForest,
+ 
+         else:
+             n_samples = proba[0].shape[0]
+-            predictions = np.zeros((n_samples, self.n_outputs_))
++            # Use object dtype to handle both numeric and string class labels
++            predictions = np.zeros((n_samples, self.n_outputs_), dtype=object)
+ 
+             for k in range(self.n_outputs_):
+                 predictions[:, k] = self.classes_[k].take(np.argmax(proba[k],
+@@ -665,6 +678,60 @@ class ForestRegressor(six.with_metaclass(ABCMeta, BaseForest, RegressorMixin)):
+             verbose=verbose,
+             warm_start=warm_start)
+ 
++    def _validate_y_class_weight(self, y):
++        """Validate y and class_weight for the regressor.
++        
++        For regression with non-numeric outputs, we need to encode the outputs
++        as indices similar to classification.
++        """
++        # Check if y contains non-numeric data
++        try:
++            np.ascontiguousarray(y, dtype=DOUBLE)
++            # If conversion succeeds, it's numeric data
++            return y, None
++        except (ValueError, TypeError):
++            # If conversion fails, it's non-numeric data
++            # Handle it similar to classification by encoding outputs as indices
++            self.classes_ = []
++            self.n_classes_ = []
++            
++            # Handle both single output and multioutput cases
++            if y.ndim == 1:
++                # Single output case
++                classes_k, y_store_unique_indices = np.unique(y, return_inverse=True)
++                # Store the original classes as a list of strings
++                self.classes_.append([str(c) for c in classes_k])
++                self.n_classes_.append(len(classes_k))
++                # Create a mapping dictionary for prediction
++                self._class_map = {i: str(c) for i, c in enumerate(classes_k)}
++                # Reshape to match the expected 2D shape
++                y_store_unique_indices = y_store_unique_indices.reshape(-1, 1)
++                # Store that this is a 1D input for later use in predict
++                self._is_1d_output = True
++            else:
++                # Multioutput case
++                y_store_unique_indices = np.zeros(y.shape, dtype=np.int)
++                # Create a list of mapping dictionaries for each output
++                self._class_map = []
++                for k in range(self.n_outputs_):
++                    classes_k, y_store_unique_indices[:, k] = np.unique(y[:, k], return_inverse=True)
++                    # Store the original classes as a list of strings
++                    self.classes_.append([str(c) for c in classes_k])
++                    self.n_classes_.append(len(classes_k))
++                    # Create a mapping dictionary for this output
++                    self._class_map.append({i: str(c) for i, c in enumerate(classes_k)})
++                # Only set to False if it's truly multioutput (more than 1 column)
++                if y.shape[1] > 1:
++                    self._is_1d_output = False
++                else:
++                    # Single column in 2D array should be treated like 1D
++                    self._is_1d_output = True
++            
++            # Store original y for later use in predict
++            self._y_encoded = True
++            
++            return y_store_unique_indices, None
++
+     def predict(self, X):
+         """Predict regression target for X.
+ 
+@@ -704,6 +771,45 @@ class ForestRegressor(six.with_metaclass(ABCMeta, BaseForest, RegressorMixin)):
+             for e in self.estimators_)
+ 
+         y_hat /= len(self.estimators_)
++        
++        # If we encoded string outputs, we need to convert the predictions back
++        if hasattr(self, '_y_encoded') and self._y_encoded:
++            if self.n_outputs_ == 1:
++                # Handle single output case
++                if len(y_hat.shape) == 1:
++                    # Direct 1D array - need to ensure we get the right index
++                    indices = np.round(y_hat).astype(int).clip(0, len(self.classes_[0])-1)
++                else:
++                    # 2D array with single column
++                    indices = np.round(y_hat.ravel()).astype(int).clip(0, len(self.classes_[0])-1)
++                
++                # Create a new array with object dtype to store the string values
++                result = np.empty(len(indices), dtype=object)
++                for i, idx in enumerate(indices):
++                    # Use the mapping dictionary to get the full string
++                    if isinstance(self._class_map, dict):
++                        # Single output case
++                        result[i] = self._class_map[idx]
++                    else:
++                        # Multioutput case with single column
++                        result[i] = self._class_map[0][idx]
++                
++                # If original input was 1D, return 1D result
++                if hasattr(self, '_is_1d_output') and self._is_1d_output:
++                    # Return a 1D array for single output
++                    y_hat = result
++                else:
++                    # Otherwise reshape to 2D for consistency
++                    y_hat = result.reshape(-1, 1)
++            else:
++                # For multioutput, convert each output separately
++                y_pred = np.empty((X.shape[0], self.n_outputs_), dtype=object)
++                for k in range(self.n_outputs_):
++                    indices = np.round(y_hat[:, k]).astype(int).clip(0, len(self.classes_[k])-1)
++                    for i, idx in enumerate(indices):
++                        # Use the mapping dictionary to get the full string
++                        y_pred[i, k] = self._class_map[k][idx]
++                y_hat = y_pred
+ 
+         return y_hat
+ 
+diff --git a/test_edge_cases.py b/test_edge_cases.py
+new file mode 100644
+index 000000000..0597f9404
+--- /dev/null
++++ b/test_edge_cases.py
+@@ -0,0 +1,97 @@
++import numpy as np
++from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
++
++print("Testing edge cases for multioutput forest models with non-numeric DVs")
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Edge case 1: Mixed numeric and string outputs
++print("\nEdge case 1: Mixed numeric and string outputs")
++y_mixed = [[1, "blue"], [2, "blue"], [3, "blue"], [4, "green"],
++           [5, "green"], [6, "green"], [7, "purple"],
++           [8, "purple"], [9, "purple"], [10, "yellow"],
++           [11, "yellow"], [12, "yellow"]]
++
++try:
++    clf = RandomForestClassifier(random_state=0, bootstrap=False)
++    clf.fit(X_train, y_mixed)
++    y_pred = clf.predict(X_test)
++    print("  RandomForestClassifier success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestClassifier error:", str(e))
++
++try:
++    reg = RandomForestRegressor(random_state=0, bootstrap=False)
++    reg.fit(X_train, y_mixed)
++    y_pred = reg.predict(X_test)
++    print("  RandomForestRegressor success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestRegressor error:", str(e))
++
++# Edge case 2: Single output string values
++print("\nEdge case 2: Single output string values")
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++
++try:
++    clf = RandomForestClassifier(random_state=0, bootstrap=False)
++    clf.fit(X_train, y_single)
++    y_pred = clf.predict(X_test)
++    print("  RandomForestClassifier success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestClassifier error:", str(e))
++
++try:
++    reg = RandomForestRegressor(random_state=0, bootstrap=False)
++    reg.fit(X_train, y_single)
++    y_pred = reg.predict(X_test)
++    print("  RandomForestRegressor success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestRegressor error:", str(e))
++
++# Edge case 3: More than 2 outputs with strings
++print("\nEdge case 3: More than 2 outputs with strings")
++y_multi = [["red", "blue", "cat"], ["red", "blue", "cat"], ["red", "blue", "cat"], 
++           ["green", "green", "dog"], ["green", "green", "dog"], ["green", "green", "dog"], 
++           ["red", "purple", "bird"], ["red", "purple", "bird"], ["red", "purple", "bird"], 
++           ["green", "yellow", "fish"], ["green", "yellow", "fish"], ["green", "yellow", "fish"]]
++
++try:
++    clf = RandomForestClassifier(random_state=0, bootstrap=False)
++    clf.fit(X_train, y_multi)
++    y_pred = clf.predict(X_test)
++    print("  RandomForestClassifier success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestClassifier error:", str(e))
++
++try:
++    reg = RandomForestRegressor(random_state=0, bootstrap=False)
++    reg.fit(X_train, y_multi)
++    y_pred = reg.predict(X_test)
++    print("  RandomForestRegressor success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestRegressor error:", str(e))
++
++# Edge case 4: Numeric outputs (should still work)
++print("\nEdge case 4: Numeric outputs (should still work)")
++y_numeric = [[1, 2], [1, 2], [1, 2], [3, 4], [3, 4], [3, 4], 
++             [5, 6], [5, 6], [5, 6], [7, 8], [7, 8], [7, 8]]
++
++try:
++    clf = RandomForestClassifier(random_state=0, bootstrap=False)
++    clf.fit(X_train, y_numeric)
++    y_pred = clf.predict(X_test)
++    print("  RandomForestClassifier success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestClassifier error:", str(e))
++
++try:
++    reg = RandomForestRegressor(random_state=0, bootstrap=False)
++    reg.fit(X_train, y_numeric)
++    y_pred = reg.predict(X_test)
++    print("  RandomForestRegressor success! Predictions:", y_pred)
++except Exception as e:
++    print("  RandomForestRegressor error:", str(e))
+\ No newline at end of file
+diff --git a/test_single_output.py b/test_single_output.py
+new file mode 100644
+index 000000000..25c038de0
+--- /dev/null
++++ b/test_single_output.py
+@@ -0,0 +1,21 @@
++import numpy as np
++from sklearn.ensemble import RandomForestRegressor
++
++# Test data
++X_train = [[-2, -1], [-1, -1], [-1, -2], [1, 1], [1, 2], [2, 1], [-2, 1],
++           [-1, 1], [-1, 2], [2, -1], [1, -1], [1, -2]]
++X_test = [[-1, -1], [1, 1], [-1, 1], [1, -1]]
++
++# Single output string values
++y_single = ["red", "red", "red", "green", "green", "green", 
++            "purple", "purple", "purple", "yellow", "yellow", "yellow"]
++y_expected = ["red", "green", "purple", "yellow"]
++
++# Try with RandomForestRegressor
++print("Testing with RandomForestRegressor for single output string values")
++reg = RandomForestRegressor(random_state=0, bootstrap=False)
++reg.fit(X_train, y_single)
++y_pred = reg.predict(X_test)
++print("Predictions:", y_pred)
++print("Expected:", y_expected)
++print("Matches expected:", np.array_equal(y_pred, y_expected))
+\ No newline at end of file

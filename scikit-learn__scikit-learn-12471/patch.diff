@@ -1,0 +1,20 @@
+diff --git a/sklearn/preprocessing/_encoders.py b/sklearn/preprocessing/_encoders.py
+index 1e05aba59..f123c490b 100644
+--- a/sklearn/preprocessing/_encoders.py
++++ b/sklearn/preprocessing/_encoders.py
+@@ -555,7 +555,14 @@ class OneHotEncoder(_BaseEncoder):
+     def _transform_new(self, X):
+         """New implementation assuming categorical input"""
+         X_temp = check_array(X, dtype=None)
+-        if not hasattr(X, 'dtype') and np.issubdtype(X_temp.dtype, np.str_):
++        
++        # Always convert to object dtype if we have string arrays and handle_unknown='ignore'
++        # This prevents truncation issues when replacing unknown values
++        if (self.handle_unknown == 'ignore' and 
++            hasattr(X_temp, 'dtype') and 
++            np.issubdtype(X_temp.dtype, np.character)):
++            X = X_temp.astype(np.object)
++        elif not hasattr(X, 'dtype') and np.issubdtype(X_temp.dtype, np.str_):
+             X = check_array(X, dtype=np.object)
+         else:
+             X = X_temp

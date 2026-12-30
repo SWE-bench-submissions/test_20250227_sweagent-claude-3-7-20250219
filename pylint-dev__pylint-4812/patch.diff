@@ -1,0 +1,29 @@
+diff --git a/pylint/config/option_manager_mixin.py b/pylint/config/option_manager_mixin.py
+index 5aa2323f0..9b9c38d97 100644
+--- a/pylint/config/option_manager_mixin.py
++++ b/pylint/config/option_manager_mixin.py
+@@ -258,7 +258,24 @@ class OptionsManagerMixIn:
+         if config_file is None:
+             config_file = self.config_file
+         if config_file is not None:
++            # First expand user directory (e.g., ~)
+             config_file = os.path.expanduser(config_file)
++            
++            # Then expand environment variables
++            config_file = os.path.expandvars(config_file)
++            
++            # Handle Windows-style environment variables (%VAR%) on non-Windows platforms
++            # or if they weren't expanded by expandvars
++            if "%" in config_file:
++                import re
++                import platform
++                # Only process if we have matching pairs of %
++                if config_file.count("%") >= 2:
++                    env_vars = re.findall(r"%([^%]+)%", config_file)
++                    for var in env_vars:
++                        if var in os.environ:
++                            config_file = config_file.replace(f"%{var}%", os.environ[var])
++            
+             if not os.path.exists(config_file):
+                 raise OSError(f"The config file {config_file} doesn't exist!")
+ 

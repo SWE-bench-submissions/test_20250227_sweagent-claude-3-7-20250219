@@ -1,0 +1,15 @@
+diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py
+index 40bc4d496..ff8bf2a0e 100644
+--- a/src/_pytest/nodes.py
++++ b/src/_pytest/nodes.py
+@@ -125,6 +125,10 @@ class NodeMeta(type):
+         fail(msg, pytrace=False)
+ 
+     def _create(self, *k, **kw):
++        # Remove 'path' if the class doesn't accept it in its __init__ method
++        # This fixes the issue with plugins like pytest-black and pytest-checkdocs
++        if "path" in kw and "path" not in self.__init__.__code__.co_varnames:
++            kw.pop("path")
+         return super().__call__(*k, **kw)
+ 
+ 

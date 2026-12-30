@@ -1,0 +1,59 @@
+diff --git a/xarray/core/indexes.py b/xarray/core/indexes.py
+index f3f03c94..3bb87bd5 100644
+--- a/xarray/core/indexes.py
++++ b/xarray/core/indexes.py
+@@ -178,8 +178,12 @@ def safe_cast_to_index(array: Any) -> pd.Index:
+         index = array.array
+     else:
+         kwargs = {}
+-        if hasattr(array, "dtype") and array.dtype.kind == "O":
+-            kwargs["dtype"] = object
++        if hasattr(array, "dtype"):
++            if array.dtype.kind == "O":
++                kwargs["dtype"] = object
++            else:
++                # Preserve the original dtype (e.g., int32)
++                kwargs["dtype"] = array.dtype
+         index = pd.Index(np.asarray(array), **kwargs)
+ 
+     return _maybe_cast_to_cftimeindex(index)
+@@ -830,6 +834,7 @@ class PandasMultiIndex(PandasIndex):
+                 dtype = None
+             else:
+                 level = name
++                # Use the original dtype stored in level_coords_dtype
+                 dtype = self.level_coords_dtype[name]
+ 
+             var = variables.get(name, None)
+@@ -840,6 +845,7 @@ class PandasMultiIndex(PandasIndex):
+                 attrs = {}
+                 encoding = {}
+ 
++            # Create the adapter with the original dtype
+             data = PandasMultiIndexingAdapter(self.index, dtype=dtype, level=level)
+             index_vars[name] = IndexVariable(
+                 self.dim,
+diff --git a/xarray/core/indexing.py b/xarray/core/indexing.py
+index ba937183..a746fc34 100644
+--- a/xarray/core/indexing.py
++++ b/xarray/core/indexing.py
+@@ -1441,6 +1441,7 @@ class PandasIndexingAdapter(ExplicitlyIndexedNDArrayMixin):
+             with suppress(AttributeError):
+                 # this might not be public API
+                 array = array.astype("object")
++        # Use the explicitly provided dtype to preserve the original dtype
+         return np.asarray(array.values, dtype=dtype)
+ 
+     @property
+@@ -1532,7 +1533,10 @@ class PandasMultiIndexingAdapter(PandasIndexingAdapter):
+ 
+     def __array__(self, dtype: DTypeLike = None) -> np.ndarray:
+         if self.level is not None:
+-            return self.array.get_level_values(self.level).values
++            # Use the explicitly provided dtype to preserve the original dtype
++            if dtype is None:
++                dtype = self.dtype
++            return np.asarray(self.array.get_level_values(self.level).values, dtype=dtype)
+         else:
+             return super().__array__(dtype)
+ 

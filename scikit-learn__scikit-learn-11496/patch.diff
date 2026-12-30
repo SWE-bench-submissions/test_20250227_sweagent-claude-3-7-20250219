@@ -1,0 +1,139 @@
+diff --git a/sklearn/impute.py b/sklearn/impute.py
+index 8acec9d01..ed26977a8 100644
+--- a/sklearn/impute.py
++++ b/sklearn/impute.py
+@@ -242,10 +242,7 @@ class SimpleImputer(BaseEstimator, TransformerMixin):
+     def _sparse_fit(self, X, strategy, missing_values, fill_value):
+         """Fit the transformer on sparse data."""
+         # Count the zeros
+-        if missing_values == 0:
+-            n_zeros_axis = np.zeros(X.shape[1], dtype=int)
+-        else:
+-            n_zeros_axis = X.shape[0] - np.diff(X.indptr)
++        n_zeros_axis = X.shape[0] - np.diff(X.indptr)
+ 
+         # Mean
+         if strategy == "mean":
+@@ -272,8 +269,33 @@ class SimpleImputer(BaseEstimator, TransformerMixin):
+                 n_non_missing = np.add(n_non_missing, s)
+ 
+             else:
+-                sums = X.sum(axis=0)
+-                n_non_missing = np.diff(X.indptr)
++                # When missing_values=0, we need to:
++                # 1. Only consider non-zero values for the mean calculation
++                mask_explicit_zeros = X.data == 0
++                
++                # Create a copy of the data without explicit zeros
++                new_data = X.data.copy()
++                new_data[mask_explicit_zeros] = 0
++                
++                # Create a new CSC matrix with explicit zeros set to 0
++                X_filtered = sparse.csc_matrix((new_data, X.indices, X.indptr),
++                                              shape=X.shape)
++                
++                # Calculate sum of non-zero elements
++                sums = X_filtered.sum(axis=0)
++                
++                # Count non-zero elements for each column
++                # For columns with only zeros, this will be 0, leading to NaN statistics
++                # which will be handled correctly in transform
++                n_non_missing = np.zeros(X.shape[1], dtype=np.int64)
++                for i in range(X.shape[1]):
++                    col_indices = X.indices[X.indptr[i]:X.indptr[i+1]]
++                    col_data = X.data[X.indptr[i]:X.indptr[i+1]]
++                    n_non_missing[i] = np.sum(col_data != 0)
++                    
++                # If a column has no non-zero values, set n_non_missing to 1 to avoid division by zero
++                # The resulting statistic will be 0, which will be handled as NaN in transform
++                n_non_missing[n_non_missing == 0] = 1
+ 
+             # Ignore the error, columns with a np.nan statistics_
+             # are not an error at this point. These columns will
+@@ -286,6 +308,11 @@ class SimpleImputer(BaseEstimator, TransformerMixin):
+             # Remove the missing values, for each column
+             columns_all = np.hsplit(X.data, X.indptr[1:-1])
+             mask_missing_values = _get_mask(X.data, missing_values)
++            
++            # For missing_values=0, we also need to exclude explicit zeros
++            if missing_values == 0:
++                mask_missing_values = np.logical_or(mask_missing_values, X.data == 0)
++                
+             mask_valids = np.hsplit(np.logical_not(mask_missing_values),
+                                     X.indptr[1:-1])
+ 
+@@ -297,7 +324,12 @@ class SimpleImputer(BaseEstimator, TransformerMixin):
+             if strategy == "median":
+                 median = np.empty(len(columns))
+                 for i, column in enumerate(columns):
+-                    median[i] = _get_median(column, n_zeros_axis[i])
++                    # When missing_values=0, we don't count zeros as valid values
++                    if missing_values == 0:
++                        n_zeros = 0
++                    else:
++                        n_zeros = n_zeros_axis[i]
++                    median[i] = _get_median(column, n_zeros)
+ 
+                 return median
+ 
+@@ -306,9 +338,12 @@ class SimpleImputer(BaseEstimator, TransformerMixin):
+                 most_frequent = np.empty(len(columns))
+ 
+                 for i, column in enumerate(columns):
+-                    most_frequent[i] = _most_frequent(column,
+-                                                      0,
+-                                                      n_zeros_axis[i])
++                    # When missing_values=0, we don't count zeros as valid values
++                    if missing_values == 0:
++                        n_zeros = 0
++                    else:
++                        n_zeros = n_zeros_axis[i]
++                    most_frequent[i] = _most_frequent(column, 0, n_zeros)
+ 
+                 return most_frequent
+ 
+@@ -402,16 +437,35 @@ class SimpleImputer(BaseEstimator, TransformerMixin):
+                 X = X[:, valid_statistics_indexes]
+ 
+         # Do actual imputation
+-        if sparse.issparse(X) and self.missing_values != 0:
+-            mask = _get_mask(X.data, self.missing_values)
+-            indexes = np.repeat(np.arange(len(X.indptr) - 1, dtype=np.int),
+-                                np.diff(X.indptr))[mask]
+-
+-            X.data[mask] = valid_statistics[indexes].astype(X.dtype,
+-                                                            copy=False)
+-        else:
+-            if sparse.issparse(X):
++        if sparse.issparse(X):
++            if self.missing_values != 0:
++                # For non-zero missing values, we can directly replace them in the data array
++                mask = _get_mask(X.data, self.missing_values)
++                indexes = np.repeat(np.arange(len(X.indptr) - 1, dtype=np.int),
++                                    np.diff(X.indptr))[mask]
++
++                X.data[mask] = valid_statistics[indexes].astype(X.dtype,
++                                                                copy=False)
++            else:
++                # For zero missing values, we need to:
++                # 1. Replace explicit zeros in the data array
++                mask_zeros = X.data == 0
++                if mask_zeros.any():
++                    indexes = np.repeat(np.arange(len(X.indptr) - 1, dtype=np.int),
++                                        np.diff(X.indptr))[mask_zeros]
++                    X.data[mask_zeros] = valid_statistics[indexes].astype(X.dtype,
++                                                                         copy=False)
++                
++                # 2. Convert to dense to handle implicit zeros
+                 X = X.toarray()
++                
++                # 3. Replace all remaining zeros (which were implicit)
++                mask = X == 0
++                if mask.any():
++                    # Get column indices for each zero element
++                    rows, cols = np.where(mask)
++                    X[rows, cols] = valid_statistics[cols].astype(X.dtype, copy=False)
++        else:
+ 
+             mask = _get_mask(X, self.missing_values)
+             n_missing = np.sum(mask, axis=0)

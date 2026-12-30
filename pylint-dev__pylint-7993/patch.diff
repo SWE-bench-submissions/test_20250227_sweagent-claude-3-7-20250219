@@ -1,0 +1,50 @@
+diff --git a/pylint/reporters/text.py b/pylint/reporters/text.py
+index 29bd46798..105721371 100644
+--- a/pylint/reporters/text.py
++++ b/pylint/reporters/text.py
+@@ -174,16 +174,39 @@ class TextReporter(BaseReporter):
+         # Set template to the currently selected template
+         self._template = template
+ 
+-        # Check to see if all parameters in the template are attributes of the Message
+-        arguments = re.findall(r"\{(.+?)(:.*)?\}", template)
++        # First, handle escaped braces in the template (e.g., {{ and }})
++        # In Python's string.format(), {{ becomes { and }} becomes }
++        # We need to temporarily replace them to avoid confusion with format specifiers
++        
++        # Replace {{ with a temporary marker
++        template_processed = template.replace('{{', '___DOUBLE_OPEN_BRACE___')
++        # Replace }} with a temporary marker
++        template_processed = template_processed.replace('}}', '___DOUBLE_CLOSE_BRACE___')
++        
++        # Now find all format specifiers in the processed template
++        pattern = r'\{([^{}]+?)(?::([^{}]+))?\}'
++        arguments = re.findall(pattern, template_processed)
++        
++        # Check if the arguments are valid Message fields
+         for argument in arguments:
+-            if argument[0] not in MESSAGE_FIELDS:
++            arg_name = argument[0]
++            if arg_name not in MESSAGE_FIELDS:
+                 warnings.warn(
+-                    f"Don't recognize the argument '{argument[0]}' in the --msg-template. "
++                    f"Don't recognize the argument '{arg_name}' in the --msg-template. "
+                     "Are you sure it is supported on the current version of pylint?"
+                 )
+-                template = re.sub(r"\{" + argument[0] + r"(:.*?)?\}", "", template)
+-        self._fixed_template = template
++                # Remove the invalid argument from the template
++                template_processed = re.sub(
++                    r'\{' + re.escape(arg_name) + r'(?::([^{}]+))?\}', 
++                    "", 
++                    template_processed
++                )
++        
++        # Restore the temporary markers back to {{ and }}
++        template_processed = template_processed.replace('___DOUBLE_OPEN_BRACE___', '{{')
++        template_processed = template_processed.replace('___DOUBLE_CLOSE_BRACE___', '}}')
++        
++        self._fixed_template = template_processed
+ 
+     def write_message(self, msg: Message) -> None:
+         """Convenience method to write a formatted message with class default

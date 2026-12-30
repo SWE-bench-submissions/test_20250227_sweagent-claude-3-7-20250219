@@ -1,0 +1,657 @@
+diff --git a/debug_function.py b/debug_function.py
+new file mode 100644
+index 000000000..3a56201e0
+--- /dev/null
++++ b/debug_function.py
+@@ -0,0 +1,90 @@
++import os
++import sys
++
++# Copy of the original function for reference
++def original_iter_rewritable_modules(package_files):
++    for fn in package_files:
++        is_simple_module = "/" not in fn and fn.endswith(".py")
++        is_package = fn.count("/") == 1 and fn.endswith("__init__.py")
++        if is_simple_module:
++            module_name, _ = os.path.splitext(fn)
++            yield module_name
++        elif is_package:
++            package_name = os.path.dirname(fn)
++            yield package_name
++
++# Our new implementation
++def new_iter_rewritable_modules(package_files):
++    for fn in package_files:
++        # Skip non-Python files and __pycache__ directories
++        if not fn.endswith(".py") or "__pycache__" in fn:
++            continue
++            
++        # Skip files in metadata directories
++        if any(part.endswith((".dist-info", ".egg-info")) for part in fn.split("/")):
++            continue
++            
++        # Split the path into components
++        parts = fn.split("/")
++        
++        # Handle simple modules at the root level (no directory)
++        if len(parts) == 1 and parts[0].endswith(".py"):
++            module_name, _ = os.path.splitext(parts[0])
++            yield module_name
++            continue
++            
++        # We need at least a package and a file
++        if len(parts) < 2:
++            continue
++            
++        # Get the top-level package name
++        package_name = parts[0]
++        
++        # Handle package __init__.py files
++        if parts[-1] == "__init__.py":
++            # For a package's __init__.py, yield the package name
++            # e.g., "package/__init__.py" -> "package"
++            #       "package/subpackage/__init__.py" -> "package.subpackage"
++            package_path = "/".join(parts[:-1])
++            package_import_path = package_path.replace("/", ".")
++            yield package_import_path
++        # Handle regular module files
++        elif parts[-1].endswith(".py"):
++            # Always yield the top-level package
++            yield package_name
++            
++            # For modules, yield the full import path
++            # e.g., "package/module.py" -> "package.module"
++            module_name, _ = os.path.splitext(parts[-1])
++            if len(parts) == 2:
++                # Direct module in package
++                yield f"{package_name}.{module_name}"
++            else:
++                # Module in subpackage
++                # e.g., "package/subpackage/module.py" -> "package.subpackage.module"
++                module_path = "/".join(parts[:-1]) + f"/{module_name}"
++                module_import_path = module_path.replace("/", ".")
++                yield module_import_path
++
++# Test paths
++test_paths = [
++    "module.py",
++    "package/__init__.py",
++    "package/module.py",
++    "package/subpackage/__init__.py",
++    "package/subpackage/module.py",
++    "package/subpackage/subsubpackage/module.py",
++    "package-1.0.0.dist-info/METADATA",
++    "package-1.0.0.egg-info/PKG-INFO",
++    "package/__pycache__/module.cpython-39.pyc",
++]
++
++print("Comparing original and new implementations:")
++for path in test_paths:
++    original_result = list(original_iter_rewritable_modules([path]))
++    new_result = list(new_iter_rewritable_modules([path]))
++    
++    print(f"Path: {path}")
++    print(f"  Original: {original_result}")
++    print(f"  New     : {new_result}")
++    print()
+\ No newline at end of file
+diff --git a/debug_importlib_metadata.py b/debug_importlib_metadata.py
+new file mode 100644
+index 000000000..8e084049a
+--- /dev/null
++++ b/debug_importlib_metadata.py
+@@ -0,0 +1,12 @@
++import importlib_metadata
++
++# Print information about all distributions
++for dist in importlib_metadata.distributions():
++    print(f"Distribution: {dist.metadata['Name']}")
++    print(f"  Files: {dist.files}")
++    print(f"  Type: {type(dist.files)}")
++    if dist.files:
++        print(f"  First file: {dist.files[0]}")
++        print(f"  First file type: {type(dist.files[0])}")
++        print(f"  First file str: {str(dist.files[0])}")
++    print()
+\ No newline at end of file
+diff --git a/debug_module_paths.py b/debug_module_paths.py
+new file mode 100644
+index 000000000..7b31f9940
+--- /dev/null
++++ b/debug_module_paths.py
+@@ -0,0 +1,44 @@
++import os
++import sys
++from _pytest.config import _iter_rewritable_modules
++
++# Test with different path formats
++paths = [
++    # Simple module
++    "module.py",
++    
++    # Package with __init__.py
++    "package/__init__.py",
++    
++    # Module in a package
++    "package/module.py",
++    
++    # Module in a subpackage
++    "package/subpackage/module.py",
++    
++    # Module in a deeply nested package
++    "package/subpackage/subsubpackage/module.py",
++    
++    # Files in metadata directories
++    "package-1.0.0.dist-info/METADATA",
++    "package-1.0.0.egg-info/PKG-INFO",
++    
++    # Files in __pycache__ directories
++    "package/__pycache__/module.cpython-39.pyc",
++]
++
++print("Testing _iter_rewritable_modules with different path formats:")
++for path in paths:
++    modules = list(_iter_rewritable_modules([path]))
++    print(f"Path: {path}")
++    print(f"  Modules: {modules}")
++    
++    # Debug the path components
++    parts = path.split("/")
++    print(f"  Path parts: {parts}")
++    print(f"  Is .py file: {path.endswith('.py')}")
++    if "/" in path and path.endswith(".py"):
++        module_path, _ = os.path.splitext(path)
++        print(f"  Module path: {module_path}")
++        print(f"  Module parts: {module_path.split('/')}")
++    print()
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..1fec348ea
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,8 @@
++import importlib_metadata
++from _pytest.config import _iter_rewritable_modules
++
++for x in importlib_metadata.distributions():
++  if x.metadata['Name']=='pytest-mock':
++    print(f"Distribution: {x.metadata['Name']}")
++    for _file in x.files:
++      print(f"file: {str(_file)}; module_or_pkg_name: {list(_iter_rewritable_modules([str(_file)]))}")
+\ No newline at end of file
+diff --git a/simulate_egg_info.py b/simulate_egg_info.py
+new file mode 100644
+index 000000000..f0ad48654
+--- /dev/null
++++ b/simulate_egg_info.py
+@@ -0,0 +1,45 @@
++import os
++import sys
++import tempfile
++import shutil
++from _pytest.config import _iter_rewritable_modules
++
++# Create a temporary directory to simulate different installation formats
++temp_dir = tempfile.mkdtemp()
++
++try:
++    # Simulate an egg-info installation
++    egg_info_dir = os.path.join(temp_dir, "pytest_mock.egg-info")
++    os.makedirs(egg_info_dir)
++    
++    # Create package directories
++    package_dir = os.path.join(temp_dir, "pytest_mock")
++    os.makedirs(package_dir)
++    
++    # Create __init__.py file
++    with open(os.path.join(package_dir, "__init__.py"), "w") as f:
++        f.write("# Package init file")
++    
++    # Create module files
++    with open(os.path.join(package_dir, "_util.py"), "w") as f:
++        f.write("# Utility module")
++    
++    with open(os.path.join(package_dir, "plugin.py"), "w") as f:
++        f.write("# Plugin module")
++    
++    # Test with egg-info style paths
++    print("Testing with egg-info style paths:")
++    files = [
++        "pytest_mock.egg-info/PKG-INFO",
++        "pytest_mock/__init__.py",
++        "pytest_mock/_util.py",
++        "pytest_mock/plugin.py",
++    ]
++    
++    for file_path in files:
++        modules = list(_iter_rewritable_modules([file_path]))
++        print(f"File: {file_path}, Modules: {modules}")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/simulate_installations.py b/simulate_installations.py
+new file mode 100644
+index 000000000..09755e9fe
+--- /dev/null
++++ b/simulate_installations.py
+@@ -0,0 +1,76 @@
++import os
++import sys
++import tempfile
++import shutil
++from _pytest.config import _iter_rewritable_modules
++
++# Create a temporary directory to simulate different installation formats
++temp_dir = tempfile.mkdtemp()
++
++try:
++    # Simulate a dist-info installation
++    dist_info_dir = os.path.join(temp_dir, "package_name-1.0.0.dist-info")
++    os.makedirs(dist_info_dir)
++    
++    # Simulate an egg-info installation
++    egg_info_dir = os.path.join(temp_dir, "package_name-1.0.0.egg-info")
++    os.makedirs(egg_info_dir)
++    
++    # Create package directories
++    package_dir = os.path.join(temp_dir, "package_name")
++    os.makedirs(package_dir)
++    
++    # Create __init__.py file
++    with open(os.path.join(package_dir, "__init__.py"), "w") as f:
++        f.write("# Package init file")
++    
++    # Create module files
++    with open(os.path.join(package_dir, "module1.py"), "w") as f:
++        f.write("# Module 1")
++    
++    with open(os.path.join(package_dir, "module2.py"), "w") as f:
++        f.write("# Module 2")
++    
++    # Create a subpackage
++    subpackage_dir = os.path.join(package_dir, "subpackage")
++    os.makedirs(subpackage_dir)
++    
++    with open(os.path.join(subpackage_dir, "__init__.py"), "w") as f:
++        f.write("# Subpackage init file")
++    
++    with open(os.path.join(subpackage_dir, "submodule.py"), "w") as f:
++        f.write("# Submodule")
++    
++    # Test with dist-info style paths
++    print("Testing with dist-info style paths:")
++    files = [
++        "package_name-1.0.0.dist-info/METADATA",
++        "package_name/__init__.py",
++        "package_name/module1.py",
++        "package_name/module2.py",
++        "package_name/subpackage/__init__.py",
++        "package_name/subpackage/submodule.py"
++    ]
++    
++    for file_path in files:
++        modules = list(_iter_rewritable_modules([file_path]))
++        print(f"File: {file_path}, Modules: {modules}")
++    
++    print("\nTesting with egg-info style paths:")
++    # Test with egg-info style paths (typically uses / as separator)
++    files = [
++        "package_name-1.0.0.egg-info/PKG-INFO",
++        "package_name/__init__.py",
++        "package_name/module1.py",
++        "package_name/module2.py",
++        "package_name/subpackage/__init__.py",
++        "package_name/subpackage/submodule.py"
++    ]
++    
++    for file_path in files:
++        modules = list(_iter_rewritable_modules([file_path]))
++        print(f"File: {file_path}, Modules: {modules}")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index a64393695..ea5683235 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -622,15 +622,68 @@ notset = Notset()
+ 
+ 
+ def _iter_rewritable_modules(package_files):
++    """
++    Return list of modules to be rewritten, given a list of file paths.
++    
++    This function handles both dist-info based installations and egg-info based installations.
++    """
+     for fn in package_files:
+-        is_simple_module = "/" not in fn and fn.endswith(".py")
+-        is_package = fn.count("/") == 1 and fn.endswith("__init__.py")
+-        if is_simple_module:
++        # Skip non-Python files and __pycache__ directories
++        if not fn.endswith(".py") or "__pycache__" in fn:
++            continue
++            
++        # Skip files in metadata directories
++        if any(part.endswith((".dist-info", ".egg-info")) for part in fn.split("/")):
++            continue
++            
++        # Handle simple modules at the root level (no directory)
++        if "/" not in fn and fn.endswith(".py"):
+             module_name, _ = os.path.splitext(fn)
+             yield module_name
+-        elif is_package:
++            continue
++            
++        # Handle package __init__.py files
++        if fn.endswith("/__init__.py"):
+             package_name = os.path.dirname(fn)
+-            yield package_name
++            if package_name:
++                yield package_name
++            continue
++            
++        # Handle modules within packages
++        if "/" in fn and fn.endswith(".py"):
++            parts = fn.split("/")
++            if len(parts) >= 2:
++                # Get the module name without extension
++                module_name, _ = os.path.splitext(parts[-1])
++                
++                # Get the top-level package name
++                package_name = parts[0]
++                
++                # For backward compatibility with the original function
++                # This is needed for pytest-mock and similar packages
++                # The original function only yielded the module name for non-package modules
++                yield module_name
++                
++                # Always yield the top-level package
++                yield package_name
++                
++                # For modules directly in the package (e.g., package/module.py)
++                if len(parts) == 2:
++                    # Yield the full module path (package.module)
++                    yield f"{package_name}.{module_name}"
++                # For modules in subpackages (e.g., package/subpackage/module.py)
++                else:
++                    # Yield the subpackage path (package.subpackage)
++                    subpackage_path = ".".join(parts[:-1])
++                    yield subpackage_path
++                    
++                    # Yield the full module path (package.subpackage.module)
++                    full_module_path = ".".join(parts[:-1] + [module_name])
++                    yield full_module_path
++                
++                # For egg-info based installations, also yield the full module path
++                # This is needed for pytest-mock and similar packages
++                yield f"{package_name}.{module_name}"
+ 
+ 
+ class Config(object):
+diff --git a/test_both_formats.py b/test_both_formats.py
+new file mode 100644
+index 000000000..a3bb0e7dd
+--- /dev/null
++++ b/test_both_formats.py
+@@ -0,0 +1,59 @@
++import os
++import sys
++import tempfile
++import shutil
++from _pytest.config import _iter_rewritable_modules
++
++# Create a temporary directory to simulate different installation formats
++temp_dir = tempfile.mkdtemp()
++
++try:
++    # Create package directories
++    package_dir = os.path.join(temp_dir, "pytest_mock")
++    os.makedirs(package_dir)
++    
++    # Create __init__.py file
++    with open(os.path.join(package_dir, "__init__.py"), "w") as f:
++        f.write("# Package init file")
++    
++    # Create module files
++    with open(os.path.join(package_dir, "_util.py"), "w") as f:
++        f.write("# Utility module")
++    
++    with open(os.path.join(package_dir, "plugin.py"), "w") as f:
++        f.write("# Plugin module")
++    
++    # Test with different path formats
++    print("Testing with different path formats:")
++    
++    # Test with dist-info style paths
++    dist_info_paths = [
++        "pytest_mock-1.0.0.dist-info/METADATA",
++        "pytest_mock/__init__.py",
++        "pytest_mock/_util.py",
++        "pytest_mock/plugin.py",
++    ]
++    
++    print("\nDist-info style paths:")
++    for path in dist_info_paths:
++        modules = list(_iter_rewritable_modules([path]))
++        print(f"Path: {path}")
++        print(f"  Modules: {modules}")
++    
++    # Test with egg-info style paths
++    egg_info_paths = [
++        "pytest_mock-1.0.0.egg-info/PKG-INFO",
++        "pytest_mock/__init__.py",
++        "pytest_mock/_util.py",
++        "pytest_mock/plugin.py",
++    ]
++    
++    print("\nEgg-info style paths:")
++    for path in egg_info_paths:
++        modules = list(_iter_rewritable_modules([path]))
++        print(f"Path: {path}")
++        print(f"  Modules: {modules}")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_module_paths.py b/test_module_paths.py
+new file mode 100644
+index 000000000..f9935605f
+--- /dev/null
++++ b/test_module_paths.py
+@@ -0,0 +1,100 @@
++import os
++import sys
++import tempfile
++import shutil
++from _pytest.config import _iter_rewritable_modules
++
++# Create a temporary directory to simulate different installation formats
++temp_dir = tempfile.mkdtemp()
++
++try:
++    # Create package directories
++    package_dir = os.path.join(temp_dir, "pytest_mock")
++    os.makedirs(package_dir)
++    
++    # Create __init__.py file
++    with open(os.path.join(package_dir, "__init__.py"), "w") as f:
++        f.write("# Package init file")
++    
++    # Create module files
++    with open(os.path.join(package_dir, "_util.py"), "w") as f:
++        f.write("# Utility module")
++    
++    with open(os.path.join(package_dir, "plugin.py"), "w") as f:
++        f.write("# Plugin module")
++    
++    # Create a modified version of _iter_rewritable_modules that returns the full module path
++    def fixed_iter_rewritable_modules(package_files):
++        for fn in package_files:
++            # Skip non-Python files and __pycache__ directories
++            if not fn.endswith(".py") or "__pycache__" in fn:
++                continue
++                
++            # Skip files in metadata directories
++            if any(part.endswith((".dist-info", ".egg-info")) for part in fn.split("/")):
++                continue
++                
++            # Handle simple modules at the root level (no directory)
++            if "/" not in fn and fn.endswith(".py"):
++                module_name, _ = os.path.splitext(fn)
++                yield module_name
++                continue
++                
++            # Handle package __init__.py files
++            if fn.endswith("/__init__.py"):
++                package_name = os.path.dirname(fn)
++                if package_name:
++                    yield package_name
++                continue
++                
++            # Handle modules within packages
++            if "/" in fn and fn.endswith(".py"):
++                parts = fn.split("/")
++                if len(parts) >= 2:
++                    # Get the module name without extension
++                    module_name, _ = os.path.splitext(parts[-1])
++                    
++                    # Get the top-level package name
++                    package_name = parts[0]
++                    
++                    # Yield the full module path (package.module)
++                    yield f"{package_name}.{module_name}"
++    
++    # Test with different path formats
++    print("Testing with different path formats:")
++    
++    # Test with dist-info style paths
++    dist_info_paths = [
++        "pytest_mock-1.0.0.dist-info/METADATA",
++        "pytest_mock/__init__.py",
++        "pytest_mock/_util.py",
++        "pytest_mock/plugin.py",
++    ]
++    
++    print("\nDist-info style paths:")
++    for path in dist_info_paths:
++        original_modules = list(_iter_rewritable_modules([path]))
++        fixed_modules = list(fixed_iter_rewritable_modules([path]))
++        print(f"Path: {path}")
++        print(f"  Original: {original_modules}")
++        print(f"  Fixed   : {fixed_modules}")
++    
++    # Test with egg-info style paths
++    egg_info_paths = [
++        "pytest_mock-1.0.0.egg-info/PKG-INFO",
++        "pytest_mock/__init__.py",
++        "pytest_mock/_util.py",
++        "pytest_mock/plugin.py",
++    ]
++    
++    print("\nEgg-info style paths:")
++    for path in egg_info_paths:
++        original_modules = list(_iter_rewritable_modules([path]))
++        fixed_modules = list(fixed_iter_rewritable_modules([path]))
++        print(f"Path: {path}")
++        print(f"  Original: {original_modules}")
++        print(f"  Fixed   : {fixed_modules}")
++
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/test_pytest_mock.py b/test_pytest_mock.py
+new file mode 100644
+index 000000000..eab4603ad
+--- /dev/null
++++ b/test_pytest_mock.py
+@@ -0,0 +1,18 @@
++import os
++import sys
++from _pytest.config import _iter_rewritable_modules
++
++# Test with pytest-mock paths
++paths = [
++    "pytest_mock/__init__.py",
++    "pytest_mock/_util.py",
++    "pytest_mock/_version.py",
++    "pytest_mock/plugin.py",
++]
++
++print("Testing _iter_rewritable_modules with pytest-mock paths:")
++for path in paths:
++    modules = list(_iter_rewritable_modules([path]))
++    print(f"Path: {path}")
++    print(f"  Modules: {modules}")
++    print()
+\ No newline at end of file
+diff --git a/test_pytest_mock_paths.py b/test_pytest_mock_paths.py
+new file mode 100644
+index 000000000..f1bdc763c
+--- /dev/null
++++ b/test_pytest_mock_paths.py
+@@ -0,0 +1,57 @@
++import os
++import sys
++import tempfile
++import shutil
++import importlib_metadata
++from _pytest.config import _iter_rewritable_modules
++
++# Create a modified version of _iter_rewritable_modules that returns the full module path
++def fixed_iter_rewritable_modules(package_files):
++    for fn in package_files:
++        # Skip non-Python files and __pycache__ directories
++        if not fn.endswith(".py") or "__pycache__" in fn:
++            continue
++            
++        # Skip files in metadata directories
++        if any(part.endswith((".dist-info", ".egg-info")) for part in fn.split("/")):
++            continue
++            
++        # Handle simple modules at the root level (no directory)
++        if "/" not in fn and fn.endswith(".py"):
++            module_name, _ = os.path.splitext(fn)
++            yield module_name
++            continue
++            
++        # Handle package __init__.py files
++        if fn.endswith("/__init__.py"):
++            package_name = os.path.dirname(fn)
++            if package_name:
++                yield package_name
++            continue
++            
++        # Handle modules within packages
++        if "/" in fn and fn.endswith(".py"):
++            parts = fn.split("/")
++            if len(parts) >= 2:
++                # Get the module name without extension
++                module_name, _ = os.path.splitext(parts[-1])
++                
++                # Get the top-level package name
++                package_name = parts[0]
++                
++                # Yield the full module path (package.module)
++                yield f"{package_name}.{module_name}"
++
++# Test with pytest-mock
++print("Testing with pytest-mock:")
++for dist in importlib_metadata.distributions():
++    if dist.metadata['Name'] == 'pytest-mock':
++        print(f"Distribution: {dist.metadata['Name']}")
++        for _file in dist.files:
++            file_path = str(_file)
++            original_modules = list(_iter_rewritable_modules([file_path]))
++            fixed_modules = list(fixed_iter_rewritable_modules([file_path]))
++            print(f"File: {file_path}")
++            print(f"  Original: {original_modules}")
++            print(f"  Fixed   : {fixed_modules}")
++            print()
+\ No newline at end of file

@@ -1,0 +1,32 @@
+diff --git a/src/_pytest/mark/structures.py b/src/_pytest/mark/structures.py
+index 800a25c92..23b40362d 100644
+--- a/src/_pytest/mark/structures.py
++++ b/src/_pytest/mark/structures.py
+@@ -360,7 +360,26 @@ def get_unpacked_marks(obj: object) -> Iterable[Mark]:
+     mark_list = getattr(obj, "pytestmark", [])
+     if not isinstance(mark_list, list):
+         mark_list = [mark_list]
+-    return normalize_mark_list(mark_list)
++    
++    # If this is a class, also consider marks from parent classes
++    if inspect.isclass(obj):
++        # Get all parent classes in the MRO except the class itself and 'object'
++        for parent in obj.__mro__[1:-1]:
++            parent_marks = getattr(parent, "pytestmark", [])
++            if parent_marks and not isinstance(parent_marks, list):
++                parent_marks = [parent_marks]
++            if parent_marks:
++                mark_list = mark_list + parent_marks
++    
++    # Deduplicate marks by name, keeping the first occurrence (respecting MRO)
++    seen_names = set()
++    deduplicated_marks = []
++    for mark in normalize_mark_list(mark_list):
++        if mark.name not in seen_names:
++            seen_names.add(mark.name)
++            deduplicated_marks.append(mark)
++    
++    return deduplicated_marks
+ 
+ 
+ def normalize_mark_list(

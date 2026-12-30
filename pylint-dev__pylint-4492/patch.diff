@@ -1,0 +1,192 @@
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index 392b188b4..f27b24068 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -211,7 +211,10 @@ class PyLinter(
+                     "help": "Set the output format. Available formats are text,"
+                     " parseable, colorized, json and msvs (visual studio)."
+                     " You can also give a reporter class, e.g. mypackage.mymodule."
+-                    "MyReporterClass.",
++                    "MyReporterClass. If the output format is followed by a colon"
++                    " and a filename, the output will be written to the specified file"
++                    " and the normal text output will still be displayed on stdout."
++                    " Example: --output-format=json:report.json",
+                 },
+             ),
+             (
+@@ -452,6 +455,7 @@ class PyLinter(
+         self.msgs_store = MessageDefinitionStore()
+         self.reporter = None
+         self._reporter_name = None
++        self._reporter_file = None
+         self._reporters = {}
+         self._checkers = collections.defaultdict(list)
+         self._pragma_lineno = {}
+@@ -529,15 +533,45 @@ class PyLinter(
+ 
+     def _load_reporter(self):
+         name = self._reporter_name.lower()
+-        if name in self._reporters:
+-            self.set_reporter(self._reporters[name]())
+-        else:
++        
++        # If we have a file output specified, we'll need both the text reporter and the specified reporter
++        if self._reporter_file:
++            # Create the specified reporter for file output
++            if name in self._reporters:
++                file_reporter = self._reporters[name]()
++            else:
++                try:
++                    reporter_class = self._load_reporter_class()
++                    file_reporter = reporter_class()
++                except (ImportError, AttributeError) as e:
++                    raise exceptions.InvalidReporterError(name) from e
++            
++            # Open the output file for the reporter
+             try:
+-                reporter_class = self._load_reporter_class()
+-            except (ImportError, AttributeError) as e:
+-                raise exceptions.InvalidReporterError(name) from e
++                output_file = open(self._reporter_file, 'w')
++                file_reporter.set_output(output_file)
++            except IOError as e:
++                raise exceptions.InvalidReporterError(
++                    f"Cannot open output file '{self._reporter_file}': {e}"
++                ) from e
++            
++            # Create a text reporter for stdout
++            text_reporter = self._reporters['text']()
++            
++            # Create a multi-reporter that will use both
++            from pylint.reporters.multi_reporter import MultiReporter
++            self.set_reporter(MultiReporter(text_reporter, file_reporter))
++        else:
++            # Standard behavior - just use the specified reporter
++            if name in self._reporters:
++                self.set_reporter(self._reporters[name]())
+             else:
+-                self.set_reporter(reporter_class())
++                try:
++                    reporter_class = self._load_reporter_class()
++                except (ImportError, AttributeError) as e:
++                    raise exceptions.InvalidReporterError(name) from e
++                else:
++                    self.set_reporter(reporter_class())
+ 
+     def _load_reporter_class(self):
+         qname = self._reporter_name
+@@ -550,7 +584,10 @@ class PyLinter(
+     def set_reporter(self, reporter):
+         """set the reporter used to display messages and reports"""
+         self.reporter = reporter
+-        reporter.linter = self
++        if hasattr(reporter, 'set_linter'):
++            reporter.set_linter(self)
++        else:
++            reporter.linter = self
+ 
+     def set_option(self, optname, value, action=None, optdict=None):
+         """overridden from config.OptionsProviderMixin to handle some
+@@ -575,7 +612,15 @@ class PyLinter(
+                     meth(value)
+                 return  # no need to call set_option, disable/enable methods do it
+         elif optname == "output-format":
+-            self._reporter_name = value
++            # Check if the format includes a file output specification
++            if ":" in value:
++                format_name, output_file = value.split(":", 1)
++                self._reporter_name = format_name
++                self._reporter_file = output_file
++            else:
++                self._reporter_name = value
++                self._reporter_file = None
++            
+             # If the reporters are already available, load
+             # the reporter class.
+             if self._reporters:
+diff --git a/pylint/reporters/__init__.py b/pylint/reporters/__init__.py
+index d5433f227..6306a20ef 100644
+--- a/pylint/reporters/__init__.py
++++ b/pylint/reporters/__init__.py
+@@ -26,6 +26,7 @@ from pylint import utils
+ from pylint.reporters.base_reporter import BaseReporter
+ from pylint.reporters.collecting_reporter import CollectingReporter
+ from pylint.reporters.json_reporter import JSONReporter
++from pylint.reporters.multi_reporter import MultiReporter
+ from pylint.reporters.reports_handler_mix_in import ReportsHandlerMixIn
+ 
+ 
+@@ -34,4 +35,4 @@ def initialize(linter):
+     utils.register_plugins(linter, __path__[0])
+ 
+ 
+-__all__ = ["BaseReporter", "ReportsHandlerMixIn", "JSONReporter", "CollectingReporter"]
++__all__ = ["BaseReporter", "ReportsHandlerMixIn", "JSONReporter", "CollectingReporter", "MultiReporter"]
+diff --git a/pylint/reporters/multi_reporter.py b/pylint/reporters/multi_reporter.py
+new file mode 100644
+index 000000000..68568a37d
+--- /dev/null
++++ b/pylint/reporters/multi_reporter.py
+@@ -0,0 +1,61 @@
++# Licensed under the GPL: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
++# For details: https://github.com/PyCQA/pylint/blob/master/LICENSE
++
++"""Multi reporter class for pylint that can output to multiple reporters."""
++
++from pylint.interfaces import IReporter
++from pylint.reporters.base_reporter import BaseReporter
++
++
++class MultiReporter(BaseReporter):
++    """Reports messages and layouts to multiple reporters simultaneously."""
++
++    __implements__ = IReporter
++    name = "multi"
++    extension = ""
++
++    def __init__(self, *reporters):
++        """Initialize a MultiReporter with a list of reporters.
++        
++        Args:
++            *reporters: A list of reporter instances to use.
++        """
++        BaseReporter.__init__(self)
++        self._reporters = reporters
++        
++    def set_linter(self, linter):
++        """Set the linter for this reporter and all sub-reporters."""
++        self.linter = linter
++        for reporter in self._reporters:
++            reporter.linter = linter
++
++    def on_set_current_module(self, module, filepath):
++        """Call on_set_current_module on all reporters."""
++        for reporter in self._reporters:
++            reporter.on_set_current_module(module, filepath)
++
++    def handle_message(self, msg):
++        """Call handle_message on all reporters."""
++        for reporter in self._reporters:
++            reporter.handle_message(msg)
++
++    def display_reports(self, layout):
++        """Call display_reports on all reporters."""
++        for reporter in self._reporters:
++            reporter.display_reports(layout)
++
++    def display_messages(self, layout):
++        """Call display_messages on all reporters."""
++        for reporter in self._reporters:
++            reporter.display_messages(layout)
++
++    def _display(self, layout):
++        """Call _display on all reporters."""
++        for reporter in self._reporters:
++            reporter._display(layout)
++
++    def on_close(self, stats, previous_stats):
++        """Call on_close on all reporters."""
++        for reporter in self._reporters:
++            if hasattr(reporter, 'on_close'):
++                reporter.on_close(stats, previous_stats)
+\ No newline at end of file

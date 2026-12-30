@@ -1,0 +1,54 @@
+diff --git a/sklearn/preprocessing/data.py b/sklearn/preprocessing/data.py
+index 4318d9844..570eef663 100644
+--- a/sklearn/preprocessing/data.py
++++ b/sklearn/preprocessing/data.py
+@@ -2005,6 +2005,24 @@ class QuantileTransformer(BaseEstimator, TransformerMixin):
+ 
+     Read more in the :ref:`User Guide <preprocessing_transformer>`.
+ 
++    Implementation details:
++    
++    For a given feature, the transformation is applied as follows:
++    
++    1. The fitted quantiles are used to compute the empirical cumulative
++       distribution of the feature. This is done by linearly interpolating
++       between the values of the fitted quantiles.
++    
++    2. When `output_distribution='uniform'`, the empirical cumulative
++       distribution is directly used as the transformation. This maps the
++       original values to a uniform distribution between 0 and 1.
++    
++    3. When `output_distribution='normal'`, an additional step is applied:
++       the uniform distribution obtained in step 2 is mapped to a standard
++       normal distribution using the inverse cumulative distribution function
++       (also known as the percent point function) of the normal distribution
++       (i.e., `scipy.stats.norm.ppf`).
++
+     Parameters
+     ----------
+     n_quantiles : int, optional (default=1000)
+@@ -2388,6 +2406,24 @@ def quantile_transform(X, axis=0, n_quantiles=1000,
+     variables measured at different scales more directly comparable.
+ 
+     Read more in the :ref:`User Guide <preprocessing_transformer>`.
++    
++    Implementation details:
++    
++    For a given feature, the transformation is applied as follows:
++    
++    1. The fitted quantiles are used to compute the empirical cumulative
++       distribution of the feature. This is done by linearly interpolating
++       between the values of the fitted quantiles.
++    
++    2. When `output_distribution='uniform'`, the empirical cumulative
++       distribution is directly used as the transformation. This maps the
++       original values to a uniform distribution between 0 and 1.
++    
++    3. When `output_distribution='normal'`, an additional step is applied:
++       the uniform distribution obtained in step 2 is mapped to a standard
++       normal distribution using the inverse cumulative distribution function
++       (also known as the percent point function) of the normal distribution
++       (i.e., `scipy.stats.norm.ppf`).
+ 
+     Parameters
+     ----------

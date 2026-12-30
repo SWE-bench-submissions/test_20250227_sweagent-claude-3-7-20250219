@@ -1,0 +1,43 @@
+diff --git a/src/_pytest/mark/__init__.py b/src/_pytest/mark/__init__.py
+index 134ed1876..48ac2f50a 100644
+--- a/src/_pytest/mark/__init__.py
++++ b/src/_pytest/mark/__init__.py
+@@ -1,4 +1,5 @@
+ """ generic mechanism for marking and selecting python functions. """
++import os
+ import warnings
+ from typing import AbstractSet
+ from typing import Optional
+@@ -132,12 +133,28 @@ class KeywordMatcher:
+     def from_item(cls, item: "Item") -> "KeywordMatcher":
+         mapped_names = set()
+ 
++        # Get the rootdir from the config
++        rootdir = item.config.rootdir
++
+         # Add the names of the current item and any parent items
+         import pytest
+-
+-        for item in item.listchain():
+-            if not isinstance(item, pytest.Instance):
+-                mapped_names.add(item.name)
++        import os
++
++        for i in item.listchain():
++            if not isinstance(i, pytest.Instance):
++                # Check if this item is at or below the rootdir
++                try:
++                    # For items that have a path attribute (like Package, Module, etc.)
++                    if hasattr(i, 'path') and i.path:
++                        # Only add the name if the item's path is at or below the rootdir
++                        if os.path.commonpath([rootdir, i.path]) == rootdir:
++                            mapped_names.add(i.name)
++                    else:
++                        # For items without a path, add them
++                        mapped_names.add(i.name)
++                except (ValueError, AttributeError):
++                    # If there's an error, be conservative and add the name
++                    mapped_names.add(i.name)
+ 
+         # Add the names added as extra keywords to current or parent items
+         mapped_names.update(item.listextrakeywords())

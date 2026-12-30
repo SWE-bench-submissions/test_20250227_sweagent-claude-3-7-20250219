@@ -1,0 +1,95 @@
+diff --git a/pylint/lint/_path_utils.py b/pylint/lint/_path_utils.py
+new file mode 100644
+index 000000000..b85dafef3
+--- /dev/null
++++ b/pylint/lint/_path_utils.py
+@@ -0,0 +1,19 @@
++"""Utility functions for path handling."""
++
++import os
++
++
++def is_path_in_directory_list(path, directory_list):
++    """Check if a path is in or under any of the directories in the list.
++
++    :param str path: The path to check
++    :param list directory_list: List of directory names to check against
++
++    :returns: True if the path is in or under any of the directories, False otherwise
++    :rtype: bool
++    """
++    path_parts = path.split(os.sep)
++    for directory in directory_list:
++        if directory in path_parts:
++            return True
++    return False
+\ No newline at end of file
+diff --git a/pylint/lint/expand_modules.py b/pylint/lint/expand_modules.py
+index 2c080c804..a28f147df 100644
+--- a/pylint/lint/expand_modules.py
++++ b/pylint/lint/expand_modules.py
+@@ -2,6 +2,7 @@ import os
+ import sys
+ 
+ from astroid import modutils
++from pylint.lint._path_utils import is_path_in_directory_list
+ 
+ 
+ def _modpath_from_file(filename, is_namespace, path=None):
+@@ -28,19 +29,27 @@ def get_python_path(filepath: str) -> str:
+             return os.getcwd()
+ 
+ 
+-def _basename_in_ignore_list_re(base_name, ignore_list_re):
+-    """Determines if the basename is matched in a regex ignorelist
++def _path_in_ignore_list_re(path, ignore_list_re):
++    """Determines if the path or any part of it is matched in a regex ignorelist
+ 
+-    :param str base_name: The basename of the file
++    :param str path: The path of the file or directory
+     :param list ignore_list_re: A collection of regex patterns to match against.
+         Successful matches are ignored.
+ 
+-    :returns: `True` if the basename is ignored, `False` otherwise.
++    :returns: `True` if the path is ignored, `False` otherwise.
+     :rtype: bool
+     """
++    base_name = os.path.basename(path)
+     for file_pattern in ignore_list_re:
+         if file_pattern.match(base_name):
+             return True
++        
++    # Check if any directory in the path matches the ignore pattern
++    path_parts = path.split(os.sep)
++    for part in path_parts:
++        for file_pattern in ignore_list_re:
++            if file_pattern.match(part):
++                return True
+     return False
+ 
+ 
+@@ -52,9 +61,9 @@ def expand_modules(files_or_modules, ignore_list, ignore_list_re):
+     path = sys.path.copy()
+     for something in files_or_modules:
+         basename = os.path.basename(something)
+-        if basename in ignore_list or _basename_in_ignore_list_re(
+-            basename, ignore_list_re
+-        ):
++        if (basename in ignore_list or 
++            _path_in_ignore_list_re(something, ignore_list_re) or
++            is_path_in_directory_list(something, ignore_list)):
+             continue
+         module_path = get_python_path(something)
+         additional_search_path = [".", module_path] + path
+@@ -117,9 +126,8 @@ def expand_modules(files_or_modules, ignore_list, ignore_list_re):
+             ):
+                 if filepath == subfilepath:
+                     continue
+-                if _basename_in_ignore_list_re(
+-                    os.path.basename(subfilepath), ignore_list_re
+-                ):
++                if (_path_in_ignore_list_re(subfilepath, ignore_list_re) or
++                    is_path_in_directory_list(subfilepath, ignore_list)):
+                     continue
+                 modpath = _modpath_from_file(
+                     subfilepath, is_namespace, path=additional_search_path

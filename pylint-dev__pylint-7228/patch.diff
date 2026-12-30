@@ -1,0 +1,72 @@
+diff --git a/pylint/config/option.py b/pylint/config/option.py
+index 5043fe765..da1fd1563 100644
+--- a/pylint/config/option.py
++++ b/pylint/config/option.py
+@@ -11,6 +11,12 @@ import re
+ import warnings
+ from re import Pattern
+ 
++try:
++    import regex
++    HAS_REGEX_MODULE = True
++except ImportError:
++    HAS_REGEX_MODULE = False
++
+ from pylint import utils
+ 
+ 
+@@ -21,8 +27,42 @@ def _csv_validator(_, name, value):
+ 
+ # pylint: disable=unused-argument
+ def _regexp_validator(_, name, value):
++    """Validate and compile a regular expression.
++    
++    This function handles both standard regular expressions and patterns with
++    Unicode character properties like \p{Han}. If the pattern contains Unicode
++    character properties and the 'regex' module is available, it will use that
++    module instead of the standard 're' module.
++    
++    Args:
++        _: Unused argument
++        name: The name of the option
++        value: The regular expression pattern to compile
++        
++    Returns:
++        A compiled regular expression pattern
++    """
+     if hasattr(value, "pattern"):
+         return value
++    
++    # Check if the pattern contains Unicode character properties like \p{Han}
++    if r'\p{' in value:
++        if HAS_REGEX_MODULE:
++            try:
++                # Use the regex module for patterns with Unicode character properties
++                return regex.compile(value)
++            except regex.error:
++                # Fall back to standard re module if regex fails
++                pass
++        else:
++            warnings.warn(
++                "Pattern contains Unicode character properties (\\p{...}) but the 'regex' "
++                "module is not installed. Install it with 'pip install regex' for proper "
++                "Unicode character property support.",
++                UserWarning,
++            )
++    
++    # Use standard re module for regular patterns
+     return re.compile(value)
+ 
+ 
+diff --git a/pyproject.toml b/pyproject.toml
+index b5ed6a13b..ac187da4d 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -50,6 +50,7 @@ dynamic = ["version"]
+ [project.optional-dependencies]
+ testutils = ["gitpython>3"]
+ spelling = ["pyenchant~=3.2"]
++unicode = ["regex>=2022.0"]
+ 
+ [project.urls]
+ "Docs: User Guide"  = "https://pylint.pycqa.org/en/latest/"

@@ -1,0 +1,30 @@
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index fe1f7236e..a1fac00d0 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -461,10 +461,25 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
+     # store whether originally we wanted numeric dtype
+     dtype_numeric = isinstance(dtype, six.string_types) and dtype == "numeric"
+ 
++    # Check if input is a pandas DataFrame
++    pandas_input = False
++    if hasattr(array, 'iloc'):
++        pandas_input = True
++    
+     dtype_orig = getattr(array, "dtype", None)
+     if not hasattr(dtype_orig, 'kind'):
+         # not a data type (e.g. a column named dtype in a pandas DataFrame)
+         dtype_orig = None
++        
++    # For pandas DataFrame, check if any column has object dtype
++    if pandas_input and hasattr(array, 'dtypes'):
++        dtypes = array.dtypes
++        # If all columns have the same dtype, use it as dtype_orig
++        if dtypes.nunique() == 1:
++            dtype_orig = dtypes.iloc[0]
++        # If any column has object dtype, set dtype_orig to object
++        elif any(dt.kind == 'O' for dt in dtypes):
++            dtype_orig = np.dtype('O')
+ 
+     if dtype_numeric:
+         if dtype_orig is not None and dtype_orig.kind == "O":

@@ -1,0 +1,37 @@
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index 6df06f7b2..a8e2b4cd9 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -1380,8 +1380,31 @@ class Config:
+                         args = testpaths
+                     else:
+                         args = []
++                        invalid_paths = []
++                        
+                         for path in testpaths:
+-                            args.extend(sorted(glob.iglob(path, recursive=True)))
++                            matched_paths = sorted(glob.iglob(path, recursive=True))
++                            if matched_paths:
++                                args.extend(matched_paths)
++                            else:
++                                invalid_paths.append(path)
++                        
++                        # If any testpaths don't match, issue warnings
++                        if invalid_paths:
++                            from _pytest.warning_types import PytestConfigWarning
++                            if len(invalid_paths) == len(testpaths):
++                                # If all testpaths are invalid, raise an error
++                                raise UsageError(
++                                    f"testpaths configuration value {testpaths!r} does not match any files or directories"
++                                )
++                            else:
++                                # If some testpaths are valid but others are not, issue a warning
++                                for path in invalid_paths:
++                                    warnings.warn(
++                                        PytestConfigWarning(
++                                            f"testpaths configuration value '{path}' does not match any files or directories"
++                                        )
++                                    )
+                 if not args:
+                     source = Config.ArgsSource.INCOVATION_DIR
+                     args = [str(self.invocation_params.dir)]

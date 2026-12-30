@@ -1,0 +1,65 @@
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index 720f39531..18b299811 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -552,9 +552,13 @@ class PytestPluginManager(PluginManager):
+             if i != -1:
+                 path = path[:i]
+             anchor = absolutepath(current / path)
+-            if anchor.exists():  # we found some file object
+-                self._try_load_conftest(anchor, namespace.importmode, rootpath)
+-                foundanchor = True
++            try:
++                if anchor.exists():  # we found some file object
++                    self._try_load_conftest(anchor, namespace.importmode, rootpath)
++                    foundanchor = True
++            except OSError:
++                # Skip if the file name is too long or other OS-level errors occur
++                pass
+         if not foundanchor:
+             self._try_load_conftest(current, namespace.importmode, rootpath)
+ 
+diff --git a/src/_pytest/main.py b/src/_pytest/main.py
+index 5f8ac4689..589e9970e 100644
+--- a/src/_pytest/main.py
++++ b/src/_pytest/main.py
+@@ -886,18 +886,31 @@ def resolve_collection_argument(
+         strpath = search_pypath(strpath)
+     fspath = invocation_path / strpath
+     fspath = absolutepath(fspath)
+-    if not fspath.exists():
++    try:
++        exists = fspath.exists()
++    except OSError:
++        # Handle case where the file name is too long or other OS-level errors
++        exists = False
++    
++    if not exists:
+         msg = (
+             "module or package not found: {arg} (missing __init__.py?)"
+             if as_pypath
+             else "file or directory not found: {arg}"
+         )
+         raise UsageError(msg.format(arg=arg))
+-    if parts and fspath.is_dir():
+-        msg = (
+-            "package argument cannot contain :: selection parts: {arg}"
+-            if as_pypath
+-            else "directory argument cannot contain :: selection parts: {arg}"
+-        )
+-        raise UsageError(msg.format(arg=arg))
++    if parts:
++        try:
++            is_dir = fspath.is_dir()
++        except OSError:
++            # Handle case where the file name is too long or other OS-level errors
++            is_dir = False
++            
++        if is_dir:
++            msg = (
++                "package argument cannot contain :: selection parts: {arg}"
++                if as_pypath
++                else "directory argument cannot contain :: selection parts: {arg}"
++            )
++            raise UsageError(msg.format(arg=arg))
+     return fspath, parts

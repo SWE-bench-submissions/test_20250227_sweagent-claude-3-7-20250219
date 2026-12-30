@@ -1,0 +1,37 @@
+diff --git a/pylint/checkers/similar.py b/pylint/checkers/similar.py
+index a28a21aaf..e22fc7d05 100644
+--- a/pylint/checkers/similar.py
++++ b/pylint/checkers/similar.py
+@@ -607,17 +607,21 @@ def stripped_lines(
+             return functions
+ 
+         functions = _get_functions([], tree)
+-        signature_lines = set(
+-            chain(
+-                *(
+-                    range(
+-                        func.lineno,
+-                        func.body[0].lineno if func.body else func.tolineno + 1,
+-                    )
+-                    for func in functions
+-                )
+-            )
+-        )
++        signature_lines = set()
++        for func in functions:
++            start_line = func.lineno
++            if func.body:
++                # Find the first body element that has a lineno attribute
++                for node in func.body:
++                    if hasattr(node, 'lineno'):
++                        end_line = node.lineno
++                        break
++                else:
++                    # If no body element has a lineno, use the function's end line
++                    end_line = func.tolineno + 1
++            else:
++                end_line = func.tolineno + 1
++            signature_lines.update(range(start_line, end_line))
+ 
+     strippedlines = []
+     docstring = None

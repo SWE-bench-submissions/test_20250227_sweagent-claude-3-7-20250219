@@ -1,0 +1,56 @@
+diff --git a/pylint/pyreverse/printer_factory.py b/pylint/pyreverse/printer_factory.py
+index bdcaf0869..564d59fc6 100644
+--- a/pylint/pyreverse/printer_factory.py
++++ b/pylint/pyreverse/printer_factory.py
+@@ -24,4 +24,28 @@ filetype_to_printer: Dict[str, Type[Printer]] = {
+ 
+ 
+ def get_printer_for_filetype(filetype: str) -> Type[Printer]:
+-    return filetype_to_printer.get(filetype, DotPrinter)
++    # Remove leading dot if present
++    clean_filetype = filetype
++    if clean_filetype.startswith('.'):
++        clean_filetype = clean_filetype[1:]
++    
++    # Check if the format is supported
++    if clean_filetype in filetype_to_printer:
++        return filetype_to_printer[clean_filetype]
++    
++    # Format not supported, provide a helpful error message
++    import sys
++    supported_formats = list(filetype_to_printer.keys())
++    # Get the list of formats supported by graphviz
++    import subprocess
++    try:
++        result = subprocess.run(["dot", "-T:"], capture_output=True, text=True)
++        graphviz_formats = result.stderr.strip().split(": ")[1].split()
++    except (subprocess.SubprocessError, IndexError, FileNotFoundError):
++        graphviz_formats = []
++    
++    # Combine all supported formats
++    all_formats = sorted(set(supported_formats + graphviz_formats))
++    
++    print(f'Format: "{filetype}" not recognized. Use one of: {" ".join(all_formats)}')
++    sys.exit(1)
+diff --git a/pylint/pyreverse/utils.py b/pylint/pyreverse/utils.py
+index 7fde44225..0be9f992c 100644
+--- a/pylint/pyreverse/utils.py
++++ b/pylint/pyreverse/utils.py
+@@ -290,9 +290,16 @@ def check_graphviz_availability():
+     from *.dot or *.gv into the final output format.
+     """
+     if shutil.which("dot") is None:
++        # Import here to avoid circular imports
++        from pylint.pyreverse.printer_factory import filetype_to_printer
++        
++        # Get the list of formats that don't require graphviz
++        native_formats = sorted(filetype_to_printer.keys())
++        native_formats_str = ", ".join(native_formats)
++        
+         print(
+             "The requested output format is currently not available.\n"
+             "Please install 'Graphviz' to have other output formats "
+-            "than 'dot' or 'vcg'."
++            f"than {native_formats_str}."
+         )
+         sys.exit(32)

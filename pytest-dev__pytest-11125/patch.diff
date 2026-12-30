@@ -1,0 +1,20 @@
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index 85d8830e7..d341a7bc8 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -739,7 +739,14 @@ class PytestPluginManager(PluginManager):
+ 
+     def consider_conftest(self, conftestmodule: types.ModuleType) -> None:
+         """:meta private:"""
+-        self.register(conftestmodule, name=conftestmodule.__file__)
++        try:
++            self.register(conftestmodule, name=conftestmodule.__file__)
++        except ValueError as e:
++            # If we get an error about duplicate options, just log a warning instead of failing
++            if "option names" in str(e) and "already added" in str(e):
++                self.trace(f"Skipping duplicate options in {conftestmodule.__file__}: {e}")
++            else:
++                raise
+ 
+     def consider_env(self) -> None:
+         """:meta private:"""

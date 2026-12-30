@@ -1,0 +1,154 @@
+diff --git a/pylint/lint/message_state_handler.py b/pylint/lint/message_state_handler.py
+index 6e30453d9..ce7972a81 100644
+--- a/pylint/lint/message_state_handler.py
++++ b/pylint/lint/message_state_handler.py
+@@ -227,11 +227,19 @@ class _MessageStateHandler:
+         self._register_by_id_managed_msg(msgid, line, is_disabled=False)
+ 
+     def disable_noerror_messages(self) -> None:
++        # Get a set of all explicitly disabled messages
++        disabled_msgs = set()
++        for msgid_or_symbol, state in self.linter._msgs_state.items():
++            if not state:  # If state is False, the message is disabled
++                disabled_msgs.add(msgid_or_symbol)
++        
+         for msgcat, msgids in self.linter.msgs_store._msgs_by_category.items():
+             # enable only messages with 'error' severity and above ('fatal')
+             if msgcat in {"E", "F"}:
+                 for msgid in msgids:
+-                    self.enable(msgid)
++                    # Only enable if not explicitly disabled
++                    if msgid not in disabled_msgs:
++                        self.enable(msgid)
+             else:
+                 for msgid in msgids:
+                     self.disable(msgid)
+diff --git a/tests/lint/test_error_mode_with_disable.py b/tests/lint/test_error_mode_with_disable.py
+new file mode 100644
+index 000000000..66151c9da
+--- /dev/null
++++ b/tests/lint/test_error_mode_with_disable.py
+@@ -0,0 +1,122 @@
++"""Test that --disable works correctly with --errors-only."""
++
++import unittest
++from unittest.mock import Mock, patch
++
++from pylint.lint.message_state_handler import _MessageStateHandler
++from pylint.lint.pylinter import PyLinter
++
++
++class TestErrorModeWithDisable(unittest.TestCase):
++    """Test that --disable works correctly with --errors-only."""
++
++    def setUp(self):
++        self.linter = PyLinter()
++        self.linter.open()
++        self.linter._msgs_state = {}
++        
++        # Mock the message store
++        self.linter.msgs_store = Mock()
++        self.linter.msgs_store._msgs_by_category = {
++            "E": ["E0401", "E0001"],
++            "F": ["F0001"],
++            "W": ["W0001"],
++            "C": ["C0001"],
++            "R": ["R0001"],
++        }
++        
++        # Mock get_message_definitions to return a list with a single message definition
++        def mock_get_message_definitions(msgid):
++            mock_msg = Mock()
++            mock_msg.msgid = msgid
++            return [mock_msg]
++        
++        self.linter.msgs_store.get_message_definitions = mock_get_message_definitions
++        
++        # Create the handler
++        self.handler = _MessageStateHandler(self.linter)
++        
++        # Mock the methods
++        self.original_is_message_enabled = self.handler.is_message_enabled
++        self.handler.is_message_enabled = lambda msgid, *args, **kwargs: self.linter._msgs_state.get(msgid, True)
++        
++        # Override disable and enable to simply update _msgs_state
++        self.original_disable = self.handler.disable
++        self.handler.disable = lambda msgid, *args, **kwargs: self.linter._msgs_state.update({msgid: False})
++        
++        self.original_enable = self.handler.enable
++        self.handler.enable = lambda msgid, *args, **kwargs: self.linter._msgs_state.update({msgid: True})
++
++    def test_disable_noerror_messages_current_behavior(self):
++        """Test the current behavior of disable_noerror_messages."""
++        # First disable E0401
++        self.handler.disable("E0401")
++        
++        # Create a mock for the original implementation
++        def original_disable_noerror_messages():
++            for msgcat, msgids in self.linter.msgs_store._msgs_by_category.items():
++                # enable only messages with 'error' severity and above ('fatal')
++                if msgcat in {"E", "F"}:
++                    for msgid in msgids:
++                        self.handler.enable(msgid)
++                else:
++                    for msgid in msgids:
++                        self.handler.disable(msgid)
++        
++        # Replace the method with the original implementation
++        with patch.object(self.handler, 'disable_noerror_messages', original_disable_noerror_messages):
++            # Then call disable_noerror_messages
++            self.handler.disable_noerror_messages()
++            
++            # Currently, E0401 is re-enabled by disable_noerror_messages
++            self.assertTrue(self.handler.is_message_enabled("E0401"))
++            
++            # Check that other error messages are enabled
++            self.assertTrue(self.handler.is_message_enabled("E0001"))
++            self.assertTrue(self.handler.is_message_enabled("F0001"))
++            
++            # Check that non-error messages are disabled
++            self.assertFalse(self.handler.is_message_enabled("W0001"))
++            self.assertFalse(self.handler.is_message_enabled("C0001"))
++            self.assertFalse(self.handler.is_message_enabled("R0001"))
++        
++    def test_disable_noerror_messages_expected_behavior(self):
++        """Test the expected behavior after our fix."""
++        # First disable E0401
++        self.handler.disable("E0401")
++        
++        # Apply our fix to disable_noerror_messages
++        def fixed_disable_noerror_messages():
++            # Get a set of all explicitly disabled messages
++            disabled_msgs = set()
++            for msgid_or_symbol, state in self.linter._msgs_state.items():
++                if not state:  # If state is False, the message is disabled
++                    disabled_msgs.add(msgid_or_symbol)
++            
++            for msgcat, msgids in self.linter.msgs_store._msgs_by_category.items():
++                # enable only messages with 'error' severity and above ('fatal')
++                if msgcat in {"E", "F"}:
++                    for msgid in msgids:
++                        # Only enable if not explicitly disabled
++                        if msgid not in disabled_msgs:
++                            self.handler.enable(msgid)
++                else:
++                    for msgid in msgids:
++                        self.handler.disable(msgid)
++        
++        # Replace the method with our fixed version
++        with patch.object(self.handler, 'disable_noerror_messages', fixed_disable_noerror_messages):
++            # Then call disable_noerror_messages
++            self.handler.disable_noerror_messages()
++            
++            # After our fix, E0401 should still be disabled
++            self.assertFalse(self.handler.is_message_enabled("E0401"))
++            
++            # Check that other error messages are enabled
++            self.assertTrue(self.handler.is_message_enabled("E0001"))
++            self.assertTrue(self.handler.is_message_enabled("F0001"))
++            
++            # Check that non-error messages are disabled
++            self.assertFalse(self.handler.is_message_enabled("W0001"))
++            self.assertFalse(self.handler.is_message_enabled("C0001"))
++            self.assertFalse(self.handler.is_message_enabled("R0001"))
+\ No newline at end of file

@@ -1,0 +1,62 @@
+diff --git a/pylint/reporters/json_reporter.py b/pylint/reporters/json_reporter.py
+index 176946e72..ebf5dbd89 100644
+--- a/pylint/reporters/json_reporter.py
++++ b/pylint/reporters/json_reporter.py
+@@ -7,12 +7,13 @@
+ from __future__ import annotations
+ 
+ import json
+-from typing import TYPE_CHECKING, Optional, TypedDict
++from typing import TYPE_CHECKING, Optional, TypedDict, Dict, Any, List, Union
+ 
+ from pylint.interfaces import UNDEFINED
+ from pylint.message import Message
+ from pylint.reporters.base_reporter import BaseReporter
+ from pylint.typing import MessageLocationTuple
++from pylint.utils import LinterStats
+ 
+ if TYPE_CHECKING:
+     from pylint.lint.pylinter import PyLinter
+@@ -42,17 +43,41 @@ class BaseJSONReporter(BaseReporter):
+ 
+     name = "json"
+     extension = "json"
++    
++    def __init__(self, output=None):
++        super().__init__(output)
++        self._score = None
+ 
+     def display_messages(self, layout: Section | None) -> None:
+         """Launch layouts display."""
+         json_dumpable = [self.serialize(message) for message in self.messages]
+-        print(json.dumps(json_dumpable, indent=4), file=self.out)
++        
++        # If score is enabled and we have a score, include it in the output
++        if self.linter.config.score and self._score is not None:
++            # Create a dictionary with messages and score
++            result = {
++                "messages": json_dumpable,
++                "score": self._score
++            }
++            print(json.dumps(result, indent=4), file=self.out)
++        else:
++            # Just output the messages as a list (original behavior)
++            print(json.dumps(json_dumpable, indent=4), file=self.out)
+ 
+     def display_reports(self, layout: Section) -> None:
+         """Don't do anything in this reporter."""
+ 
+     def _display(self, layout: Section) -> None:
+         """Do nothing."""
++        
++    def on_close(
++        self,
++        stats: LinterStats,
++        previous_stats: LinterStats | None,
++    ) -> None:
++        """Store the score when the linter is done."""
++        self._score = getattr(stats, "global_note", None)
++        super().on_close(stats, previous_stats)
+ 
+     @staticmethod
+     def serialize(message: Message) -> OldJsonExport:

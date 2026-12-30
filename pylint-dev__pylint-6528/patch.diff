@@ -1,0 +1,142 @@
+diff --git a/.a/foo.py b/.a/foo.py
+new file mode 100644
+index 000000000..7d4290a11
+--- /dev/null
++++ b/.a/foo.py
+@@ -0,0 +1 @@
++x = 1
+diff --git a/bar.py b/bar.py
+new file mode 100644
+index 000000000..47643d4d3
+--- /dev/null
++++ b/bar.py
+@@ -0,0 +1 @@
++y = 2
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index 53345a6b1..0bd97553a 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -31,7 +31,7 @@ from pylint.constants import (
+ )
+ from pylint.lint.base_options import _make_linter_options
+ from pylint.lint.caching import load_results, save_results
+-from pylint.lint.expand_modules import expand_modules
++from pylint.lint.expand_modules import expand_modules, _is_in_ignore_list_re
+ from pylint.lint.message_state_handler import _MessageStateHandler
+ from pylint.lint.parallel import check_parallel
+ from pylint.lint.report_functions import (
+@@ -564,8 +564,7 @@ class PyLinter(
+             if not msg.may_be_emitted():
+                 self._msgs_state[msg.msgid] = False
+ 
+-    @staticmethod
+-    def _discover_files(files_or_modules: Sequence[str]) -> Iterator[str]:
++    def _discover_files(self, files_or_modules: Sequence[str]) -> Iterator[str]:
+         """Discover python modules and packages in sub-directory.
+ 
+         Returns iterator of paths to discovered modules and packages.
+@@ -579,15 +578,34 @@ class PyLinter(
+                     if any(root.startswith(s) for s in skip_subtrees):
+                         # Skip subtree of already discovered package.
+                         continue
++                    
++                    # Check if the directory should be ignored
++                    basename = os.path.basename(root)
++                    if (
++                        basename in self.config.ignore
++                        or _is_in_ignore_list_re(basename, self.config.ignore_patterns)
++                        or _is_in_ignore_list_re(root, self.config.ignore_paths)
++                    ):
++                        skip_subtrees.append(root)
++                        continue
++                    
+                     if "__init__.py" in files:
+                         skip_subtrees.append(root)
+                         yield root
+                     else:
+-                        yield from (
+-                            os.path.join(root, file)
+-                            for file in files
+-                            if file.endswith(".py")
+-                        )
++                        for file in files:
++                            if not file.endswith(".py"):
++                                continue
++                            
++                            # Check if the file should be ignored
++                            if (
++                                file in self.config.ignore
++                                or _is_in_ignore_list_re(file, self.config.ignore_patterns)
++                                or _is_in_ignore_list_re(os.path.join(root, file), self.config.ignore_paths)
++                            ):
++                                continue
++                            
++                            yield os.path.join(root, file)
+             else:
+                 yield something
+ 
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100755
+index 000000000..3cd0a28ee
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,33 @@
++#!/usr/bin/env python3
++
++import os
++import subprocess
++
++# Create test files
++os.makedirs(".a", exist_ok=True)
++with open(".a/foo.py", "w") as f:
++    f.write("import re\n")
++
++with open("bar.py", "w") as f:
++    f.write("import re\n")
++
++# Run pylint with different ignore settings
++print("Running pylint --recursive=y .")
++result1 = subprocess.run(["pylint", "--recursive=y", "."], capture_output=True, text=True)
++print("Files linted:", result1.stdout.count("Module "))
++print("Is .a/foo.py linted?", ".a/foo.py" in result1.stdout)
++
++print("\nRunning pylint --recursive=y --ignore=.a .")
++result2 = subprocess.run(["pylint", "--recursive=y", "--ignore=.a", "."], capture_output=True, text=True)
++print("Files linted:", result2.stdout.count("Module "))
++print("Is .a/foo.py linted?", ".a/foo.py" in result2.stdout)
++
++print("\nRunning pylint --recursive=y --ignore-paths=.a .")
++result3 = subprocess.run(["pylint", "--recursive=y", "--ignore-paths=.a", "."], capture_output=True, text=True)
++print("Files linted:", result3.stdout.count("Module "))
++print("Is .a/foo.py linted?", ".a/foo.py" in result3.stdout)
++
++print("\nRunning pylint --recursive=y --ignore-patterns=^\.a .")
++result4 = subprocess.run(["pylint", "--recursive=y", "--ignore-patterns=^\.a", "."], capture_output=True, text=True)
++print("Files linted:", result4.stdout.count("Module "))
++print("Is .a/foo.py linted?", ".a/foo.py" in result4.stdout)
+\ No newline at end of file
+diff --git a/test_ignore.py b/test_ignore.py
+new file mode 100644
+index 000000000..23c5b0c4f
+--- /dev/null
++++ b/test_ignore.py
+@@ -0,0 +1,18 @@
++#!/usr/bin/env python3
++
++import os
++import subprocess
++
++# Create test files
++os.makedirs(".a", exist_ok=True)
++with open(".a/foo.py", "w") as f:
++    f.write("x = 1\n")
++
++with open("bar.py", "w") as f:
++    f.write("y = 2\n")
++
++# Run pylint with different ignore settings
++print("Running pylint --recursive=y --ignore=.a .")
++result = subprocess.run(["pylint", "--recursive=y", "--ignore=.a", "."], 
++                        capture_output=True, text=True)
++print("Output contains .a/foo.py:", ".a/foo.py" in result.stdout)
+\ No newline at end of file

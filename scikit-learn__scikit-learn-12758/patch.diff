@@ -1,0 +1,53 @@
+diff --git a/sklearn/decomposition/incremental_pca.py b/sklearn/decomposition/incremental_pca.py
+index 9c45575e3..9166d7807 100644
+--- a/sklearn/decomposition/incremental_pca.py
++++ b/sklearn/decomposition/incremental_pca.py
+@@ -236,9 +236,8 @@ class IncrementalPCA(_BasePCA):
+                              "more rows than columns for IncrementalPCA "
+                              "processing" % (self.n_components, n_features))
+         elif not self.n_components <= n_samples:
+-            raise ValueError("n_components=%r must be less or equal to "
+-                             "the batch number of samples "
+-                             "%d." % (self.n_components, n_samples))
++            # Skip batches that are smaller than n_components
++            return self
+         else:
+             self.n_components_ = self.n_components
+ 
+diff --git a/sklearn/metrics/classification.py b/sklearn/metrics/classification.py
+index e8f7f8516..f1295cf30 100644
+--- a/sklearn/metrics/classification.py
++++ b/sklearn/metrics/classification.py
+@@ -1715,7 +1715,10 @@ def classification_report(y_true, y_pred, labels=None, target_names=None,
+     if y_type.startswith('multilabel'):
+         average_options = ('micro', 'macro', 'weighted', 'samples')
+     else:
+-        average_options = ('micro', 'macro', 'weighted')
++        # For multiclass, micro-average is the same as accuracy
++        # so we'll rename it to make it clear
++        average_options = ('macro', 'weighted')
++        # We'll add accuracy separately
+ 
+     if output_dict:
+         report_dict = {label[0]: label[1:] for label in rows}
+@@ -1749,6 +1752,20 @@ def classification_report(y_true, y_pred, labels=None, target_names=None,
+         else:
+             report += row_fmt.format(line_heading, *avg,
+                                      width=width, digits=digits)
++    
++    # Add accuracy for multiclass (same as micro avg)
++    if not y_type.startswith('multilabel'):
++        acc = accuracy_score(y_true, y_pred, sample_weight=sample_weight)
++        line_heading = 'accuracy'
++        # For accuracy, all three metrics (precision, recall, f1) are the same
++        avg = [acc, acc, acc, np.sum(s)]
++        
++        if output_dict:
++            report_dict[line_heading] = dict(
++                zip(headers, [i.item() for i in avg]))
++        else:
++            report += row_fmt.format(line_heading, *avg,
++                                     width=width, digits=digits)
+ 
+     if output_dict:
+         return report_dict

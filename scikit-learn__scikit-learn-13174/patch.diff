@@ -1,0 +1,71 @@
+diff --git a/sklearn/ensemble/weight_boosting.py b/sklearn/ensemble/weight_boosting.py
+index f82a0d882..14963fa39 100644
+--- a/sklearn/ensemble/weight_boosting.py
++++ b/sklearn/ensemble/weight_boosting.py
+@@ -39,7 +39,7 @@ from ..tree._tree import DTYPE
+ from ..utils import check_array, check_X_y, check_random_state
+ from ..utils.extmath import stable_cumsum
+ from ..metrics import accuracy_score, r2_score
+-from sklearn.utils.validation import has_fit_parameter, check_is_fitted
++from sklearn.utils.validation import has_fit_parameter, check_is_fitted, check_consistent_length
+ 
+ __all__ = [
+     'AdaBoostClassifier',
+@@ -100,14 +100,30 @@ class BaseWeightBoosting(BaseEnsemble, metaclass=ABCMeta):
+         if (self.base_estimator is None or
+                 isinstance(self.base_estimator, (BaseDecisionTree,
+                                                  BaseForest))):
++            # For built-in estimators, we still need to validate X
+             dtype = DTYPE
+             accept_sparse = 'csc'
++            X, y = check_X_y(X, y, accept_sparse=accept_sparse, dtype=dtype,
++                             y_numeric=is_regressor(self))
+         else:
+-            dtype = None
+-            accept_sparse = ['csr', 'csc']
+-
+-        X, y = check_X_y(X, y, accept_sparse=accept_sparse, dtype=dtype,
+-                         y_numeric=is_regressor(self))
++            # For custom estimators, we'll do minimal validation
++            # This allows passing non-numeric data to the base estimator
++            
++            # Convert lists to numpy arrays if needed
++            if isinstance(X, list):
++                X = np.array(X)
++                
++            # Ensure X has a shape attribute
++            if not hasattr(X, 'shape'):
++                raise TypeError("X should be a numpy array, list, or have a 'shape' attribute.")
++                
++            # Ensure X is 2D
++            if X.ndim == 1:
++                X = X.reshape(-1, 1)
++            
++            # Only validate y
++            y = check_array(y, ensure_2d=False, dtype=None)
++            check_consistent_length(X, y)
+ 
+         if sample_weight is None:
+             # Initialize weights to 1 / n_samples
+@@ -267,7 +283,20 @@ class BaseWeightBoosting(BaseEnsemble, metaclass=ABCMeta):
+             X = check_array(X, accept_sparse='csr', dtype=DTYPE)
+ 
+         else:
+-            X = check_array(X, accept_sparse=['csr', 'csc', 'coo'])
++            # For custom estimators, we'll do minimal validation
++            # This allows passing non-numeric data to the base estimator
++            
++            # Convert lists to numpy arrays if needed
++            if isinstance(X, list):
++                X = np.array(X)
++                
++            # Ensure X has a shape attribute
++            if not hasattr(X, 'shape'):
++                raise TypeError("X should be a numpy array, list, or have a 'shape' attribute.")
++                
++            # Ensure X is 2D
++            if X.ndim == 1:
++                X = X.reshape(-1, 1)
+ 
+         return X
+ 

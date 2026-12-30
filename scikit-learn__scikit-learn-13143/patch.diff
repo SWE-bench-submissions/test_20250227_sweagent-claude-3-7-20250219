@@ -1,0 +1,43 @@
+diff --git a/sklearn/metrics/classification.py b/sklearn/metrics/classification.py
+index 96b4a49a2..e5896a898 100644
+--- a/sklearn/metrics/classification.py
++++ b/sklearn/metrics/classification.py
+@@ -1062,6 +1062,15 @@ def _prf_divide(numerator, denominator, metric, modifier, average, warn_for):
+         return result
+ 
+     # remove infs
++    # When there are no predicted samples, we set the precision to 0
++    # However, when the arrays are identical, we should set the precision to 1
++    # This happens when both numerator and denominator are 0
++    numerator_mask = numerator == 0.0
++    true_mask = np.logical_and(mask, numerator_mask)
++    if metric == 'precision' and modifier == 'predicted':
++        result[true_mask] = 1.0
++        mask = np.logical_and(mask, np.logical_not(numerator_mask))
++    
+     result[mask] = 0.0
+ 
+     # build appropriate warning
+@@ -1087,7 +1096,8 @@ def _prf_divide(numerator, denominator, metric, modifier, average, warn_for):
+         msg = msg.format('due to')
+     else:
+         msg = msg.format('in {0}s with'.format(axis1))
+-    warnings.warn(msg, UndefinedMetricWarning, stacklevel=2)
++    if np.any(mask):
++        warnings.warn(msg, UndefinedMetricWarning, stacklevel=2)
+     return result
+ 
+ 
+@@ -1250,7 +1260,11 @@ def precision_recall_fscore_support(y_true, y_pred, beta=1.0, labels=None,
+             if pos_label not in present_labels:
+                 if len(present_labels) < 2:
+                     # Only negative labels
+-                    return (0., 0., 0., 0)
++                    # If y_true and y_pred are identical, precision should be 1.0
++                    if np.array_equal(y_true, y_pred):
++                        return (1., 0., 0., 0)
++                    else:
++                        return (0., 0., 0., 0)
+                 else:
+                     raise ValueError("pos_label=%r is not a valid label: %r" %
+                                      (pos_label, present_labels))

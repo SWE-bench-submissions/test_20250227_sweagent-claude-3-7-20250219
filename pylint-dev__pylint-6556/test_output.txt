@@ -1,0 +1,2356 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch main
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   pylint/config/callback_actions.py
+	modified:   pylint/lint/message_state_handler.py
+	modified:   pylint/lint/pylinter.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	final_verify.py
+	reproduce_issue.py
+	test_direct.py
+	verify_fix.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit fa183c7d15b5f3c7dd8dee86fc74caae42c3926c
+Author: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+Date:   Mon May 9 16:12:30 2022 +0200
+
+    Update pre-commit requirement from ~=2.18 to ~=2.19 (#6561)
+    
+    Updates the requirements on [pre-commit](https://github.com/pre-commit/pre-commit) to permit the latest version.
+    - [Release notes](https://github.com/pre-commit/pre-commit/releases)
+    - [Changelog](https://github.com/pre-commit/pre-commit/blob/main/CHANGELOG.md)
+    - [Commits](https://github.com/pre-commit/pre-commit/compare/v2.18.0...v2.19.0)
+    
+    ---
+    updated-dependencies:
+    - dependency-name: pre-commit
+      dependency-type: direct:production
+    ...
+    
+    Signed-off-by: dependabot[bot] <support@github.com>
+    
+    Co-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>
+
+diff --git a/requirements_test.txt b/requirements_test.txt
+index 80066409f..f76a00bac 100644
+--- a/requirements_test.txt
++++ b/requirements_test.txt
+@@ -2,7 +2,7 @@
+ -r requirements_test_min.txt
+ coveralls~=3.3
+ coverage~=6.3
+-pre-commit~=2.18
++pre-commit~=2.19
+ tbump~=6.8.0
+ contributors-txt>=0.7.3
+ pytest-cov~=3.0
++ git -c core.fileMode=false diff fa183c7d15b5f3c7dd8dee86fc74caae42c3926c
+diff --git a/pylint/config/callback_actions.py b/pylint/config/callback_actions.py
+index c4aeb747b..5eb86316b 100644
+--- a/pylint/config/callback_actions.py
++++ b/pylint/config/callback_actions.py
+@@ -382,7 +382,9 @@ class _DisableAction(_AccessLinterObjectAction):
+                 self.linter.disable(msgid)
+             except exceptions.UnknownMessageError:
+                 msg = f"{option_string}. Don't recognize message {msgid}."
+-                self.linter.add_message("bad-option-value", args=msg, line=0)
++                # Check if bad-option-value itself is disabled before reporting it
++                if self.linter._msgs_state.get("bad-option-value", True):
++                    self.linter.add_message("bad-option-value", args=msg, line=0)
+ 
+ 
+ class _EnableAction(_AccessLinterObjectAction):
+@@ -402,7 +404,9 @@ class _EnableAction(_AccessLinterObjectAction):
+                 self.linter.enable(msgid)
+             except exceptions.UnknownMessageError:
+                 msg = f"{option_string}. Don't recognize message {msgid}."
+-                self.linter.add_message("bad-option-value", args=msg, line=0)
++                # Check if bad-option-value itself is disabled before reporting it
++                if self.linter._msgs_state.get("bad-option-value", True):
++                    self.linter.add_message("bad-option-value", args=msg, line=0)
+ 
+ 
+ class _OutputFormatAction(_AccessLinterObjectAction):
+diff --git a/pylint/lint/message_state_handler.py b/pylint/lint/message_state_handler.py
+index 4306fea6f..5d4a62c82 100644
+--- a/pylint/lint/message_state_handler.py
++++ b/pylint/lint/message_state_handler.py
+@@ -266,6 +266,26 @@ class _MessageStateHandler:
+         This function can't be cached as it depends on self.file_state which can
+         change.
+         """
++        # Special case for bad-option-value: check both msgid and symbol
++        if msgid in ("bad-option-value", "E0012"):
++            # Check if either bad-option-value or E0012 is disabled
++            if not self._msgs_state.get("bad-option-value", True) or not self._msgs_state.get("E0012", True):
++                return False
++            
++            # Check line-specific disables for both
++            if line is not None:
++                try:
++                    if not self.linter.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                        return False
++                except (KeyError, AttributeError):
++                    pass
++                
++                try:
++                    if not self.linter.file_state._module_msgs_state.get("E0012", {}).get(line, True):
++                        return False
++                except (KeyError, AttributeError):
++                    pass
++        
+         if line is None:
+             return self._msgs_state.get(msgid, True)
+         try:
+@@ -312,6 +332,18 @@ class _MessageStateHandler:
+         :param line: The line of the currently analysed file
+         :param confidence: The confidence of the message
+         """
++        # Special case for bad-option-value: check if it's explicitly disabled
++        if msg_descr in ("bad-option-value", "E0012"):
++            # Check if bad-option-value is explicitly disabled in the current file
++            if not self._msgs_state.get("bad-option-value", True):
++                return False
++            # Also check if it's disabled by line
++            try:
++                if line is not None and not self.linter.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                    return False
++            except (KeyError, AttributeError):
++                pass
++            
+         if confidence and confidence.name not in self.linter.config.confidence:
+             return False
+         try:
+@@ -393,13 +425,46 @@ class _MessageStateHandler:
+                         l_start = start[0]
+                         if not saw_newline:
+                             l_start -= 1
++                        # Process the pragma
+                         try:
+                             meth(msgid, "module", l_start)
+                         except exceptions.UnknownMessageError:
+-                            msg = f"{pragma_repr.action}. Don't recognize message {msgid}."
+-                            self.linter.add_message(
+-                                "bad-option-value", args=msg, line=start[0]
+-                            )
++                            # Special case: if we're trying to disable bad-option-value or E0012,
++                            # we should register it even if it's unknown to this version of pylint
++                            if msgid in ("bad-option-value", "E0012"):
++                                # Disable both bad-option-value and E0012 (they're the same message)
++                                self._msgs_state["bad-option-value"] = False
++                                self._msgs_state["E0012"] = False
++                                # Also register it for this specific line
++                                if "bad-option-value" not in self.linter.file_state._module_msgs_state:
++                                    self.linter.file_state._module_msgs_state["bad-option-value"] = {}
++                                self.linter.file_state._module_msgs_state["bad-option-value"][l_start] = False
++                                if "E0012" not in self.linter.file_state._module_msgs_state:
++                                    self.linter.file_state._module_msgs_state["E0012"] = {}
++                                self.linter.file_state._module_msgs_state["E0012"][l_start] = False
++                            else:
++                                # Check if bad-option-value is disabled before reporting it
++                                if (self._msgs_state.get("bad-option-value", True) and 
++                                    self._msgs_state.get("E0012", True)):
++                                    # Also check if it's disabled for this specific line
++                                    line_disabled = False
++                                    try:
++                                        if not self.linter.file_state._module_msgs_state.get("bad-option-value", {}).get(start[0], True):
++                                            line_disabled = True
++                                    except (KeyError, AttributeError):
++                                        pass
++                                    
++                                    try:
++                                        if not self.linter.file_state._module_msgs_state.get("E0012", {}).get(start[0], True):
++                                            line_disabled = True
++                                    except (KeyError, AttributeError):
++                                        pass
++                                    
++                                    if not line_disabled:
++                                        msg = f"{pragma_repr.action}. Don't recognize message {msgid}."
++                                        self.linter.add_message(
++                                            "bad-option-value", args=msg, line=start[0]
++                                        )
+             except UnRecognizedOptionError as err:
+                 self.linter.add_message(
+                     "unrecognized-inline-option", args=err.token, line=start[0]
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index 53345a6b1..2dc07d726 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -1069,6 +1069,49 @@ class PyLinter(
+                 if not end_col_offset:
+                     end_col_offset = node.end_col_offset
+ 
++        print(f'add_message called for {msgid}')
++        # Special case for bad-option-value: check if it's explicitly disabled
++        if message_definition.msgid == "E0012" or message_definition.symbol == "bad-option-value":
++            # Check if bad-option-value is explicitly disabled globally
++            print(f'Checking if bad-option-value is disabled: {not self._msgs_state.get("bad-option-value", True)}')
++            if not self._msgs_state.get("bad-option-value", True) or not self._msgs_state.get("E0012", True):
++                self.file_state.handle_ignored_message(
++                    self._get_message_state_scope(
++                        message_definition.msgid, line, confidence
++                    ),
++                    message_definition.msgid,
++                    line,
++                )
++                return
++            
++            # Also check if it's disabled by line
++            if line is not None:
++                try:
++                    if not self.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                        self.file_state.handle_ignored_message(
++                            self._get_message_state_scope(
++                                message_definition.msgid, line, confidence
++                            ),
++                            message_definition.msgid,
++                            line,
++                        )
++                        return
++                except (KeyError, AttributeError):
++                    pass
++                
++                try:
++                    if not self.file_state._module_msgs_state.get("E0012", {}).get(line, True):
++                        self.file_state.handle_ignored_message(
++                            self._get_message_state_scope(
++                                message_definition.msgid, line, confidence
++                            ),
++                            message_definition.msgid,
++                            line,
++                        )
++                        return
++                except (KeyError, AttributeError):
++                    pass
++
+         # should this message be displayed
+         if not self.is_message_enabled(message_definition.msgid, line, confidence):
+             self.file_state.handle_ignored_message(
+@@ -1147,6 +1190,29 @@ class PyLinter(
+         provide line if the line number is different), raw and token checkers
+         must provide the line argument.
+         """
++        print(f'add_message called for {msgid}')
++        # Special case for bad-option-value: check if it's explicitly disabled
++        if msgid in ("bad-option-value", "E0012"):
++            # Check if bad-option-value is explicitly disabled globally
++            if not self._msgs_state.get("bad-option-value", True):
++                return
++            # Also check if it's disabled by line
++            try:
++                if line is not None and not self.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                    return
++            except (KeyError, AttributeError):
++                pass
++            
++            # Check if E0012 is explicitly disabled globally
++            if not self._msgs_state.get("E0012", True):
++                return
++            # Also check if it's disabled by line
++            try:
++                if line is not None and not self.file_state._module_msgs_state.get("E0012", {}).get(line, True):
++                    return
++            except (KeyError, AttributeError):
++                pass
++            
+         if confidence is None:
+             confidence = interfaces.UNDEFINED
+         message_definitions = self.msgs_store.get_message_definitions(msgid)
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: dill>=0.2 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (0.3.9)
+Requirement already satisfied: platformdirs>=2.2.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (4.3.6)
+Requirement already satisfied: astroid<=2.12.0-dev0,>=2.11.5 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (2.11.6)
+Requirement already satisfied: isort<6,>=4.2.5 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (5.10.1)
+Requirement already satisfied: mccabe<0.8,>=0.6 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (0.6.1)
+Requirement already satisfied: tomlkit>=0.10.1 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (0.13.2)
+Requirement already satisfied: typing-extensions>=3.10.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (4.12.2)
+Requirement already satisfied: tomli>=1.1.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from pylint==2.14.0.dev0) (2.2.1)
+Requirement already satisfied: lazy-object-proxy>=1.4.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from astroid<=2.12.0-dev0,>=2.11.5->pylint==2.14.0.dev0) (1.10.0)
+Requirement already satisfied: wrapt<2,>=1.11 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from astroid<=2.12.0-dev0,>=2.11.5->pylint==2.14.0.dev0) (1.17.2)
+Requirement already satisfied: setuptools>=20.0 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from astroid<=2.12.0-dev0,>=2.11.5->pylint==2.14.0.dev0) (75.8.0)
+Installing collected packages: pylint
+  Attempting uninstall: pylint
+    Found existing installation: pylint 2.14.0.dev0
+    Uninstalling pylint-2.14.0.dev0:
+      Successfully uninstalled pylint-2.14.0.dev0
+  DEPRECATION: Legacy editable install of pylint==2.14.0.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.1 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for pylint
+Successfully installed pylint
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout fa183c7d15b5f3c7dd8dee86fc74caae42c3926c tests/lint/unittest_lint.py tests/test_deprecation.py
+Updated 0 paths from bfa7f8b9e
++ git apply -v -
+Checking patch tests/functional/b/bad_option_value_disable.py...
+Checking patch tests/functional/b/bad_option_value_disable.txt...
+Checking patch tests/lint/unittest_lint.py...
+Checking patch tests/regrtest_data/long_test_file.py...
+Checking patch tests/test_deprecation.py...
+Applied patch tests/functional/b/bad_option_value_disable.py cleanly.
+Applied patch tests/functional/b/bad_option_value_disable.txt cleanly.
+Applied patch tests/lint/unittest_lint.py cleanly.
+Applied patch tests/regrtest_data/long_test_file.py cleanly.
+Applied patch tests/test_deprecation.py cleanly.
++ : '>>>>> Start Test Output'
++ pytest -rA tests/functional/b/bad_option_value_disable.py tests/lint/unittest_lint.py tests/regrtest_data/long_test_file.py tests/test_deprecation.py
+============================= test session starts ==============================
+platform linux -- Python 3.9.21, pytest-7.4.4, pluggy-1.5.0
+benchmark: 3.4.1 (defaults: timer=time.perf_counter disable_gc=False min_rounds=5 min_time=0.000005 max_time=1.0 calibration_precision=10 warmup=False warmup_iterations=100000)
+rootdir: /testbed
+configfile: setup.cfg
+plugins: cov-3.0.0, forked-1.6.0, benchmark-3.4.1, xdist-2.5.0, profiling-1.8.1, timeout-2.3.1
+collected 55 items
+
+tests/lint/unittest_lint.py .............FFFFFF.........F.....F........F [ 80%]
+FF.F                                                                     [ 87%]
+tests/test_deprecation.py ......F                                        [100%]
+
+=================================== FAILURES ===================================
+__________________ test_pylint_visit_method_taken_in_account ___________________
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+get_ast = <bound method PyLinter.get_ast of Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')>
+file_descrs = <generator object PyLinter._iterate_file_descrs at 0x72c495656dd0>
+
+    def _check_files(
+        self,
+        get_ast: GetAstProtocol,
+        file_descrs: Iterable[FileItem],
+    ) -> None:
+        """Check all files from file_descrs."""
+        with self._astroid_module_checker() as check_astroid_module:
+            for file in file_descrs:
+                try:
+>                   self._check_file(get_ast, check_astroid_module, file)
+
+pylint/lint/pylinter.py:661: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:701: in _check_file
+    check_astroid_module(ast_node)
+pylint/lint/pylinter.py:896: in check_astroid_module
+    retval = self._check_astroid_module(
+pylint/lint/pylinter.py:948: in _check_astroid_module
+    walker.walk(node)
+pylint/utils/ast_walker.py:92: in walk
+    self.walk(child)
+pylint/utils/ast_walker.py:89: in walk
+    callback(astroid)
+pylint/checkers/base/name_checker/checker.py:337: in visit_classdef
+    self._check_name("class", node.name, node)
+pylint/checkers/base/name_checker/checker.py:526: in _check_name
+    self._raise_name_warning(None, node, node_type, name, confidence)
+pylint/checkers/base/name_checker/checker.py:487: in _raise_name_warning
+    self.add_message(warning, node=node, args=args, confidence=confidence)
+pylint/checkers/base_checker.py:160: in add_message
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:invalid-name (C0103), line = 28
+node = <ClassDef.abstractclassmethod l.28 at 0x72c49587c9d0>
+args = ('Class', 'abstractclassmethod', 'PascalCase naming style')
+confidence = Confidence(name='HIGH', description='Warning that is not based on inference result.')
+col_offset = 0, end_lineno = 28, end_col_offset = 25
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+
+During handling of the above exception, another exception occurred:
+
+linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_pylint_visit_method_taken_in_account(linter: PyLinter) -> None:
+        class CustomChecker(checkers.BaseChecker):
+            name = "custom"
+            msgs = {"W9999": ("", "custom", "")}
+    
+            @only_required_for_messages("custom")
+            def visit_class(self, _):
+                pass
+    
+        linter.register_checker(CustomChecker(linter))
+        linter.open()
+        out = StringIO()
+        linter.set_reporter(text.TextReporter(out))
+>       linter.check(["abc"])
+
+tests/lint/unittest_lint.py:217: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:623: in check
+    self._check_files(
+pylint/lint/pylinter.py:672: in _check_files
+    self.add_message(symbol, args=msg)
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:fatal (F0001), line = None, node = None
+args = "Fatal error while checking '/opt/miniconda3/envs/testbed/lib/python3.9/abc.py'. Please open an issue in our bug track...address this. There is a pre-filled template that you can use in '/root/.cache/pylint/pylint-crash-2025-02-27-03.txt'."
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for invalid-name
+Exception on node <ClassDef.abstractclassmethod l.28 at 0x72c49587c9d0> in file '/opt/miniconda3/envs/testbed/lib/python3.9/abc.py'
+Can't write the issue template for the crash in /root/.cache/pylint/pylint-crash-2025-02-27-03.txt because of: '[Errno 2] No such file or directory: '/root/.cache/pylint/pylint-crash-2025-02-27-03.txt''
+Here's the content anyway:
+First, please verify that the bug is not already filled:
+https://github.com/PyCQA/pylint/issues/
+
+Then create a new crash issue:
+https://github.com/PyCQA/pylint/issues/new?assignees=&labels=crash%2Cneeds+triage&template=BUG-REPORT.yml
+
+
+Issue title:
+Crash ``name 'msgid' is not defined`` (if possible, be more specific about what made pylint crash)
+Content:
+When parsing the following file:
+
+<!--
+ If sharing the code is not an option, please state so,
+ but providing only the stacktrace would still be helpful.
+ -->
+
+```python
+# Copyright 2007 Google, Inc. All Rights Reserved.
+# Licensed to PSF under a Contributor Agreement.
+
+"""Abstract Base Classes (ABCs) according to PEP 3119."""
+
+
+def abstractmethod(funcobj):
+    """A decorator indicating abstract methods.
+
+    Requires that the metaclass is ABCMeta or derived from it.  A
+    class that has a metaclass derived from ABCMeta cannot be
+    instantiated unless all of its abstract methods are overridden.
+    The abstract methods can be called using any of the normal
+    'super' call mechanisms.  abstractmethod() may be used to declare
+    abstract methods for properties and descriptors.
+
+    Usage:
+
+        class C(metaclass=ABCMeta):
+            @abstractmethod
+            def my_abstract_method(self, ...):
+                ...
+    """
+    funcobj.__isabstractmethod__ = True
+    return funcobj
+
+
+class abstractclassmethod(classmethod):
+    """A decorator indicating abstract classmethods.
+
+    Deprecated, use 'classmethod' with 'abstractmethod' instead:
+
+        class C(ABC):
+            @classmethod
+            @abstractmethod
+            def my_abstract_classmethod(cls, ...):
+                ...
+
+    """
+
+    __isabstractmethod__ = True
+
+    def __init__(self, callable):
+        callable.__isabstractmethod__ = True
+        super().__init__(callable)
+
+
+class abstractstaticmethod(staticmethod):
+    """A decorator indicating abstract staticmethods.
+
+    Deprecated, use 'staticmethod' with 'abstractmethod' instead:
+
+        class C(ABC):
+            @staticmethod
+            @abstractmethod
+            def my_abstract_staticmethod(...):
+                ...
+
+    """
+
+    __isabstractmethod__ = True
+
+    def __init__(self, callable):
+        callable.__isabstractmethod__ = True
+        super().__init__(callable)
+
+
+class abstractproperty(property):
+    """A decorator indicating abstract properties.
+
+    Deprecated, use 'property' with 'abstractmethod' instead:
+
+        class C(ABC):
+            @property
+            @abstractmethod
+            def my_abstract_property(self):
+                ...
+
+    """
+
+    __isabstractmethod__ = True
+
+
+try:
+    from _abc import (get_cache_token, _abc_init, _abc_register,
+                      _abc_instancecheck, _abc_subclasscheck, _get_dump,
+                      _reset_registry, _reset_caches)
+except ImportError:
+    from _py_abc import ABCMeta, get_cache_token
+    ABCMeta.__module__ = 'abc'
+else:
+    class ABCMeta(type):
+        """Metaclass for defining Abstract Base Classes (ABCs).
+
+        Use this metaclass to create an ABC.  An ABC can be subclassed
+        directly, and then acts as a mix-in class.  You can also register
+        unrelated concrete classes (even built-in classes) and unrelated
+        ABCs as 'virtual subclasses' -- these and their descendants will
+        be considered subclasses of the registering ABC by the built-in
+        issubclass() function, but the registering ABC won't show up in
+        their MRO (Method Resolution Order) nor will method
+        implementations defined by the registering ABC be callable (not
+        even via super()).
+        """
+        def __new__(mcls, name, bases, namespace, **kwargs):
+            cls = super().__new__(mcls, name, bases, namespace, **kwargs)
+            _abc_init(cls)
+            return cls
+
+        def register(cls, subclass):
+            """Register a virtual subclass of an ABC.
+
+            Returns the subclass, to allow usage as a class decorator.
+            """
+            return _abc_register(cls, subclass)
+
+        def __instancecheck__(cls, instance):
+            """Override for isinstance(instance, cls)."""
+            return _abc_instancecheck(cls, instance)
+
+        def __subclasscheck__(cls, subclass):
+            """Override for issubclass(subclass, cls)."""
+            return _abc_subclasscheck(cls, subclass)
+
+        def _dump_registry(cls, file=None):
+            """Debug helper to print the ABC registry."""
+            print(f"Class: {cls.__module__}.{cls.__qualname__}", file=file)
+            print(f"Inv. counter: {get_cache_token()}", file=file)
+            (_abc_registry, _abc_cache, _abc_negative_cache,
+             _abc_negative_cache_version) = _get_dump(cls)
+            print(f"_abc_registry: {_abc_registry!r}", file=file)
+            print(f"_abc_cache: {_abc_cache!r}", file=file)
+            print(f"_abc_negative_cache: {_abc_negative_cache!r}", file=file)
+            print(f"_abc_negative_cache_version: {_abc_negative_cache_version!r}",
+                  file=file)
+
+        def _abc_registry_clear(cls):
+            """Clear the registry (for debugging or testing)."""
+            _reset_registry(cls)
+
+        def _abc_caches_clear(cls):
+            """Clear the caches (for debugging or testing)."""
+            _reset_caches(cls)
+
+
+class ABC(metaclass=ABCMeta):
+    """Helper class that provides a standard way to create an ABC using
+    inheritance.
+    """
+    __slots__ = ()
+
+```
+
+pylint crashed with a ``NameError`` and with the following stacktrace:
+```
+Traceback (most recent call last):
+  File "/testbed/pylint/lint/pylinter.py", line 661, in _check_files
+    self._check_file(get_ast, check_astroid_module, file)
+  File "/testbed/pylint/lint/pylinter.py", line 701, in _check_file
+    check_astroid_module(ast_node)
+  File "/testbed/pylint/lint/pylinter.py", line 896, in check_astroid_module
+    retval = self._check_astroid_module(
+  File "/testbed/pylint/lint/pylinter.py", line 948, in _check_astroid_module
+    walker.walk(node)
+  File "/testbed/pylint/utils/ast_walker.py", line 92, in walk
+    self.walk(child)
+  File "/testbed/pylint/utils/ast_walker.py", line 89, in walk
+    callback(astroid)
+  File "/testbed/pylint/checkers/base/name_checker/checker.py", line 337, in visit_classdef
+    self._check_name("class", node.name, node)
+  File "/testbed/pylint/checkers/base/name_checker/checker.py", line 526, in _check_name
+    self._raise_name_warning(None, node, node_type, name, confidence)
+  File "/testbed/pylint/checkers/base/name_checker/checker.py", line 487, in _raise_name_warning
+    self.add_message(warning, node=node, args=args, confidence=confidence)
+  File "/testbed/pylint/checkers/base_checker.py", line 160, in add_message
+    self.linter.add_message(
+  File "/testbed/pylint/lint/pylinter.py", line 1220, in add_message
+    self._add_one_message(
+  File "/testbed/pylint/lint/pylinter.py", line 1072, in _add_one_message
+    print(f'add_message called for {msgid}')
+NameError: name 'msgid' is not defined
+```
+.
+add_message called for fatal
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/testbed/pylint/utils/ast_walker.py", line 89, in walk
+    callback(astroid)
+  File "/testbed/pylint/checkers/base/name_checker/checker.py", line 337, in visit_classdef
+    self._check_name("class", node.name, node)
+  File "/testbed/pylint/checkers/base/name_checker/checker.py", line 526, in _check_name
+    self._raise_name_warning(None, node, node_type, name, confidence)
+  File "/testbed/pylint/checkers/base/name_checker/checker.py", line 487, in _raise_name_warning
+    self.add_message(warning, node=node, args=args, confidence=confidence)
+  File "/testbed/pylint/checkers/base_checker.py", line 160, in add_message
+    self.linter.add_message(
+  File "/testbed/pylint/lint/pylinter.py", line 1220, in add_message
+    self._add_one_message(
+  File "/testbed/pylint/lint/pylinter.py", line 1072, in _add_one_message
+    print(f'add_message called for {msgid}')
+NameError: name 'msgid' is not defined
+_____________________________ test_enable_message ______________________________
+
+initialized_linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_enable_message(initialized_linter: PyLinter) -> None:
+        linter = initialized_linter
+        assert linter.is_message_enabled("W0101")
+        assert linter.is_message_enabled("W0102")
+        linter.disable("W0101", scope="package")
+>       linter.disable("W0102", scope="module", line=1)
+
+tests/lint/unittest_lint.py:225: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/message_state_handler.py:178: in disable
+    self._set_msg_status(
+pylint/lint/message_state_handler.py:137: in _set_msg_status
+    self._set_one_msg_status(scope, message_definition, line, enable)
+pylint/lint/message_state_handler.py:64: in _set_one_msg_status
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:locally-disabled (I0011), line = 1
+node = None, args = ('dangerous-default-value', 'W0102')
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for locally-disabled
+_________________________ test_enable_message_category _________________________
+
+initialized_linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_enable_message_category(initialized_linter: PyLinter) -> None:
+        linter = initialized_linter
+        assert linter.is_message_enabled("W0101")
+        assert linter.is_message_enabled("C0202")
+        linter.disable("W", scope="package")
+>       linter.disable("C", scope="module", line=1)
+
+tests/lint/unittest_lint.py:242: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/message_state_handler.py:178: in disable
+    self._set_msg_status(
+pylint/lint/message_state_handler.py:137: in _set_msg_status
+    self._set_one_msg_status(scope, message_definition, line, enable)
+pylint/lint/message_state_handler.py:64: in _set_one_msg_status
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:locally-disabled (I0011), line = 1
+node = None, args = ('unnecessary-lambda-assignment', 'C3001')
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for locally-disabled
+___________________________ test_message_state_scope ___________________________
+
+initialized_linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_message_state_scope(initialized_linter: PyLinter) -> None:
+        class FakeConfig(argparse.Namespace):
+            confidence = ["HIGH"]
+    
+        linter = initialized_linter
+        linter.disable("C0202")
+        assert MSG_STATE_SCOPE_CONFIG == linter._get_message_state_scope("C0202")
+>       linter.disable("W0101", scope="module", line=3)
+
+tests/lint/unittest_lint.py:263: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/message_state_handler.py:178: in disable
+    self._set_msg_status(
+pylint/lint/message_state_handler.py:137: in _set_msg_status
+    self._set_one_msg_status(scope, message_definition, line, enable)
+pylint/lint/message_state_handler.py:64: in _set_one_msg_status
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:locally-disabled (I0011), line = 3
+node = None, args = ('unreachable', 'W0101')
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for locally-disabled
+__________________________ test_enable_message_block ___________________________
+
+initialized_linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_enable_message_block(initialized_linter: PyLinter) -> None:
+        linter = initialized_linter
+        linter.open()
+        filepath = join(REGRTEST_DATA_DIR, "func_block_disable_msg.py")
+        linter.set_current_module("func_block_disable_msg")
+        astroid = linter.get_ast(filepath, "func_block_disable_msg")
+        linter.file_state = FileState("func_block_disable_msg", linter.msgs_store, astroid)
+>       linter.process_tokens(tokenize_module(astroid))
+
+tests/lint/unittest_lint.py:281: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/message_state_handler.py:430: in process_tokens
+    meth(msgid, "module", l_start)
+pylint/lint/message_state_handler.py:178: in disable
+    self._set_msg_status(
+pylint/lint/message_state_handler.py:137: in _set_msg_status
+    self._set_one_msg_status(scope, message_definition, line, enable)
+pylint/lint/message_state_handler.py:64: in _set_one_msg_status
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:locally-disabled (I0011), line = 1
+node = None, args = ('too-many-lines', 'C0302')
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for locally-disabled
+____________________________ test_enable_by_symbol _____________________________
+
+initialized_linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_enable_by_symbol(initialized_linter: PyLinter) -> None:
+        """Messages can be controlled by symbolic names.
+    
+        The state is consistent across symbols and numbers.
+        """
+        linter = initialized_linter
+        assert linter.is_message_enabled("W0101")
+        assert linter.is_message_enabled("unreachable")
+        assert linter.is_message_enabled("W0102")
+        assert linter.is_message_enabled("dangerous-default-value")
+        linter.disable("unreachable", scope="package")
+>       linter.disable("dangerous-default-value", scope="module", line=1)
+
+tests/lint/unittest_lint.py:342: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/message_state_handler.py:178: in disable
+    self._set_msg_status(
+pylint/lint/message_state_handler.py:137: in _set_msg_status
+    self._set_one_msg_status(scope, message_definition, line, enable)
+pylint/lint/message_state_handler.py:64: in _set_one_msg_status
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:locally-disabled (I0011), line = 1
+node = None, args = ('dangerous-default-value', 'W0102')
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for locally-disabled
+_______________________________ test_addmessage ________________________________
+
+linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_addmessage(linter: PyLinter) -> None:
+        linter.set_reporter(testutils.GenericTestReporter())
+        linter.open()
+        linter.set_current_module("0123")
+>       linter.add_message("C0301", line=1, args=(1, 2))
+
+tests/lint/unittest_lint.py:446: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:line-too-long (C0301), line = 1
+node = None, args = (1, 2)
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for C0301
+_________________________ test_analyze_explicit_script _________________________
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+get_ast = <bound method PyLinter.get_ast of Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')>
+file_descrs = <generator object PyLinter._iterate_file_descrs at 0x72c495312200>
+
+    def _check_files(
+        self,
+        get_ast: GetAstProtocol,
+        file_descrs: Iterable[FileItem],
+    ) -> None:
+        """Check all files from file_descrs."""
+        with self._astroid_module_checker() as check_astroid_module:
+            for file in file_descrs:
+                try:
+>                   self._check_file(get_ast, check_astroid_module, file)
+
+pylint/lint/pylinter.py:661: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:701: in _check_file
+    check_astroid_module(ast_node)
+pylint/lint/pylinter.py:896: in check_astroid_module
+    retval = self._check_astroid_module(
+pylint/lint/pylinter.py:946: in _check_astroid_module
+    token_checker.process_tokens(tokens)
+pylint/checkers/format.py:405: in process_tokens
+    self.new_line(TokenWrapper(tokens), idx - 1, idx)
+pylint/checkers/format.py:269: in new_line
+    self.check_lines(line, line_num)
+pylint/checkers/format.py:691: in check_lines
+    self.check_line_length(line, lineno + offset, checker_off)
+pylint/checkers/format.py:595: in check_line_length
+    self.add_message("line-too-long", line=i, args=(len(line), max_chars))
+pylint/checkers/base_checker.py:160: in add_message
+    self.linter.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:line-too-long (C0301), line = 2
+node = None, args = (175, 100)
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+
+During handling of the above exception, another exception occurred:
+
+linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_analyze_explicit_script(linter: PyLinter) -> None:
+        linter.set_reporter(testutils.GenericTestReporter())
+>       linter.check([os.path.join(DATA_DIR, "ascript")])
+
+tests/lint/unittest_lint.py:571: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:623: in check
+    self._check_files(
+pylint/lint/pylinter.py:672: in _check_files
+    self.add_message(symbol, args=msg)
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:fatal (F0001), line = None, node = None
+args = "Fatal error while checking '/testbed/tests/data/ascript'. Please open an issue in our bug tracker so we address this. There is a pre-filled template that you can use in '/root/.cache/pylint/pylint-crash-2025-02-27-03.txt'."
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for line-too-long
+add_message called for fatal
+_______________________ test_custom_should_analyze_file ________________________
+
+self = <astroid.builder.AstroidBuilder object at 0x72c4951c5100>
+data = 'import missing\nraise missing.Missing..\n', modname = 'bad_package'
+path = '/testbed/tests/regrtest_data/bad_package/__init__.py'
+
+    def _data_build(
+        self, data: str, modname, path
+    ) -> Tuple[nodes.Module, rebuilder.TreeRebuilder]:
+        """Build tree node from data and add some informations"""
+        try:
+>           node, parser_module = _parse_string(data, type_comments=True)
+
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:168: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:454: in _parse_string
+    parsed = parser_module.parse(data + "\n", type_comments=type_comments)
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/_ast.py:49: in parse
+    return parse_func(string)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+source = 'import missing\nraise missing.Missing..\n\n', filename = '<unknown>'
+mode = 'exec'
+
+    def parse(source, filename='<unknown>', mode='exec', *,
+              type_comments=False, feature_version=None):
+        """
+        Parse the source into an AST node.
+        Equivalent to compile(source, filename, mode, PyCF_ONLY_AST).
+        Pass type_comments=True to get back type comments where the syntax allows.
+        """
+        flags = PyCF_ONLY_AST
+        if type_comments:
+            flags |= PyCF_TYPE_COMMENTS
+        if isinstance(feature_version, tuple):
+            major, minor = feature_version  # Should be a 2-tuple.
+            assert major == 3
+            feature_version = minor
+        elif feature_version is None:
+            feature_version = -1
+        # Else it should be an int giving the minor version for 3.x.
+>       return compile(source, filename, mode, flags,
+                       _feature_version=feature_version)
+E         File "<unknown>", line 2
+E           raise missing.Missing..
+E                                 ^
+E       SyntaxError: invalid syntax
+
+/opt/miniconda3/envs/testbed/lib/python3.9/ast.py:50: SyntaxError
+
+The above exception was the direct cause of the following exception:
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+filepath = '/testbed/tests/regrtest_data/bad_package/__init__.py'
+modname = 'bad_package', data = None
+
+    def get_ast(
+        self, filepath: str, modname: str, data: str | None = None
+    ) -> nodes.Module:
+        """Return an ast(roid) representation of a module or a string.
+    
+        :param str filepath: path to checked file.
+        :param str modname: The name of the module to be checked.
+        :param str data: optional contents of the checked file.
+        :returns: the AST
+        :rtype: astroid.nodes.Module
+        :raises AstroidBuildingError: Whenever we encounter an unexpected exception
+        """
+        try:
+            if data is None:
+>               return MANAGER.ast_from_file(filepath, modname, source=True)
+
+pylint/lint/pylinter.py:858: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/manager.py:102: in ast_from_file
+    return AstroidBuilder(self).file_build(filepath, modname)
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:133: in file_build
+    module, builder = self._data_build(data, modname, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <astroid.builder.AstroidBuilder object at 0x72c4951c5100>
+data = 'import missing\nraise missing.Missing..\n', modname = 'bad_package'
+path = '/testbed/tests/regrtest_data/bad_package/__init__.py'
+
+    def _data_build(
+        self, data: str, modname, path
+    ) -> Tuple[nodes.Module, rebuilder.TreeRebuilder]:
+        """Build tree node from data and add some informations"""
+        try:
+            node, parser_module = _parse_string(data, type_comments=True)
+        except (TypeError, ValueError, SyntaxError) as exc:
+>           raise AstroidSyntaxError(
+                "Parsing Python code failed:\n{error}",
+                source=data,
+                modname=modname,
+                path=path,
+                error=exc,
+            ) from exc
+E           astroid.exceptions.AstroidSyntaxError: Parsing Python code failed:
+E           invalid syntax (<unknown>, line 2)
+
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:170: AstroidSyntaxError
+
+During handling of the above exception, another exception occurred:
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+get_ast = <bound method PyLinter.get_ast of Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')>
+file_descrs = <generator object PyLinter._iterate_file_descrs at 0x72c494fb6a50>
+
+    def _check_files(
+        self,
+        get_ast: GetAstProtocol,
+        file_descrs: Iterable[FileItem],
+    ) -> None:
+        """Check all files from file_descrs."""
+        with self._astroid_module_checker() as check_astroid_module:
+            for file in file_descrs:
+                try:
+>                   self._check_file(get_ast, check_astroid_module, file)
+
+pylint/lint/pylinter.py:661: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:691: in _check_file
+    ast_node = get_ast(file.filepath, file.name)
+pylint/lint/pylinter.py:864: in get_ast
+    self.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:syntax-error (E0001), line = 2
+node = None, args = 'invalid syntax (<unknown>, line 2)'
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = 23, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+
+During handling of the above exception, another exception occurred:
+
+    @pytest.mark.needs_two_cores
+    def test_custom_should_analyze_file() -> None:
+        """Check that we can write custom should_analyze_file that work
+        even for arguments.
+        """
+        package_dir = os.path.join(REGRTEST_DATA_DIR, "bad_package")
+        wrong_file = os.path.join(package_dir, "wrong.py")
+    
+        for jobs in (1, 2):
+            reporter = testutils.GenericTestReporter()
+            linter = _CustomPyLinter()
+            linter.config.jobs = jobs
+            linter.config.persistent = 0
+            linter.open()
+            linter.set_reporter(reporter)
+    
+            try:
+                sys.path.append(os.path.dirname(package_dir))
+>               linter.check([package_dir, wrong_file])
+
+tests/lint/unittest_lint.py:796: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:623: in check
+    self._check_files(
+pylint/lint/pylinter.py:672: in _check_files
+    self.add_message(symbol, args=msg)
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:fatal (F0001), line = None, node = None
+args = "Fatal error while checking '/testbed/tests/regrtest_data/bad_package/__init__.py'. Please open an issue in our bug tr...address this. There is a pre-filled template that you can use in '/root/.cache/pylint/pylint-crash-2025-02-27-03.txt'."
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for syntax-error
+add_message called for fatal
+___________________________ test_multiprocessing[1] ____________________________
+
+self = <astroid.builder.AstroidBuilder object at 0x72c495455760>
+data = 'class A extends B {}\n', modname = 'syntax_error'
+path = '/testbed/tests/regrtest_data/syntax_error.py'
+
+    def _data_build(
+        self, data: str, modname, path
+    ) -> Tuple[nodes.Module, rebuilder.TreeRebuilder]:
+        """Build tree node from data and add some informations"""
+        try:
+>           node, parser_module = _parse_string(data, type_comments=True)
+
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:168: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:454: in _parse_string
+    parsed = parser_module.parse(data + "\n", type_comments=type_comments)
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/_ast.py:49: in parse
+    return parse_func(string)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+source = 'class A extends B {}\n\n', filename = '<unknown>', mode = 'exec'
+
+    def parse(source, filename='<unknown>', mode='exec', *,
+              type_comments=False, feature_version=None):
+        """
+        Parse the source into an AST node.
+        Equivalent to compile(source, filename, mode, PyCF_ONLY_AST).
+        Pass type_comments=True to get back type comments where the syntax allows.
+        """
+        flags = PyCF_ONLY_AST
+        if type_comments:
+            flags |= PyCF_TYPE_COMMENTS
+        if isinstance(feature_version, tuple):
+            major, minor = feature_version  # Should be a 2-tuple.
+            assert major == 3
+            feature_version = minor
+        elif feature_version is None:
+            feature_version = -1
+        # Else it should be an int giving the minor version for 3.x.
+>       return compile(source, filename, mode, flags,
+                       _feature_version=feature_version)
+E         File "<unknown>", line 1
+E           class A extends B {}
+E                   ^
+E       SyntaxError: invalid syntax
+
+/opt/miniconda3/envs/testbed/lib/python3.9/ast.py:50: SyntaxError
+
+The above exception was the direct cause of the following exception:
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+filepath = '/testbed/tests/regrtest_data/syntax_error.py'
+modname = 'syntax_error', data = None
+
+    def get_ast(
+        self, filepath: str, modname: str, data: str | None = None
+    ) -> nodes.Module:
+        """Return an ast(roid) representation of a module or a string.
+    
+        :param str filepath: path to checked file.
+        :param str modname: The name of the module to be checked.
+        :param str data: optional contents of the checked file.
+        :returns: the AST
+        :rtype: astroid.nodes.Module
+        :raises AstroidBuildingError: Whenever we encounter an unexpected exception
+        """
+        try:
+            if data is None:
+>               return MANAGER.ast_from_file(filepath, modname, source=True)
+
+pylint/lint/pylinter.py:858: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/manager.py:102: in ast_from_file
+    return AstroidBuilder(self).file_build(filepath, modname)
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:133: in file_build
+    module, builder = self._data_build(data, modname, path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <astroid.builder.AstroidBuilder object at 0x72c495455760>
+data = 'class A extends B {}\n', modname = 'syntax_error'
+path = '/testbed/tests/regrtest_data/syntax_error.py'
+
+    def _data_build(
+        self, data: str, modname, path
+    ) -> Tuple[nodes.Module, rebuilder.TreeRebuilder]:
+        """Build tree node from data and add some informations"""
+        try:
+            node, parser_module = _parse_string(data, type_comments=True)
+        except (TypeError, ValueError, SyntaxError) as exc:
+>           raise AstroidSyntaxError(
+                "Parsing Python code failed:\n{error}",
+                source=data,
+                modname=modname,
+                path=path,
+                error=exc,
+            ) from exc
+E           astroid.exceptions.AstroidSyntaxError: Parsing Python code failed:
+E           invalid syntax (<unknown>, line 1)
+
+/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py:170: AstroidSyntaxError
+
+During handling of the above exception, another exception occurred:
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+get_ast = <bound method PyLinter.get_ast of Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')>
+file_descrs = <generator object PyLinter._iterate_file_descrs at 0x72c494e0e3c0>
+
+    def _check_files(
+        self,
+        get_ast: GetAstProtocol,
+        file_descrs: Iterable[FileItem],
+    ) -> None:
+        """Check all files from file_descrs."""
+        with self._astroid_module_checker() as check_astroid_module:
+            for file in file_descrs:
+                try:
+>                   self._check_file(get_ast, check_astroid_module, file)
+
+pylint/lint/pylinter.py:661: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:691: in _check_file
+    ast_node = get_ast(file.filepath, file.name)
+pylint/lint/pylinter.py:864: in get_ast
+    self.add_message(
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:syntax-error (E0001), line = 1
+node = None, args = 'invalid syntax (<unknown>, line 1)'
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = 9, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+
+During handling of the above exception, another exception occurred:
+
+jobs = 1
+
+    @pytest.mark.needs_two_cores
+    @pytest.mark.parametrize("jobs", [1, 2])
+    def test_multiprocessing(jobs: int) -> None:
+        """Check that multiprocessing does not create duplicates."""
+        # For the bug (#3584) to show up we need more than one file with issues
+        # per process
+        filenames = [
+            "special_attr_scope_lookup_crash.py",
+            "syntax_error.py",
+            "unused_variable.py",
+            "wildcard.py",
+            "wrong_import_position.py",
+        ]
+    
+        reporter = testutils.GenericTestReporter()
+        linter = PyLinter()
+        linter.config.jobs = jobs
+        linter.config.persistent = 0
+        linter.open()
+        linter.set_reporter(reporter)
+    
+        try:
+            sys.path.append(os.path.dirname(REGRTEST_DATA_DIR))
+>           linter.check([os.path.join(REGRTEST_DATA_DIR, fname) for fname in filenames])
+
+tests/lint/unittest_lint.py:830: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:623: in check
+    self._check_files(
+pylint/lint/pylinter.py:672: in _check_files
+    self.add_message(symbol, args=msg)
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:fatal (F0001), line = None, node = None
+args = "Fatal error while checking '/testbed/tests/regrtest_data/syntax_error.py'. Please open an issue in our bug tracker so...address this. There is a pre-filled template that you can use in '/root/.cache/pylint/pylint-crash-2025-02-27-03.txt'."
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for syntax-error
+add_message called for fatal
+___________________________ test_multiprocessing[2] ____________________________
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py", line 168, in _data_build
+    node, parser_module = _parse_string(data, type_comments=True)
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py", line 454, in _parse_string
+    parsed = parser_module.parse(data + "\n", type_comments=type_comments)
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/_ast.py", line 49, in parse
+    return parse_func(string)
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/ast.py", line 50, in parse
+    return compile(source, filename, mode, flags,
+  File "<unknown>", line 1
+    class A extends B {}
+            ^
+SyntaxError: invalid syntax
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/testbed/pylint/lint/pylinter.py", line 858, in get_ast
+    return MANAGER.ast_from_file(filepath, modname, source=True)
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/manager.py", line 102, in ast_from_file
+    return AstroidBuilder(self).file_build(filepath, modname)
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py", line 133, in file_build
+    module, builder = self._data_build(data, modname, path)
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/builder.py", line 170, in _data_build
+    raise AstroidSyntaxError(
+astroid.exceptions.AstroidSyntaxError: Parsing Python code failed:
+invalid syntax (<unknown>, line 1)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/miniconda3/envs/testbed/lib/python3.9/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+  File "/testbed/pylint/lint/parallel.py", line 71, in _worker_check_single_file
+    _worker_linter.check_single_file_item(file_item)
+  File "/testbed/pylint/lint/pylinter.py", line 650, in check_single_file_item
+    self._check_file(self.get_ast, check_astroid_module, file)
+  File "/testbed/pylint/lint/pylinter.py", line 691, in _check_file
+    ast_node = get_ast(file.filepath, file.name)
+  File "/testbed/pylint/lint/pylinter.py", line 864, in get_ast
+    self.add_message(
+  File "/testbed/pylint/lint/pylinter.py", line 1220, in add_message
+    self._add_one_message(
+  File "/testbed/pylint/lint/pylinter.py", line 1072, in _add_one_message
+    print(f'add_message called for {msgid}')
+NameError: name 'msgid' is not defined
+"""
+
+The above exception was the direct cause of the following exception:
+
+jobs = 2
+
+    @pytest.mark.needs_two_cores
+    @pytest.mark.parametrize("jobs", [1, 2])
+    def test_multiprocessing(jobs: int) -> None:
+        """Check that multiprocessing does not create duplicates."""
+        # For the bug (#3584) to show up we need more than one file with issues
+        # per process
+        filenames = [
+            "special_attr_scope_lookup_crash.py",
+            "syntax_error.py",
+            "unused_variable.py",
+            "wildcard.py",
+            "wrong_import_position.py",
+        ]
+    
+        reporter = testutils.GenericTestReporter()
+        linter = PyLinter()
+        linter.config.jobs = jobs
+        linter.config.persistent = 0
+        linter.open()
+        linter.set_reporter(reporter)
+    
+        try:
+            sys.path.append(os.path.dirname(REGRTEST_DATA_DIR))
+>           linter.check([os.path.join(REGRTEST_DATA_DIR, fname) for fname in filenames])
+
+tests/lint/unittest_lint.py:830: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:627: in check
+    check_parallel(
+pylint/lint/parallel.py:151: in check_parallel
+    for (
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <multiprocessing.pool.IMapUnorderedIterator object at 0x72c494e14460>
+timeout = None
+
+    def next(self, timeout=None):
+        with self._cond:
+            try:
+                item = self._items.popleft()
+            except IndexError:
+                if self._index == self._length:
+                    self._pool = None
+                    raise StopIteration from None
+                self._cond.wait(timeout)
+                try:
+                    item = self._items.popleft()
+                except IndexError:
+                    if self._index == self._length:
+                        self._pool = None
+                        raise StopIteration from None
+                    raise TimeoutError from None
+    
+        success, value = item
+        if success:
+            return value
+>       raise value
+E       NameError: name 'msgid' is not defined
+
+/opt/miniconda3/envs/testbed/lib/python3.9/multiprocessing/pool.py:870: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for syntax-error
+add_message called for bad-option-value
+________________________ test_by_module_statement_value ________________________
+
+initialized_linter = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+
+    def test_by_module_statement_value(initialized_linter: PyLinter) -> None:
+        """Test "statement" for each module analyzed of computed correctly."""
+        linter = initialized_linter
+>       linter.check([os.path.join(os.path.dirname(__file__), "data")])
+
+tests/lint/unittest_lint.py:855: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+pylint/lint/pylinter.py:623: in check
+    self._check_files(
+pylint/lint/pylinter.py:659: in _check_files
+    for file in file_descrs:
+pylint/lint/pylinter.py:733: in _iterate_file_descrs
+    for descr in self._expand_files(files_or_modules):
+pylint/lint/pylinter.py:752: in _expand_files
+    self.add_message(key, args=message)
+pylint/lint/pylinter.py:1220: in add_message
+    self._add_one_message(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = Checker 'master' (responsible for 'F0001', 'F0002', 'F0010', 'F0011', 'I0001', 'I0010', 'I0011', 'I0013', 'I0020', 'I0021', 'I0022', 'E0001', 'E0011', 'E0012', 'E0013', 'E0014', 'E0015')
+message_definition = MessageDefinition:fatal (F0001), line = None, node = None
+args = 'No module named tests/lint/data'
+confidence = Confidence(name='UNDEFINED', description='Warning without any associated confidence level.')
+col_offset = None, end_lineno = None, end_col_offset = None
+
+    def _add_one_message(
+        self,
+        message_definition: MessageDefinition,
+        line: int | None,
+        node: nodes.NodeNG | None,
+        args: Any | None,
+        confidence: interfaces.Confidence | None,
+        col_offset: int | None,
+        end_lineno: int | None,
+        end_col_offset: int | None,
+    ) -> None:
+        """After various checks have passed a single Message is
+        passed to the reporter and added to stats.
+        """
+        message_definition.check_message_definition(line, node)
+    
+        # Look up "location" data of node if not yet supplied
+        if node:
+            if node.position:
+                if not line:
+                    line = node.position.lineno
+                if not col_offset:
+                    col_offset = node.position.col_offset
+                if not end_lineno:
+                    end_lineno = node.position.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.position.end_col_offset
+            else:
+                if not line:
+                    line = node.fromlineno
+                if not col_offset:
+                    col_offset = node.col_offset
+                if not end_lineno:
+                    end_lineno = node.end_lineno
+                if not end_col_offset:
+                    end_col_offset = node.end_col_offset
+    
+>       print(f'add_message called for {msgid}')
+E       NameError: name 'msgid' is not defined
+
+pylint/lint/pylinter.py:1072: NameError
+----------------------------- Captured stdout call -----------------------------
+add_message called for fatal
+____________________________ test_collectblocklines ____________________________
+
+    def test_collectblocklines() -> None:
+        """Test FileState.collect_block_lines."""
+        state = FileState("foo", MessageDefinitionStore())
+        with pytest.warns(DeprecationWarning):
+>           state.collect_block_lines(MessageDefinitionStore(), nodes.Module("foo"))
+E           Failed: DID NOT WARN. No warnings of type (<class 'DeprecationWarning'>,) were emitted.
+E           The list of emitted warnings is: [].
+
+tests/test_deprecation.py:110: Failed
+=============================== warnings summary ===============================
+../opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/interpreter/_import/util.py:6
+  /opt/miniconda3/envs/testbed/lib/python3.9/site-packages/astroid/interpreter/_import/util.py:6: DeprecationWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html
+    import pkg_resources
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+___________________________ test_addmessage_invalid ____________________________
+----------------------------- Captured stdout call -----------------------------
+add_message called for line-too-long
+add_message called for line-too-long
+add_message called for C0321
+__________________ test_init_hooks_called_before_load_plugins __________________
+----------------------------- Captured stderr call -----------------------------
+Option --init-hook expects a value
+=========================== short test summary info ============================
+PASSED tests/lint/unittest_lint.py::test_no_args
+PASSED tests/lint/unittest_lint.py::test_one_arg[case0]
+PASSED tests/lint/unittest_lint.py::test_one_arg[case1]
+PASSED tests/lint/unittest_lint.py::test_one_arg[case2]
+PASSED tests/lint/unittest_lint.py::test_one_arg[case3]
+PASSED tests/lint/unittest_lint.py::test_one_arg[case4]
+PASSED tests/lint/unittest_lint.py::test_two_similar_args[case0]
+PASSED tests/lint/unittest_lint.py::test_two_similar_args[case1]
+PASSED tests/lint/unittest_lint.py::test_two_similar_args[case2]
+PASSED tests/lint/unittest_lint.py::test_two_similar_args[case3]
+PASSED tests/lint/unittest_lint.py::test_more_args[case0]
+PASSED tests/lint/unittest_lint.py::test_more_args[case1]
+PASSED tests/lint/unittest_lint.py::test_more_args[case2]
+PASSED tests/lint/unittest_lint.py::test_enable_report
+PASSED tests/lint/unittest_lint.py::test_report_output_format_aliased
+PASSED tests/lint/unittest_lint.py::test_set_unsupported_reporter
+PASSED tests/lint/unittest_lint.py::test_set_option_1
+PASSED tests/lint/unittest_lint.py::test_set_option_2
+PASSED tests/lint/unittest_lint.py::test_enable_checkers
+PASSED tests/lint/unittest_lint.py::test_errors_only
+PASSED tests/lint/unittest_lint.py::test_disable_similar
+PASSED tests/lint/unittest_lint.py::test_disable_alot
+PASSED tests/lint/unittest_lint.py::test_addmessage_invalid
+PASSED tests/lint/unittest_lint.py::test_load_plugin_command_line
+PASSED tests/lint/unittest_lint.py::test_load_plugin_config_file
+PASSED tests/lint/unittest_lint.py::test_load_plugin_configuration
+PASSED tests/lint/unittest_lint.py::test_init_hooks_called_before_load_plugins
+PASSED tests/lint/unittest_lint.py::test_full_documentation
+PASSED tests/lint/unittest_lint.py::test_list_msgs_enabled
+PASSED tests/lint/unittest_lint.py::test_pylint_home
+PASSED tests/lint/unittest_lint.py::test_pylint_home_from_environ
+PASSED tests/lint/unittest_lint.py::test_warn_about_old_home
+PASSED tests/lint/unittest_lint.py::test_pylintrc
+PASSED tests/lint/unittest_lint.py::test_pylintrc_parentdir
+PASSED tests/lint/unittest_lint.py::test_pylintrc_parentdir_no_package
+PASSED tests/lint/unittest_lint.py::test_filename_with__init__
+PASSED tests/test_deprecation.py::test_mapreducemixin
+PASSED tests/test_deprecation.py::test_reporter_implements
+PASSED tests/test_deprecation.py::test_checker_implements
+PASSED tests/test_deprecation.py::test_interfaces
+PASSED tests/test_deprecation.py::test_load_and_save_results
+PASSED tests/test_deprecation.py::test_filestate
+FAILED tests/lint/unittest_lint.py::test_pylint_visit_method_taken_in_account
+FAILED tests/lint/unittest_lint.py::test_enable_message - NameError: name 'ms...
+FAILED tests/lint/unittest_lint.py::test_enable_message_category - NameError:...
+FAILED tests/lint/unittest_lint.py::test_message_state_scope - NameError: nam...
+FAILED tests/lint/unittest_lint.py::test_enable_message_block - NameError: na...
+FAILED tests/lint/unittest_lint.py::test_enable_by_symbol - NameError: name '...
+FAILED tests/lint/unittest_lint.py::test_addmessage - NameError: name 'msgid'...
+FAILED tests/lint/unittest_lint.py::test_analyze_explicit_script - NameError:...
+FAILED tests/lint/unittest_lint.py::test_custom_should_analyze_file - NameErr...
+FAILED tests/lint/unittest_lint.py::test_multiprocessing[1] - NameError: name...
+FAILED tests/lint/unittest_lint.py::test_multiprocessing[2] - NameError: name...
+FAILED tests/lint/unittest_lint.py::test_by_module_statement_value - NameErro...
+FAILED tests/test_deprecation.py::test_collectblocklines - Failed: DID NOT WA...
+=================== 13 failed, 42 passed, 1 warning in 1.49s ===================
++ : '>>>>> End Test Output'
++ git checkout fa183c7d15b5f3c7dd8dee86fc74caae42c3926c tests/lint/unittest_lint.py tests/test_deprecation.py
+Updated 2 paths from bfa7f8b9e

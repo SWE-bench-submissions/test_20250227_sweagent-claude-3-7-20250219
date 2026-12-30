@@ -1,0 +1,32 @@
+diff --git a/src/_pytest/python_api.py b/src/_pytest/python_api.py
+index e30471995..bf17a2481 100644
+--- a/src/_pytest/python_api.py
++++ b/src/_pytest/python_api.py
+@@ -751,5 +751,27 @@ class RaisesContext(Generic[_E]):
+         )
+         self.excinfo.fill_unfilled(exc_info)
+         if self.match_expr is not None:
++            import re
++            import warnings
++            
++            # Check if match_expr is a string (not a Pattern)
++            if isinstance(self.match_expr, str):
++                # List of regex special characters that might cause issues
++                special_chars = ['(', ')', '[', ']', '{', '}', '.', '*', '+', '?', '|', '^', '$', '\\']
++                
++                # Check if the string contains any regex special characters
++                has_special_chars = any(char in self.match_expr for char in special_chars)
++                
++                # Check if it's not already using raw string (r"...") or has escaped special chars
++                is_raw_or_escaped = (
++                    self.match_expr.startswith('r') or 
++                    any(f'\\{char}' in self.match_expr for char in special_chars)
++                )
++                
++                if has_special_chars and not is_raw_or_escaped:
++                    warnings.warn("non regex passed to match", UserWarning)
++                    # Escape the string to treat it as a literal string, not a regex pattern
++                    self.match_expr = re.escape(self.match_expr)
++            
+             self.excinfo.match(self.match_expr)
+         return True

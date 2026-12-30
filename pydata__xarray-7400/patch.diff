@@ -1,0 +1,123 @@
+diff --git a/doc/whats-new.rst b/doc/whats-new.rst
+index 4b03e8d6..bbd9865c 100644
+--- a/doc/whats-new.rst
++++ b/doc/whats-new.rst
+@@ -35,6 +35,7 @@ Deprecations
+ Bug fixes
+ ~~~~~~~~~
+ 
++- Fix for :py:func:`concat` to handle datasets with disjoint variables by adding missing variables with NaN values instead of raising an exception. (:issue:`508`, :pull:`???`)
+ 
+ Documentation
+ ~~~~~~~~~~~~~
+diff --git a/xarray/core/concat.py b/xarray/core/concat.py
+index 2eea2ecb..0a306218 100644
+--- a/xarray/core/concat.py
++++ b/xarray/core/concat.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ from typing import TYPE_CHECKING, Any, Hashable, Iterable, cast, overload
+ 
++import numpy as np
+ import pandas as pd
+ 
+ from xarray.core import dtypes, utils
+@@ -75,7 +76,9 @@ def concat(
+     objs : sequence of Dataset and DataArray
+         xarray objects to concatenate together. Each object is expected to
+         consist of variables and coordinates with matching shapes except for
+-        along the concatenated dimension.
++        along the concatenated dimension. When datasets contain disjoint 
++        variables, these variables will be filled with NaN values in the 
++        resulting dataset for those positions where the variables are not present.
+     dim : Hashable or DataArray or pandas.Index
+         Name of the dimension to concatenate along. This can either be a new
+         dimension name, in which case it is added along axis=0, or an existing
+@@ -305,12 +308,26 @@ def _calc_concat_over(datasets, dim, dim_names, data_vars, coords, compat):
+         concat_over_existing_dim = False
+ 
+     concat_dim_lengths = []
++    
++    # First pass: collect all variables across all datasets
++    all_variables = set()
++    for ds in datasets:
++        all_variables.update(ds.variables)
++    
+     for ds in datasets:
+         if concat_over_existing_dim:
+             if dim not in ds.dims:
+                 if dim in ds:
+                     ds = ds.set_coords(dim)
++        
++        # Add variables that have the concat dimension in their dims
+         concat_over.update(k for k, v in ds.variables.items() if dim in v.dims)
++        
++        # For variables not in this dataset but in others, we'll need to concatenate them too
++        # We'll add them to concat_over if they're not already there
++        for var_name in all_variables - set(ds.variables):
++            concat_over.add(var_name)
++            
+         concat_dim_lengths.append(ds.dims.get(dim, 1))
+ 
+     def process_subset_opt(opt, subset):
+@@ -553,24 +570,48 @@ def _dataset_concat(
+                     data = var.set_dims(dim).values
+                     yield PandasIndex(data, dim, coord_dtype=var.dtype)
+ 
++    # Get all variable names across all datasets
++    all_variables = set()
++    for ds in datasets:
++        all_variables.update(ds.variables)
++    
+     # stack up each variable and/or index to fill-out the dataset (in order)
+-    # n.b. this loop preserves variable order, needed for groupby.
+-    for name in datasets[0].variables:
++    # n.b. this loop preserves variable order for variables in the first dataset
++    for name in list(datasets[0].variables) + [v for v in all_variables if v not in datasets[0].variables]:
+         if name in concat_over and name not in result_indexes:
+-            try:
+-                vars = ensure_common_dims([ds[name].variable for ds in datasets])
+-            except KeyError:
+-                raise ValueError(f"{name!r} is not present in all datasets.")
++            # Get variables where present, filling with NaN for missing variables
++            variables_list = []
++            
++            # First, find a template dataset that has this variable
++            template_ds = None
++            for ds in datasets:
++                if name in ds:
++                    template_ds = ds
++                    break
++                    
++            if template_ds is None:
++                # This shouldn't happen as we're iterating over all variables
++                continue
++                
++            template_var = template_ds[name].variable
++            
++            for ds in datasets:
++                if name in ds:
++                    variables_list.append(ds[name].variable)
++                else:
++                    # Create array of NaNs with the same shape as the template
++                    nan_data = np.full(template_var.shape, fill_value=np.nan, dtype=template_var.dtype)
++                    # Create a new variable with the same dimensions but filled with NaN
++                    new_var = Variable(template_var.dims, nan_data, template_var.attrs.copy())
++                    variables_list.append(new_var)
++            
++            vars = ensure_common_dims(variables_list)
+ 
+             # Try concatenate the indexes, concatenate the variables when no index
+             # is found on all datasets.
+             indexes: list[Index] = list(get_indexes(name))
+-            if indexes:
+-                if len(indexes) < len(datasets):
+-                    raise ValueError(
+-                        f"{name!r} must have either an index or no index in all datasets, "
+-                        f"found {len(indexes)}/{len(datasets)} datasets with an index."
+-                    )
++            if indexes and len(indexes) == len(datasets):
++                # Only use indexes if all datasets have them
+                 combined_idx = indexes[0].concat(indexes, dim, positions)
+                 if name in datasets[0]._indexes:
+                     idx_vars = datasets[0].xindexes.get_all_coords(name)

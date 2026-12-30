@@ -1,0 +1,118 @@
+diff --git a/reproduce/b.py b/reproduce/b.py
+new file mode 100644
+index 000000000..cf0b870a3
+--- /dev/null
++++ b/reproduce/b.py
+@@ -0,0 +1,5 @@
++import os
++import sys
++import argparse
++import random
++import math
+\ No newline at end of file
+diff --git a/reproduce/c.py b/reproduce/c.py
+new file mode 100644
+index 000000000..cf0b870a3
+--- /dev/null
++++ b/reproduce/c.py
+@@ -0,0 +1,5 @@
++import os
++import sys
++import argparse
++import random
++import math
+\ No newline at end of file
+diff --git a/reproduce/test_args.py b/reproduce/test_args.py
+new file mode 100644
+index 000000000..9aefc12d7
+--- /dev/null
++++ b/reproduce/test_args.py
+@@ -0,0 +1,16 @@
++import sys
++import os
++
++# Add the parent directory to the path so we can import the pylint module
++sys.path.insert(0, os.path.abspath('/testbed'))
++
++from pylint.config.argument import _yn_transformer
++
++# Test the _yn_transformer function
++print("Testing _yn_transformer:")
++print("'y' ->", _yn_transformer('y'))
++print("'yes' ->", _yn_transformer('yes'))
++print("'true' ->", _yn_transformer('true'))
++print("'n' ->", _yn_transformer('n'))
++print("'no' ->", _yn_transformer('no'))
++print("'false' ->", _yn_transformer('false'))
+\ No newline at end of file
+diff --git a/reproduce/test_similar.py b/reproduce/test_similar.py
+new file mode 100644
+index 000000000..eb8317d2d
+--- /dev/null
++++ b/reproduce/test_similar.py
+@@ -0,0 +1,25 @@
++import sys
++import os
++
++# Add the parent directory to the path so we can import the pylint module
++sys.path.insert(0, os.path.abspath('/testbed'))
++
++from pylint.checkers.similar import Similar
++
++# Create two files with identical imports
++file1_path = os.path.abspath('b.py')
++file2_path = os.path.abspath('c.py')
++
++# Test with ignore_imports=False (default)
++print("Testing with ignore_imports=False:")
++similar = Similar(min_lines=4, ignore_comments=True, ignore_docstrings=True, ignore_imports=False)
++similar.append_stream(file1_path, open(file1_path, 'r'))
++similar.append_stream(file2_path, open(file2_path, 'r'))
++similar.run()
++
++print("\n\nTesting with ignore_imports=True:")
++# Test with ignore_imports=True
++similar = Similar(min_lines=4, ignore_comments=True, ignore_docstrings=True, ignore_imports=True)
++similar.append_stream(file1_path, open(file1_path, 'r'))
++similar.append_stream(file2_path, open(file2_path, 'r'))
++similar.run()
+\ No newline at end of file
+diff --git a/reproduce/test_similar_checker.py b/reproduce/test_similar_checker.py
+new file mode 100644
+index 000000000..61c59197a
+--- /dev/null
++++ b/reproduce/test_similar_checker.py
+@@ -0,0 +1,32 @@
++import sys
++import os
++
++# Add the parent directory to the path so we can import the pylint module
++sys.path.insert(0, os.path.abspath('/testbed'))
++
++from pylint.checkers.similar import SimilarChecker
++from pylint.lint.pylinter import PyLinter
++
++# Create a linter
++linter = PyLinter()
++
++# Register the SimilarChecker
++checker = SimilarChecker(linter)
++linter.register_checker(checker)
++
++# Set the ignore-imports option
++linter.set_option('ignore-imports', True)
++
++# Print the value of the ignore-imports option
++print("linter.config.ignore_imports =", linter.config.ignore_imports)
++print("checker.ignore_imports =", checker.ignore_imports)
++
++# Create two files with identical imports
++file1_path = os.path.abspath('b.py')
++file2_path = os.path.abspath('c.py')
++
++# Test with the checker
++checker.open()
++checker.append_stream(file1_path, open(file1_path, 'r'))
++checker.append_stream(file2_path, open(file2_path, 'r'))
++checker.close_processing()
+\ No newline at end of file

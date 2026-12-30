@@ -1,0 +1,21 @@
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 8d450cce..155a4c7c 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -1914,6 +1914,16 @@ def polyval(
+         res *= coord
+         res += coeffs.isel({degree_dim: deg}, drop=True)
+ 
++    # Ensure consistent dimension order with previous versions (coord dims first, then coeffs dims)
++    # Get the dimensions from the coordinate and coefficients (excluding degree_dim)
++    coord_dims = list(coord.dims)
++    coeff_dims = [d for d in coeffs.dims if d != degree_dim]
++    
++    # Reorder dimensions to match the expected order: coord dims first, then coeff dims
++    target_dims = coord_dims + [d for d in coeff_dims if d not in coord_dims]
++    if set(res.dims) == set(target_dims) and res.dims != tuple(target_dims):
++        res = res.transpose(*target_dims)
++
+     return res
+ 
+ 

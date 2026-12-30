@@ -1,0 +1,122 @@
+diff --git a/sklearn/preprocessing/data.py b/sklearn/preprocessing/data.py
+index 705ffef51..7e5becbab 100644
+--- a/sklearn/preprocessing/data.py
++++ b/sklearn/preprocessing/data.py
+@@ -49,6 +49,7 @@ __all__ = [
+     'MaxAbsScaler',
+     'Normalizer',
+     'OneHotEncoder',
++    'PolynomialFeatures',
+     'RobustScaler',
+     'StandardScaler',
+     'QuantileTransformer',
+@@ -1208,6 +1209,8 @@ class PolynomialFeatures(BaseEstimator, TransformerMixin):
+     For example, if an input sample is two dimensional and of the form
+     [a, b], the degree-2 polynomial features are [1, a, b, a^2, ab, b^2].
+ 
++    This transformation is also capable of processing sparse matrices.
++
+     Parameters
+     ----------
+     degree : integer
+@@ -1240,6 +1243,14 @@ class PolynomialFeatures(BaseEstimator, TransformerMixin):
+     array([[  1.,   0.,   1.,   0.],
+            [  1.,   2.,   3.,   6.],
+            [  1.,   4.,   5.,  20.]])
++           
++    >>> from scipy import sparse
++    >>> X_sparse = sparse.csr_matrix(X)
++    >>> poly = PolynomialFeatures(2)
++    >>> poly.fit_transform(X_sparse).toarray()
++    array([[  1.,   0.,   1.,   0.,   0.,   1.],
++           [  1.,   2.,   3.,   4.,   6.,   9.],
++           [  1.,   4.,   5.,  16.,  20.,  25.]])
+ 
+     Attributes
+     ----------
+@@ -1322,14 +1333,14 @@ class PolynomialFeatures(BaseEstimator, TransformerMixin):
+ 
+         Parameters
+         ----------
+-        X : array-like, shape (n_samples, n_features)
++        X : {array-like, sparse matrix}, shape (n_samples, n_features)
+             The data.
+ 
+         Returns
+         -------
+         self : instance
+         """
+-        n_samples, n_features = check_array(X).shape
++        n_samples, n_features = check_array(X, accept_sparse=('csr', 'csc')).shape
+         combinations = self._combinations(n_features, self.degree,
+                                           self.interaction_only,
+                                           self.include_bias)
+@@ -1342,31 +1353,57 @@ class PolynomialFeatures(BaseEstimator, TransformerMixin):
+ 
+         Parameters
+         ----------
+-        X : array-like, shape [n_samples, n_features]
++        X : {array-like, sparse matrix}, shape [n_samples, n_features]
+             The data to transform, row by row.
+ 
+         Returns
+         -------
+-        XP : np.ndarray shape [n_samples, NP]
++        XP : {ndarray, sparse matrix} shape [n_samples, NP]
+             The matrix of features, where NP is the number of polynomial
+             features generated from the combination of inputs.
+         """
+         check_is_fitted(self, ['n_input_features_', 'n_output_features_'])
+ 
+-        X = check_array(X, dtype=FLOAT_DTYPES)
++        X = check_array(X, accept_sparse=('csr', 'csc'), dtype=FLOAT_DTYPES)
+         n_samples, n_features = X.shape
+ 
+         if n_features != self.n_input_features_:
+             raise ValueError("X shape does not match training shape")
+ 
+-        # allocate output data
+-        XP = np.empty((n_samples, self.n_output_features_), dtype=X.dtype)
+-
+-        combinations = self._combinations(n_features, self.degree,
+-                                          self.interaction_only,
+-                                          self.include_bias)
+-        for i, c in enumerate(combinations):
+-            XP[:, i] = X[:, c].prod(1)
++        if sparse.issparse(X):
++            # For sparse input, we need to handle the combinations differently
++            # to maintain sparsity
++            columns = []
++            combinations = self._combinations(n_features, self.degree,
++                                              self.interaction_only,
++                                              self.include_bias)
++            
++            for combo in combinations:
++                if len(combo) == 0:
++                    # Bias term, a column of ones
++                    columns.append(sparse.csr_matrix(np.ones((n_samples, 1))))
++                else:
++                    # For each combination, multiply the corresponding columns
++                    combo_prod = X[:, combo[0]].copy()
++                    for col_idx in combo[1:]:
++                        combo_prod = combo_prod.multiply(X[:, col_idx])
++                    columns.append(combo_prod)
++            
++            # Horizontally stack all the combination columns
++            if sparse.isspmatrix_csr(X):
++                XP = sparse.hstack(columns, format='csr')
++            else:  # csc format
++                XP = sparse.hstack(columns, format='csc')
++        else:
++            # For dense input, use the original implementation
++            # allocate output data
++            XP = np.empty((n_samples, self.n_output_features_), dtype=X.dtype)
++
++            combinations = self._combinations(n_features, self.degree,
++                                              self.interaction_only,
++                                              self.include_bias)
++            for i, c in enumerate(combinations):
++                XP[:, i] = X[:, c].prod(1)
+ 
+         return XP
+ 

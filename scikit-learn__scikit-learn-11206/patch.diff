@@ -1,0 +1,154 @@
+diff --git a/sklearn/utils/extmath.py b/sklearn/utils/extmath.py
+index a619065f2..5f95149ac 100644
+--- a/sklearn/utils/extmath.py
++++ b/sklearn/utils/extmath.py
+@@ -688,29 +688,128 @@ def _incremental_mean_and_var(X, last_mean=.0, last_variance=None,
+     # old = stats until now
+     # new = the current increment
+     # updated = the aggregated stats
+-    last_sum = last_mean * last_sample_count
+-    new_sum = X.sum(axis=0)
+-
+-    new_sample_count = X.shape[0]
+-    updated_sample_count = last_sample_count + new_sample_count
+-
+-    updated_mean = (last_sum + new_sum) / updated_sample_count
+-
+-    if last_variance is None:
+-        updated_variance = None
++    
++    # Check if there are any NaN values in X
++    has_nan = np.isnan(X).any()
++    
++    if not has_nan:
++        # Use the original implementation for non-NaN data
++        last_sum = last_mean * last_sample_count
++        new_sum = X.sum(axis=0)
++        new_sample_count = X.shape[0]
++        updated_sample_count = last_sample_count + new_sample_count
++        updated_mean = (last_sum + new_sum) / updated_sample_count
++
++        if last_variance is None:
++            updated_variance = None
++        else:
++            new_unnormalized_variance = X.var(axis=0) * new_sample_count
++            if last_sample_count == 0:  # Avoid division by 0
++                updated_unnormalized_variance = new_unnormalized_variance
++            else:
++                last_over_new_count = last_sample_count / new_sample_count
++                last_unnormalized_variance = last_variance * last_sample_count
++                updated_unnormalized_variance = (
++                    last_unnormalized_variance +
++                    new_unnormalized_variance +
++                    last_over_new_count / updated_sample_count *
++                    (last_sum / last_over_new_count - new_sum) ** 2)
++            updated_variance = updated_unnormalized_variance / updated_sample_count
+     else:
+-        new_unnormalized_variance = X.var(axis=0) * new_sample_count
+-        if last_sample_count == 0:  # Avoid division by 0
+-            updated_unnormalized_variance = new_unnormalized_variance
++        # Handle data with NaN values
++        # Convert inputs to arrays if they are scalars
++        if np.isscalar(last_mean):
++            last_mean = np.full(X.shape[1], last_mean)
++        if np.isscalar(last_sample_count):
++            last_sample_count = np.full(X.shape[1], last_sample_count)
++        
++        last_sum = last_mean * last_sample_count
++        
++        # Count non-NaN values and compute sum ignoring NaNs
++        not_nan = ~np.isnan(X)
++        new_sum = np.nansum(X, axis=0)
++        new_sample_count = np.sum(not_nan, axis=0)
++        
++        # If all values are NaN for a feature, keep the previous stats
++        all_nan = new_sample_count == 0
++        new_sum[all_nan] = 0
++        
++        updated_sample_count = last_sample_count + new_sample_count
++        
++        # Avoid division by zero
++        with np.errstate(invalid='ignore', divide='ignore'):
++            updated_mean = np.where(
++                updated_sample_count > 0,
++                (last_sum + new_sum) / updated_sample_count,
++                last_mean
++            )
++
++        if last_variance is None:
++            updated_variance = None
+         else:
+-            last_over_new_count = last_sample_count / new_sample_count
+-            last_unnormalized_variance = last_variance * last_sample_count
+-            updated_unnormalized_variance = (
+-                last_unnormalized_variance +
+-                new_unnormalized_variance +
+-                last_over_new_count / updated_sample_count *
+-                (last_sum / last_over_new_count - new_sum) ** 2)
+-        updated_variance = updated_unnormalized_variance / updated_sample_count
++            # Convert last_variance to numpy array if it's a scalar
++            if np.isscalar(last_variance):
++                last_variance = np.full(X.shape[1], last_variance)
++                
++            # Compute variance for non-NaN values
++            new_unnormalized_variance = np.zeros_like(last_variance)
++            for i in range(X.shape[1]):
++                # Extract non-NaN values for this feature
++                x_feature = X[:, i]
++                x_feature_not_nan = x_feature[~np.isnan(x_feature)]
++                
++                if len(x_feature_not_nan) > 0:
++                    # Compute variance only if we have non-NaN values
++                    new_unnormalized_variance[i] = x_feature_not_nan.var() * len(x_feature_not_nan)
++            
++            if np.all(last_sample_count == 0):  # Avoid division by 0
++                updated_unnormalized_variance = new_unnormalized_variance
++            else:
++                # Handle features with all NaNs in the current batch
++                with np.errstate(invalid='ignore', divide='ignore'):
++                    last_over_new_count = np.zeros_like(new_sample_count, dtype=float)
++                    mask = new_sample_count > 0
++                    last_over_new_count[mask] = last_sample_count[mask] / new_sample_count[mask]
++                    
++                    last_unnormalized_variance = last_variance * last_sample_count
++                    
++                    # For features with all NaNs in this batch, keep the previous variance
++                    updated_unnormalized_variance = np.copy(last_unnormalized_variance)
++                    
++                    # Only update features with non-NaN values
++                    mask = new_sample_count > 0
++                    if np.any(mask):
++                        correction = np.zeros_like(last_sum, dtype=float)
++                        # Avoid division by zero
++                        nonzero_last_over_new = last_over_new_count > 0
++                        if np.any(nonzero_last_over_new):
++                            correction[nonzero_last_over_new] = (
++                                last_sum[nonzero_last_over_new] / 
++                                last_over_new_count[nonzero_last_over_new] - 
++                                new_sum[nonzero_last_over_new]
++                            ) ** 2
++                        
++                        updated_unnormalized_variance[mask] = (
++                            last_unnormalized_variance[mask] +
++                            new_unnormalized_variance[mask] +
++                            last_over_new_count[mask] / updated_sample_count[mask] *
++                            correction[mask]
++                        )
++            
++            # Avoid division by zero
++            with np.errstate(invalid='ignore', divide='ignore'):
++                updated_variance = np.where(
++                    updated_sample_count > 0,
++                    updated_unnormalized_variance / updated_sample_count,
++                    last_variance
++                )
++    
++    # For backward compatibility, if last_sample_count was an int, return an int
++    if isinstance(last_sample_count, (int, float)) and not isinstance(last_sample_count, np.ndarray):
++        if isinstance(updated_sample_count, np.ndarray):
++            # If all values are the same, return a scalar
++            if np.all(updated_sample_count == updated_sample_count[0]):
++                updated_sample_count = int(updated_sample_count[0])
+ 
+     return updated_mean, updated_variance, updated_sample_count
+ 

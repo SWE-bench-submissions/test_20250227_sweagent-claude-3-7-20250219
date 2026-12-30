@@ -1,0 +1,30 @@
+diff --git a/sklearn/metrics/cluster/unsupervised.py b/sklearn/metrics/cluster/unsupervised.py
+index 1b2ae8b4c..6c3d67892 100644
+--- a/sklearn/metrics/cluster/unsupervised.py
++++ b/sklearn/metrics/cluster/unsupervised.py
+@@ -347,6 +347,22 @@ def davies_bouldin_score(X, labels):
+     if np.allclose(intra_dists, 0) or np.allclose(centroid_distances, 0):
+         return 0.0
+ 
+-    score = (intra_dists[:, None] + intra_dists) / centroid_distances
+-    score[score == np.inf] = np.nan
+-    return np.mean(np.nanmax(score, axis=1))
++    # Use numpy's dividing with 'where' parameter to avoid division by zero
++    # This computes (intra_dists[:, None] + intra_dists) / centroid_distances
++    # but only where centroid_distances != 0
++    with np.errstate(divide='ignore', invalid='ignore'):
++        ratio = np.divide(
++            (intra_dists[:, None] + intra_dists),
++            centroid_distances,
++            out=np.zeros_like(centroid_distances, dtype=float),
++            where=centroid_distances != 0
++        )
++    
++    # Fill diagonal with NaN (self-distance)
++    np.fill_diagonal(ratio, np.nan)
++    
++    # Replace any infinities with NaN
++    ratio[np.isinf(ratio)] = np.nan
++    
++    # Compute the Davies-Bouldin score
++    return np.mean(np.nanmax(ratio, axis=1))

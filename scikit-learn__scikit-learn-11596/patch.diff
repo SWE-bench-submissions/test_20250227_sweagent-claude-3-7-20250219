@@ -1,0 +1,185 @@
+diff --git a/sklearn/__init__.py b/sklearn/__init__.py
+index 4de0df5ed..0164a6d84 100644
+--- a/sklearn/__init__.py
++++ b/sklearn/__init__.py
+@@ -18,6 +18,7 @@ import warnings
+ import logging
+ 
+ from ._config import get_config, set_config, config_context
++from ._show_versions import show_versions
+ 
+ logger = logging.getLogger(__name__)
+ logger.addHandler(logging.StreamHandler())
+@@ -74,7 +75,7 @@ else:
+                'preprocessing', 'random_projection', 'semi_supervised',
+                'svm', 'tree', 'discriminant_analysis', 'impute', 'compose',
+                # Non-modules:
+-               'clone', 'get_config', 'set_config', 'config_context']
++               'clone', 'get_config', 'set_config', 'config_context', 'show_versions']
+ 
+ 
+ def setup_module(module):
+diff --git a/sklearn/_show_versions.py b/sklearn/_show_versions.py
+new file mode 100644
+index 000000000..472d88f9d
+--- /dev/null
++++ b/sklearn/_show_versions.py
+@@ -0,0 +1,157 @@
++"""
++Utility method to show dependency information.
++
++Based on pandas.show_versions
++"""
++import platform
++import sys
++import importlib
++import codecs
++import json
++import locale
++import os
++from typing import Union, Dict, Any, Optional
++
++
++def _get_sys_info() -> Dict[str, Any]:
++    """System information.
++
++    Returns
++    -------
++    sys_info : dict
++        System and Python information.
++    """
++    blob = [
++        ("python", sys.version.replace("\n", " ")),
++        ("executable", sys.executable),
++        ("machine", platform.platform()),
++    ]
++
++    try:
++        locale_info = {
++            "language-code": locale.getlocale()[0],
++            "encoding": locale.getpreferredencoding(),
++        }
++        blob.append(("locale", locale_info))
++    except Exception:
++        pass
++
++    return dict(blob)
++
++
++def _get_dependency_info() -> Dict[str, Any]:
++    """Overview of the installed version of main dependencies.
++
++    Returns
++    -------
++    deps_info : dict
++        Version information on relevant Python libraries.
++    """
++    deps = [
++        "pip",
++        "setuptools",
++        "sklearn",
++        "numpy",
++        "scipy",
++        "Cython",
++        "pandas",
++        "matplotlib",
++        "joblib",
++    ]
++
++    deps_info = {}
++
++    for modname in deps:
++        try:
++            if modname == "sklearn":
++                deps_info[modname] = importlib.import_module("sklearn").__version__
++            else:
++                mod = importlib.import_module(modname)
++                ver = getattr(mod, "__version__", "NA")
++                deps_info[modname] = ver
++        except (ImportError, AttributeError) as e:
++            deps_info[modname] = f"NA (error: {str(e)})"
++
++    return deps_info
++
++
++def _get_blas_info() -> Dict[str, Any]:
++    """Get information about the BLAS implementation used by NumPy.
++
++    Returns
++    -------
++    blas_info : dict
++        Information on the BLAS implementation used by NumPy.
++    """
++    blas_info = {}
++    
++    try:
++        import numpy as np
++        blas_info = {}
++        # Get the BLAS/LAPACK info from numpy
++        for k, v in np.__config__.__dict__.items():
++            if k.endswith('_info') and isinstance(v, dict):
++                if v:  # Skip empty dicts
++                    blas_info[k] = v
++    except (ImportError, AttributeError) as e:
++        blas_info["error"] = f"Could not get BLAS/LAPACK info: {str(e)}"
++    
++    return blas_info
++
++
++def show_versions(as_json: Union[str, bool] = False) -> None:
++    """Print useful debugging information.
++
++    Parameters
++    ----------
++    as_json : str or bool, default=False
++        * If False, prints information in a human-readable format.
++        * If str, will be considered as a path to a file to write the output as JSON.
++        * If True, returns a JSON formatted string.
++    """
++    sys_info = _get_sys_info()
++    deps = _get_dependency_info()
++    blas_info = _get_blas_info()
++
++    if as_json:
++        j = dict(system=sys_info, dependencies=deps, blas=blas_info)
++
++        if as_json is True:
++            print(json.dumps(j, indent=2))
++        else:
++            assert isinstance(as_json, str)
++            with codecs.open(as_json, "wb", encoding="utf8") as f:
++                json.dump(j, f, indent=2)
++
++    else:
++        print("\nINSTALLED VERSIONS")
++        print("------------------")
++        
++        # System info
++        print("\nSystem:")
++        for k, v in sys_info.items():
++            if k == "locale":
++                assert isinstance(v, dict)
++                language_code = v.get("language-code", "unknown")
++                encoding = v.get("encoding", "unknown")
++                print(f"    {k:<10}: {language_code}.{encoding}")
++            else:
++                print(f"    {k:<10}: {v}")
++        
++        # Dependencies
++        print("\nPython dependencies:")
++        for k, v in deps.items():
++            print(f"    {k:<10}: {v}")
++        
++        # BLAS info
++        print("\nBLAS/LAPACK info:")
++        if not blas_info:
++            print("    No BLAS/LAPACK information found")
++        else:
++            for k, v in blas_info.items():
++                print(f"    {k}:")
++                if isinstance(v, dict):
++                    for kk, vv in v.items():
++                        print(f"        {kk}: {vv}")
++                else:
++                    print(f"        {v}")
+\ No newline at end of file

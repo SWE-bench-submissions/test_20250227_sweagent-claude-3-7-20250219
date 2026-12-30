@@ -1,0 +1,53 @@
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index a3eaa5823..c7f13b63e 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -813,6 +813,11 @@ class Class(PyCollector):
+             if teardown_class is not None:
+                 func = getimfunc(teardown_class)
+                 _call_with_optional_argument(func, self.obj)
++            
++            # Call doClassCleanups if it exists (Python 3.8+)
++            do_class_cleanups = getattr(self.obj, "doClassCleanups", None)
++            if do_class_cleanups is not None:
++                do_class_cleanups()
+ 
+         self.obj.__pytest_setup_class = xunit_setup_class_fixture
+ 
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index 21db0ec23..8da27b61c 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -99,7 +99,8 @@ class UnitTestCase(Class):
+         """Injects a hidden auto-use fixture to invoke setUpClass/setup_method and corresponding
+         teardown functions (#517)."""
+         class_fixture = _make_xunit_fixture(
+-            cls, "setUpClass", "tearDownClass", scope="class", pass_self=False
++            cls, "setUpClass", "tearDownClass", scope="class", pass_self=False,
++            do_class_cleanups=True
+         )
+         if class_fixture:
+             cls.__pytest_class_setup = class_fixture  # type: ignore[attr-defined]
+@@ -112,7 +113,8 @@ class UnitTestCase(Class):
+ 
+ 
+ def _make_xunit_fixture(
+-    obj: type, setup_name: str, teardown_name: str, scope: "_Scope", pass_self: bool
++    obj: type, setup_name: str, teardown_name: str, scope: "_Scope", pass_self: bool,
++    do_class_cleanups: bool = False
+ ):
+     setup = getattr(obj, setup_name, None)
+     teardown = getattr(obj, teardown_name, None)
+@@ -140,6 +142,12 @@ def _make_xunit_fixture(
+                 teardown(self, request.function)
+             else:
+                 teardown()
++        
++        # Call doClassCleanups if requested and it exists (Python 3.8+)
++        if do_class_cleanups:
++            do_class_cleanups_method = getattr(obj, "doClassCleanups", None)
++            if do_class_cleanups_method is not None:
++                do_class_cleanups_method()
+ 
+     return fixture
+ 

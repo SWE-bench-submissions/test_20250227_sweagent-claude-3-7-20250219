@@ -1,0 +1,117 @@
+diff --git a/sklearn/impute.py b/sklearn/impute.py
+index 349af27ee..3bdb019ac 100644
+--- a/sklearn/impute.py
++++ b/sklearn/impute.py
+@@ -47,9 +47,13 @@ def _get_mask(X, value_to_mask):
+             # np.isnan does not work on object dtypes.
+             return _object_dtype_isnan(X)
+     else:
+-        # X == value_to_mask with object dytpes does not always perform
+-        # element-wise for old versions of numpy
+-        return np.equal(X, value_to_mask)
++        # For string or object dtypes, use == directly instead of np.equal
++        if X.dtype.kind in ('U', 'S', 'O'):
++            return X == value_to_mask
++        else:
++            # X == value_to_mask with object dytpes does not always perform
++            # element-wise for old versions of numpy
++            return np.equal(X, value_to_mask)
+ 
+ 
+ def _most_frequent(array, extra_value, n_repeat):
+@@ -547,13 +551,44 @@ class MissingIndicator(BaseEstimator, TransformerMixin):
+         self : object
+             Returns self.
+         """
++        # Check for sparse matrices with object or string dtypes
++        if sparse.issparse(X):
++            # Try to determine the dtype of the sparse matrix
++            if hasattr(X, 'dtype') and X.dtype.kind in ('U', 'S', 'O'):
++                raise ValueError("Sparse matrices do not support string or object dtypes. "
++                                "Consider converting to a dense array first.")
++            # For CSR/CSC matrices, check data array dtype
++            elif hasattr(X, 'data') and hasattr(X.data, 'dtype') and X.data.dtype.kind in ('U', 'S', 'O'):
++                raise ValueError("Sparse matrices do not support string or object dtypes. "
++                                "Consider converting to a dense array first.")
++        
+         if not is_scalar_nan(self.missing_values):
+             force_all_finite = True
+         else:
+             force_all_finite = "allow-nan"
+-        X = check_array(X, accept_sparse=('csc', 'csr'),
+-                        force_all_finite=force_all_finite)
+-        _check_inputs_dtype(X, self.missing_values)
++            
++        # Handle string and object dtypes
++        if sparse.issparse(X):
++            # Sparse matrices don't support string dtypes directly
++            dtype = np.float64
++        elif hasattr(X, 'dtype') and X.dtype.kind in ('U', 'S', 'O'):
++            dtype = None  # Preserve the original dtype
++        else:
++            dtype = np.float64  # Default behavior
++            
++        try:
++            X = check_array(X, accept_sparse=('csc', 'csr'),
++                            force_all_finite=force_all_finite,
++                            dtype=dtype)
++        except ValueError as e:
++            if sparse.issparse(X):
++                raise ValueError("Sparse matrices do not support string or object dtypes. "
++                                "Consider converting to a dense array first.") from e
++            raise
++                        
++        # Skip dtype check for string and object arrays
++        if not (hasattr(X, 'dtype') and X.dtype.kind in ('U', 'S', 'O')):
++            _check_inputs_dtype(X, self.missing_values)
+ 
+         self._n_features = X.shape[1]
+ 
+@@ -589,13 +624,44 @@ class MissingIndicator(BaseEstimator, TransformerMixin):
+         """
+         check_is_fitted(self, "features_")
+ 
++        # Check for sparse matrices with object or string dtypes
++        if sparse.issparse(X):
++            # Try to determine the dtype of the sparse matrix
++            if hasattr(X, 'dtype') and X.dtype.kind in ('U', 'S', 'O'):
++                raise ValueError("Sparse matrices do not support string or object dtypes. "
++                                "Consider converting to a dense array first.")
++            # For CSR/CSC matrices, check data array dtype
++            elif hasattr(X, 'data') and hasattr(X.data, 'dtype') and X.data.dtype.kind in ('U', 'S', 'O'):
++                raise ValueError("Sparse matrices do not support string or object dtypes. "
++                                "Consider converting to a dense array first.")
++
+         if not is_scalar_nan(self.missing_values):
+             force_all_finite = True
+         else:
+             force_all_finite = "allow-nan"
+-        X = check_array(X, accept_sparse=('csc', 'csr'),
+-                        force_all_finite=force_all_finite)
+-        _check_inputs_dtype(X, self.missing_values)
++            
++        # Handle string and object dtypes
++        if sparse.issparse(X):
++            # Sparse matrices don't support string dtypes directly
++            dtype = np.float64
++        elif hasattr(X, 'dtype') and X.dtype.kind in ('U', 'S', 'O'):
++            dtype = None  # Preserve the original dtype
++        else:
++            dtype = np.float64  # Default behavior
++            
++        try:
++            X = check_array(X, accept_sparse=('csc', 'csr'),
++                            force_all_finite=force_all_finite,
++                            dtype=dtype)
++        except ValueError as e:
++            if sparse.issparse(X):
++                raise ValueError("Sparse matrices do not support string or object dtypes. "
++                                "Consider converting to a dense array first.") from e
++            raise
++                        
++        # Skip dtype check for string and object arrays
++        if not (hasattr(X, 'dtype') and X.dtype.kind in ('U', 'S', 'O')):
++            _check_inputs_dtype(X, self.missing_values)
+ 
+         if X.shape[1] != self._n_features:
+             raise ValueError("X has a different number of features "

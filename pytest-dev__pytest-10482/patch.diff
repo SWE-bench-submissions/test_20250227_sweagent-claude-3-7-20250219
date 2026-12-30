@@ -1,0 +1,113 @@
+diff --git a/src/_pytest/terminal.py b/src/_pytest/terminal.py
+index d967a3ee6..7a7df6841 100644
+--- a/src/_pytest/terminal.py
++++ b/src/_pytest/terminal.py
+@@ -1132,15 +1132,19 @@ class TerminalReporter:
+                 verbose_word, **{_color_for_type["warnings"]: True}
+             )
+             prefix = "Skipped: "
+-            for num, fspath, lineno, reason in fskips:
++            for num, fspath, lineno, reason, nodeid in fskips:
+                 if reason.startswith(prefix):
+                     reason = reason[len(prefix) :]
++                
++                # Extract the test name from the nodeid for better identification
++                test_name = nodeid.split("::")[-1] if "::" in nodeid else nodeid
++                
+                 if lineno is not None:
+                     lines.append(
+-                        "%s [%d] %s:%d: %s" % (markup_word, num, fspath, lineno, reason)
++                        "%s [%d] %s:%d: %s - %s" % (markup_word, num, fspath, lineno, test_name, reason)
+                     )
+                 else:
+-                    lines.append("%s [%d] %s: %s" % (markup_word, num, fspath, reason))
++                    lines.append("%s [%d] %s: %s - %s" % (markup_word, num, fspath, test_name, reason))
+ 
+         REPORTCHAR_ACTIONS: Mapping[str, Callable[[List[str]], None]] = {
+             "x": show_xfailed,
+@@ -1338,8 +1342,8 @@ def _get_line_with_reprcrash_message(
+ def _folded_skips(
+     startpath: Path,
+     skipped: Sequence[CollectReport],
+-) -> List[Tuple[int, str, Optional[int], str]]:
+-    d: Dict[Tuple[str, Optional[int], str], List[CollectReport]] = {}
++) -> List[Tuple[int, str, Optional[int], str, str]]:
++    d: Dict[Tuple[str, Optional[int], str, str], List[CollectReport]] = {}
+     for event in skipped:
+         assert event.longrepr is not None
+         assert isinstance(event.longrepr, tuple), (event, event.longrepr)
+@@ -1348,6 +1352,8 @@ def _folded_skips(
+         # For consistency, report all fspaths in relative form.
+         fspath = bestrelpath(startpath, Path(fspath))
+         keywords = getattr(event, "keywords", {})
++        # Include the test nodeid for better identification
++        nodeid = event.nodeid
+         # Folding reports with global pytestmark variable.
+         # This is a workaround, because for now we cannot identify the scope of a skip marker
+         # TODO: Revisit after marks scope would be fixed.
+@@ -1356,11 +1362,11 @@ def _folded_skips(
+             and "skip" in keywords
+             and "pytestmark" not in keywords
+         ):
+-            key: Tuple[str, Optional[int], str] = (fspath, None, reason)
++            key: Tuple[str, Optional[int], str, str] = (fspath, None, reason, nodeid)
+         else:
+-            key = (fspath, lineno, reason)
++            key = (fspath, lineno, reason, nodeid)
+         d.setdefault(key, []).append(event)
+-    values: List[Tuple[int, str, Optional[int], str]] = []
++    values: List[Tuple[int, str, Optional[int], str, str]] = []
+     for key, events in d.items():
+         values.append((len(events), *key))
+     return values
+diff --git a/testing/test_skipping.py b/testing/test_skipping.py
+index 6415480ef..6bc364848 100644
+--- a/testing/test_skipping.py
++++ b/testing/test_skipping.py
+@@ -372,11 +372,11 @@ class TestXFail:
+         [
+             (
+                 ["-rs"],
+-                ["SKIPPED [1] test_sample.py:2: unconditional skip", "*1 skipped*"],
++                ["SKIPPED [1] test_sample.py:2: test_skip_location - unconditional skip", "*1 skipped*"],
+             ),
+             (
+                 ["-rs", "--runxfail"],
+-                ["SKIPPED [1] test_sample.py:2: unconditional skip", "*1 skipped*"],
++                ["SKIPPED [1] test_sample.py:2: test_skip_location - unconditional skip", "*1 skipped*"],
+             ),
+         ],
+     )
+@@ -1008,8 +1008,9 @@ def test_skipped_reasons_functional(pytester: Pytester) -> None:
+     result = pytester.runpytest("-rs")
+     result.stdout.fnmatch_lines_random(
+         [
+-            "SKIPPED [[]2[]] conftest.py:4: test",
+-            "SKIPPED [[]1[]] test_one.py:14: via_decorator",
++            "SKIPPED [[]1[]] conftest.py:4: test_func - test",
++            "SKIPPED [[]1[]] conftest.py:4: test_method - test",
++            "SKIPPED [[]1[]] test_one.py:14: test_deco - via_decorator",
+         ]
+     )
+     assert result.ret == 0
+@@ -1030,7 +1031,10 @@ def test_skipped_folding(pytester: Pytester) -> None:
+        """
+     )
+     result = pytester.runpytest("-rs")
+-    result.stdout.fnmatch_lines(["*SKIP*2*test_one.py: Folding"])
++    result.stdout.fnmatch_lines([
++        "SKIPPED [[]1[]] test_one.py: test_func - Folding",
++        "SKIPPED [[]1[]] test_one.py: test_method - Folding"
++    ])
+     assert result.ret == 0
+ 
+ 
+@@ -1435,7 +1439,7 @@ def test_relpath_rootdir(pytester: Pytester) -> None:
+     )
+     result = pytester.runpytest("-rs", "tests/test_1.py", "--rootdir=tests")
+     result.stdout.fnmatch_lines(
+-        ["SKIPPED [[]1[]] tests/test_1.py:2: unconditional skip"]
++        ["SKIPPED [[]1[]] tests/test_1.py:2: test_pass - unconditional skip"]
+     )
+ 
+ 

@@ -1,0 +1,16 @@
+diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py
+index 09bbda0a2..4dc9371b6 100644
+--- a/src/_pytest/nodes.py
++++ b/src/_pytest/nodes.py
+@@ -646,6 +646,11 @@ class Item(Node):
+ 
+     nextitem = None
+ 
++    @classmethod
++    def from_parent(cls, parent, *, fspath=None, **kw):
++        """The public constructor."""
++        return super().from_parent(parent=parent, fspath=fspath, **kw)
++
+     def __init_subclass__(cls) -> None:
+         problems = ", ".join(
+             base.__name__ for base in cls.__bases__ if issubclass(base, Collector)

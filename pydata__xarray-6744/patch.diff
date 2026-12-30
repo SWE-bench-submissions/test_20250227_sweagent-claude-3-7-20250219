@@ -1,0 +1,110 @@
+diff --git a/xarray/core/rolling.py b/xarray/core/rolling.py
+index aef290f6..12ef865c 100644
+--- a/xarray/core/rolling.py
++++ b/xarray/core/rolling.py
+@@ -270,16 +270,95 @@ class DataArrayRolling(Rolling["DataArray"]):
+     def __iter__(self) -> Iterator[tuple[RollingKey, DataArray]]:
+         if self.ndim > 1:
+             raise ValueError("__iter__ is only supported for 1d-rolling")
+-        stops = np.arange(1, len(self.window_labels) + 1)
+-        starts = stops - int(self.window[0])
+-        starts[: int(self.window[0])] = 0
+-        for (label, start, stop) in zip(self.window_labels, starts, stops):
+-            window = self.obj.isel({self.dim[0]: slice(start, stop)})
+-
+-            counts = window.count(dim=self.dim[0])
+-            window = window.where(counts >= self.min_periods)
+-
+-            yield (label, window)
++        
++        window_size = int(self.window[0])
++        n = len(self.window_labels)
++        
++        # Create windows that match the behavior of the reduce method
++        # This is based on the implementation in variable.rolling_window
++        if self.center[0]:
++            # For centered windows
++            start_pad = window_size // 2
++            end_pad = window_size - 1 - start_pad
++            
++            # For each position, create a window centered on that position
++            for i, label in enumerate(self.window_labels):
++                # Calculate the window boundaries
++                start = max(0, i - start_pad)
++                stop = min(n, i + end_pad + 1)
++                
++                # Create the window
++                window = self.obj.isel({self.dim[0]: slice(start, stop)})
++                
++                # Create a window of the correct size with NaN values where needed
++                actual_size = stop - start
++                expected_size = window_size
++                
++                if actual_size < expected_size:
++                    # We need to pad the window with NaN values
++                    # First, ensure the window has a float dtype to handle NaN values
++                    window = window.astype(float)
++                    
++                    # Calculate padding needed at the beginning and end
++                    pad_start = start_pad - start if i >= start_pad else start_pad - i
++                    pad_end = end_pad - (n - stop) if i < n - end_pad else 0
++                    
++                    # Create a new array with NaN values
++                    new_data = np.full(expected_size, np.nan, dtype=float)
++                    
++                    # Fill in the actual data
++                    if pad_start > 0:
++                        new_data[pad_start:pad_start + actual_size] = window.values
++                    else:
++                        new_data[:actual_size] = window.values
++                    
++                    # Create a new DataArray with the padded data
++                    window = type(window)(
++                        new_data,
++                        dims=window.dims,
++                        attrs=window.attrs,
++                        name=window.name
++                    )
++                
++                # Apply min_periods
++                counts = window.count(dim=self.dim[0])
++                window = window.where(counts >= self.min_periods)
++                
++                yield (label, window)
++        else:
++            # Original non-centered logic
++            stops = np.arange(1, n + 1)
++            starts = stops - window_size
++            starts[: window_size] = 0
++            
++            for (label, start, stop) in zip(self.window_labels, starts, stops):
++                window = self.obj.isel({self.dim[0]: slice(start, stop)})
++                
++                # For non-centered windows, we need to pad with NaN values at the beginning
++                # for the first few windows
++                if stop - start < window_size:
++                    # Ensure the window has a float dtype to handle NaN values
++                    window = window.astype(float)
++                    
++                    # Create a new array with NaN values
++                    new_data = np.full(window_size, np.nan, dtype=float)
++                    
++                    # Fill in the actual data
++                    actual_size = stop - start
++                    new_data[window_size - actual_size:] = window.values
++                    
++                    # Create a new DataArray with the padded data
++                    window = type(window)(
++                        new_data,
++                        dims=window.dims,
++                        attrs=window.attrs,
++                        name=window.name
++                    )
++                
++                counts = window.count(dim=self.dim[0])
++                window = window.where(counts >= self.min_periods)
++                
++                yield (label, window)
+ 
+     def construct(
+         self,

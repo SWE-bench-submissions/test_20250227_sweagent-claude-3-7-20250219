@@ -1,0 +1,383 @@
+diff --git a/file1.py b/file1.py
+new file mode 100644
+index 000000000..7a48b8bf4
+--- /dev/null
++++ b/file1.py
+@@ -0,0 +1,12 @@
++"""
++First file with duplicate code.
++"""
++
++def duplicate_function():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
+\ No newline at end of file
+diff --git a/file2.py b/file2.py
+new file mode 100644
+index 000000000..7647c6667
+--- /dev/null
++++ b/file2.py
+@@ -0,0 +1,12 @@
++"""
++Second file with duplicate code.
++"""
++
++def duplicate_function():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
+\ No newline at end of file
+diff --git a/file3.py b/file3.py
+new file mode 100644
+index 000000000..83a9c6c2b
+--- /dev/null
++++ b/file3.py
+@@ -0,0 +1,14 @@
++"""
++Third file with duplicate code but with a disable directive.
++"""
++
++# pylint: disable=duplicate-code
++def duplicate_function():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++# pylint: enable=duplicate-code
+\ No newline at end of file
+diff --git a/pylint/checkers/similar.py b/pylint/checkers/similar.py
+index 113b086bc..2b8b52c7a 100644
+--- a/pylint/checkers/similar.py
++++ b/pylint/checkers/similar.py
+@@ -800,6 +800,9 @@ class SimilarChecker(BaseChecker, Similar, MapReduceMixin):
+             ignore_imports=self.config.ignore_imports,
+             ignore_signatures=self.config.ignore_signatures,
+         )
++        # Dictionary to track disabled sections for each file
++        # Keys are file names, values are lists of (start_line, end_line) tuples
++        self._disabled_sections = {}
+ 
+     def set_option(self, optname, value, action=None, optdict=None):
+         """Method called to set an option (registered in the options list).
+@@ -838,6 +841,31 @@ class SimilarChecker(BaseChecker, Similar, MapReduceMixin):
+                 ),
+                 DeprecationWarning,
+             )
++            
++        # Check for disabled sections in the file
++        disabled_sections = []
++        if hasattr(self.linter, "file_state") and hasattr(self.linter.file_state, "_module_msgs_state"):
++            # Get the state of 'duplicate-code' message (R0801)
++            msg_state = self.linter.file_state._module_msgs_state.get("R0801", {})
++            
++            # Find disabled sections (where state is False)
++            disabled_lines = sorted([line for line, state in msg_state.items() if not state])
++            
++            # Group consecutive disabled lines into sections
++            if disabled_lines:
++                section_start = disabled_lines[0]
++                prev_line = disabled_lines[0]
++                
++                for line in disabled_lines[1:] + [disabled_lines[-1] + 2]:  # Add sentinel value
++                    if line > prev_line + 1:  # Non-consecutive lines
++                        disabled_sections.append((section_start, prev_line))
++                        section_start = line
++                    prev_line = line
++            
++        # Store disabled sections for this file
++        if self.linter.current_name:
++            self._disabled_sections[self.linter.current_name] = disabled_sections
++            
+         with node.stream() as stream:
+             self.append_stream(self.linter.current_name, stream, node.file_encoding)  # type: ignore[arg-type]
+ 
+@@ -846,7 +874,45 @@ class SimilarChecker(BaseChecker, Similar, MapReduceMixin):
+         total = sum(len(lineset) for lineset in self.linesets)
+         duplicated = 0
+         stats = self.linter.stats
+-        for num, couples in self._compute_sims():
++        
++        # Debug print
++        print("DEBUG: Linesets:", [ls.name for ls in self.linesets], file=sys.stderr)
++        print("DEBUG: Disabled sections:", self._disabled_sections, file=sys.stderr)
++        
++        sims = list(self._compute_sims())
++        print(f"DEBUG: Found {len(sims)} similarity groups", file=sys.stderr)
++        
++        for num, couples in sims:
++            print(f"DEBUG: Similarity group with {len(couples)} couples and {num} lines", file=sys.stderr)
++            for lineset, start_line, end_line in couples:
++                print(f"DEBUG:   {lineset.name}:[{start_line}:{end_line}]", file=sys.stderr)
++            
++            # Check if ALL of the duplicated sections are in disabled sections
++            # We only skip reporting if all instances of the duplicate code are disabled
++            all_disabled = False
++            if couples:
++                all_disabled = True
++                for lineset, start_line, end_line in couples:
++                    # Check if this specific instance is disabled
++                    instance_disabled = False
++                    if lineset.name in self._disabled_sections:
++                        for disabled_start, disabled_end in self._disabled_sections[lineset.name]:
++                            # Check if there's any overlap between the duplicate section and disabled section
++                            if max(start_line, disabled_start) <= min(end_line, disabled_end):
++                                instance_disabled = True
++                                print(f"DEBUG:     Disabled section found: {disabled_start}-{disabled_end}", file=sys.stderr)
++                                break
++                    
++                    # If any instance is not disabled, we should report
++                    if not instance_disabled:
++                        all_disabled = False
++                        print(f"DEBUG:     Not all instances are disabled", file=sys.stderr)
++                        break
++            
++            if all_disabled:
++                print(f"DEBUG:   Skipping this group - all instances are disabled", file=sys.stderr)
++                continue
++                
+             msg = []
+             lineset = start_line = end_line = None
+             for lineset, start_line, end_line in couples:
+@@ -857,6 +923,7 @@ class SimilarChecker(BaseChecker, Similar, MapReduceMixin):
+                 for line in lineset.real_lines[start_line:end_line]:
+                     msg.append(line.rstrip())
+ 
++            print(f"DEBUG:   Reporting duplicate code", file=sys.stderr)
+             self.add_message("R0801", args=(len(couples), "\n".join(msg)))
+             duplicated += num * (len(couples) - 1)
+         stats.nb_duplicated_lines += int(duplicated)
+@@ -877,6 +944,7 @@ class SimilarChecker(BaseChecker, Similar, MapReduceMixin):
+         recombined.ignore_docstrings = self.ignore_docstrings
+         recombined.ignore_imports = self.ignore_imports
+         recombined.ignore_signatures = self.ignore_signatures
++        recombined._disabled_sections = self._disabled_sections.copy() if hasattr(self, '_disabled_sections') else {}
+         recombined.open()
+         Similar.combine_mapreduce_data(recombined, linesets_collection=data)
+         recombined.close()
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..aafc5fa76
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,36 @@
++"""
++This script demonstrates the issue with pylint's duplicate-code (R0801) checker
++not respecting disable directives for portions of a file.
++"""
++
++# First block of duplicate code
++def duplicate_function_1():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++
++# Second block of duplicate code - should be detected as duplicate
++# pylint: disable=duplicate-code
++def duplicate_function_2():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++# pylint: enable=duplicate-code
++
++# Third block of duplicate code - should be detected as duplicate
++def duplicate_function_3():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
+\ No newline at end of file
+diff --git a/test_duplicate_code_disable.py b/test_duplicate_code_disable.py
+new file mode 100644
+index 000000000..7f292fd97
+--- /dev/null
++++ b/test_duplicate_code_disable.py
+@@ -0,0 +1,69 @@
++"""
++This script tests the ability to disable the duplicate-code (R0801) checker
++for portions of a file.
++"""
++
++# First block of duplicate code
++def duplicate_function_1():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++
++# Second block of duplicate code - should be ignored due to disable directive
++# pylint: disable=duplicate-code
++def duplicate_function_2():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++# pylint: enable=duplicate-code
++
++# Third block of duplicate code - should be detected as duplicate with the first block
++def duplicate_function_3():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++
++# Fourth block - different enough to not be detected
++def different_function():
++    # This function is different
++    x = 10
++    y = 20
++    z = x * y
++    print(f"The product is {z}")
++    return z
++
++# Fifth block - duplicate of the first block but with a different disable method
++def duplicate_function_4():
++    # pylint: disable=R0801
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    # pylint: enable=R0801
++    return d
++
++# Sixth block - duplicate with partial disable (should still be detected)
++def duplicate_function_5():
++    # This is a function with some duplicate code
++    a = 1
++    # pylint: disable=duplicate-code
++    b = 2
++    # pylint: enable=duplicate-code
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
+\ No newline at end of file
+diff --git a/test_duplicate_code_simple.py b/test_duplicate_code_simple.py
+new file mode 100644
+index 000000000..35798ea95
+--- /dev/null
++++ b/test_duplicate_code_simple.py
+@@ -0,0 +1,23 @@
++"""
++A simpler test script to verify our fix for the duplicate-code disable issue.
++"""
++
++# First block of duplicate code
++def duplicate_function_1():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
++
++# Second block of duplicate code - should be detected as duplicate with the first block
++def duplicate_function_2():
++    # This is a function with some duplicate code
++    a = 1
++    b = 2
++    c = 3
++    d = a + b + c
++    print(f"The result is {d}")
++    return d
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 000000000..1f9a24c9b
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,59 @@
++#!/usr/bin/env python3
++"""
++Test script to verify our fix for the duplicate-code disable issue.
++"""
++import os
++import subprocess
++import sys
++
++def main():
++    # Install the modified pylint
++    print("Installing modified pylint...")
++    os.chdir('/testbed')
++    subprocess.run([sys.executable, 'setup.py', 'install'], check=True)
++    
++    # Run pylint on our test file
++    print("\nRunning pylint on test file...")
++    result = subprocess.run(['pylint', 'test_duplicate_code_disable.py'], 
++                           capture_output=True, text=True)
++    
++    print("\nPylint output:")
++    print(result.stdout)
++    
++    if result.stderr:
++        print("\nErrors:")
++        print(result.stderr)
++    
++    # Check if our fix worked
++    if "duplicate-code" in result.stdout:
++        # We expect some duplicate code warnings, but not for the disabled sections
++        print("\nDuplicate code warnings found. Checking if they're the right ones...")
++        
++        # Check if function_2 is mentioned in the warnings
++        if "duplicate_function_2" in result.stdout:
++            print("FAIL: duplicate_function_2 was reported despite being disabled!")
++        else:
++            print("PASS: duplicate_function_2 was correctly ignored.")
++            
++        # Check if function_4 is mentioned in the warnings
++        if "duplicate_function_4" in result.stdout:
++            print("FAIL: duplicate_function_4 was reported despite being disabled!")
++        else:
++            print("PASS: duplicate_function_4 was correctly ignored.")
++            
++        # We expect function_1 and function_3 to be reported
++        if "duplicate_function_1" in result.stdout and "duplicate_function_3" in result.stdout:
++            print("PASS: duplicate_function_1 and duplicate_function_3 were correctly reported.")
++        else:
++            print("FAIL: Expected duplicate_function_1 and duplicate_function_3 to be reported.")
++            
++        # Function 5 should be reported since the disable is only partial
++        if "duplicate_function_5" in result.stdout:
++            print("PASS: duplicate_function_5 was correctly reported (partial disable).")
++        else:
++            print("FAIL: Expected duplicate_function_5 to be reported (partial disable).")
++    else:
++        print("\nNo duplicate code warnings found. This is unexpected!")
++        
++if __name__ == "__main__":
++    main()
+\ No newline at end of file

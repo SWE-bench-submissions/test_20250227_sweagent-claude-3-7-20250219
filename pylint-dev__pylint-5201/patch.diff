@@ -1,0 +1,35 @@
+diff --git a/pylint/lint/expand_modules.py b/pylint/lint/expand_modules.py
+index 1d4432322..60662f5d8 100644
+--- a/pylint/lint/expand_modules.py
++++ b/pylint/lint/expand_modules.py
+@@ -1,6 +1,6 @@
+ import os
+ import sys
+-from typing import List, Pattern, Tuple
++from typing import List, Pattern, Tuple, Union
+ 
+ from astroid import modutils
+ 
+@@ -31,10 +31,19 @@ def get_python_path(filepath: str) -> str:
+             return os.getcwd()
+ 
+ 
+-def _is_in_ignore_list_re(element: str, ignore_list_re: List[Pattern]) -> bool:
+-    """determines if the element is matched in a regex ignore-list"""
++def _is_in_ignore_list_re(element: Union[str, os.PathLike], ignore_list_re: List[Pattern]) -> bool:
++    """Determines if the element is matched in a regex ignore-list.
++    
++    Normalizes paths to use forward slashes for cross-platform compatibility,
++    allowing the same regex pattern to work on both Windows and Unix-like systems.
++    """
++    # Normalize path to use forward slashes for cross-platform compatibility
++    if hasattr(element, 'as_posix'):  # Handle Path objects
++        normalized_element = element.as_posix()
++    else:  # Handle strings
++        normalized_element = str(element).replace('\\', '/')
+     for file_pattern in ignore_list_re:
+-        if file_pattern.match(element):
++        if file_pattern.match(normalized_element):
+             return True
+     return False
+ 

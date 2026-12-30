@@ -1,0 +1,35 @@
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 8acef2539..d8560113d 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -1316,6 +1316,17 @@ def _find_parametrized_scope(
+     return Scope.Function
+ 
+ 
++def _sanitize_parameter_id(val: str) -> str:
++    """Sanitize the parameter ID by replacing problematic characters.
++    
++    This ensures that the ID can be used with the -k option and is shell-safe.
++    """
++    # Replace slashes with colons
++    val = val.replace("/", ":")
++    # Replace square brackets - remove them or replace with something more readable
++    val = val.replace("[", "").replace("]", "")
++    return val
++
+ def _ascii_escaped_by_config(val: Union[str, bytes], config: Optional[Config]) -> str:
+     if config is None:
+         escape_option = False
+@@ -1326,7 +1337,11 @@ def _ascii_escaped_by_config(val: Union[str, bytes], config: Optional[Config]) -
+     # TODO: If escaping is turned off and the user passes bytes,
+     #       will return a bytes. For now we ignore this but the
+     #       code *probably* doesn't handle this case.
+-    return val if escape_option else ascii_escaped(val)  # type: ignore
++    result = val if escape_option else ascii_escaped(val)  # type: ignore
++    # Sanitize the ID to make it usable with -k option
++    if isinstance(result, str):
++        result = _sanitize_parameter_id(result)
++    return result
+ 
+ 
+ def _idval(

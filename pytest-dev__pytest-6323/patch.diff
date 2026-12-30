@@ -1,0 +1,43 @@
+diff --git a/src/_pytest/tmpdir.py b/src/_pytest/tmpdir.py
+index bd8fb7d8a..a7cfbc5be 100644
+--- a/src/_pytest/tmpdir.py
++++ b/src/_pytest/tmpdir.py
+@@ -46,7 +46,27 @@ class TempPathFactory:
+         )
+ 
+     def mktemp(self, basename: str, numbered: bool = True) -> Path:
+-        """makes a temporary directory managed by the factory"""
++        """makes a temporary directory managed by the factory
++        
++        :param basename: must be a non-empty relative normalized name without path separators
++        :param numbered: if True, ensure the directory is unique by adding a number prefix
++        """
++        # Validate that basename is a relative and normalized path
++        if not basename:
++            raise ValueError("basename cannot be empty")
++        if os.path.isabs(basename):
++            raise ValueError(f"basename cannot be absolute: {basename}")
++        
++        # Check for parent directory references or directory separators
++        if os.path.normpath(basename) != basename:
++            raise ValueError(f"basename must be normalized (no '.', '..' components): {basename}")
++        if os.path.dirname(basename):
++            raise ValueError(f"basename must not contain directory components: {basename}")
++        if ".." in basename.split(os.path.sep):
++            raise ValueError(f"basename must not contain '..' components: {basename}")
++        if "." == basename:
++            raise ValueError("basename cannot be '.'")
++        
+         if not numbered:
+             p = self.getbasetemp().joinpath(basename)
+             p.mkdir()
+@@ -94,6 +114,9 @@ class TempdirFactory:
+         """Create a subdirectory of the base temporary directory and return it.
+         If ``numbered``, ensure the directory is unique by adding a number
+         prefix greater than any existing one.
++        
++        :param basename: must be a non-empty relative normalized name without path separators
++        :param numbered: if True, ensure the directory is unique by adding a number prefix
+         """
+         return py.path.local(self._tmppath_factory.mktemp(basename, numbered).resolve())
+ 

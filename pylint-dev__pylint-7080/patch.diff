@@ -1,0 +1,604 @@
+diff --git a/final_test.py b/final_test.py
+new file mode 100644
+index 000000000..3c8ff2557
+--- /dev/null
++++ b/final_test.py
+@@ -0,0 +1,108 @@
++#!/usr/bin/env python3
++"""
++Script to test that the fix for --recursive=y ignoring ignore-paths works.
++"""
++
++import os
++import sys
++import tempfile
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('/testbed'))
++
++from pylint.lint import Run
++
++def test_with_relative_path():
++    """Test with a relative path in ignore-paths."""
++    # Create a temporary directory
++    temp_dir = tempfile.mkdtemp()
++    print(f"Test structure created in {temp_dir}")
++    
++    # Create the main directory structure
++    src_dir = Path(temp_dir) / "src"
++    src_dir.mkdir()
++    
++    # Create a regular Python file
++    regular_file = src_dir / "regular.py"
++    regular_file.write_text("def function():\n    x = 1\n    return x\n")
++    
++    # Create a gen directory with a Python file that should be ignored
++    gen_dir = src_dir / "gen"
++    gen_dir.mkdir()
++    gen_file = gen_dir / "generated.py"
++    gen_file.write_text("# \n# \ndef bad_function():\n    pass\n")
++    
++    # Create a pyproject.toml file with ignore-paths configuration using a relative path
++    pyproject = Path(temp_dir) / "pyproject.toml"
++    pyproject.write_text("""
++[tool.pylint.MASTER]
++ignore-paths = [
++  # Auto generated
++  ".*gen/.*",
++]
++""")
++    
++    print("Running pylint with --recursive=y and relative path in ignore-paths...")
++    
++    # Run pylint with --recursive=y
++    try:
++        Run([
++            "--recursive=y",
++            "--rcfile=" + str(pyproject),
++            str(src_dir)
++        ])
++    except SystemExit:
++        pass
++    
++    print("\nTest with relative path completed.")
++
++def test_with_absolute_path():
++    """Test with an absolute path in ignore-paths."""
++    # Create a temporary directory
++    temp_dir = tempfile.mkdtemp()
++    print(f"Test structure created in {temp_dir}")
++    
++    # Create the main directory structure
++    src_dir = Path(temp_dir) / "src"
++    src_dir.mkdir()
++    
++    # Create a regular Python file
++    regular_file = src_dir / "regular.py"
++    regular_file.write_text("def function():\n    x = 1\n    return x\n")
++    
++    # Create a gen directory with a Python file that should be ignored
++    gen_dir = src_dir / "gen"
++    gen_dir.mkdir()
++    gen_file = gen_dir / "generated.py"
++    gen_file.write_text("# \n# \ndef bad_function():\n    pass\n")
++    
++    # Create a pyproject.toml file with ignore-paths configuration using an absolute path
++    gen_dir_path = str(gen_dir).replace('\\', '/')
++    pyproject = Path(temp_dir) / "pyproject.toml"
++    pyproject.write_text(f"""
++[tool.pylint.MASTER]
++ignore-paths = [
++  # Auto generated
++  "^{gen_dir_path}/.*$",
++]
++""")
++    
++    print("Running pylint with --recursive=y and absolute path in ignore-paths...")
++    
++    # Run pylint with --recursive=y
++    try:
++        Run([
++            "--recursive=y",
++            "--rcfile=" + str(pyproject),
++            str(src_dir)
++        ])
++    except SystemExit:
++        pass
++    
++    print("\nTest with absolute path completed.")
++
++if __name__ == "__main__":
++    test_with_relative_path()
++    print("\n" + "="*80 + "\n")
++    test_with_absolute_path()
+\ No newline at end of file
+diff --git a/pylint/lint/expand_modules.py b/pylint/lint/expand_modules.py
+index 5cacc0371..49e101bf0 100644
+--- a/pylint/lint/expand_modules.py
++++ b/pylint/lint/expand_modules.py
+@@ -53,11 +53,30 @@ def _is_ignored_file(
+     ignore_list_paths_re: list[Pattern[str]],
+ ) -> bool:
+     basename = os.path.basename(element)
+-    return (
+-        basename in ignore_list
+-        or _is_in_ignore_list_re(basename, ignore_list_re)
+-        or _is_in_ignore_list_re(element, ignore_list_paths_re)
+-    )
++    
++    # Check if the basename is in the ignore list
++    if basename in ignore_list or _is_in_ignore_list_re(basename, ignore_list_re):
++        return True
++    
++    # Check if the full path is in the ignore list
++    if _is_in_ignore_list_re(element, ignore_list_paths_re):
++        return True
++    
++    # When using --recursive=y, the element will be an absolute path
++    # but the ignore_paths might be relative patterns.
++    # Try to match the relative path against the ignore_paths.
++    if os.path.isabs(element):
++        # Get the relative path by removing the current directory
++        rel_path = os.path.relpath(element)
++        if _is_in_ignore_list_re(rel_path, ignore_list_paths_re):
++            return True
++        
++        # Also try with forward slashes for cross-platform compatibility
++        rel_path_fwd = rel_path.replace(os.sep, '/')
++        if _is_in_ignore_list_re(rel_path_fwd, ignore_list_paths_re):
++            return True
++    
++    return False
+ 
+ 
+ def expand_modules(
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index e2bbf061e..39fe28b5b 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -548,8 +548,7 @@ class PyLinter(
+         return needed_checkers
+ 
+     # pylint: disable=unused-argument
+-    @staticmethod
+-    def should_analyze_file(modname: str, path: str, is_argument: bool = False) -> bool:
++    def should_analyze_file(self, modname: str, path: str, is_argument: bool = False) -> bool:
+         """Returns whether a module should be checked.
+ 
+         This implementation returns True for all python source file, indicating
+@@ -562,10 +561,46 @@ class PyLinter(
+         :param str path: The full path to the source code of the module.
+         :param bool is_argument: Whether the file is an argument to pylint or not.
+                                  Files which respect this property are always
+-                                 checked, since the user requested it explicitly.
++                                 checked, unless they match ignore_paths.
+         :returns: True if the module should be checked.
+         """
+-        if is_argument:
++        # Ensure _ignore_paths is initialized
++        if not hasattr(self, '_ignore_paths') or self._ignore_paths is None:
++            self._ignore_paths = self.config.ignore_paths
++            
++        # Skip files that match ignore_paths
++        if _is_ignored_file(
++            path,
++            self.config.ignore,
++            self.config.ignore_patterns,
++            self._ignore_paths,
++        ):
++            return False
++            
++        # When using --recursive=y with relative ignore_paths,
++        # we need to check if the relative path matches the ignore_paths
++        if self.config.recursive and os.path.isabs(path):
++            # Try to match the relative path against the ignore_paths
++            rel_path = os.path.relpath(path)
++            if _is_ignored_file(
++                rel_path,
++                self.config.ignore,
++                self.config.ignore_patterns,
++                self._ignore_paths,
++            ):
++                return False
++                
++            # Also try with forward slashes for cross-platform compatibility
++            rel_path_fwd = rel_path.replace(os.sep, '/')
++            if _is_ignored_file(
++                rel_path_fwd,
++                self.config.ignore,
++                self.config.ignore_patterns,
++                self._ignore_paths,
++            ):
++                return False
++            
++        if is_argument and not self.config.recursive:
+             return True
+         return path.endswith(".py")
+ 
+@@ -581,13 +616,29 @@ class PyLinter(
+         for msg in self.msgs_store.messages:
+             if not msg.may_be_emitted():
+                 self._msgs_state[msg.msgid] = False
++        
++        # Initialize ignore_paths
++        self._ignore_paths = self.config.ignore_paths
+ 
+     def _discover_files(self, files_or_modules: Sequence[str]) -> Iterator[str]:
+         """Discover python modules and packages in sub-directory.
+ 
+         Returns iterator of paths to discovered modules and packages.
+         """
++        # Ensure _ignore_paths is initialized
++        if not hasattr(self, '_ignore_paths') or self._ignore_paths is None:
++            self._ignore_paths = self.config.ignore_paths
++            
+         for something in files_or_modules:
++            # Skip files that match ignore_paths
++            if os.path.isfile(something) and _is_ignored_file(
++                something,
++                self.config.ignore,
++                self.config.ignore_patterns,
++                self._ignore_paths,
++            ):
++                continue
++                
+             if os.path.isdir(something) and not os.path.isfile(
+                 os.path.join(something, "__init__.py")
+             ):
+@@ -597,26 +648,74 @@ class PyLinter(
+                         # Skip subtree of already discovered package.
+                         continue
+ 
++                    # Check if the directory should be ignored
++                    # First check the absolute path
+                     if _is_ignored_file(
+                         root,
+                         self.config.ignore,
+                         self.config.ignore_patterns,
+-                        self.config.ignore_paths,
++                        self._ignore_paths,
++                    ):
++                        skip_subtrees.append(root)
++                        continue
++                        
++                    # Then check the relative path
++                    rel_root = os.path.relpath(root, something)
++                    if rel_root != '.' and _is_ignored_file(
++                        os.path.join(os.path.basename(something), rel_root),
++                        self.config.ignore,
++                        self.config.ignore_patterns,
++                        self._ignore_paths,
+                     ):
+                         skip_subtrees.append(root)
+                         continue
+ 
+                     if "__init__.py" in files:
+                         skip_subtrees.append(root)
+-                        yield root
++                        # Only yield the root if it's not ignored
++                        if not _is_ignored_file(
++                            root,
++                            self.config.ignore,
++                            self.config.ignore_patterns,
++                            self._ignore_paths,
++                        ):
++                            yield root
+                     else:
+-                        yield from (
+-                            os.path.join(root, file)
+-                            for file in files
+-                            if file.endswith(".py")
+-                        )
++                        # Filter out files that match ignore_paths
++                        for file in files:
++                            if file.endswith(".py"):
++                                file_path = os.path.join(root, file)
++                                
++                                # Check if the file should be ignored
++                                # First check the absolute path
++                                if _is_ignored_file(
++                                    file_path,
++                                    self.config.ignore,
++                                    self.config.ignore_patterns,
++                                    self._ignore_paths,
++                                ):
++                                    continue
++                                    
++                                # Then check the relative path
++                                rel_path = os.path.relpath(file_path, something)
++                                if _is_ignored_file(
++                                    os.path.join(os.path.basename(something), rel_path),
++                                    self.config.ignore,
++                                    self.config.ignore_patterns,
++                                    self._ignore_paths,
++                                ):
++                                    continue
++                                    
++                                yield file_path
+             else:
+-                yield something
++                # Skip files that match ignore_paths
++                if not os.path.isfile(something) or not _is_ignored_file(
++                    something,
++                    self.config.ignore,
++                    self.config.ignore_patterns,
++                    self._ignore_paths,
++                ):
++                    yield something
+ 
+     def check(self, files_or_modules: Sequence[str] | str) -> None:
+         """Main checking entry: check a list of files or modules from their name.
+@@ -631,8 +730,11 @@ class PyLinter(
+                 DeprecationWarning,
+             )
+             files_or_modules = (files_or_modules,)  # type: ignore[assignment]
+-        if self.config.recursive:
+-            files_or_modules = tuple(self._discover_files(files_or_modules))
++            
++        # Ensure _ignore_paths is initialized
++        if not hasattr(self, '_ignore_paths') or self._ignore_paths is None:
++            self._ignore_paths = self.config.ignore_paths
++            
+         if self.config.from_stdin:
+             if len(files_or_modules) != 1:
+                 raise exceptions.InvalidArgsError(
+@@ -645,6 +747,47 @@ class PyLinter(
+                     functools.partial(self.get_ast, data=_read_stdin()),
+                     [self._get_file_descr_from_stdin(filepath)],
+                 )
++        elif self.config.recursive:
++            # Handle recursive case separately to properly apply ignore_paths
++            discovered_files = []
++            for item in files_or_modules:
++                if os.path.isdir(item):
++                    for root, _, files in os.walk(item):
++                        # Skip directories that match ignore_paths
++                        if _is_ignored_file(
++                            root,
++                            self.config.ignore,
++                            self.config.ignore_patterns,
++                            self._ignore_paths,
++                        ):
++                            continue
++                            
++                        # Add Python files that don't match ignore_paths
++                        for file in files:
++                            if file.endswith(".py"):
++                                file_path = os.path.join(root, file)
++                                if not _is_ignored_file(
++                                    file_path,
++                                    self.config.ignore,
++                                    self.config.ignore_patterns,
++                                    self._ignore_paths,
++                                ):
++                                    discovered_files.append(file_path)
++                else:
++                    discovered_files.append(item)
++                    
++            with fix_import_path(discovered_files):
++                if self.config.jobs == 1:
++                    self._check_files(
++                        self.get_ast, self._iterate_file_descrs(discovered_files)
++                    )
++                else:
++                    check_parallel(
++                        self,
++                        self.config.jobs,
++                        self._iterate_file_descrs(discovered_files),
++                        discovered_files,
++                    )
+         elif self.config.jobs == 1:
+             with fix_import_path(files_or_modules):
+                 self._check_files(
+@@ -771,6 +914,10 @@ class PyLinter(
+ 
+     def _expand_files(self, modules: Sequence[str]) -> list[ModuleDescriptionDict]:
+         """Get modules and errors from a list of modules and handle errors."""
++        # Ensure _ignore_paths is initialized
++        if not hasattr(self, '_ignore_paths') or self._ignore_paths is None:
++            self._ignore_paths = self.config.ignore_paths
++            
+         result, errors = expand_modules(
+             modules,
+             self.config.ignore,
+@@ -1011,7 +1158,8 @@ class PyLinter(
+                 self.config.extension_pkg_whitelist
+             )
+         self.stats.reset_message_count()
+-        self._ignore_paths = self.linter.config.ignore_paths
++        # Use self.config.ignore_paths directly instead of self.linter.config.ignore_paths
++        self._ignore_paths = self.config.ignore_paths
+ 
+     def generate_reports(self) -> int | None:
+         """Close the whole package /module, it's time to make reports !
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100755
+index 000000000..2fa1ce6e3
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,183 @@
++#!/usr/bin/env python3
++"""
++Script to reproduce the issue where --recursive=y ignores ignore-paths.
++"""
++
++import os
++import sys
++import tempfile
++import re
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('/testbed'))
++
++from pylint.lint import Run
++from pylint.lint.pylinter import PyLinter
++from pylint.lint.expand_modules import _is_ignored_file, _is_in_ignore_list_re
++
++# Monkey patch the PyLinter methods to add debug output
++original_check = PyLinter.check
++original_iterate_file_descrs = PyLinter._iterate_file_descrs
++original_expand_files = PyLinter._expand_files
++original_should_analyze_file = PyLinter.should_analyze_file
++
++def debug_check(self, files_or_modules):
++    """Debug version of the check method."""
++    print("\nDEBUG: Starting check method")
++    print(f"DEBUG: files_or_modules = {files_or_modules}")
++    print(f"DEBUG: self.config.recursive = {self.config.recursive}")
++    
++    # Initialize and check ignore_paths
++    self.initialize()
++    if hasattr(self, '_ignore_paths'):
++        print(f"DEBUG: self._ignore_paths = {self._ignore_paths}")
++    else:
++        print("DEBUG: self._ignore_paths is not initialized")
++    
++    if hasattr(self.config, 'ignore_paths'):
++        print(f"DEBUG: self.config.ignore_paths = {self.config.ignore_paths}")
++    else:
++        print("DEBUG: self.config.ignore_paths is not initialized")
++    
++    # Test if ignore_paths is working
++    if hasattr(self, '_ignore_paths') and self._ignore_paths:
++        test_path = "src/gen/test.py"
++        is_ignored = _is_ignored_file(
++            test_path,
++            self.config.ignore,
++            self.config.ignore_patterns,
++            self._ignore_paths
++        )
++        print(f"DEBUG: Is 'src/gen/test.py' ignored? {is_ignored}")
++        
++        # Test if the pattern matches directly
++        for pattern in self._ignore_paths:
++            print(f"DEBUG: Pattern {pattern} matches 'src/gen/test.py'? {bool(pattern.match('src/gen/test.py'))}")
++    
++    # Call the original method
++    return original_check(self, files_or_modules)
++
++def debug_iterate_file_descrs(self, files_or_modules):
++    """Debug version of the _iterate_file_descrs method."""
++    print("\nDEBUG: Starting _iterate_file_descrs method")
++    print(f"DEBUG: files_or_modules = {files_or_modules}")
++    
++    # Get the result from the original method
++    result = list(original_iterate_file_descrs(self, files_or_modules))
++    
++    # Print the result
++    print(f"DEBUG: _iterate_file_descrs result = {result}")
++    
++    # Return the result as a generator
++    for item in result:
++        yield item
++
++def debug_expand_files(self, modules):
++    """Debug version of the _expand_files method."""
++    print("\nDEBUG: Starting _expand_files method")
++    print(f"DEBUG: modules = {modules}")
++    
++    # Get the result from the original method
++    result = original_expand_files(self, modules)
++    
++    # Print the result
++    print(f"DEBUG: _expand_files result = {result}")
++    
++    return result
++
++def debug_should_analyze_file(self, modname, path, is_argument=False):
++    """Debug version of the should_analyze_file method."""
++    print(f"\nDEBUG: Starting should_analyze_file method")
++    print(f"DEBUG: modname = {modname}, path = {path}, is_argument = {is_argument}")
++    
++    # Ensure _ignore_paths is initialized
++    if not hasattr(self, '_ignore_paths') or self._ignore_paths is None:
++        self._ignore_paths = self.config.ignore_paths
++    
++    # Check if the path matches ignore_paths
++    is_ignored = _is_ignored_file(
++        path,
++        self.config.ignore,
++        self.config.ignore_patterns,
++        self._ignore_paths
++    )
++    print(f"DEBUG: Is '{path}' ignored? {is_ignored}")
++    
++    # Check if the relative path matches ignore_paths
++    if os.path.isabs(path):
++        rel_path = os.path.relpath(path)
++        is_rel_ignored = _is_ignored_file(
++            rel_path,
++            self.config.ignore,
++            self.config.ignore_patterns,
++            self._ignore_paths
++        )
++        print(f"DEBUG: Is '{rel_path}' ignored? {is_rel_ignored}")
++        
++        # Check if the pattern matches directly
++        for pattern in self._ignore_paths:
++            print(f"DEBUG: Pattern {pattern} matches '{rel_path}'? {bool(pattern.match(rel_path))}")
++    
++    # Get the result from the original method
++    result = original_should_analyze_file(self, modname, path, is_argument)
++    
++    # Print the result
++    print(f"DEBUG: should_analyze_file result = {result}")
++    
++    return result
++
++# Apply the monkey patches
++PyLinter.check = debug_check
++PyLinter._iterate_file_descrs = debug_iterate_file_descrs
++PyLinter._expand_files = debug_expand_files
++PyLinter.should_analyze_file = debug_should_analyze_file
++
++def create_test_structure():
++    """Create a test directory structure with Python files."""
++    # Create a temporary directory
++    temp_dir = tempfile.mkdtemp()
++    print(f"Test structure created in {temp_dir}")
++    
++    # Create the main directory structure
++    src_dir = Path(temp_dir) / "src"
++    src_dir.mkdir()
++    
++    # Create a regular Python file
++    regular_file = src_dir / "regular.py"
++    regular_file.write_text("def function():\n    x = 1\n    return x\n")
++    
++    # Create a gen directory with a Python file that should be ignored
++    gen_dir = src_dir / "gen"
++    gen_dir.mkdir()
++    gen_file = gen_dir / "generated.py"
++    gen_file.write_text("# \n# \ndef bad_function():\n    pass\n")
++    
++    # Create a pyproject.toml file with ignore-paths configuration
++    pyproject = Path(temp_dir) / "pyproject.toml"
++    pyproject.write_text("""
++[tool.pylint.MASTER]
++ignore-paths = [
++  # Auto generated
++  ".*gen/.*",
++]
++""")
++    
++    print("Running pylint with --recursive=y...")
++    
++    # Run pylint with --recursive=y
++    try:
++        Run([
++            "--recursive=y",
++            "--rcfile=" + str(pyproject),
++            str(src_dir)
++        ])
++    except SystemExit:
++        pass
++    
++    print("\nTest completed.")
++    print(f"You can examine the test directory at: {temp_dir}")
++    return temp_dir
++
++if __name__ == "__main__":
++    test_dir = create_test_structure()
+\ No newline at end of file

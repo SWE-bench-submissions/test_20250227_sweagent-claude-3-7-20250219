@@ -1,0 +1,183 @@
+diff --git a/sklearn/base.py b/sklearn/base.py
+index d13619617..0e5c937c0 100644
+--- a/sklearn/base.py
++++ b/sklearn/base.py
+@@ -246,10 +246,43 @@ class BaseEstimator:
+ 
+         repr_ = pp.pformat(self)
+ 
+-        # Use bruteforce ellipsis if string is very long
++        # Use smart truncation for pipelines and other estimators
+         if len(''.join(repr_.split())) > N_CHAR_MAX:  # check non-blank chars
+-            lim = N_CHAR_MAX // 2
+-            repr_ = repr_[:lim] + '...' + repr_[-lim:]
++            from .pipeline import Pipeline
++            if isinstance(self, Pipeline):
++                # For pipelines, preserve the structure by keeping the steps
++                # Get the steps
++                steps = self.steps
++                step_reprs = []
++                for name, estimator in steps:
++                    if estimator is None or estimator == 'passthrough':
++                        step_reprs.append(f"('{name}', {estimator!r})")
++                    else:
++                        # For each step, use a simplified representation
++                        step_reprs.append(f"('{name}', {estimator.__class__.__name__}(...))")
++
++                # Get other parameters (memory, etc.)
++                params_except_steps = {}
++                for k, v in self.get_params(deep=False).items():
++                    if k != 'steps':
++                        params_except_steps[k] = v
++
++                # Format the parameters
++                param_reprs = []
++                for k, v in sorted(params_except_steps.items()):
++                    param_reprs.append(f"{k}={v!r}")
++
++                # Create the final representation
++                steps_repr = f"steps=[{', '.join(step_reprs)}]"
++                if param_reprs:
++                    params_repr = ", ".join(param_reprs)
++                    repr_ = f"{self.__class__.__name__}({params_repr}, {steps_repr})"
++                else:
++                    repr_ = f"{self.__class__.__name__}({steps_repr})"
++            else:
++                # For other estimators, use the old bruteforce ellipsis
++                lim = N_CHAR_MAX // 2
++                repr_ = repr_[:lim] + '...' + repr_[-lim:]
+         return repr_
+ 
+     def __getstate__(self):
+diff --git a/sklearn/utils/_pprint.py b/sklearn/utils/_pprint.py
+index 91e4abd8f..033a3b974 100644
+--- a/sklearn/utils/_pprint.py
++++ b/sklearn/utils/_pprint.py
+@@ -164,10 +164,31 @@ class _EstimatorPrettyPrinter(pprint.PrettyPrinter):
+         # ellipsis. This also affects the number of arguments of an estimators
+         # (they are treated as dicts)
+         self.n_max_elements_to_show = n_max_elements_to_show
++        self._preserve_structure = False
++        
++    def pformat(self, object, preserve_structure=False):
++        """Format object for a pretty print.
++        
++        Parameters
++        ----------
++        object : object
++            The object to format.
++        preserve_structure : bool, default=False
++            If True, preserve the structure of the object when truncating.
++            This is useful for nested estimators like Pipeline.
++            
++        Returns
++        -------
++        str
++            The formatted representation of the object.
++        """
++        self._preserve_structure = preserve_structure
++        return super().pformat(object)
+ 
+     def format(self, object, context, maxlevels, level):
+         return _safe_repr(object, context, maxlevels, level,
+-                          changed_only=self._changed_only)
++                          changed_only=self._changed_only,
++                          preserve_structure=self._preserve_structure)
+ 
+     def _pprint_estimator(self, object, stream, indent, allowance, context,
+                           level):
+@@ -329,9 +350,9 @@ class _EstimatorPrettyPrinter(pprint.PrettyPrinter):
+     _dispatch[KeyValTuple.__repr__] = _pprint_key_val_tuple
+ 
+ 
+-def _safe_repr(object, context, maxlevels, level, changed_only=False):
++def _safe_repr(object, context, maxlevels, level, changed_only=False, preserve_structure=False):
+     """Same as the builtin _safe_repr, with added support for Estimator
+-    objects."""
++    objects and structure preservation for nested estimators."""
+     typ = type(object)
+ 
+     if typ in pprint._builtin_scalars:
+@@ -356,9 +377,9 @@ def _safe_repr(object, context, maxlevels, level, changed_only=False):
+         items = sorted(object.items(), key=pprint._safe_tuple)
+         for k, v in items:
+             krepr, kreadable, krecur = saferepr(
+-                k, context, maxlevels, level, changed_only=changed_only)
++                k, context, maxlevels, level, changed_only=changed_only, preserve_structure=preserve_structure)
+             vrepr, vreadable, vrecur = saferepr(
+-                v, context, maxlevels, level, changed_only=changed_only)
++                v, context, maxlevels, level, changed_only=changed_only, preserve_structure=preserve_structure)
+             append("%s: %s" % (krepr, vrepr))
+             readable = readable and kreadable and vreadable
+             if krecur or vrecur:
+@@ -391,7 +412,7 @@ def _safe_repr(object, context, maxlevels, level, changed_only=False):
+         level += 1
+         for o in object:
+             orepr, oreadable, orecur = _safe_repr(
+-                o, context, maxlevels, level, changed_only=changed_only)
++                o, context, maxlevels, level, changed_only=changed_only, preserve_structure=preserve_structure)
+             append(orepr)
+             if not oreadable:
+                 readable = False
+@@ -409,6 +430,49 @@ def _safe_repr(object, context, maxlevels, level, changed_only=False):
+         context[objid] = 1
+         readable = True
+         recursive = False
++        
++        # Special handling for Pipeline objects when preserve_structure is True
++        if preserve_structure:
++            from ..pipeline import Pipeline
++            if isinstance(object, Pipeline):
++                # For Pipeline objects, we want to ensure all steps are visible
++                # even if the representation is too long
++                steps = object.steps
++                step_reprs = []
++                for name, estimator in steps:
++                    if estimator is None or estimator == 'passthrough':
++                        step_reprs.append(f"('{name}', {estimator!r})")
++                    else:
++                        # For each step, use a simplified representation
++                        step_reprs.append(f"('{name}', {estimator.__class__.__name__}(...))")
++                
++                # Get other parameters (memory, etc.)
++                params_except_steps = {}
++                for k, v in object.get_params(deep=False).items():
++                    if k != 'steps':
++                        params_except_steps[k] = v
++                
++                # Format the parameters
++                param_reprs = []
++                for k, v in sorted(params_except_steps.items()):
++                    krepr, _, _ = _safe_repr(k, context, maxlevels, level + 1, 
++                                           changed_only=changed_only, preserve_structure=False)
++                    vrepr, _, _ = _safe_repr(v, context, maxlevels, level + 1,
++                                           changed_only=changed_only, preserve_structure=False)
++                    param_reprs.append(f"{krepr.strip('')!s}={vrepr}")
++                
++                # Create the final representation
++                steps_repr = f"steps=[{', '.join(step_reprs)}]"
++                if param_reprs:
++                    params_repr = ", ".join(param_reprs)
++                    result = f"{typ.__name__}({params_repr}, {steps_repr})"
++                else:
++                    result = f"{typ.__name__}({steps_repr})"
++                
++                del context[objid]
++                return result, True, False
++        
++        # Standard handling for other estimators or when preserve_structure is False
+         if changed_only:
+             params = _changed_params(object)
+         else:
+@@ -420,9 +484,9 @@ def _safe_repr(object, context, maxlevels, level, changed_only=False):
+         items = sorted(params.items(), key=pprint._safe_tuple)
+         for k, v in items:
+             krepr, kreadable, krecur = saferepr(
+-                k, context, maxlevels, level, changed_only=changed_only)
++                k, context, maxlevels, level, changed_only=changed_only, preserve_structure=preserve_structure)
+             vrepr, vreadable, vrecur = saferepr(
+-                v, context, maxlevels, level, changed_only=changed_only)
++                v, context, maxlevels, level, changed_only=changed_only, preserve_structure=preserve_structure)
+             append("%s=%s" % (krepr.strip("'"), vrepr))
+             readable = readable and kreadable and vreadable
+             if krecur or vrecur:

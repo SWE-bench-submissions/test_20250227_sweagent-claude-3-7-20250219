@@ -1,0 +1,36 @@
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index 773f545af..89c288a25 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -214,13 +214,30 @@ class TestCaseFunction(Function):
+         if is_async_function(self.obj):
+             self._testcase(self)
+         else:
++            # Check if the test is marked as skipped
++            is_skipped = False
++            
++            # Check for pytest skip markers
++            for mark in self.iter_markers(name="skip"):
++                is_skipped = True
++                break
++                
++            # Check for unittest skip decorators
++            if hasattr(self._testcase, "__unittest_skip__") and self._testcase.__unittest_skip__:
++                is_skipped = True
++                
++            # Check if the test method itself is marked with skip
++            test_method = getattr(self._testcase, self.name)
++            if hasattr(test_method, "__unittest_skip__") and test_method.__unittest_skip__:
++                is_skipped = True
++            
+             # when --pdb is given, we want to postpone calling tearDown() otherwise
+             # when entering the pdb prompt, tearDown() would have probably cleaned up
+             # instance variables, which makes it difficult to debug
+             # arguably we could always postpone tearDown(), but this changes the moment where the
+             # TestCase instance interacts with the results object, so better to only do it
+             # when absolutely needed
+-            if self.config.getoption("usepdb"):
++            if self.config.getoption("usepdb") and not is_skipped:
+                 self._explicit_tearDown = self._testcase.tearDown
+                 setattr(self._testcase, "tearDown", lambda *args: None)
+ 

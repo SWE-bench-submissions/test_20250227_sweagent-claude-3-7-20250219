@@ -1,0 +1,878 @@
+diff --git a/api_test.py b/api_test.py
+new file mode 100644
+index 000000000..9e0e57e4e
+--- /dev/null
++++ b/api_test.py
+@@ -0,0 +1,85 @@
++#!/usr/bin/env python3
++"""
++Script to test pylint's behavior with stdin input using the pylint API.
++"""
++
++import os
++import tempfile
++from pathlib import Path
++import sys
++
++from pylint.lint import Run
++from pylint.lint.caching import _get_pdata_path
++from pylint.constants import PYLINT_HOME
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Create a temporary file for stdin content
++        stdin_path = os.path.join(project_dir, "stdin_content")
++        with open(stdin_path, "w") as f:
++            f.write(sample_code)
++        
++        # Redirect stdin to read from the file
++        original_stdin = sys.stdin
++        with open(stdin_path, "r") as stdin_file:
++            sys.stdin = stdin_file
++            
++            # Run pylint with stdin input
++            try:
++                Run([
++                    "--reports=n",
++                    "--output-format=json",
++                    "--persistent=y",
++                    "-"
++                ], exit=False)
++            finally:
++                # Restore stdin
++                sys.stdin = original_stdin
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++        
++        # Print the PYLINT_HOME value
++        print(f"\nPYLINT_HOME is set to: {PYLINT_HOME}")
++        
++        # Check if PYLINT_HOME directory exists and list its contents
++        pylint_home_path = Path(PYLINT_HOME)
++        if pylint_home_path.exists():
++            print(f"PYLINT_HOME directory exists. Contents:")
++            for item in pylint_home_path.iterdir():
++                print(f"  {item}")
++        else:
++            print(f"PYLINT_HOME directory does not exist: {pylint_home_path}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/direct_pylint_test.py b/direct_pylint_test.py
+new file mode 100644
+index 000000000..635aa7e86
+--- /dev/null
++++ b/direct_pylint_test.py
+@@ -0,0 +1,79 @@
++#!/usr/bin/env python3
++"""
++Script to directly test pylint's caching behavior.
++"""
++
++import os
++import tempfile
++from pathlib import Path
++
++from pylint.lint import Run
++from pylint.lint.caching import _get_pdata_path
++from pylint.constants import PYLINT_HOME
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Run pylint with persistent mode enabled
++        Run([
++            "--reports=n",
++            "--output-format=json",
++            "--persistent=y",
++            sample_path
++        ], exit=False)
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++        
++        # Check the expected location of the stat file
++        base_name = Path(sample_path)
++        pdata_path = _get_pdata_path(base_name, 1)
++        print(f"\nExpected stat file path: {pdata_path}")
++        if pdata_path.exists():
++            print(f"Stat file exists at expected location: {pdata_path}")
++        else:
++            print(f"No stat file found at expected location: {pdata_path}")
++            
++        # Print the PYLINT_HOME value
++        print(f"\nPYLINT_HOME is set to: {PYLINT_HOME}")
++        
++        # Check if PYLINT_HOME directory exists and list its contents
++        pylint_home_path = Path(PYLINT_HOME)
++        if pylint_home_path.exists():
++            print(f"PYLINT_HOME directory exists. Contents:")
++            for item in pylint_home_path.iterdir():
++                print(f"  {item}")
++        else:
++            print(f"PYLINT_HOME directory does not exist: {pylint_home_path}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index 7c40f4bf2..88abe7507 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -829,7 +829,10 @@ class PyLinter(
+         except ImportError:
+             modname = os.path.splitext(os.path.basename(filepath))[0]
+ 
+-        return FileItem(modname, filepath, filepath)
++        # Use absolute path for modpath to ensure stat files are created in PYLINT_HOME
++        # and not in the current working directory
++        abs_filepath = os.path.abspath(filepath)
++        return FileItem(modname, filepath, abs_filepath)
+ 
+     def _iterate_file_descrs(
+         self, files_or_modules: Sequence[str]
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100755
+index 000000000..c99561c8d
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,68 @@
++#!/usr/bin/env python3
++"""
++Script to reproduce the issue where pylint creates stat files in the project directory.
++This simulates how VS Code extension runs pylint.
++"""
++
++import os
++import subprocess
++import sys
++import tempfile
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        with open(os.path.join(project_dir, "sample.py"), "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Run pylint using subprocess like VS Code extension does
++        # Using the same arguments mentioned in the PR description plus persistent mode
++        cmd = ["pylint", "--reports=n", "--output-format=json", "--persistent=y", "sample.py"]
++        
++        # Run pylint
++        process = subprocess.Popen(
++            cmd,
++            stdout=subprocess.PIPE,
++            stderr=subprocess.PIPE,
++            text=True,
++            cwd=project_dir
++        )
++        
++        stdout, stderr = process.communicate()
++        
++        # Print output for debugging
++        print("\nPylint stdout:")
++        print(stdout)
++        print("\nPylint stderr:")
++        print(stderr)
++        
++        # List files after running pylint to see if any stat files were created
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 000000000..481a92d7c
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,69 @@
++#!/usr/bin/env python3
++"""
++Simple script to test pylint's behavior with file input.
++"""
++
++import os
++import tempfile
++from pathlib import Path
++
++from pylint.lint import Run
++from pylint.constants import PYLINT_HOME
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Run pylint on the file
++        Run([
++            "--reports=n",
++            "--output-format=json",
++            "--persistent=y",
++            sample_path
++        ], exit=False)
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++        
++        # Print the PYLINT_HOME value
++        print(f"\nPYLINT_HOME is set to: {PYLINT_HOME}")
++        
++        # Check if PYLINT_HOME directory exists and list its contents
++        pylint_home_path = Path(PYLINT_HOME)
++        if pylint_home_path.exists():
++            print(f"PYLINT_HOME directory exists. Contents:")
++            for item in pylint_home_path.iterdir():
++                print(f"  {item}")
++        else:
++            print(f"PYLINT_HOME directory does not exist: {pylint_home_path}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/subprocess_test.py b/subprocess_test.py
+new file mode 100644
+index 000000000..d8e7abdd0
+--- /dev/null
++++ b/subprocess_test.py
+@@ -0,0 +1,67 @@
++#!/usr/bin/env python3
++"""
++Script to test pylint's behavior with stdin input using subprocess.
++"""
++
++import os
++import subprocess
++import tempfile
++from pathlib import Path
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Run pylint with stdin input
++        cmd = ["pylint", "--reports=n", "--output-format=json", "--persistent=y", "-"]
++        
++        process = subprocess.Popen(
++            cmd,
++            stdin=subprocess.PIPE,
++            stdout=subprocess.PIPE,
++            stderr=subprocess.PIPE,
++            text=True,
++            cwd=project_dir
++        )
++        
++        stdout, stderr = process.communicate(input=sample_code)
++        
++        # Print output for debugging
++        print("\nPylint stdout:")
++        print(stdout)
++        print("\nPylint stderr:")
++        print(stderr)
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 000000000..d6576cd5e
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,80 @@
++#!/usr/bin/env python3
++"""
++Script to test the fix for the issue with pylint stat files.
++"""
++
++import os
++import runpy
++import sys
++import tempfile
++import io
++from pathlib import Path
++
++from pylint.constants import PYLINT_HOME
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Set up arguments like VS Code extension does
++        sys.argv = ["pylint", "--reports=n", "--output-format=json", "--persistent=y", "-"]
++        
++        # Redirect stdin to provide the source code
++        original_stdin = sys.stdin
++        sys.stdin = io.StringIO(sample_code)
++        
++        try:
++            # Run pylint module
++            runpy.run_module("pylint", run_name="__main__")
++        except SystemExit:
++            # Pylint calls sys.exit, so we need to catch it
++            pass
++        finally:
++            # Restore stdin
++            sys.stdin = original_stdin
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++        
++        # Print the PYLINT_HOME value
++        print(f"\nPYLINT_HOME is set to: {PYLINT_HOME}")
++        
++        # Check if PYLINT_HOME directory exists and list its contents
++        pylint_home_path = Path(PYLINT_HOME)
++        if pylint_home_path.exists():
++            print(f"PYLINT_HOME directory exists. Contents:")
++            for item in pylint_home_path.iterdir():
++                print(f"  {item}")
++        else:
++            print(f"PYLINT_HOME directory does not exist: {pylint_home_path}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/test_fix_subprocess.py b/test_fix_subprocess.py
+new file mode 100644
+index 000000000..93d897c44
+--- /dev/null
++++ b/test_fix_subprocess.py
+@@ -0,0 +1,67 @@
++#!/usr/bin/env python3
++"""
++Script to test the fix for the issue with pylint stat files using subprocess.
++"""
++
++import os
++import subprocess
++import tempfile
++from pathlib import Path
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Run pylint with stdin input
++        cmd = ["python", "-m", "pylint", "--reports=n", "--output-format=json", "--persistent=y", "-"]
++        
++        process = subprocess.Popen(
++            cmd,
++            stdin=subprocess.PIPE,
++            stdout=subprocess.PIPE,
++            stderr=subprocess.PIPE,
++            text=True,
++            cwd=project_dir
++        )
++        
++        stdout, stderr = process.communicate(input=sample_code)
++        
++        # Print output for debugging
++        print("\nPylint stdout:")
++        print(stdout)
++        print("\nPylint stderr:")
++        print(stderr)
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/vscode_pylint_utils.py b/vscode_pylint_utils.py
+new file mode 100644
+index 000000000..41929e855
+--- /dev/null
++++ b/vscode_pylint_utils.py
+@@ -0,0 +1,205 @@
++# Copyright (c) Microsoft Corporation. All rights reserved.
++# Licensed under the MIT License.
++"""
++Utility functions and classes for use with running tools over LSP.
++"""
++
++
++import contextlib
++import importlib
++import io
++import os
++import os.path
++import runpy
++import site
++import subprocess
++import sys
++import threading
++from typing import Any, List, Sequence, Tuple, Union
++
++from packaging.version import parse
++
++# Save the working directory used when loading this module
++SERVER_CWD = os.getcwd()
++CWD_LOCK = threading.Lock()
++
++
++def as_list(content: Union[Any, List[Any], Tuple[Any]]) -> Union[List[Any], Tuple[Any]]:
++    """Ensures we always get a list"""
++    if isinstance(content, (list, tuple)):
++        return content
++    return [content]
++
++
++# pylint: disable-next=consider-using-generator
++_site_paths = tuple(
++    [
++        os.path.normcase(os.path.normpath(p))
++        for p in (as_list(site.getsitepackages()) + as_list(site.getusersitepackages()))
++    ]
++)
++
++
++def is_same_path(file_path1, file_path2) -> bool:
++    """Returns true if two paths are the same."""
++    return os.path.normcase(os.path.normpath(file_path1)) == os.path.normcase(
++        os.path.normpath(file_path2)
++    )
++
++
++def is_current_interpreter(executable) -> bool:
++    """Returns true if the executable path is same as the current interpreter."""
++    return is_same_path(executable, sys.executable)
++
++
++def is_stdlib_file(file_path) -> bool:
++    """Return True if the file belongs to standard library."""
++    return os.path.normcase(os.path.normpath(file_path)).startswith(_site_paths)
++
++
++def get_executable_version(
++    settings_path: List[str],
++):
++    """Extract version number when using path to run."""
++    try:
++        args = settings_path + ["--version"]
++        result = subprocess.run(
++            args,
++            encoding="utf-8",
++            stdout=subprocess.PIPE,
++            stderr=subprocess.STDOUT,
++            check=False,
++        )
++    except SystemExit:
++        pass
++
++    # This is to just get the version number:
++    # > pylint --version
++    # pylint 2.12.2  <--- this is all we want
++    # astroid 2.9.3
++    # Python 3.10.2 (tags/v3.10.2:a58ebcc, Jan 17 2022, 14:12:15) [MSC v.1929 64 bit (AMD64)]
++    first_line = result.stdout.splitlines(keepends=False)[0]
++    return parse(first_line.split(" ")[1])
++
++
++def get_module_version(module):
++    """Extracts linter version when using the module to lint."""
++    imported = importlib.import_module(module)
++    return parse(imported.__getattr__("__version__"))
++
++
++# pylint: disable-next=too-few-public-methods
++class RunResult:
++    """Object to hold result from running tool."""
++
++    def __init__(self, stdout, stderr):
++        self.stdout = stdout
++        self.stderr = stderr
++
++
++class CustomIO(io.TextIOWrapper):
++    """Custom stream object to replace stdio."""
++
++    name = None
++
++    def __init__(self, name, encoding="utf-8", newline=None):
++        self._buffer = io.BytesIO()
++        self._buffer.name = name
++        super().__init__(self._buffer, encoding=encoding, newline=newline)
++
++    def close(self):
++        """Provide this close method which is used by some linters."""
++        # This is intentionally empty.
++
++    def get_value(self) -> str:
++        """Returns value from the buffer as string."""
++        self.seek(0)
++        return self.read()
++
++
++@contextlib.contextmanager
++def substitute_attr(obj: Any, attribute: str, new_value: Any):
++    """Manage object attributes context when using runpy.run_module()."""
++    old_value = getattr(obj, attribute)
++    setattr(obj, attribute, new_value)
++    yield
++    setattr(obj, attribute, old_value)
++
++
++@contextlib.contextmanager
++def redirect_io(stream: str, new_stream):
++    """Redirect stdio streams to a custom stream."""
++    old_stream = getattr(sys, stream)
++    setattr(sys, stream, new_stream)
++    yield
++    setattr(sys, stream, old_stream)
++
++
++@contextlib.contextmanager
++def change_cwd(new_cwd):
++    """Change working directory before running code."""
++    os.chdir(new_cwd)
++    yield
++    os.chdir(SERVER_CWD)
++
++
++def _run_module(
++    module: str, argv: Sequence[str], use_stdin: bool, source: str = None
++) -> RunResult:
++    """Runs linter as a module."""
++    str_output = CustomIO("<stdout>", encoding="utf-8")
++    str_error = CustomIO("<stderr>", encoding="utf-8")
++
++    try:
++        with substitute_attr(sys, "argv", argv):
++            with redirect_io("stdout", str_output):
++                with redirect_io("stderr", str_error):
++                    if use_stdin and source is not None:
++                        str_input = CustomIO("<stdin>", encoding="utf-8", newline="\n")
++                        with redirect_io("stdin", str_input):
++                            str_input.write(source)
++                            str_input.seek(0)
++                            runpy.run_module(module, run_name="__main__")
++                    else:
++                        runpy.run_module(module, run_name="__main__")
++    except SystemExit:
++        pass
++
++    return RunResult(str_output.get_value(), str_error.get_value())
++
++
++def run_module(
++    module: str, argv: Sequence[str], use_stdin: bool, cwd: str, source: str = None
++) -> RunResult:
++    """Runs linter as a module."""
++    with CWD_LOCK:
++        if is_same_path(os.getcwd(), cwd):
++            return _run_module(module, argv, use_stdin, source)
++        with change_cwd(cwd):
++            return _run_module(module, argv, use_stdin, source)
++
++
++def run_path(
++    argv: Sequence[str], use_stdin: bool, cwd: str, source: str = None
++) -> RunResult:
++    """Runs linter as an executable."""
++    if use_stdin:
++        with subprocess.Popen(
++            argv,
++            encoding="utf-8",
++            stdout=subprocess.PIPE,
++            stderr=subprocess.PIPE,
++            stdin=subprocess.PIPE,
++            cwd=cwd,
++        ) as process:
++            return RunResult(*process.communicate(input=source))
++    else:
++        result = subprocess.run(
++            argv,
++            encoding="utf-8",
++            stdout=subprocess.PIPE,
++            stderr=subprocess.PIPE,
++            check=False,
++            cwd=cwd,
++        )
++        return RunResult(result.stdout, result.stderr)
+diff --git a/vscode_simulation.py b/vscode_simulation.py
+new file mode 100644
+index 000000000..67beca6c8
+--- /dev/null
++++ b/vscode_simulation.py
+@@ -0,0 +1,80 @@
++#!/usr/bin/env python3
++"""
++Script to simulate VS Code extension's behavior with pylint.
++"""
++
++import os
++import runpy
++import sys
++import tempfile
++import io
++from pathlib import Path
++
++from pylint.constants import PYLINT_HOME
++
++# Create a sample Python file with some code
++sample_code = """
++def hello():
++    print("Hello, world!")
++    unused_var = 42  # This will trigger a pylint warning
++"""
++
++def main():
++    # Create a temporary directory to simulate a project
++    with tempfile.TemporaryDirectory() as project_dir:
++        print(f"Created temporary project directory: {project_dir}")
++        
++        # Change to the project directory
++        os.chdir(project_dir)
++        
++        # Create a sample Python file
++        sample_path = os.path.join(project_dir, "sample.py")
++        with open(sample_path, "w") as f:
++            f.write(sample_code)
++        
++        # List files before running pylint
++        print("Files before running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Set up arguments like VS Code extension does
++        sys.argv = ["pylint", "--reports=n", "--output-format=json", "-"]
++        
++        # Redirect stdin to provide the source code
++        original_stdin = sys.stdin
++        sys.stdin = io.StringIO(sample_code)
++        
++        try:
++            # Run pylint module
++            runpy.run_module("pylint", run_name="__main__")
++        except SystemExit:
++            # Pylint calls sys.exit, so we need to catch it
++            pass
++        finally:
++            # Restore stdin
++            sys.stdin = original_stdin
++        
++        # List files after running pylint
++        print("\nFiles after running pylint:")
++        print(os.listdir(project_dir))
++        
++        # Check for any .stats files
++        stats_files = [f for f in os.listdir(project_dir) if f.endswith('.stats')]
++        if stats_files:
++            print(f"\nFound stat files in project directory: {stats_files}")
++        else:
++            print("\nNo stat files found in project directory.")
++        
++        # Print the PYLINT_HOME value
++        print(f"\nPYLINT_HOME is set to: {PYLINT_HOME}")
++        
++        # Check if PYLINT_HOME directory exists and list its contents
++        pylint_home_path = Path(PYLINT_HOME)
++        if pylint_home_path.exists():
++            print(f"PYLINT_HOME directory exists. Contents:")
++            for item in pylint_home_path.iterdir():
++                print(f"  {item}")
++        else:
++            print(f"PYLINT_HOME directory does not exist: {pylint_home_path}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file

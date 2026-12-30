@@ -1,0 +1,38 @@
+diff --git a/src/_pytest/logging.py b/src/_pytest/logging.py
+index 681fdee62..27fde0156 100644
+--- a/src/_pytest/logging.py
++++ b/src/_pytest/logging.py
+@@ -1,6 +1,7 @@
+ """ Access and control log capturing. """
+ import logging
+ import re
++import sys
+ from contextlib import contextmanager
+ from io import StringIO
+ from typing import AbstractSet
+@@ -282,6 +283,14 @@ def catching_logs(handler, formatter=None, level=None):
+     # Just don't do that.
+     add_new_handler = handler not in root_logger.handlers
+ 
++    # Save and remove any existing handlers that might duplicate output to stderr
++    # This is especially important for skipif conditions that use logging
++    existing_handlers = []
++    for h in root_logger.handlers[:]:
++        if isinstance(h, logging.StreamHandler) and h.stream in (sys.stderr, sys.stdout):
++            existing_handlers.append((h, root_logger.isEnabledFor(h.level)))
++            root_logger.removeHandler(h)
++    
+     if add_new_handler:
+         root_logger.addHandler(handler)
+     if level is not None:
+@@ -294,6 +303,10 @@ def catching_logs(handler, formatter=None, level=None):
+             root_logger.setLevel(orig_level)
+         if add_new_handler:
+             root_logger.removeHandler(handler)
++            
++        # Restore the original handlers
++        for h, was_enabled in existing_handlers:
++            root_logger.addHandler(h)
+ 
+ 
+ class LogCaptureHandler(logging.StreamHandler):

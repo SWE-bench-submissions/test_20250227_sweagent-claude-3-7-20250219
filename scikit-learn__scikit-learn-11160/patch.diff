@@ -1,0 +1,99 @@
+diff --git a/sklearn/metrics/classification.py b/sklearn/metrics/classification.py
+index b370c1749..1b48704aa 100644
+--- a/sklearn/metrics/classification.py
++++ b/sklearn/metrics/classification.py
+@@ -1427,7 +1427,7 @@ def balanced_accuracy_score(y_true, y_pred, sample_weight=None):
+ 
+ 
+ def classification_report(y_true, y_pred, labels=None, target_names=None,
+-                          sample_weight=None, digits=2):
++                          sample_weight=None, digits=2, output_dict=False):
+     """Build a text report showing the main classification metrics
+ 
+     Read more in the :ref:`User Guide <classification_report>`.
+@@ -1452,10 +1452,21 @@ def classification_report(y_true, y_pred, labels=None, target_names=None,
+     digits : int
+         Number of digits for formatting output floating point values
+ 
++    output_dict : bool (default = False)
++        If True, return output as dict
++
+     Returns
+     -------
+-    report : string
++    report : string / dict
+         Text summary of the precision, recall, F1 score for each class.
++        Dictionary returned if output_dict is True. Dictionary has the
++        following structure:
++            
++            {'class_name': {'precision': 0.5,
++                           'recall': 1.0,
++                           'f1-score': 0.67,
++                           'support': 1}
++            }
+ 
+         The reported averages are a prevalence-weighted macro-average across
+         classes (equivalent to :func:`precision_recall_fscore_support` with
+@@ -1520,22 +1531,46 @@ def classification_report(y_true, y_pred, labels=None, target_names=None,
+                                                   average=None,
+                                                   sample_weight=sample_weight)
+ 
+-    row_fmt = u'{:>{width}s} ' + u' {:>9.{digits}f}' * 3 + u' {:>9}\n'
+-    rows = zip(target_names, p, r, f1, s)
+-    for row in rows:
+-        report += row_fmt.format(*row, width=width, digits=digits)
+-
+-    report += u'\n'
+-
+-    # compute averages
+-    report += row_fmt.format(last_line_heading,
+-                             np.average(p, weights=s),
+-                             np.average(r, weights=s),
+-                             np.average(f1, weights=s),
+-                             np.sum(s),
+-                             width=width, digits=digits)
+-
+-    return report
++    if output_dict:
++        report = {}
++        rows = zip(target_names, p, r, f1, s)
++        for row in rows:
++            report[row[0]] = {
++                'precision': float(row[1]),
++                'recall': float(row[2]),
++                'f1-score': float(row[3]),
++                'support': int(row[4])
++            }
++        
++        # Add average
++        avg_p = np.average(p, weights=s)
++        avg_r = np.average(r, weights=s)
++        avg_f1 = np.average(f1, weights=s)
++        total_s = np.sum(s)
++        report[last_line_heading] = {
++            'precision': float(avg_p),
++            'recall': float(avg_r),
++            'f1-score': float(avg_f1),
++            'support': int(total_s)
++        }
++        return report
++    else:
++        row_fmt = u'{:>{width}s} ' + u' {:>9.{digits}f}' * 3 + u' {:>9}\n'
++        rows = zip(target_names, p, r, f1, s)
++        for row in rows:
++            report += row_fmt.format(*row, width=width, digits=digits)
++
++        report += u'\n'
++
++        # compute averages
++        report += row_fmt.format(last_line_heading,
++                                np.average(p, weights=s),
++                                np.average(r, weights=s),
++                                np.average(f1, weights=s),
++                                np.sum(s),
++                                width=width, digits=digits)
++
++        return report
+ 
+ 
+ def hamming_loss(y_true, y_pred, labels=None, sample_weight=None,

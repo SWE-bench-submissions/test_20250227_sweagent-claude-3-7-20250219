@@ -1,0 +1,491 @@
+diff --git a/final_verify.py b/final_verify.py
+new file mode 100644
+index 000000000..05df35b43
+--- /dev/null
++++ b/final_verify.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++"""
++This script verifies that our fix for the bad-option-value issue works correctly.
++"""
++
++import os
++import sys
++import tempfile
++import subprocess
++
++def create_test_file(content):
++    """Create a temporary file with the given content."""
++    with tempfile.NamedTemporaryFile(suffix='.py', delete=False) as f:
++        f.write(content.encode('utf-8'))
++        return f.name
++
++def run_pylint(filename):
++    """Run pylint on the given file."""
++    cmd = [sys.executable, '-m', 'pylint', filename]
++    env = os.environ.copy()
++    env['PYTHONPATH'] = '/testbed'
++    result = subprocess.run(cmd, env=env, capture_output=True, text=True)
++    return result.stdout, result.stderr, result.returncode
++
++def main():
++    """Main function."""
++    # Test case 1: File with a non-existent message ID that should trigger bad-option-value
++    test_file1 = create_test_file("""
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    # Test case 2: File with a non-existent message ID but with bad-option-value disabled
++    test_file2 = create_test_file("""
++# pylint: disable=bad-option-value
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    # Test case 3: File with a non-existent message ID but with bad-option-value disabled using E0012
++    test_file3 = create_test_file("""
++# pylint: disable=E0012
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    print("Test case 1: Should show bad-option-value warning")
++    stdout1, stderr1, _ = run_pylint(test_file1)
++    print(stdout1)
++    
++    print("\nTest case 2: Should NOT show bad-option-value warning")
++    stdout2, stderr2, _ = run_pylint(test_file2)
++    print(stdout2)
++    
++    print("\nTest case 3: Should NOT show bad-option-value warning")
++    stdout3, stderr3, _ = run_pylint(test_file3)
++    print(stdout3)
++    
++    # Clean up
++    os.unlink(test_file1)
++    os.unlink(test_file2)
++    os.unlink(test_file3)
++    
++    # Check if the fix works
++    if "bad-option-value" in stdout1 and "bad-option-value" not in stdout2 and "bad-option-value" not in stdout3:
++        print("\nSUCCESS: The fix works correctly!")
++        return 0
++    else:
++        print("\nFAILURE: The fix does not work as expected.")
++        return 1
++
++if __name__ == "__main__":
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/pylint/config/callback_actions.py b/pylint/config/callback_actions.py
+index c4aeb747b..5eb86316b 100644
+--- a/pylint/config/callback_actions.py
++++ b/pylint/config/callback_actions.py
+@@ -382,7 +382,9 @@ class _DisableAction(_AccessLinterObjectAction):
+                 self.linter.disable(msgid)
+             except exceptions.UnknownMessageError:
+                 msg = f"{option_string}. Don't recognize message {msgid}."
+-                self.linter.add_message("bad-option-value", args=msg, line=0)
++                # Check if bad-option-value itself is disabled before reporting it
++                if self.linter._msgs_state.get("bad-option-value", True):
++                    self.linter.add_message("bad-option-value", args=msg, line=0)
+ 
+ 
+ class _EnableAction(_AccessLinterObjectAction):
+@@ -402,7 +404,9 @@ class _EnableAction(_AccessLinterObjectAction):
+                 self.linter.enable(msgid)
+             except exceptions.UnknownMessageError:
+                 msg = f"{option_string}. Don't recognize message {msgid}."
+-                self.linter.add_message("bad-option-value", args=msg, line=0)
++                # Check if bad-option-value itself is disabled before reporting it
++                if self.linter._msgs_state.get("bad-option-value", True):
++                    self.linter.add_message("bad-option-value", args=msg, line=0)
+ 
+ 
+ class _OutputFormatAction(_AccessLinterObjectAction):
+diff --git a/pylint/lint/message_state_handler.py b/pylint/lint/message_state_handler.py
+index 4306fea6f..5d4a62c82 100644
+--- a/pylint/lint/message_state_handler.py
++++ b/pylint/lint/message_state_handler.py
+@@ -266,6 +266,26 @@ class _MessageStateHandler:
+         This function can't be cached as it depends on self.file_state which can
+         change.
+         """
++        # Special case for bad-option-value: check both msgid and symbol
++        if msgid in ("bad-option-value", "E0012"):
++            # Check if either bad-option-value or E0012 is disabled
++            if not self._msgs_state.get("bad-option-value", True) or not self._msgs_state.get("E0012", True):
++                return False
++            
++            # Check line-specific disables for both
++            if line is not None:
++                try:
++                    if not self.linter.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                        return False
++                except (KeyError, AttributeError):
++                    pass
++                
++                try:
++                    if not self.linter.file_state._module_msgs_state.get("E0012", {}).get(line, True):
++                        return False
++                except (KeyError, AttributeError):
++                    pass
++        
+         if line is None:
+             return self._msgs_state.get(msgid, True)
+         try:
+@@ -312,6 +332,18 @@ class _MessageStateHandler:
+         :param line: The line of the currently analysed file
+         :param confidence: The confidence of the message
+         """
++        # Special case for bad-option-value: check if it's explicitly disabled
++        if msg_descr in ("bad-option-value", "E0012"):
++            # Check if bad-option-value is explicitly disabled in the current file
++            if not self._msgs_state.get("bad-option-value", True):
++                return False
++            # Also check if it's disabled by line
++            try:
++                if line is not None and not self.linter.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                    return False
++            except (KeyError, AttributeError):
++                pass
++            
+         if confidence and confidence.name not in self.linter.config.confidence:
+             return False
+         try:
+@@ -393,13 +425,46 @@ class _MessageStateHandler:
+                         l_start = start[0]
+                         if not saw_newline:
+                             l_start -= 1
++                        # Process the pragma
+                         try:
+                             meth(msgid, "module", l_start)
+                         except exceptions.UnknownMessageError:
+-                            msg = f"{pragma_repr.action}. Don't recognize message {msgid}."
+-                            self.linter.add_message(
+-                                "bad-option-value", args=msg, line=start[0]
+-                            )
++                            # Special case: if we're trying to disable bad-option-value or E0012,
++                            # we should register it even if it's unknown to this version of pylint
++                            if msgid in ("bad-option-value", "E0012"):
++                                # Disable both bad-option-value and E0012 (they're the same message)
++                                self._msgs_state["bad-option-value"] = False
++                                self._msgs_state["E0012"] = False
++                                # Also register it for this specific line
++                                if "bad-option-value" not in self.linter.file_state._module_msgs_state:
++                                    self.linter.file_state._module_msgs_state["bad-option-value"] = {}
++                                self.linter.file_state._module_msgs_state["bad-option-value"][l_start] = False
++                                if "E0012" not in self.linter.file_state._module_msgs_state:
++                                    self.linter.file_state._module_msgs_state["E0012"] = {}
++                                self.linter.file_state._module_msgs_state["E0012"][l_start] = False
++                            else:
++                                # Check if bad-option-value is disabled before reporting it
++                                if (self._msgs_state.get("bad-option-value", True) and 
++                                    self._msgs_state.get("E0012", True)):
++                                    # Also check if it's disabled for this specific line
++                                    line_disabled = False
++                                    try:
++                                        if not self.linter.file_state._module_msgs_state.get("bad-option-value", {}).get(start[0], True):
++                                            line_disabled = True
++                                    except (KeyError, AttributeError):
++                                        pass
++                                    
++                                    try:
++                                        if not self.linter.file_state._module_msgs_state.get("E0012", {}).get(start[0], True):
++                                            line_disabled = True
++                                    except (KeyError, AttributeError):
++                                        pass
++                                    
++                                    if not line_disabled:
++                                        msg = f"{pragma_repr.action}. Don't recognize message {msgid}."
++                                        self.linter.add_message(
++                                            "bad-option-value", args=msg, line=start[0]
++                                        )
+             except UnRecognizedOptionError as err:
+                 self.linter.add_message(
+                     "unrecognized-inline-option", args=err.token, line=start[0]
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index 53345a6b1..2dc07d726 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -1069,6 +1069,49 @@ class PyLinter(
+                 if not end_col_offset:
+                     end_col_offset = node.end_col_offset
+ 
++        print(f'add_message called for {msgid}')
++        # Special case for bad-option-value: check if it's explicitly disabled
++        if message_definition.msgid == "E0012" or message_definition.symbol == "bad-option-value":
++            # Check if bad-option-value is explicitly disabled globally
++            print(f'Checking if bad-option-value is disabled: {not self._msgs_state.get("bad-option-value", True)}')
++            if not self._msgs_state.get("bad-option-value", True) or not self._msgs_state.get("E0012", True):
++                self.file_state.handle_ignored_message(
++                    self._get_message_state_scope(
++                        message_definition.msgid, line, confidence
++                    ),
++                    message_definition.msgid,
++                    line,
++                )
++                return
++            
++            # Also check if it's disabled by line
++            if line is not None:
++                try:
++                    if not self.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                        self.file_state.handle_ignored_message(
++                            self._get_message_state_scope(
++                                message_definition.msgid, line, confidence
++                            ),
++                            message_definition.msgid,
++                            line,
++                        )
++                        return
++                except (KeyError, AttributeError):
++                    pass
++                
++                try:
++                    if not self.file_state._module_msgs_state.get("E0012", {}).get(line, True):
++                        self.file_state.handle_ignored_message(
++                            self._get_message_state_scope(
++                                message_definition.msgid, line, confidence
++                            ),
++                            message_definition.msgid,
++                            line,
++                        )
++                        return
++                except (KeyError, AttributeError):
++                    pass
++
+         # should this message be displayed
+         if not self.is_message_enabled(message_definition.msgid, line, confidence):
+             self.file_state.handle_ignored_message(
+@@ -1147,6 +1190,29 @@ class PyLinter(
+         provide line if the line number is different), raw and token checkers
+         must provide the line argument.
+         """
++        print(f'add_message called for {msgid}')
++        # Special case for bad-option-value: check if it's explicitly disabled
++        if msgid in ("bad-option-value", "E0012"):
++            # Check if bad-option-value is explicitly disabled globally
++            if not self._msgs_state.get("bad-option-value", True):
++                return
++            # Also check if it's disabled by line
++            try:
++                if line is not None and not self.file_state._module_msgs_state.get("bad-option-value", {}).get(line, True):
++                    return
++            except (KeyError, AttributeError):
++                pass
++            
++            # Check if E0012 is explicitly disabled globally
++            if not self._msgs_state.get("E0012", True):
++                return
++            # Also check if it's disabled by line
++            try:
++                if line is not None and not self.file_state._module_msgs_state.get("E0012", {}).get(line, True):
++                    return
++            except (KeyError, AttributeError):
++                pass
++            
+         if confidence is None:
+             confidence = interfaces.UNDEFINED
+         message_definitions = self.msgs_store.get_message_definitions(msgid)
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..e8177907c
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,14 @@
++# pylint: disable=useless-object-inheritance
++# pylint: disable=bad-option-value
++
++"""Test script to reproduce the issue with bad-option-value.
++
++This script demonstrates that the bad-option-value message cannot be disabled.
++"""
++
++class TestClass(object):
++    """A test class that inherits from object (which triggers useless-object-inheritance)."""
++    
++    def __init__(self):
++        """Initialize the class."""
++        pass
+\ No newline at end of file
+diff --git a/test_direct.py b/test_direct.py
+new file mode 100644
+index 000000000..1b8b0a5b2
+--- /dev/null
++++ b/test_direct.py
+@@ -0,0 +1,86 @@
++#!/usr/bin/env python3
++"""
++This script directly tests the fix for the bad-option-value issue.
++"""
++
++import os
++import sys
++import tempfile
++import subprocess
++
++def create_test_file(content):
++    """Create a temporary file with the given content."""
++    with tempfile.NamedTemporaryFile(suffix='.py', delete=False) as f:
++        f.write(content.encode('utf-8'))
++        return f.name
++
++def main():
++    """Main function."""
++    # Create a test file with a non-existent message ID and bad-option-value disabled
++    test_file = create_test_file("""
++# pylint: disable=bad-option-value
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    # Directly modify the message_state_handler.py file to add debug prints
++    with open('/testbed/pylint/lint/message_state_handler.py', 'r') as f:
++        content = f.read()
++    
++    # Add debug prints to the process_tokens method
++    modified_content = content.replace(
++        "                        try:",
++        "                        print(f'Processing pragma: {pragma_repr.action} for message {msgid}')\n                        try:"
++    )
++    
++    modified_content = modified_content.replace(
++        "                            # Special case: if we're trying to disable bad-option-value or E0012,",
++        "                            print(f'Caught UnknownMessageError for {msgid}')\n                            # Special case: if we're trying to disable bad-option-value or E0012,"
++    )
++    
++    modified_content = modified_content.replace(
++        "                                self._msgs_state[\"bad-option-value\"] = False",
++        "                                print('Setting bad-option-value to False')\n                                self._msgs_state[\"bad-option-value\"] = False"
++    )
++    
++    # Write the modified file
++    with open('/testbed/pylint/lint/message_state_handler.py', 'w') as f:
++        f.write(modified_content)
++    
++    # Also modify the add_message method in pylinter.py
++    with open('/testbed/pylint/lint/pylinter.py', 'r') as f:
++        content = f.read()
++    
++    # Add debug prints to the add_message method
++    modified_content = content.replace(
++        "        # Special case for bad-option-value: check if it's explicitly disabled",
++        "        print(f'add_message called for {msgid}')\n        # Special case for bad-option-value: check if it's explicitly disabled"
++    )
++    
++    modified_content = modified_content.replace(
++        "            if not self._msgs_state.get(\"bad-option-value\", True) or not self._msgs_state.get(\"E0012\", True):",
++        "            print(f'Checking if bad-option-value is disabled: {not self._msgs_state.get(\"bad-option-value\", True)}')\n            if not self._msgs_state.get(\"bad-option-value\", True) or not self._msgs_state.get(\"E0012\", True):"
++    )
++    
++    # Write the modified file
++    with open('/testbed/pylint/lint/pylinter.py', 'w') as f:
++        f.write(modified_content)
++    
++    # Run pylint on the test file
++    cmd = [sys.executable, '-m', 'pylint', test_file]
++    env = os.environ.copy()
++    env['PYTHONPATH'] = '/testbed'
++    result = subprocess.run(cmd, env=env, capture_output=True, text=True)
++    print("STDOUT:")
++    print(result.stdout)
++    print("\nSTDERR:")
++    print(result.stderr)
++    
++    # Clean up
++    os.unlink(test_file)
++    
++    return 0
++
++if __name__ == "__main__":
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/verify_fix.py b/verify_fix.py
+new file mode 100644
+index 000000000..05df35b43
+--- /dev/null
++++ b/verify_fix.py
+@@ -0,0 +1,76 @@
++#!/usr/bin/env python3
++"""
++This script verifies that our fix for the bad-option-value issue works correctly.
++"""
++
++import os
++import sys
++import tempfile
++import subprocess
++
++def create_test_file(content):
++    """Create a temporary file with the given content."""
++    with tempfile.NamedTemporaryFile(suffix='.py', delete=False) as f:
++        f.write(content.encode('utf-8'))
++        return f.name
++
++def run_pylint(filename):
++    """Run pylint on the given file."""
++    cmd = [sys.executable, '-m', 'pylint', filename]
++    env = os.environ.copy()
++    env['PYTHONPATH'] = '/testbed'
++    result = subprocess.run(cmd, env=env, capture_output=True, text=True)
++    return result.stdout, result.stderr, result.returncode
++
++def main():
++    """Main function."""
++    # Test case 1: File with a non-existent message ID that should trigger bad-option-value
++    test_file1 = create_test_file("""
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    # Test case 2: File with a non-existent message ID but with bad-option-value disabled
++    test_file2 = create_test_file("""
++# pylint: disable=bad-option-value
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    # Test case 3: File with a non-existent message ID but with bad-option-value disabled using E0012
++    test_file3 = create_test_file("""
++# pylint: disable=E0012
++# pylint: disable=non-existent-message-id
++class TestClass:
++    pass
++""")
++    
++    print("Test case 1: Should show bad-option-value warning")
++    stdout1, stderr1, _ = run_pylint(test_file1)
++    print(stdout1)
++    
++    print("\nTest case 2: Should NOT show bad-option-value warning")
++    stdout2, stderr2, _ = run_pylint(test_file2)
++    print(stdout2)
++    
++    print("\nTest case 3: Should NOT show bad-option-value warning")
++    stdout3, stderr3, _ = run_pylint(test_file3)
++    print(stdout3)
++    
++    # Clean up
++    os.unlink(test_file1)
++    os.unlink(test_file2)
++    os.unlink(test_file3)
++    
++    # Check if the fix works
++    if "bad-option-value" in stdout1 and "bad-option-value" not in stdout2 and "bad-option-value" not in stdout3:
++        print("\nSUCCESS: The fix works correctly!")
++        return 0
++    else:
++        print("\nFAILURE: The fix does not work as expected.")
++        return 1
++
++if __name__ == "__main__":
++    sys.exit(main())
+\ No newline at end of file

@@ -1,0 +1,109 @@
+diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py
+index 6e8454ad7..f7892ef22 100644
+--- a/src/_pytest/nodes.py
++++ b/src/_pytest/nodes.py
+@@ -661,13 +661,14 @@ class Item(Node):
+             base.__name__ for base in cls.__bases__ if issubclass(base, Collector)
+         )
+         if problems:
+-            warnings.warn(
++            # Store the warning information for later emission
++            # This allows pytest.ini filters to be applied before the warning is shown
++            cls._collector_warning_message = (
+                 f"{cls.__name__} is an Item subclass and should not be a collector, "
+                 f"however its bases {problems} are collectors.\n"
+                 "Please split the Collectors and the Item into separate node types.\n"
+                 "Pytest Doc example: https://docs.pytest.org/en/latest/example/nonpython.html\n"
+-                "example pull request on a plugin: https://github.com/asmeurer/pytest-flakes/pull/40/",
+-                PytestWarning,
++                "example pull request on a plugin: https://github.com/asmeurer/pytest-flakes/pull/40/"
+             )
+ 
+     def __init__(
+diff --git a/src/_pytest/warnings.py b/src/_pytest/warnings.py
+index 154283632..e95247e4c 100644
+--- a/src/_pytest/warnings.py
++++ b/src/_pytest/warnings.py
+@@ -3,6 +3,7 @@ import warnings
+ from contextlib import contextmanager
+ from typing import Generator
+ from typing import Optional
++from typing import Set
+ from typing import TYPE_CHECKING
+ 
+ import pytest
+@@ -12,10 +13,41 @@ from _pytest.config import parse_warning_filter
+ from _pytest.main import Session
+ from _pytest.nodes import Item
+ from _pytest.terminal import TerminalReporter
++from _pytest.warning_types import PytestWarning
+ 
+ if TYPE_CHECKING:
+     from typing_extensions import Literal
+ 
++# Keep track of classes we've already emitted warnings for
++_warned_collector_classes: Set[type] = set()
++
++def emit_item_collector_warnings() -> None:
++    """Emit stored warnings from Item subclasses that are also collectors.
++    
++    This function scans all loaded modules for Item subclasses that have
++    stored warning messages and emits them. It keeps track of classes it
++    has already processed to avoid duplicate warnings.
++    """
++    import sys
++    from _pytest.nodes import Item
++    
++    for module_name, module in list(sys.modules.items()):
++        for attr_name in dir(module):
++            try:
++                attr = getattr(module, attr_name)
++                if (isinstance(attr, type) and 
++                    issubclass(attr, Item) and 
++                    hasattr(attr, '_collector_warning_message') and
++                    attr not in _warned_collector_classes):
++                    warnings.warn(
++                        getattr(attr, '_collector_warning_message'),
++                        PytestWarning,
++                    )
++                    _warned_collector_classes.add(attr)
++            except (TypeError, AttributeError):
++                # Skip attributes that can't be inspected
++                continue
++
+ 
+ def pytest_configure(config: Config) -> None:
+     config.addinivalue_line(
+@@ -23,6 +55,15 @@ def pytest_configure(config: Config) -> None:
+         "filterwarnings(warning): add a warning filter to the given test. "
+         "see https://docs.pytest.org/en/stable/how-to/capture-warnings.html#pytest-mark-filterwarnings ",
+     )
++    
++    # Apply warning filters from pytest.ini before emitting stored warnings
++    config_filters = config.getini("filterwarnings")
++    cmdline_filters = config.known_args_namespace.pythonwarnings or []
++    apply_warning_filters(config_filters, cmdline_filters)
++    
++    # Emit any stored warnings from Item subclasses
++    # This ensures that warning filters from pytest.ini are applied before the warnings are shown
++    emit_item_collector_warnings()
+ 
+ 
+ @contextmanager
+@@ -129,3 +170,16 @@ def pytest_load_initial_conftests(
+         config=early_config, ihook=early_config.hook, when="config", item=None
+     ):
+         yield
++        
++        
++@pytest.hookimpl(hookwrapper=True)
++def pytest_plugin_registered(
++    plugin, manager: "pytest.PytestPluginManager"
++) -> Generator[None, None, None]:
++    """Emit warnings from Item subclasses after a plugin is registered.
++    
++    This ensures that warnings from plugins loaded after pytest_configure
++    are still properly filtered according to pytest.ini.
++    """
++    yield
++    emit_item_collector_warnings()

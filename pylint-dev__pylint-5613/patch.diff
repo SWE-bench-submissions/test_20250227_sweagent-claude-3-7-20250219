@@ -1,0 +1,216 @@
+diff --git a/pylint/__init__.py b/pylint/__init__.py
+index ddf794f86..06a62a328 100644
+--- a/pylint/__init__.py
++++ b/pylint/__init__.py
+@@ -13,6 +13,18 @@ import os
+ import sys
+ 
+ from pylint.__pkginfo__ import __version__
++from pylint.pyreverse import (
++    pyreverse,
++    DOT,
++    VCG,
++    PUML,
++    PLANTUML,
++    MMD,
++    HTML,
++    PNG,
++    SVG,
++    PDF,
++)
+ 
+ # pylint: disable=import-outside-toplevel
+ 
+@@ -75,4 +87,18 @@ def modify_sys_path() -> None:
+ 
+ 
+ version = __version__
+-__all__ = ["__version__", "version", "modify_sys_path"]
++__all__ = [
++    "__version__", 
++    "version", 
++    "modify_sys_path",
++    "pyreverse",
++    "DOT",
++    "VCG",
++    "PUML",
++    "PLANTUML",
++    "MMD",
++    "HTML",
++    "PNG",
++    "SVG",
++    "PDF",
++]
+diff --git a/pylint/pyreverse/__init__.py b/pylint/pyreverse/__init__.py
+index fdbbe1e83..435972fba 100644
+--- a/pylint/pyreverse/__init__.py
++++ b/pylint/pyreverse/__init__.py
+@@ -5,4 +5,30 @@
+ pyreverse.extensions
+ """
+ 
++from pylint.pyreverse.api import (
++    pyreverse,
++    DOT,
++    VCG,
++    PUML,
++    PLANTUML,
++    MMD,
++    HTML,
++    PNG,
++    SVG,
++    PDF,
++)
++
++__all__ = [
++    "pyreverse",
++    "DOT",
++    "VCG",
++    "PUML",
++    "PLANTUML",
++    "MMD",
++    "HTML",
++    "PNG",
++    "SVG",
++    "PDF",
++]
++
+ __revision__ = "$Id $"
+diff --git a/pylint/pyreverse/api.py b/pylint/pyreverse/api.py
+new file mode 100644
+index 000000000..5941a2660
+--- /dev/null
++++ b/pylint/pyreverse/api.py
+@@ -0,0 +1,131 @@
++"""API for pyreverse to be used programmatically."""
++
++import sys
++from typing import List, Optional, Union
++
++from pylint.pyreverse.main import Run
++
++
++def pyreverse(
++    files: List[str],
++    project: str = "",
++    output: str = "dot",
++    filter_mode: str = "PUB_ONLY",
++    classes: Optional[List[str]] = None,
++    show_ancestors: Optional[int] = None,
++    all_ancestors: Optional[bool] = None,
++    show_associated: Optional[int] = None,
++    all_associated: Optional[bool] = None,
++    show_builtin: bool = False,
++    module_names: Optional[bool] = None,
++    only_classnames: bool = False,
++    colorized: bool = False,
++    max_color_depth: int = 2,
++    ignore_list: Union[List[str], tuple] = ("CVS",),
++    output_directory: str = "",
++) -> None:
++    """Run pyreverse with the given parameters.
++
++    Args:
++        files: List of files or modules to analyze
++        project: Project name
++        output: Output format (dot, vcg, puml, plantuml, mmd, html, png, etc.)
++        filter_mode: Filter attributes and functions according to mode
++            ('PUB_ONLY', 'ALL', 'SPECIAL', 'OTHER')
++        classes: Create a class diagram with all classes related to these classes
++        show_ancestors: Show N generations of ancestor classes not in files
++        all_ancestors: Show all ancestors of all classes in files
++        show_associated: Show N levels of associated classes not in files
++        all_associated: Show recursively all associated classes
++        show_builtin: Include builtin objects in representation of classes
++        module_names: Include module name in representation of classes
++        only_classnames: Don't show attributes and methods in the class boxes
++        colorized: Use colored output
++        max_color_depth: Use separate colors up to package depth
++        ignore_list: Files or directories to be skipped
++        output_directory: Set the output directory path
++
++    Returns:
++        None
++
++    Raises:
++        ValueError: If files list is empty
++    """
++    # Validate input
++    if not files:
++        raise ValueError("Files list cannot be empty")
++    
++    # Build command line arguments
++    args = []
++    
++    # Add filter mode
++    args.extend(["-f", filter_mode])
++    
++    # Add classes if specified
++    if classes:
++        for cls in classes:
++            args.extend(["-c", cls])
++    
++    # Add ancestors options
++    if show_ancestors is not None:
++        args.extend(["-a", str(show_ancestors)])
++    if all_ancestors is not None:
++        args.append("-A")
++    
++    # Add associated options
++    if show_associated is not None:
++        args.extend(["-s", str(show_associated)])
++    if all_associated is not None:
++        args.append("-S")
++    
++    # Add other options
++    if show_builtin:
++        args.append("-b")
++    if module_names is not None:
++        args.extend(["-m", "y" if module_names else "n"])
++    if only_classnames:
++        args.append("-k")
++    
++    # Add output format
++    args.extend(["-o", output])
++    
++    # Add colorized option
++    if colorized:
++        args.append("--colorized")
++    
++    # Add max color depth
++    args.extend(["--max-color-depth", str(max_color_depth)])
++    
++    # Add ignore list
++    if ignore_list and ignore_list != ("CVS",):
++        args.extend(["--ignore", ",".join(ignore_list)])
++    
++    # Add project name
++    if project:
++        args.extend(["-p", project])
++    
++    # Add output directory
++    if output_directory:
++        args.extend(["-d", output_directory])
++    
++    # Add files
++    args.extend(files)
++    
++    # Run pyreverse
++    try:
++        Run(args)
++    except SystemExit:
++        # Pyreverse always exits with SystemExit, so we catch it
++        pass
++
++
++# Define constants for output formats
++DOT = "dot"
++VCG = "vcg"
++PUML = "puml"
++PLANTUML = "plantuml"
++MMD = "mmd"
++HTML = "html"
++PNG = "png"
++SVG = "svg"
++PDF = "pdf"
+\ No newline at end of file

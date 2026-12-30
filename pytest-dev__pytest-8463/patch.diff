@@ -1,0 +1,367 @@
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 000000000..626e3224f
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,62 @@
++import sys
++import pytest
++from pathlib import Path
++from _pytest.config import Config, PytestPluginManager
++from _pytest.config import hookimpl
++from _pytest.compat import LEGACY_PATH
++from pluggy import HookimplMarker, HookspecMarker
++
++# Create a minimal hookspec
++hookspec = HookspecMarker("pytest")
++
++class HookSpecs:
++    @hookspec
++    def pytest_report_header(self, config, startpath, startdir):
++        """Return a string or list of strings to be displayed as header info for terminal reporting."""
++
++# Create a simple plugin that implements one of the hooks with startpath/fspath
++class SimplePlugin:
++    @hookimpl
++    def pytest_report_header(self, config):
++        # This plugin doesn't implement the startpath parameter
++        # which was added in PR #8144 but is required in the hookspec
++        return ["Simple plugin header"]
++
++# Create a plugin that implements the hook with all parameters
++class CompletePlugin:
++    @hookimpl
++    def pytest_report_header(self, config, startpath, startdir):
++        return [f"Complete plugin header with startpath={startpath}"]
++
++if __name__ == "__main__":
++    # Create a simple hook caller to demonstrate the issue
++    from pluggy import PluginManager
++    pm = PluginManager("pytest")
++    pm.add_hookspecs(HookSpecs)
++    
++    # Register the simple plugin
++    print("Testing with SimplePlugin (missing startpath parameter):")
++    pm.register(SimplePlugin())
++    
++    # Try to call the hook
++    try:
++        # This will fail because SimplePlugin doesn't implement startpath/startdir
++        pm.hook.pytest_report_header(config=None, startpath=Path("."), startdir=LEGACY_PATH("."))
++    except TypeError as e:
++        print(f"Error: {e}")
++    
++    # Reset the plugin manager
++    pm = PluginManager("pytest")
++    pm.add_hookspecs(HookSpecs)
++    
++    # Register the complete plugin
++    print("\nTesting with CompletePlugin (with startpath parameter):")
++    pm.register(CompletePlugin())
++    
++    # Try to call the hook
++    try:
++        # This should work because CompletePlugin implements all parameters
++        result = pm.hook.pytest_report_header(config=None, startpath=Path("."), startdir=LEGACY_PATH("."))
++        print(f"Result: {result}")
++    except TypeError as e:
++        print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/src/_pytest/doctest.py b/src/_pytest/doctest.py
+index 5eaeccc47..9874120e6 100644
+--- a/src/_pytest/doctest.py
++++ b/src/_pytest/doctest.py
+@@ -30,6 +30,7 @@ from _pytest._code.code import TerminalRepr
+ from _pytest._io import TerminalWriter
+ from _pytest.compat import legacy_path
+ from _pytest.compat import safe_getattr
++from _pytest.compat import LEGACY_PATH
+ from _pytest.config import Config
+ from _pytest.config.argparsing import Parser
+ from _pytest.fixtures import FixtureRequest
+@@ -120,9 +121,14 @@ def pytest_unconfigure() -> None:
+ 
+ 
+ def pytest_collect_file(
+-    fspath: Path,
+-    parent: Collector,
++    fspath: Optional[Path] = None,
++    path: Optional[LEGACY_PATH] = None,
++    parent: Optional[Collector] = None,
+ ) -> Optional[Union["DoctestModule", "DoctestTextfile"]]:
++    # For backward compatibility, we need to handle the case where fspath or parent might be None
++    if fspath is None or parent is None:
++        return None
++        
+     config = parent.config
+     if fspath.suffix == ".py":
+         if config.option.doctestmodules and not _is_setup_py(fspath):
+diff --git a/src/_pytest/hookspec.py b/src/_pytest/hookspec.py
+index 7d5f767db..d7c99f492 100644
+--- a/src/_pytest/hookspec.py
++++ b/src/_pytest/hookspec.py
+@@ -263,7 +263,7 @@ def pytest_collection_finish(session: "Session") -> None:
+ 
+ @hookspec(firstresult=True)
+ def pytest_ignore_collect(
+-    fspath: Path, path: "LEGACY_PATH", config: "Config"
++    fspath: Optional[Path] = None, path: Optional["LEGACY_PATH"] = None, config: Optional["Config"] = None
+ ) -> Optional[bool]:
+     """Return True to prevent considering this path for collection.
+ 
+@@ -276,6 +276,10 @@ def pytest_ignore_collect(
+     :param LEGACY_PATH path: The path to analyze.
+     :param _pytest.config.Config config: The pytest config object.
+ 
++    .. note::
++        The ``fspath`` and ``path`` parameters are now optional to maintain
++        backward compatibility with existing plugins.
++
+     .. versionchanged:: 6.3.0
+         The ``fspath`` parameter was added as a :class:`pathlib.Path`
+         equivalent of the ``path`` parameter.
+@@ -283,7 +287,7 @@ def pytest_ignore_collect(
+ 
+ 
+ def pytest_collect_file(
+-    fspath: Path, path: "LEGACY_PATH", parent: "Collector"
++    fspath: Optional[Path] = None, path: Optional["LEGACY_PATH"] = None, parent: Optional["Collector"] = None
+ ) -> "Optional[Collector]":
+     """Create a Collector for the given path, or None if not relevant.
+ 
+@@ -292,6 +296,10 @@ def pytest_collect_file(
+     :param pathlib.Path fspath: The path to analyze.
+     :param LEGACY_PATH path: The path to collect.
+ 
++    .. note::
++        The ``fspath`` and ``path`` parameters are now optional to maintain
++        backward compatibility with existing plugins.
++
+     .. versionchanged:: 6.3.0
+         The ``fspath`` parameter was added as a :class:`pathlib.Path`
+         equivalent of the ``path`` parameter.
+@@ -335,7 +343,7 @@ def pytest_make_collect_report(collector: "Collector") -> "Optional[CollectRepor
+ 
+ @hookspec(firstresult=True)
+ def pytest_pycollect_makemodule(
+-    fspath: Path, path: "LEGACY_PATH", parent
++    fspath: Optional[Path] = None, path: Optional["LEGACY_PATH"] = None, parent = None
+ ) -> Optional["Module"]:
+     """Return a Module collector or None for the given path.
+ 
+@@ -348,6 +356,10 @@ def pytest_pycollect_makemodule(
+     :param pathlib.Path fspath: The path of the module to collect.
+     :param legacy_path path: The path of the module to collect.
+ 
++    .. note::
++        The ``fspath`` and ``path`` parameters are now optional to maintain
++        backward compatibility with existing plugins.
++
+     .. versionchanged:: 6.3.0
+         The ``fspath`` parameter was added as a :class:`pathlib.Path`
+         equivalent of the ``path`` parameter.
+@@ -676,7 +688,7 @@ def pytest_assertion_pass(item: "Item", lineno: int, orig: str, expl: str) -> No
+ 
+ 
+ def pytest_report_header(
+-    config: "Config", startpath: Path, startdir: "LEGACY_PATH"
++    config: "Config", startpath: Optional[Path] = None, startdir: Optional["LEGACY_PATH"] = None
+ ) -> Union[str, List[str]]:
+     """Return a string or list of strings to be displayed as header info for terminal reporting.
+ 
+@@ -684,6 +696,10 @@ def pytest_report_header(
+     :param Path startpath: The starting dir.
+     :param LEGACY_PATH startdir: The starting dir.
+ 
++    .. note::
++        The ``startpath`` and ``startdir`` parameters are now optional to maintain
++        backward compatibility with existing plugins.
++
+     .. note::
+ 
+         Lines returned by a plugin are displayed before those of plugins which
+@@ -705,9 +721,9 @@ def pytest_report_header(
+ 
+ def pytest_report_collectionfinish(
+     config: "Config",
+-    startpath: Path,
+-    startdir: "LEGACY_PATH",
+-    items: Sequence["Item"],
++    startpath: Optional[Path] = None,
++    startdir: Optional["LEGACY_PATH"] = None,
++    items: Sequence["Item"] = (),
+ ) -> Union[str, List[str]]:
+     """Return a string or list of strings to be displayed after collection
+     has finished successfully.
+@@ -719,6 +735,10 @@ def pytest_report_collectionfinish(
+     :param _pytest.config.Config config: The pytest config object.
+     :param Path startpath: The starting path.
+     :param LEGACY_PATH startdir: The starting dir.
++    
++    .. note::
++        The ``startpath`` and ``startdir`` parameters are now optional to maintain
++        backward compatibility with existing plugins.
+     :param items: List of pytest items that are going to be executed; this list should not be modified.
+ 
+     .. note::
+diff --git a/src/_pytest/main.py b/src/_pytest/main.py
+index 06cfb1fd5..d98f314d6 100644
+--- a/src/_pytest/main.py
++++ b/src/_pytest/main.py
+@@ -377,7 +377,11 @@ def _in_venv(path: Path) -> bool:
+     return any(fname.name in activates for fname in bindir.iterdir())
+ 
+ 
+-def pytest_ignore_collect(fspath: Path, config: Config) -> Optional[bool]:
++def pytest_ignore_collect(fspath: Optional[Path] = None, path: Optional[LEGACY_PATH] = None, config: Optional[Config] = None) -> Optional[bool]:
++    # For backward compatibility, we need to handle the case where fspath or config might be None
++    if fspath is None or config is None:
++        return None
++        
+     ignore_paths = config._getconftest_pathlist("collect_ignore", path=fspath.parent)
+     ignore_paths = ignore_paths or []
+     excludeopt = config.getoption("ignore")
+@@ -563,6 +567,7 @@ class Session(nodes.FSCollector):
+         fspath = Path(direntry.path)
+         path = legacy_path(fspath)
+         ihook = self.gethookproxy(fspath.parent)
++        # Ensure fspath and path are provided for backward compatibility
+         if ihook.pytest_ignore_collect(fspath=fspath, path=path, config=self.config):
+             return False
+         norecursepatterns = self.config.getini("norecursedirs")
+@@ -581,6 +586,7 @@ class Session(nodes.FSCollector):
+         )
+         ihook = self.gethookproxy(fspath)
+         if not self.isinitpath(fspath):
++            # Ensure fspath and path are provided for backward compatibility
+             if ihook.pytest_ignore_collect(
+                 fspath=fspath, path=path, config=self.config
+             ):
+@@ -595,6 +601,7 @@ class Session(nodes.FSCollector):
+                 else:
+                     duplicate_paths.add(fspath)
+ 
++        # Ensure fspath and path are provided for backward compatibility
+         return ihook.pytest_collect_file(fspath=fspath, path=path, parent=self)  # type: ignore[no-any-return]
+ 
+     @overload
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 04fbb4570..46ac3315f 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -198,6 +198,7 @@ def pytest_collect_file(
+             ):
+                 return None
+         ihook = parent.session.gethookproxy(fspath)
++        # Ensure fspath and path are provided for backward compatibility
+         module: Module = ihook.pytest_pycollect_makemodule(
+             fspath=fspath, path=path, parent=parent
+         )
+@@ -677,6 +678,7 @@ class Package(Module):
+         fspath = Path(direntry.path)
+         path = legacy_path(fspath)
+         ihook = self.session.gethookproxy(fspath.parent)
++        # Ensure fspath and path are provided for backward compatibility
+         if ihook.pytest_ignore_collect(fspath=fspath, path=path, config=self.config):
+             return False
+         norecursepatterns = self.config.getini("norecursedirs")
+@@ -695,6 +697,7 @@ class Package(Module):
+         )
+         ihook = self.session.gethookproxy(fspath)
+         if not self.session.isinitpath(fspath):
++            # Ensure fspath and path are provided for backward compatibility
+             if ihook.pytest_ignore_collect(
+                 fspath=fspath, path=path, config=self.config
+             ):
+@@ -709,6 +712,7 @@ class Package(Module):
+                 else:
+                     duplicate_paths.add(fspath)
+ 
++        # Ensure fspath and path are provided for backward compatibility
+         return ihook.pytest_collect_file(fspath=fspath, path=path, parent=self)  # type: ignore[no-any-return]
+ 
+     def collect(self) -> Iterable[Union[nodes.Item, nodes.Collector]]:
+diff --git a/src/_pytest/terminal.py b/src/_pytest/terminal.py
+index 2c95113e5..107c681d6 100644
+--- a/src/_pytest/terminal.py
++++ b/src/_pytest/terminal.py
+@@ -715,6 +715,7 @@ class TerminalReporter:
+             ):
+                 msg += " -- " + str(sys.executable)
+             self.write_line(msg)
++            # Ensure startpath and startdir are provided for backward compatibility
+             lines = self.config.hook.pytest_report_header(
+                 config=self.config, startpath=self.startpath, startdir=self.startdir
+             )
+@@ -750,6 +751,7 @@ class TerminalReporter:
+     def pytest_collection_finish(self, session: "Session") -> None:
+         self.report_collect(True)
+ 
++        # Ensure startpath and startdir are provided for backward compatibility
+         lines = self.config.hook.pytest_report_collectionfinish(
+             config=self.config,
+             startpath=self.startpath,
+diff --git a/verify_fix.py b/verify_fix.py
+new file mode 100644
+index 000000000..95c8f8b7b
+--- /dev/null
++++ b/verify_fix.py
+@@ -0,0 +1,30 @@
++import sys
++import pytest
++from pathlib import Path
++from _pytest.config import Config, PytestPluginManager
++from _pytest.config import hookimpl
++from _pytest.compat import LEGACY_PATH
++
++# Create a simple plugin that implements one of the hooks with startpath/fspath
++class SimplePlugin:
++    @hookimpl
++    def pytest_report_header(self, config):
++        # This plugin doesn't implement the startpath parameter
++        # which was added in PR #8144 but is required in the hookspec
++        return ["Simple plugin header"]
++
++# Create a plugin that implements the hook with all parameters
++class CompletePlugin:
++    @hookimpl
++    def pytest_report_header(self, config, startpath, startdir):
++        return [f"Complete plugin header with startpath={startpath}"]
++
++if __name__ == "__main__":
++    print("Testing with SimplePlugin (missing startpath parameter):")
++    # Use a minimal set of arguments to avoid loading other plugins
++    result = pytest.main(["--collect-only", "-p", "no:terminal"], plugins=[SimplePlugin()])
++    print(f"Exit code: {result}")
++    
++    print("\nTesting with CompletePlugin (with startpath parameter):")
++    result = pytest.main(["--collect-only", "-p", "no:terminal"], plugins=[CompletePlugin()])
++    print(f"Exit code: {result}")
+\ No newline at end of file
+diff --git a/verify_report_header.py b/verify_report_header.py
+new file mode 100644
+index 000000000..26c94d2a2
+--- /dev/null
++++ b/verify_report_header.py
+@@ -0,0 +1,20 @@
++import sys
++import pytest
++from pathlib import Path
++from _pytest.config import Config, PytestPluginManager
++from _pytest.config import hookimpl
++from _pytest.compat import LEGACY_PATH
++
++# Create a simple plugin that implements one of the hooks with startpath/fspath
++class SimplePlugin:
++    @hookimpl
++    def pytest_report_header(self, config):
++        # This plugin doesn't implement the startpath parameter
++        # which was added in PR #8144 but is required in the hookspec
++        return ["Simple plugin header"]
++
++if __name__ == "__main__":
++    print("Testing with SimplePlugin (missing startpath parameter):")
++    # Use a minimal set of arguments to avoid loading other plugins
++    result = pytest.main(["--help"], plugins=[SimplePlugin()])
++    print(f"Exit code: {result}")
+\ No newline at end of file

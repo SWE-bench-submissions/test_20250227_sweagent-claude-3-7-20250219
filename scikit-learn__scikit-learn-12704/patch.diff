@@ -1,0 +1,14 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index 088a7f44c..5871eaed7 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -692,6 +692,9 @@ def _validate_transformers(transformers):
+         return True
+ 
+     for t in transformers:
++        # Handle pandas Index objects and other array-like objects
++        if hasattr(t, '__array__') or hasattr(t, 'iloc'):
++            continue
+         if t in ('drop', 'passthrough'):
+             continue
+         if (not (hasattr(t, "fit") or hasattr(t, "fit_transform")) or not

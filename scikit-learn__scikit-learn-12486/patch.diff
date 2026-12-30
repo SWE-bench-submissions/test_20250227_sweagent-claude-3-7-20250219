@@ -1,0 +1,23 @@
+diff --git a/sklearn/metrics/scorer.py b/sklearn/metrics/scorer.py
+index 59ecd6538..ca7902193 100644
+--- a/sklearn/metrics/scorer.py
++++ b/sklearn/metrics/scorer.py
+@@ -170,7 +170,7 @@ class _ThresholdScorer(_BaseScorer):
+             raise ValueError("{0} format is not supported".format(y_type))
+ 
+         if is_regressor(clf):
+-            y_pred = clf.predict(X)
++            raise ValueError("The estimator passed should be a classifier, got {0} instead".format(clf.__class__.__name__))
+         else:
+             try:
+                 y_pred = clf.decision_function(X)
+@@ -183,6 +183,9 @@ class _ThresholdScorer(_BaseScorer):
+                 y_pred = clf.predict_proba(X)
+ 
+                 if y_type == "binary":
++                    if y_pred.shape[1] <= 1:
++                        raise ValueError("The classifier {0} has {1} class(es) in the training data, but at least 2 classes are required for scoring metrics that need thresholds.".format(
++                            clf.__class__.__name__, y_pred.shape[1]))
+                     y_pred = y_pred[:, 1]
+                 elif isinstance(y_pred, list):
+                     y_pred = np.vstack([p[:, -1] for p in y_pred]).T

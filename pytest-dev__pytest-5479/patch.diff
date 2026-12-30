@@ -1,0 +1,21 @@
+diff --git a/src/_pytest/_code/code.py b/src/_pytest/_code/code.py
+index 8c73ccc6a..e453e7d1b 100644
+--- a/src/_pytest/_code/code.py
++++ b/src/_pytest/_code/code.py
+@@ -572,7 +572,15 @@ class ExceptionInfo(object):
+         raised.
+         """
+         __tracebackhide__ = True
+-        if not re.search(regexp, str(self.value)):
++        
++        # Get string representation of the exception value
++        if _PY2 and isinstance(self.value, text_type):
++            # In Python 2, convert unicode to unicode to avoid encoding issues
++            value_str = text_type(self.value)
++        else:
++            value_str = str(self.value)
++            
++        if not re.search(regexp, value_str):
+             assert 0, "Pattern '{!s}' not found in '{!s}'".format(regexp, self.value)
+         return True
+ 

@@ -1,0 +1,163 @@
+diff --git a/src/_pytest/faulthandler.py b/src/_pytest/faulthandler.py
+index d0cc0430c..fae1c5dbc 100644
+--- a/src/_pytest/faulthandler.py
++++ b/src/_pytest/faulthandler.py
+@@ -1,8 +1,11 @@
+ import io
+ import os
+ import sys
++import threading
+ from typing import Generator
+ from typing import TextIO
++from typing import Optional
++from typing import Any
+ 
+ import pytest
+ from _pytest.config import Config
+@@ -41,6 +44,38 @@ def pytest_configure(config: Config) -> None:
+                 ),
+                 stacklevel=2,
+             )
++    
++    # Set up the unraisablehook if Python version is 3.8 or higher
++    if hasattr(sys, "unraisablehook"):
++        orig_hook = sys.unraisablehook
++        
++        def unraisable_hook(unraisable):
++            # Get the current running test if any
++            from _pytest.runner import get_current_test_item
++            
++            item = get_current_test_item()
++            
++            # If we have a test item, associate the unraisable exception with it
++            if item is not None:
++                # Format the exception information
++                exc_info = (type(unraisable.exc_value), unraisable.exc_value, unraisable.exc_traceback)
++                from _pytest._code.code import ExceptionInfo
++                excinfo = ExceptionInfo.from_exc_info(exc_info)
++                
++                # Add the unraisable exception to the test report
++                if not hasattr(item, "_unraisable_exceptions"):
++                    item._unraisable_exceptions = []
++                item._unraisable_exceptions.append({
++                    "exc_info": excinfo,
++                    "obj": unraisable.object,
++                    "err_msg": unraisable.err_msg
++                })
++            
++            # Call the original hook
++            orig_hook(unraisable)
++        
++        # Set our custom hook
++        sys.unraisablehook = unraisable_hook
+ 
+ 
+ class FaultHandlerHooks:
+diff --git a/src/_pytest/runner.py b/src/_pytest/runner.py
+index 794690ddb..7a5cb534a 100644
+--- a/src/_pytest/runner.py
++++ b/src/_pytest/runner.py
+@@ -25,6 +25,7 @@ from _pytest._code.code import ExceptionChainRepr
+ from _pytest._code.code import ExceptionInfo
+ from _pytest._code.code import TerminalRepr
+ from _pytest.compat import final
++from _pytest.config import Config
+ from _pytest.config.argparsing import Parser
+ from _pytest.nodes import Collector
+ from _pytest.nodes import Item
+@@ -61,6 +62,19 @@ def pytest_addoption(parser: Parser) -> None:
+         metavar="N",
+         help="Minimal duration in seconds for inclusion in slowest list. Default 0.005",
+     )
++    
++    group = parser.getgroup("unraisable", "unraisable exception handling")
++    group.addoption(
++        "--fail-on-unraisable",
++        action="store_true",
++        default=False,
++        help="Fail tests that have unraisable exceptions (exceptions raised in __del__ methods or during garbage collection).",
++    )
++
++
++def pytest_configure(config: Config) -> None:
++    """Configure pytest with the fail_on_unraisable option."""
++    config.fail_on_unraisable = config.getoption("--fail-on-unraisable")
+ 
+ 
+ def pytest_terminal_summary(terminalreporter: "TerminalReporter") -> None:
+@@ -106,7 +120,16 @@ def pytest_sessionfinish(session: "Session") -> None:
+ def pytest_runtest_protocol(item: Item, nextitem: Optional[Item]) -> bool:
+     ihook = item.ihook
+     ihook.pytest_runtest_logstart(nodeid=item.nodeid, location=item.location)
+-    runtestprotocol(item, nextitem=nextitem)
++    
++    # Set the current test item for unraisablehook
++    set_current_test_item(item)
++    
++    try:
++        runtestprotocol(item, nextitem=nextitem)
++    finally:
++        # Clear the current test item
++        set_current_test_item(None)
++    
+     ihook.pytest_runtest_logfinish(nodeid=item.nodeid, location=item.location)
+     return True
+ 
+@@ -215,6 +238,32 @@ def call_and_report(
+     call = call_runtest_hook(item, when, **kwds)
+     hook = item.ihook
+     report: TestReport = hook.pytest_runtest_makereport(item=item, call=call)
++    
++    # Add unraisable exceptions to the report if this is the teardown phase
++    if when == "teardown" and hasattr(item, "_unraisable_exceptions"):
++        # Add unraisable exceptions to the report
++        unraisable_exceptions = getattr(item, "_unraisable_exceptions", [])
++        if unraisable_exceptions:
++            # Add a section to the report for unraisable exceptions
++            if not hasattr(report, "sections"):
++                report.sections = []
++            
++            # Format the unraisable exceptions
++            unraisable_text = "\n".join([
++                f"Unraisable exception in {exc.get('obj', 'unknown object')}:\n"
++                f"{exc.get('err_msg', '')}\n"
++                f"{exc['exc_info'].getrepr(style='long')}\n"
++                for exc in unraisable_exceptions
++            ])
++            
++            report.sections.append(("Unraisable Exceptions", unraisable_text))
++            
++            # If the test passed but we had unraisable exceptions, mark it as failed
++            # if the config option is set
++            if report.passed and getattr(item.config, "fail_on_unraisable", False):
++                report.outcome = "failed"
++                report.longrepr = f"Test passed but had {len(unraisable_exceptions)} unraisable exceptions"
++    
+     if log:
+         hook.pytest_runtest_logreport(report=report)
+     if check_interactive_exception(call, report):
+@@ -460,3 +509,24 @@ def collect_one_node(collector: Collector) -> CollectReport:
+     if call and check_interactive_exception(call, rep):
+         ihook.pytest_exception_interact(node=collector, call=call, report=rep)
+     return rep
++
++
++# Global variable to track the current test item
++_current_test_item = None
++
++
++def set_current_test_item(item: Optional[Item]) -> None:
++    """Set the current test item being executed.
++    
++    This is used by the unraisablehook to associate unraisable exceptions with tests.
++    """
++    global _current_test_item
++    _current_test_item = item
++
++
++def get_current_test_item() -> Optional[Item]:
++    """Get the current test item being executed.
++    
++    This is used by the unraisablehook to associate unraisable exceptions with tests.
++    """
++    return _current_test_item

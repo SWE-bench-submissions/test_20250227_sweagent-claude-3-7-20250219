@@ -1,0 +1,33 @@
+diff --git a/src/_pytest/tmpdir.py b/src/_pytest/tmpdir.py
+index 29c7e19d7..32dd0104c 100644
+--- a/src/_pytest/tmpdir.py
++++ b/src/_pytest/tmpdir.py
+@@ -150,11 +150,26 @@ class TempdirFactory:
+ 
+ def get_user() -> Optional[str]:
+     """Return the current user name, or None if getuser() does not work
+-    in the current environment (see #1010)."""
++    in the current environment (see #1010).
++    
++    The returned username is sanitized to ensure it can be used as a valid directory name.
++    """
+     import getpass
++    import re
+ 
+     try:
+-        return getpass.getuser()
++        user = getpass.getuser()
++        # Replace any characters that are invalid in directory names
++        # Windows disallows: \ / : * ? " < > |
++        # Also replace spaces for good measure
++        sanitized = re.sub(r'[\\/:\*\?"<>\| ]', '_', user)
++        
++        # If the sanitized username is empty or consists only of underscores,
++        # fall back to a generic "user" name
++        if not sanitized or sanitized.strip('_') == '':
++            return "user"
++        
++        return sanitized
+     except (ImportError, KeyError):
+         return None
+ 

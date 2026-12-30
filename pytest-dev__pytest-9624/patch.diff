@@ -1,0 +1,39 @@
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index a05c3b4bc..81f352539 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -189,7 +189,33 @@ class TestCaseFunction(Function):
+         # A bound method to be called during teardown() if set (see 'runtest()').
+         self._explicit_tearDown: Optional[Callable[[], None]] = None
+         assert self.parent is not None
+-        self._testcase = self.parent.obj(self.name)  # type: ignore[attr-defined]
++        try:
++            self._testcase = self.parent.obj(self.name)  # type: ignore[attr-defined]
++        except TypeError as e:
++            if "missing 1 required positional argument: 'test_method'" in str(e):
++                # Some TestCase subclasses might expect 'test_method' as a named parameter
++                self._testcase = self.parent.obj(test_method=self.name)  # type: ignore[attr-defined]
++            else:
++                # Try to handle other custom TestCase classes that might require additional arguments
++                # by passing the test method name as a positional argument
++                import inspect
++                sig = inspect.signature(self.parent.obj.__init__)
++                if len(sig.parameters) > 2:  # self + methodName + additional params
++                    # Check if additional parameters have default values
++                    has_defaults = all(
++                        param.default != inspect.Parameter.empty
++                        for name, param in list(sig.parameters.items())[2:]
++                    )
++                    if has_defaults:
++                        self._testcase = self.parent.obj(self.name)  # type: ignore[attr-defined]
++                    else:
++                        raise TypeError(
++                            f"TestCase {self.parent.obj.__name__} requires additional arguments in __init__, "
++                            f"but pytest-unittest integration doesn't support this. Please modify your TestCase to use "
++                            f"default values for additional parameters."
++                        ) from e
++                else:
++                    raise
+         self._obj = getattr(self._testcase, self.name)
+         if hasattr(self, "_request"):
+             self._request._fillfixtures()

@@ -1,0 +1,43 @@
+diff --git a/pylint/checkers/imports.py b/pylint/checkers/imports.py
+index 090b24057..08be6b50b 100644
+--- a/pylint/checkers/imports.py
++++ b/pylint/checkers/imports.py
+@@ -66,6 +66,27 @@ from pylint.interfaces import IAstroidChecker
+ from pylint.reporters.ureports.nodes import Paragraph, VerbatimText, VNode
+ from pylint.utils import IsortDriver, get_global_option
+ 
++# Constants for TYPE_CHECKING detection
++TYPING_TYPE_CHECKS_GUARDS = frozenset({"typing.TYPE_CHECKING", "TYPE_CHECKING"})
++
++
++def _is_in_typing_type_checking_block(node):
++    """Check if the node is in a TYPE_CHECKING block.
++    
++    This is used to prevent false positives for cyclic imports when the import
++    is only used for type annotations inside a typing.TYPE_CHECKING block.
++    """
++    parent = node.parent
++    while parent and not isinstance(parent, astroid.Module):
++        if isinstance(parent, astroid.If):
++            test = parent.test
++            if isinstance(test, astroid.Name) and test.name == "TYPE_CHECKING":
++                return True
++            if isinstance(test, astroid.Attribute) and test.attrname == "TYPE_CHECKING":
++                return True
++        parent = parent.parent
++    return False
++
+ 
+ def _qualified_names(modname):
+     """Split the names of the given module into subparts
+@@ -845,7 +866,9 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
+ 
+             # update import graph
+             self.import_graph[context_name].add(importedmodname)
+-            if not self.linter.is_message_enabled("cyclic-import", line=node.lineno):
++            
++            # Exclude imports inside TYPE_CHECKING blocks or disabled by comments from cyclic import detection
++            if _is_in_typing_type_checking_block(node) or not self.linter.is_message_enabled("cyclic-import", line=node.lineno):
+                 self._excluded_edges[context_name].add(importedmodname)
+ 
+     def _check_preferred_module(self, node, mod_path):

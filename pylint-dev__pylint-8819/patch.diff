@@ -1,0 +1,50 @@
+diff --git a/pylint/lint/message_state_handler.py b/pylint/lint/message_state_handler.py
+index 26028f0fa..e86695fa6 100644
+--- a/pylint/lint/message_state_handler.py
++++ b/pylint/lint/message_state_handler.py
+@@ -143,8 +143,15 @@ class _MessageStateHandler:
+             self._set_one_msg_status(scope, message_definition, line, enable)
+ 
+         # sync configuration object
++        # Store the current enable/disable lists to preserve order
++        current_enable = getattr(self.linter.config, "enable", [])
++        current_disable = getattr(self.linter.config, "disable", [])
++        
++        # Reset the lists
+         self.linter.config.enable = []
+         self.linter.config.disable = []
++        
++        # First, add all messages based on their current state
+         for msgid_or_symbol, is_enabled in self._msgs_state.items():
+             symbols = [
+                 m.symbol
+@@ -154,6 +161,29 @@ class _MessageStateHandler:
+                 self.linter.config.enable += symbols
+             else:
+                 self.linter.config.disable += symbols
++                
++        # For rcfile processing, we need to ensure that the order of enable/disable
++        # doesn't matter. If a message appears in both lists, the last one should win.
++        # This matches the command line behavior.
++        if scope == "package" and not line:  # Only for rcfile processing
++            # Create sets for efficient lookups
++            enable_set = set(self.linter.config.enable)
++            disable_set = set(self.linter.config.disable)
++            
++            # If a message is in both lists, remove it from the earlier list
++            # to ensure the later one takes precedence
++            for msg in enable_set.intersection(disable_set):
++                # Find the position of this message in the original lists
++                if msg in current_enable and msg in current_disable:
++                    enable_pos = current_enable.index(msg)
++                    disable_pos = current_disable.index(msg)
++                    
++                    # If enable comes after disable, remove from disable
++                    if enable_pos > disable_pos:
++                        self.linter.config.disable.remove(msg)
++                    # If disable comes after enable, remove from enable
++                    else:
++                        self.linter.config.enable.remove(msg)
+ 
+     def _register_by_id_managed_msg(
+         self, msgid_or_symbol: str, line: int | None, is_disabled: bool = True

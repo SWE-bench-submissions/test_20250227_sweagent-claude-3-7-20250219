@@ -1,0 +1,49 @@
+diff --git a/src/_pytest/junitxml.py b/src/_pytest/junitxml.py
+index f1b7763e2..2e2452662 100644
+--- a/src/_pytest/junitxml.py
++++ b/src/_pytest/junitxml.py
+@@ -155,7 +155,8 @@ class _NodeReporter(object):
+ 
+     def to_xml(self):
+         testcase = Junit.testcase(time="%.3f" % self.duration, **self.attrs)
+-        testcase.append(self.make_properties_node())
++        # Properties should be at the testsuite level, not testcase level
++        # testcase.append(self.make_properties_node())
+         for node in self.nodes:
+             testcase.append(node)
+         return testcase
+@@ -277,7 +278,11 @@ class _NodeReporter(object):
+ 
+     def finalize(self):
+         data = self.to_xml().unicode(indent=0)
++        # Save properties before clearing the dict
++        properties = getattr(self, 'properties', [])
+         self.__dict__.clear()
++        # Restore properties after clearing the dict
++        self.properties = properties
+         self.to_xml = lambda: py.xml.raw(data)
+ 
+ 
+@@ -636,12 +641,20 @@ class LogXML(object):
+ 
+     def _get_global_properties_node(self):
+         """Return a Junit node containing custom properties, if any.
++        This includes both global properties and properties from individual test cases.
+         """
+-        if self.global_properties:
++        all_properties = list(self.global_properties)
++        
++        # Collect properties from all node reporters
++        for reporter in self.node_reporters_ordered:
++            if hasattr(reporter, 'properties') and reporter.properties:
++                all_properties.extend(reporter.properties)
++                
++        if all_properties:
+             return Junit.properties(
+                 [
+                     Junit.property(name=name, value=value)
+-                    for name, value in self.global_properties
++                    for name, value in all_properties
+                 ]
+             )
+         return ""

@@ -1,0 +1,21 @@
+diff --git a/sklearn/linear_model/coordinate_descent.py b/sklearn/linear_model/coordinate_descent.py
+index 32de16e2f..3d5755e9d 100644
+--- a/sklearn/linear_model/coordinate_descent.py
++++ b/sklearn/linear_model/coordinate_descent.py
+@@ -762,8 +762,14 @@ class ElasticNet(LinearModel, RegressorMixin):
+ 
+         if n_targets == 1:
+             self.n_iter_ = self.n_iter_[0]
+-
+-        self.coef_, self.dual_gap_ = map(np.squeeze, [coef_, dual_gaps_])
++            
++        # Only squeeze dual_gap_ to avoid incorrect shape for coef_ when n_features=1
++        self.dual_gap_ = np.squeeze(dual_gaps_)
++        if n_targets == 1:
++            self.coef_ = coef_[0]
++        else:
++            self.coef_ = coef_
++            
+         self._set_intercept(X_offset, y_offset, X_scale)
+ 
+         # workaround since _set_intercept will cast self.coef_ into X.dtype

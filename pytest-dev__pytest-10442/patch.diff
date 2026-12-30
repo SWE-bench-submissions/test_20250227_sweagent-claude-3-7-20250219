@@ -1,0 +1,393 @@
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 000000000..05bd709bf
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,78 @@
++import os
++import subprocess
++import tempfile
++import shutil
++from pathlib import Path
++
++def run_test(test_content, expected_pass=True):
++    """Run a test with the given content and check if it passes or fails as expected."""
++    # Create a temporary directory for the test
++    test_dir = Path(tempfile.mkdtemp())
++    try:
++        # Create a test file
++        test_file = test_dir / "test_example.py"
++        test_file.write_text(test_content)
++        
++        # Run pytest on the test file
++        result = subprocess.run(
++            ["python", "-m", "pytest", str(test_file), "-v"],
++            capture_output=True,
++            text=True,
++        )
++        
++        # Print the output
++        print(result.stdout)
++        print(result.stderr)
++        
++        # Check if the test passed or failed as expected
++        if expected_pass:
++            assert result.returncode == 0, "Test was expected to pass but failed"
++        else:
++            assert result.returncode != 0, "Test was expected to fail but passed"
++            
++        return result
++    finally:
++        # Clean up the temporary directory
++        shutil.rmtree(test_dir)
++
++def main():
++    # Test 1: A passing test that uses tmp_path
++    passing_test = """
++def test_passing(tmp_path):
++    print(f"Temporary path: {tmp_path}")
++    (tmp_path / "example.txt").write_text("Hello, world!")
++    assert True
++"""
++    
++    # Test 2: A failing test that uses tmp_path
++    failing_test = """
++def test_failing(tmp_path):
++    print(f"Temporary path: {tmp_path}")
++    (tmp_path / "example.txt").write_text("Hello, world!")
++    assert False
++"""
++
++    # Run the tests
++    print("Running passing test...")
++    run_test(passing_test, expected_pass=True)
++    
++    print("\nRunning failing test...")
++    run_test(failing_test, expected_pass=False)
++    
++    # Check the temporary directories
++    temp_root = Path(tempfile.gettempdir())
++    pytest_dirs = list(temp_root.glob("pytest-of-*"))
++    
++    print("\nTemporary directories:")
++    for d in pytest_dirs:
++        print(f"- {d}")
++        for subdir in d.glob("*"):
++            if subdir.is_dir():
++                print(f"  - {subdir}")
++                # List files in the subdirectory
++                for file in subdir.glob("**/*"):
++                    if file.is_file():
++                        print(f"    - {file.relative_to(subdir)}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/src/_pytest/pathlib.py b/src/_pytest/pathlib.py
+index c5a411b59..712e6eec6 100644
+--- a/src/_pytest/pathlib.py
++++ b/src/_pytest/pathlib.py
+@@ -336,11 +336,39 @@ def cleanup_candidates(root: Path, prefix: str, keep: int) -> Iterator[Path]:
+ 
+ 
+ def cleanup_numbered_dir(
+-    root: Path, prefix: str, keep: int, consider_lock_dead_if_created_before: float
++    root: Path, prefix: str, keep: int, consider_lock_dead_if_created_before: float,
++    retention_policy: str = "all",
+ ) -> None:
+     """Cleanup for lock driven numbered directories."""
+-    for path in cleanup_candidates(root, prefix, keep):
+-        try_cleanup(path, consider_lock_dead_if_created_before)
++    # Import here to avoid circular imports
++    from _pytest.tmpdir import _failed_test_paths
++    
++    # Get the candidates for cleanup
++    candidates = list(cleanup_candidates(root, prefix, keep))
++    
++    # Apply retention policy
++    if retention_policy == "none":
++        # Remove all directories
++        for path in candidates:
++            try_cleanup(path, consider_lock_dead_if_created_before)
++    elif retention_policy == "failed":
++        # Only keep directories for failed tests
++        for path in candidates:
++            # Check if any of the failed test paths are in this directory
++            is_failed = False
++            for failed_path in _failed_test_paths:
++                if str(failed_path).startswith(str(path)):
++                    is_failed = True
++                    break
++            
++            if not is_failed:
++                try_cleanup(path, consider_lock_dead_if_created_before)
++    else:  # retention_policy == "all"
++        # Keep all directories up to the keep limit
++        for path in candidates:
++            try_cleanup(path, consider_lock_dead_if_created_before)
++    
++    # Always clean up garbage directories
+     for path in root.glob("garbage-*"):
+         try_cleanup(path, consider_lock_dead_if_created_before)
+ 
+@@ -351,6 +379,7 @@ def make_numbered_dir_with_cleanup(
+     keep: int,
+     lock_timeout: float,
+     mode: int,
++    retention_policy: str = "all",
+ ) -> Path:
+     """Create a numbered dir with a cleanup lock and remove old ones."""
+     e = None
+@@ -370,6 +399,7 @@ def make_numbered_dir_with_cleanup(
+                 prefix,
+                 keep,
+                 consider_lock_dead_if_created_before,
++                retention_policy,
+             )
+             return p
+     assert e is not None
+diff --git a/src/_pytest/tmpdir.py b/src/_pytest/tmpdir.py
+index 9497a0d49..6cea40476 100644
+--- a/src/_pytest/tmpdir.py
++++ b/src/_pytest/tmpdir.py
+@@ -3,8 +3,9 @@ import os
+ import re
+ import sys
+ import tempfile
++from enum import Enum
+ from pathlib import Path
+-from typing import Optional
++from typing import Optional, Set
+ 
+ import attr
+ 
+@@ -14,12 +15,25 @@ from .pathlib import make_numbered_dir_with_cleanup
+ from .pathlib import rm_rf
+ from _pytest.compat import final
+ from _pytest.config import Config
++from _pytest.config.argparsing import Parser
+ from _pytest.deprecated import check_ispytest
+ from _pytest.fixtures import fixture
+ from _pytest.fixtures import FixtureRequest
+ from _pytest.monkeypatch import MonkeyPatch
+ 
+ 
++class TempPathRetentionPolicy(str, Enum):
++    """Controls which directories created by the `tmp_path` fixture are kept around."""
++
++    ALL = "all"  # Keep directories for all tests
++    FAILED = "failed"  # Keep directories only for failed tests
++    NONE = "none"  # Don't keep any directories
++
++
++# Set to store the paths of failed tests
++_failed_test_paths: Set[Path] = set()
++
++
+ @final
+ @attr.s(init=False)
+ class TempPathFactory:
+@@ -31,6 +45,7 @@ class TempPathFactory:
+     _given_basetemp = attr.ib(type=Optional[Path])
+     _trace = attr.ib()
+     _basetemp = attr.ib(type=Optional[Path])
++    _config = attr.ib(type=Optional[Config])
+ 
+     def __init__(
+         self,
+@@ -39,6 +54,7 @@ class TempPathFactory:
+         basetemp: Optional[Path] = None,
+         *,
+         _ispytest: bool = False,
++        config: Optional[Config] = None,
+     ) -> None:
+         check_ispytest(_ispytest)
+         if given_basetemp is None:
+@@ -50,6 +66,7 @@ class TempPathFactory:
+             self._given_basetemp = Path(os.path.abspath(str(given_basetemp)))
+         self._trace = trace
+         self._basetemp = basetemp
++        self._config = config
+ 
+     @classmethod
+     def from_config(
+@@ -66,6 +83,7 @@ class TempPathFactory:
+         return cls(
+             given_basetemp=config.option.basetemp,
+             trace=config.trace.get("tmpdir"),
++            config=config,
+             _ispytest=True,
+         )
+ 
+@@ -146,12 +164,17 @@ class TempPathFactory:
+                         )
+                     if (rootdir_stat.st_mode & 0o077) != 0:
+                         os.chmod(rootdir, rootdir_stat.st_mode & ~0o077)
++            # Get the retention count and policy from the config
++            retention_count = getattr(self._config.option, "tmp_path_retention_count", 3)
++            retention_policy = getattr(self._config.option, "tmp_path_retention_policy", "failed")
++            
+             basetemp = make_numbered_dir_with_cleanup(
+                 prefix="pytest-",
+                 root=rootdir,
+-                keep=3,
++                keep=retention_count,
+                 lock_timeout=LOCK_TIMEOUT,
+                 mode=0o700,
++                retention_policy=retention_policy,
+             )
+         assert basetemp is not None, basetemp
+         self._basetemp = basetemp
+@@ -171,6 +194,27 @@ def get_user() -> Optional[str]:
+         return None
+ 
+ 
++def pytest_addoption(parser: Parser) -> None:
++    """Add options for controlling temporary directory retention."""
++    group = parser.getgroup("tmpdir")
++    group.addoption(
++        "--tmp-path-retention-count",
++        action="store",
++        type=int,
++        default=3,
++        dest="tmp_path_retention_count",
++        help="How many sessions should we keep the tmp_path directories, according to tmp_path_retention_policy.",
++    )
++    group.addoption(
++        "--tmp-path-retention-policy",
++        action="store",
++        choices=["all", "failed", "none"],
++        default="failed",
++        dest="tmp_path_retention_policy",
++        help="Controls which directories created by the tmp_path fixture are kept around, based on test outcome.",
++    )
++
++
+ def pytest_configure(config: Config) -> None:
+     """Create a TempPathFactory and attach it to the config object.
+ 
+@@ -210,7 +254,24 @@ def tmp_path(request: FixtureRequest, tmp_path_factory: TempPathFactory) -> Path
+     ``--basetemp`` is used then it is cleared each session. See :ref:`base
+     temporary directory`.
+ 
++    The retention policy for temporary directories can be configured using the
++    ``--tmp-path-retention-policy`` option. The default is ``failed``, which
++    keeps directories only for failed tests. Other options are ``all`` (keep
++    directories for all tests) and ``none`` (remove all directories).
++
++    The number of sessions to keep can be configured using the
++    ``--tmp-path-retention-count`` option. The default is 3.
++
+     The returned object is a :class:`pathlib.Path` object.
+     """
+ 
+     return _mk_tmp(request, tmp_path_factory)
++
++
++def pytest_runtest_makereport(item, call):
++    """Track failed tests to keep their temporary directories."""
++    if call.when == "call" and call.excinfo is not None:
++        # This is a failed test
++        tmp_path = item.funcargs.get("tmp_path")
++        if tmp_path is not None:
++            _failed_test_paths.add(tmp_path)
+diff --git a/test_tmpdir_retention.py b/test_tmpdir_retention.py
+new file mode 100644
+index 000000000..c2d38c192
+--- /dev/null
++++ b/test_tmpdir_retention.py
+@@ -0,0 +1,93 @@
++import os
++import subprocess
++import tempfile
++import shutil
++from pathlib import Path
++
++def run_test(test_content, expected_pass=True, retention_policy="failed"):
++    """Run a test with the given content and check if it passes or fails as expected."""
++    # Create a temporary directory for the test
++    test_dir = Path(tempfile.mkdtemp())
++    try:
++        # Create a test file
++        test_file = test_dir / "test_example.py"
++        test_file.write_text(test_content)
++        
++        # Run pytest on the test file with the specified retention policy
++        result = subprocess.run(
++            [
++                "python", "-m", "pytest", str(test_file), "-v",
++                f"--tmp-path-retention-policy={retention_policy}"
++            ],
++            capture_output=True,
++            text=True,
++        )
++        
++        # Print the output
++        print(result.stdout)
++        print(result.stderr)
++        
++        # Check if the test passed or failed as expected
++        if expected_pass:
++            assert result.returncode == 0, "Test was expected to pass but failed"
++        else:
++            assert result.returncode != 0, "Test was expected to fail but passed"
++            
++        return result
++    finally:
++        # Clean up the temporary directory
++        shutil.rmtree(test_dir)
++
++def main():
++    # Test 1: A passing test that uses tmp_path with "failed" retention policy
++    passing_test = """
++def test_passing(tmp_path):
++    print(f"Temporary path: {tmp_path}")
++    (tmp_path / "example.txt").write_text("Hello, world!")
++    assert True
++"""
++    
++    # Test 2: A failing test that uses tmp_path with "failed" retention policy
++    failing_test = """
++def test_failing(tmp_path):
++    print(f"Temporary path: {tmp_path}")
++    (tmp_path / "example.txt").write_text("Hello, world!")
++    assert False
++"""
++
++    # Run the tests with different retention policies
++    print("Running passing test with 'failed' retention policy...")
++    run_test(passing_test, expected_pass=True, retention_policy="failed")
++    
++    print("\nRunning failing test with 'failed' retention policy...")
++    run_test(failing_test, expected_pass=False, retention_policy="failed")
++    
++    print("\nRunning passing test with 'all' retention policy...")
++    run_test(passing_test, expected_pass=True, retention_policy="all")
++    
++    print("\nRunning failing test with 'all' retention policy...")
++    run_test(failing_test, expected_pass=False, retention_policy="all")
++    
++    print("\nRunning passing test with 'none' retention policy...")
++    run_test(passing_test, expected_pass=True, retention_policy="none")
++    
++    print("\nRunning failing test with 'none' retention policy...")
++    run_test(failing_test, expected_pass=False, retention_policy="none")
++    
++    # Check the temporary directories
++    temp_root = Path(tempfile.gettempdir())
++    pytest_dirs = list(temp_root.glob("pytest-of-*"))
++    
++    print("\nTemporary directories:")
++    for d in pytest_dirs:
++        print(f"- {d}")
++        for subdir in d.glob("*"):
++            if subdir.is_dir():
++                print(f"  - {subdir}")
++                # List files in the subdirectory
++                for file in subdir.glob("**/*"):
++                    if file.is_file():
++                        print(f"    - {file.relative_to(subdir)}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file

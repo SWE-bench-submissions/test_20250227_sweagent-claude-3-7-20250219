@@ -1,0 +1,59 @@
+diff --git a/xarray/core/utils.py b/xarray/core/utils.py
+index 0320ea81..6aa9e3b5 100644
+--- a/xarray/core/utils.py
++++ b/xarray/core/utils.py
+@@ -907,8 +907,22 @@ def drop_missing_dims(
+     """
+ 
+     if missing_dims == "raise":
+-        supplied_dims_set = {val for val in supplied_dims if val is not ...}
+-        invalid = supplied_dims_set - set(dims)
++        # Handle case where supplied_dims might contain unhashable types (like lists)
++        try:
++            supplied_dims_set = {val for val in supplied_dims if val is not ...}
++            invalid = supplied_dims_set - set(dims)
++        except TypeError:
++            # If we get here, it means supplied_dims contains an unhashable type
++            # Let's provide a more helpful error message
++            for val in supplied_dims:
++                if val is not ... and not hashable(val):
++                    raise TypeError(
++                        f"Dimension {val!r} is not hashable. "
++                        f"Please pass dimensions as separate arguments or as hashable objects."
++                    ) from None
++            # If we get here, there's some other TypeError
++            raise
++            
+         if invalid:
+             raise ValueError(
+                 f"Dimensions {invalid} do not exist. Expected one or more of {dims}"
+@@ -917,12 +931,23 @@ def drop_missing_dims(
+         return supplied_dims
+ 
+     elif missing_dims == "warn":
+-
+-        invalid = set(supplied_dims) - set(dims)
+-        if invalid:
+-            warnings.warn(
+-                f"Dimensions {invalid} do not exist. Expected one or more of {dims}"
+-            )
++        # Handle case where supplied_dims might contain unhashable types
++        try:
++            invalid = set(supplied_dims) - set(dims)
++            if invalid:
++                warnings.warn(
++                    f"Dimensions {invalid} do not exist. Expected one or more of {dims}"
++                )
++        except TypeError:
++            # If we get here, it means supplied_dims contains an unhashable type
++            for val in supplied_dims:
++                if val is not ... and not hashable(val):
++                    raise TypeError(
++                        f"Dimension {val!r} is not hashable. "
++                        f"Please pass dimensions as separate arguments or as hashable objects."
++                    ) from None
++            # If we get here, there's some other TypeError
++            raise
+ 
+         return [val for val in supplied_dims if val in dims or val is ...]
+ 

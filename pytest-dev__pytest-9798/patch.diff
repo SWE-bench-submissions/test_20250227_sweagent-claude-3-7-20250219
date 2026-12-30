@@ -1,0 +1,53 @@
+diff --git a/src/_pytest/python_api.py b/src/_pytest/python_api.py
+index be1576133..7f6f09da4 100644
+--- a/src/_pytest/python_api.py
++++ b/src/_pytest/python_api.py
+@@ -319,20 +319,35 @@ class ApproxSequenceLike(ApproxBase):
+ 
+     def _repr_compare(self, other_side: Sequence[float]) -> List[str]:
+         import math
+-        import numpy as np
+ 
+         if len(self.expected) != len(other_side):
+             return [
+-                "Impossible to compare lists with different sizes.",
++                "Impossible to compare sequences with different sizes.",
+                 f"Lengths: {len(self.expected)} and {len(other_side)}",
+             ]
+ 
+-        approx_side_as_map = _recursive_list_map(self._approx_scalar, self.expected)
++        # Convert to list to ensure we can use list operations
++        if not isinstance(self.expected, list):
++            expected_list = list(self.expected)
++        else:
++            expected_list = self.expected
++            
++        approx_side_as_map = _recursive_list_map(self._approx_scalar, expected_list)
+ 
+         number_of_elements = len(approx_side_as_map)
+         max_abs_diff = -math.inf
+         max_rel_diff = -math.inf
+         different_ids = []
++        
++        # Try to import numpy, but don't fail if it's not available
++        try:
++            import numpy as np
++            has_numpy = True
++        except ImportError:
++            has_numpy = False
++            # Define float('inf') as a fallback for numpy.inf
++            float_inf = float('inf')
++            
+         for i, (approx_value, other_value) in enumerate(
+             zip(approx_side_as_map, other_side)
+         ):
+@@ -340,7 +355,8 @@ class ApproxSequenceLike(ApproxBase):
+                 abs_diff = abs(approx_value.expected - other_value)
+                 max_abs_diff = max(max_abs_diff, abs_diff)
+                 if other_value == 0.0:
+-                    max_rel_diff = np.inf
++                    # Use numpy.inf if available, otherwise use float('inf')
++                    max_rel_diff = np.inf if has_numpy else float_inf
+                 else:
+                     max_rel_diff = max(max_rel_diff, abs_diff / abs(other_value))
+                 different_ids.append(i)

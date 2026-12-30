@@ -1,0 +1,60 @@
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index cffbb6dc4..9f1bd40af 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -366,10 +366,16 @@ def _get_legacy_hook_marks(
+             opts[opt_name] = False
+     if must_warn:
+         hook_opts = ", ".join(must_warn)
++        # Get file path and module information
++        file_path = inspect.getfile(method)
++        plugin_name = method.__module__
++        
+         message = _pytest.deprecated.HOOK_LEGACY_MARKING.format(
+             type=hook_type,
+             fullname=method.__qualname__,
+             hook_opts=hook_opts,
++            plugin_name=plugin_name,
++            file_path=file_path,
+         )
+         warn_explicit_for(cast(FunctionType, method), message)
+     return opts
+diff --git a/src/_pytest/deprecated.py b/src/_pytest/deprecated.py
+index 623bb0236..08f5bda0c 100644
+--- a/src/_pytest/deprecated.py
++++ b/src/_pytest/deprecated.py
+@@ -103,6 +103,8 @@ HOOK_LEGACY_MARKING = UnformattedWarning(
+     "The hook{type} {fullname} uses old-style configuration options (marks or attributes).\n"
+     "Please use the pytest.hook{type}({hook_opts}) decorator instead\n"
+     " to configure the hooks.\n"
++    "Plugin: {plugin_name}\n"
++    "File: {file_path}\n"
+     " See https://docs.pytest.org/en/latest/deprecations.html"
+     "#configuring-hook-specs-impls-using-markers",
+ )
+diff --git a/testing/deprecated_test.py b/testing/deprecated_test.py
+index d468b4435..7c5abb070 100644
+--- a/testing/deprecated_test.py
++++ b/testing/deprecated_test.py
+@@ -42,6 +42,10 @@ def test_hookspec_via_function_attributes_are_deprecated():
+         == DeprecatedHookMarkerSpec.pytest_bad_hook.__code__.co_firstlineno
+     )
+     assert record.filename == __file__
++    
++    # Check that the warning message includes plugin and file information
++    assert "Plugin: deprecated_test" in str(record.message)
++    assert f"File: {__file__}" in str(record.message)
+ 
+ 
+ def test_hookimpl_via_function_attributes_are_deprecated():
+@@ -66,6 +70,10 @@ def test_hookimpl_via_function_attributes_are_deprecated():
+         == DeprecatedMarkImplPlugin.pytest_runtest_call.__code__.co_firstlineno
+     )
+     assert record.filename == __file__
++    
++    # Check that the warning message includes plugin and file information
++    assert "Plugin: deprecated_test" in str(record.message)
++    assert f"File: {__file__}" in str(record.message)
+ 
+ 
+ def test_fscollector_gethookproxy_isinitpath(pytester: Pytester) -> None:

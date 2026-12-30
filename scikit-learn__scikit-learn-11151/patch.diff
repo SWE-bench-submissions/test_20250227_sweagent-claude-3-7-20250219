@@ -1,0 +1,79 @@
+diff --git a/conftest.py b/conftest.py
+index c2b9ae203..16a648564 100644
+--- a/conftest.py
++++ b/conftest.py
+@@ -6,11 +6,36 @@
+ # the one from site-packages.
+ 
+ from distutils.version import LooseVersion
++import warnings
+ 
+ import pytest
+ from _pytest.doctest import DoctestItem
+ 
+ 
++def pytest_addoption(parser):
++    parser.addoption("--no-warnings", action="store_true", default=False,
++                     help="Hide warnings during test run")
++
++
++def pytest_configure(config):
++    # Register the custom warning filter to treat all warnings as errors
++    if not config.option.no_warnings:
++        # Make pytest treat warnings as errors
++        config.option.filterwarnings = ["error"]
++        
++        # Import specific warning types from sklearn.exceptions
++        from sklearn.exceptions import (
++            ChangedBehaviorWarning, ConvergenceWarning, DataConversionWarning,
++            DataDimensionalityWarning, EfficiencyWarning, FitFailedWarning,
++            NonBLASDotWarning, SkipTestWarning, UndefinedMetricWarning
++        )
++        
++        # Allow some specific warnings that we know are okay
++        # For example, allow warnings from dependencies
++        warnings.filterwarnings('ignore', module='scipy', category=DeprecationWarning)
++        warnings.filterwarnings('ignore', module='joblib', category=DeprecationWarning)
++
++
+ def pytest_collection_modifyitems(config, items):
+     # numpy changed the str/repr formatting of numpy arrays in 1.14. We want to
+     # run doctests only for numpy >= 1.14.
+diff --git a/sklearn/tests/test_common.py b/sklearn/tests/test_common.py
+index 62a3bee5f..7d828e656 100644
+--- a/sklearn/tests/test_common.py
++++ b/sklearn/tests/test_common.py
+@@ -34,6 +34,33 @@ from sklearn.utils.estimator_checks import (
+     check_no_attributes_set_in_init,
+     check_class_weight_balanced_linear_classifier)
+ 
++# Import all warning types to catch
++from sklearn.exceptions import (
++    ChangedBehaviorWarning, ConvergenceWarning, DataConversionWarning,
++    DataDimensionalityWarning, EfficiencyWarning, FitFailedWarning,
++    NonBLASDotWarning, SkipTestWarning, UndefinedMetricWarning
++)
++
++# Set up warnings to be treated as errors in the common tests
++# This will catch all warnings that should be fixed
++warnings.filterwarnings('error', category=DeprecationWarning)
++warnings.filterwarnings('error', category=FutureWarning)
++warnings.filterwarnings('error', category=UserWarning)
++warnings.filterwarnings('error', category=ChangedBehaviorWarning)
++warnings.filterwarnings('error', category=ConvergenceWarning)
++warnings.filterwarnings('error', category=DataConversionWarning)
++warnings.filterwarnings('error', category=DataDimensionalityWarning)
++warnings.filterwarnings('error', category=EfficiencyWarning)
++warnings.filterwarnings('error', category=FitFailedWarning)
++warnings.filterwarnings('error', category=NonBLASDotWarning)
++warnings.filterwarnings('error', category=SkipTestWarning)
++warnings.filterwarnings('error', category=UndefinedMetricWarning)
++
++# Allow some specific warnings that we know are okay
++# For example, allow warnings from dependencies
++warnings.filterwarnings('ignore', module='scipy', category=DeprecationWarning)
++warnings.filterwarnings('ignore', module='joblib', category=DeprecationWarning)
++
+ 
+ def test_all_estimator_no_base_class():
+     # test that all_estimators doesn't find abstract classes.

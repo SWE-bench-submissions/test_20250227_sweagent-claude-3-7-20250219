@@ -1,0 +1,112 @@
+diff --git a/sklearn/preprocessing/_function_transformer.py b/sklearn/preprocessing/_function_transformer.py
+index f2a129068..ce1019d22 100644
+--- a/sklearn/preprocessing/_function_transformer.py
++++ b/sklearn/preprocessing/_function_transformer.py
+@@ -40,12 +40,17 @@ class FunctionTransformer(BaseEstimator, TransformerMixin):
+         kwargs forwarded. If inverse_func is None, then inverse_func
+         will be the identity function.
+ 
+-    validate : bool, optional default=True
++    validate : bool or string, optional default=True
+         Indicate that the input X array should be checked before calling
+-        func. If validate is false, there will be no input validation.
+-        If it is true, then X will be converted to a 2-dimensional NumPy
++        func. If validate is False, there will be no input validation.
++        If it is True, then X will be converted to a 2-dimensional NumPy
+         array or sparse matrix. If this conversion is not possible or X
+         contains NaN or infinity, an exception is raised.
++        If validate is a string, it must be one of:
++        
++        - 'array-or-frame': if X is a DataFrame, it will be passed directly
++          to func without validation, otherwise it will be validated and
++          converted to a 2-dimensional NumPy array or sparse matrix.
+ 
+     accept_sparse : boolean, optional
+         Indicate that func accepts a sparse matrix as input. If validate is
+@@ -83,6 +88,14 @@ class FunctionTransformer(BaseEstimator, TransformerMixin):
+         self.check_inverse = check_inverse
+         self.kw_args = kw_args
+         self.inv_kw_args = inv_kw_args
++        
++        # Warn about future default change
++        if validate is True:
++            warnings.warn(
++                "In version 0.22, the default value of validate will change from True "
++                "to 'array-or-frame'. To maintain the current behavior, explicitly "
++                "set validate=True.",
++                FutureWarning)
+ 
+     def _check_inverse_transform(self, X):
+         """Check that func and inverse_func are the inverse."""
+@@ -101,6 +114,8 @@ class FunctionTransformer(BaseEstimator, TransformerMixin):
+         """Fit transformer by checking X.
+ 
+         If ``validate`` is ``True``, ``X`` will be checked.
++        If ``validate`` is ``'array-or-frame'``, ``X`` will be checked unless
++        it's a pandas DataFrame.
+ 
+         Parameters
+         ----------
+@@ -111,8 +126,30 @@ class FunctionTransformer(BaseEstimator, TransformerMixin):
+         -------
+         self
+         """
+-        if self.validate:
++        # Check if X is a DataFrame
++        is_pandas_df = hasattr(X, 'iloc') and hasattr(X, 'loc')
++        
++        # Handle different validation modes
++        if self.validate is True:
++            # Original behavior: always convert to array
++            if is_pandas_df:
++                warnings.warn(
++                    "Beginning in version 0.22, when validate=True, "
++                    "FunctionTransformer will convert pandas DataFrames to NumPy arrays "
++                    "by default. To preserve the DataFrame, set validate='array-or-frame' "
++                    "or validate=False.",
++                    FutureWarning)
+             X = check_array(X, self.accept_sparse)
++        elif self.validate == 'array-or-frame':
++            # New behavior: pass DataFrames through, validate arrays
++            if not is_pandas_df:
++                X = check_array(X, self.accept_sparse)
++        elif self.validate is not False:
++            # Handle invalid validate values
++            raise ValueError(
++                "validate must be True, False, or 'array-or-frame'. "
++                f"Got {self.validate!r} instead.")
++                
+         if (self.check_inverse and not (self.func is None or
+                                         self.inverse_func is None)):
+             self._check_inverse_transform(X)
+@@ -165,8 +202,29 @@ class FunctionTransformer(BaseEstimator, TransformerMixin):
+                                kw_args=self.inv_kw_args)
+ 
+     def _transform(self, X, y=None, func=None, kw_args=None):
+-        if self.validate:
++        # Check if X is a DataFrame
++        is_pandas_df = hasattr(X, 'iloc') and hasattr(X, 'loc')
++        
++        # Handle different validation modes
++        if self.validate is True:
++            # Original behavior: always convert to array
++            if is_pandas_df:
++                warnings.warn(
++                    "Beginning in version 0.22, when validate=True, "
++                    "FunctionTransformer will convert pandas DataFrames to NumPy arrays "
++                    "by default. To preserve the DataFrame, set validate='array-or-frame' "
++                    "or validate=False.",
++                    FutureWarning)
+             X = check_array(X, self.accept_sparse)
++        elif self.validate == 'array-or-frame':
++            # New behavior: pass DataFrames through, validate arrays
++            if not is_pandas_df:
++                X = check_array(X, self.accept_sparse)
++        elif self.validate is not False:
++            # Handle invalid validate values
++            raise ValueError(
++                "validate must be True, False, or 'array-or-frame'. "
++                f"Got {self.validate!r} instead.")
+ 
+         if func is None:
+             func = _identity

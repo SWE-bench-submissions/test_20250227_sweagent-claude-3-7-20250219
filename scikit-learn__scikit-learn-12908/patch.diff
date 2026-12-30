@@ -1,0 +1,239 @@
+diff --git a/sklearn/preprocessing/_encoders.py b/sklearn/preprocessing/_encoders.py
+index be3e8a996..e51cfb51e 100644
+--- a/sklearn/preprocessing/_encoders.py
++++ b/sklearn/preprocessing/_encoders.py
+@@ -171,6 +171,19 @@ class OneHotEncoder(_BaseEncoder):
+         transform, the resulting one-hot encoded columns for this feature
+         will be all zeros. In the inverse transform, an unknown category
+         will be denoted as None.
++        
++    drop_first : boolean, default=False
++        Whether to drop the first category in each feature. This removes the
++        multicollinearity that the presence of a complete set of one-hot encoded
++        features would imply. This is useful for linear models that do not use
++        regularization.
++        
++    drop_idx : array-like, default=None
++        Specifies the indices of categories to drop for each feature. If None
++        and drop_first=True, it will drop the first category for each feature.
++        If provided, drop_first must be True, and drop_idx should be a list of
++        indices or a dictionary where keys are feature indices and values are
++        the category indices to drop for that feature.
+ 
+     n_values : 'auto', int or array of ints, default='auto'
+         Number of values per feature.
+@@ -275,13 +288,15 @@ class OneHotEncoder(_BaseEncoder):
+ 
+     def __init__(self, n_values=None, categorical_features=None,
+                  categories=None, sparse=True, dtype=np.float64,
+-                 handle_unknown='error'):
++                 handle_unknown='error', drop_first=False, drop_idx=None):
+         self.categories = categories
+         self.sparse = sparse
+         self.dtype = dtype
+         self.handle_unknown = handle_unknown
+         self.n_values = n_values
+         self.categorical_features = categorical_features
++        self.drop_first = drop_first
++        self.drop_idx = drop_idx
+ 
+     # Deprecated attributes
+ 
+@@ -573,9 +588,73 @@ class OneHotEncoder(_BaseEncoder):
+ 
+         mask = X_mask.ravel()
+         n_values = [cats.shape[0] for cats in self.categories_]
++        
++        # Handle dropping of categories
++        if self.drop_first:
++            if self.handle_unknown == 'ignore':
++                raise ValueError(
++                    "handle_unknown='ignore' is incompatible with drop_first=True, "
++                    "as it would make it impossible to distinguish between missing "
++                    "values and the dropped category."
++                )
++            
++            # Determine which indices to drop for each feature
++            drop_indices = []
++            for i in range(n_features):
++                if self.drop_idx is None:
++                    # Drop the first category by default
++                    drop_indices.append(0)
++                elif isinstance(self.drop_idx, dict) and i in self.drop_idx:
++                    # Use the specified index for this feature
++                    drop_idx = self.drop_idx[i]
++                    if drop_idx >= n_values[i]:
++                        raise ValueError(
++                            f"drop_idx={drop_idx} is out of bounds for feature {i} "
++                            f"with {n_values[i]} categories"
++                        )
++                    drop_indices.append(drop_idx)
++                elif isinstance(self.drop_idx, (list, np.ndarray)) and len(self.drop_idx) > i:
++                    # Use the specified index for this feature
++                    drop_idx = self.drop_idx[i]
++                    if drop_idx >= n_values[i]:
++                        raise ValueError(
++                            f"drop_idx={drop_idx} is out of bounds for feature {i} "
++                            f"with {n_values[i]} categories"
++                        )
++                    drop_indices.append(drop_idx)
++                else:
++                    # Default to dropping the first category
++                    drop_indices.append(0)
++            
++            # Adjust X_int and mask to account for dropped categories
++            for i in range(n_features):
++                # Create a mask for the current feature
++                feature_mask = np.zeros(n_samples, dtype=bool)
++                for j in range(n_samples):
++                    if X_mask[j, i]:
++                        feature_mask[j] = True
++                
++                # Get the drop index for this feature
++                drop_idx = drop_indices[i]
++                
++                # Adjust X_int values: decrement values greater than drop_idx
++                # and mask out values equal to drop_idx
++                for j in range(n_samples):
++                    if feature_mask[j]:
++                        if X_int[j, i] == drop_idx:
++                            X_mask[j, i] = False
++                        elif X_int[j, i] > drop_idx:
++                            X_int[j, i] -= 1
++            
++            # Adjust n_values to account for dropped categories
++            n_values = [cats.shape[0] - 1 for cats in self.categories_]
++        
+         n_values = np.array([0] + n_values)
+         feature_indices = np.cumsum(n_values)
+ 
++        # Recalculate mask after potential modifications
++        mask = X_mask.ravel()
++        
+         indices = (X_int + feature_indices[:-1]).ravel()[mask]
+         indptr = X_mask.sum(axis=1).cumsum()
+         indptr = np.insert(indptr, 0, 0)
+@@ -635,7 +714,12 @@ class OneHotEncoder(_BaseEncoder):
+ 
+         n_samples, _ = X.shape
+         n_features = len(self.categories_)
+-        n_transformed_features = sum([len(cats) for cats in self.categories_])
++        
++        # Calculate expected number of transformed features
++        if self.drop_first:
++            n_transformed_features = sum([len(cats) - 1 for cats in self.categories_])
++        else:
++            n_transformed_features = sum([len(cats) for cats in self.categories_])
+ 
+         # validate shape of passed X
+         msg = ("Shape of the passed X data is not correct. Expected {0} "
+@@ -652,19 +736,73 @@ class OneHotEncoder(_BaseEncoder):
+ 
+         for i in range(n_features):
+             n_categories = len(self.categories_[i])
+-            sub = X[:, j:j + n_categories]
+-
+-            # for sparse X argmax returns 2D matrix, ensure 1D array
+-            labels = np.asarray(_argmax(sub, axis=1)).flatten()
+-            X_tr[:, i] = self.categories_[i][labels]
+-
+-            if self.handle_unknown == 'ignore':
+-                # ignored unknown categories: we have a row of all zero's
+-                unknown = np.asarray(sub.sum(axis=1) == 0).flatten()
+-                if unknown.any():
+-                    found_unknown[i] = unknown
+-
+-            j += n_categories
++            
++            if self.drop_first:
++                # Determine which index was dropped
++                if self.drop_idx is None:
++                    drop_idx = 0
++                elif isinstance(self.drop_idx, dict) and i in self.drop_idx:
++                    drop_idx = self.drop_idx[i]
++                elif isinstance(self.drop_idx, (list, np.ndarray)) and len(self.drop_idx) > i:
++                    drop_idx = self.drop_idx[i]
++                else:
++                    drop_idx = 0
++                
++                # Get the sub-matrix for this feature (with one column less)
++                sub = X[:, j:j + n_categories - 1]
++                
++                # Check if all values are zero (indicating the dropped category)
++                all_zeros = np.asarray(sub.sum(axis=1) == 0).flatten()
++                
++                if np.any(all_zeros):
++                    # For rows with all zeros, assign the dropped category
++                    X_tr[all_zeros, i] = self.categories_[i][drop_idx]
++                    
++                    # For other rows, find the max index and adjust for the dropped column
++                    non_zeros = ~all_zeros
++                    if np.any(non_zeros):
++                        # Get argmax for non-zero rows
++                        max_indices = np.asarray(_argmax(sub[non_zeros], axis=1)).flatten()
++                        
++                        # Adjust indices to account for the dropped column
++                        adjusted_indices = np.zeros_like(max_indices)
++                        for idx, val in enumerate(max_indices):
++                            if val >= drop_idx:
++                                adjusted_indices[idx] = val + 1
++                            else:
++                                adjusted_indices[idx] = val
++                                
++                        X_tr[non_zeros, i] = self.categories_[i][adjusted_indices]
++                else:
++                    # No all-zero rows, just find the max and adjust indices
++                    max_indices = np.asarray(_argmax(sub, axis=1)).flatten()
++                    
++                    # Adjust indices to account for the dropped column
++                    adjusted_indices = np.zeros_like(max_indices)
++                    for idx, val in enumerate(max_indices):
++                        if val >= drop_idx:
++                            adjusted_indices[idx] = val + 1
++                        else:
++                            adjusted_indices[idx] = val
++                            
++                    X_tr[:, i] = self.categories_[i][adjusted_indices]
++                
++                j += n_categories - 1
++            else:
++                # Original behavior for non-dropped case
++                sub = X[:, j:j + n_categories]
++                
++                # for sparse X argmax returns 2D matrix, ensure 1D array
++                labels = np.asarray(_argmax(sub, axis=1)).flatten()
++                X_tr[:, i] = self.categories_[i][labels]
++                
++                if self.handle_unknown == 'ignore':
++                    # ignored unknown categories: we have a row of all zero's
++                    unknown = np.asarray(sub.sum(axis=1) == 0).flatten()
++                    if unknown.any():
++                        found_unknown[i] = unknown
++                
++                j += n_categories
+ 
+         # if ignored are found: potentially need to upcast result to
+         # insert None values
+@@ -705,6 +843,22 @@ class OneHotEncoder(_BaseEncoder):
+         for i in range(len(cats)):
+             names = [
+                 input_features[i] + '_' + str(t) for t in cats[i]]
++            
++            # If drop_first is True, remove the appropriate category name
++            if self.drop_first:
++                if self.drop_idx is None:
++                    # Drop the first category by default
++                    names.pop(0)
++                elif isinstance(self.drop_idx, dict) and i in self.drop_idx:
++                    # Use the specified index for this feature
++                    names.pop(self.drop_idx[i])
++                elif isinstance(self.drop_idx, (list, np.ndarray)) and len(self.drop_idx) > i:
++                    # Use the specified index for this feature
++                    names.pop(self.drop_idx[i])
++                else:
++                    # Default to dropping the first category
++                    names.pop(0)
++                    
+             feature_names.extend(names)
+ 
+         return np.array(feature_names, dtype=object)

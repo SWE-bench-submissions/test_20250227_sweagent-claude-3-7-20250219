@@ -1,0 +1,129 @@
+diff --git a/pylint/config/__init__.py b/pylint/config/__init__.py
+index 84774d0e3..6efc8db22 100644
+--- a/pylint/config/__init__.py
++++ b/pylint/config/__init__.py
+@@ -61,9 +61,11 @@ if "PYLINTHOME" in os.environ:
+     if USER_HOME == "~":
+         USER_HOME = os.path.dirname(PYLINT_HOME)
+ elif USER_HOME == "~":
+-    PYLINT_HOME = ".pylint.d"
++    PYLINT_HOME = ".pylint.d"  # Fallback for when HOME is not available
+ else:
+-    PYLINT_HOME = os.path.join(USER_HOME, ".pylint.d")
++    # Follow XDG Base Directory Specification
++    xdg_data_home = os.environ.get("XDG_DATA_HOME", os.path.join(USER_HOME, ".local", "share"))
++    PYLINT_HOME = os.path.join(xdg_data_home, "pylint")
+ 
+ 
+ def _get_pdata_path(base_name, recurs):
+@@ -71,19 +73,78 @@ def _get_pdata_path(base_name, recurs):
+     return os.path.join(PYLINT_HOME, f"{base_name}{recurs}.stats")
+ 
+ 
++def _migrate_old_data():
++    """Migrate data from old ~/.pylint.d directory to new XDG location if needed."""
++    # Only attempt migration if we're using the XDG location
++    if "PYLINTHOME" in os.environ:
++        return
++
++    user_home = os.path.expanduser("~")
++    if user_home == "~":
++        return
++
++    old_pylint_home = os.path.join(user_home, ".pylint.d")
++    
++    # Check if old directory exists and new directory is different
++    if (os.path.exists(old_pylint_home) and 
++        os.path.isdir(old_pylint_home) and 
++        old_pylint_home != PYLINT_HOME):
++        
++        # Create new directory if it doesn't exist
++        if not os.path.exists(PYLINT_HOME):
++            try:
++                os.makedirs(PYLINT_HOME, exist_ok=True)
++            except OSError:
++                print(f"Unable to create directory {PYLINT_HOME}", file=sys.stderr)
++                return
++        
++        # Copy all .stats files from old location to new location
++        try:
++            for filename in os.listdir(old_pylint_home):
++                if filename.endswith(".stats"):
++                    old_path = os.path.join(old_pylint_home, filename)
++                    new_path = os.path.join(PYLINT_HOME, filename)
++                    
++                    # Only copy if file doesn't exist in new location
++                    if not os.path.exists(new_path):
++                        with open(old_path, "rb") as old_file:
++                            data = old_file.read()
++                        with open(new_path, "wb") as new_file:
++                            new_file.write(data)
++        except (OSError, IOError) as ex:
++            print(f"Error migrating data from {old_pylint_home} to {PYLINT_HOME}: {ex}", 
++                  file=sys.stderr)
++
++
+ def load_results(base):
++    # Try to migrate data from old location if needed
++    _migrate_old_data()
++    
+     data_file = _get_pdata_path(base, 1)
+     try:
+         with open(data_file, "rb") as stream:
+             return pickle.load(stream)
+     except Exception:  # pylint: disable=broad-except
++        # If file not found in new location, try old location as fallback
++        if not os.path.exists(data_file):
++            user_home = os.path.expanduser("~")
++            if user_home != "~":
++                old_pylint_home = os.path.join(user_home, ".pylint.d")
++                old_data_file = os.path.join(old_pylint_home, os.path.basename(data_file))
++                if os.path.exists(old_data_file):
++                    try:
++                        with open(old_data_file, "rb") as stream:
++                            return pickle.load(stream)
++                    except Exception:  # pylint: disable=broad-except
++                        pass
+         return {}
+ 
+ 
+ def save_results(results, base):
+     if not os.path.exists(PYLINT_HOME):
+         try:
+-            os.mkdir(PYLINT_HOME)
++            # Create parent directories if they don't exist
++            os.makedirs(PYLINT_HOME, exist_ok=True)
+         except OSError:
+             print("Unable to create directory %s" % PYLINT_HOME, file=sys.stderr)
+     data_file = _get_pdata_path(base, 1)
+@@ -110,11 +171,14 @@ ENV_HELP = (
+ The following environment variables are used:
+     * PYLINTHOME
+     Path to the directory where persistent data for the run will be stored. If
+-not found, it defaults to ~/.pylint.d/ or .pylint.d (in the current working
+-directory).
++not found, it defaults to $XDG_DATA_HOME/pylint (usually ~/.local/share/pylint) 
++or .pylint.d (in the current working directory).
+     * PYLINTRC
+     Path to the configuration file. See the documentation for the method used
+ to search for configuration file.
++    * XDG_DATA_HOME
++    Base directory for user-specific data files. If not set, defaults to 
++~/.local/share.
+ """
+     % globals()  # type: ignore
+ )
+diff --git a/tests/lint/unittest_lint.py b/tests/lint/unittest_lint.py
+index 004c29281..3935ff6b1 100644
+--- a/tests/lint/unittest_lint.py
++++ b/tests/lint/unittest_lint.py
+@@ -631,7 +631,8 @@ def test_pylint_home():
+     if uhome == "~":
+         expected = ".pylint.d"
+     else:
+-        expected = os.path.join(uhome, ".pylint.d")
++        xdg_data_home = os.environ.get("XDG_DATA_HOME", os.path.join(uhome, ".local", "share"))
++        expected = os.path.join(xdg_data_home, "pylint")
+     assert config.PYLINT_HOME == expected
+ 
+     try:

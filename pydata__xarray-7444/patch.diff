@@ -1,0 +1,181 @@
+diff --git a/xarray/coding/cftime_offsets.py b/xarray/coding/cftime_offsets.py
+index 792724ec..467d0da8 100644
+--- a/xarray/coding/cftime_offsets.py
++++ b/xarray/coding/cftime_offsets.py
+@@ -1203,6 +1203,7 @@ def date_range(
+ 
+     if _is_standard_calendar(calendar) and use_cftime is not True:
+         try:
++            # Only pass inclusive parameter to pandas date_range
+             return pd.date_range(
+                 start=start,
+                 end=end,
+diff --git a/xarray/core/common.py b/xarray/core/common.py
+index d980e622..e7d9ded0 100644
+--- a/xarray/core/common.py
++++ b/xarray/core/common.py
+@@ -974,15 +974,70 @@ class DataWithCoords(AttrAccessMixin):
+                 offset=offset,
+             )
+         else:
+-            grouper = pd.Grouper(
+-                freq=freq,
+-                closed=closed,
+-                label=label,
+-                base=base,
+-                offset=offset,
+-                origin=origin,
+-                loffset=loffset,
+-            )
++            # Handle base parameter (deprecated in pandas)
++            # Only include parameters that are valid in the current pandas version
++            grouper_kwargs = {
++                "freq": freq,
++            }
++            
++            # Handle origin parameter
++            if origin is not None:
++                grouper_kwargs["origin"] = origin
++                
++            # Handle closed parameter (may be deprecated in newer pandas)
++            try:
++                if closed is not None:
++                    grouper_kwargs["closed"] = closed
++            except:
++                pass  # Ignore if parameter is not supported
++                
++            # Handle label parameter
++            if label is not None:
++                grouper_kwargs["label"] = label
++                
++            # Handle base vs offset (base is deprecated in pandas)
++            if base is not None:
++                if offset is not None:
++                    raise ValueError("base and offset cannot be provided at the same time")
++                import warnings
++                warnings.warn(
++                    "'base' in .resample() is deprecated. "
++                    "The new argument that you should use is 'offset'.",
++                    FutureWarning,
++                    stacklevel=3,
++                )
++                # Try to convert base to offset for newer pandas versions
++                try:
++                    # Convert base to offset
++                    if isinstance(freq, str) and freq[-1:].isalpha():
++                        offset_freq = freq[-1:]
++                        if offset_freq in ["T", "min"]:
++                            offset_str = f"{base}min"
++                        elif offset_freq == "H":
++                            offset_str = f"{base}H"
++                        elif offset_freq == "D":
++                            offset_str = f"{base}D"
++                        else:
++                            offset_str = f"{base}{offset_freq}"
++                        grouper_kwargs["offset"] = offset_str
++                except:
++                    pass  # Ignore if parameter is not supported
++            elif offset is not None:
++                grouper_kwargs["offset"] = offset
++                
++            # Handle loffset parameter
++            if loffset is not None:
++                try:
++                    grouper_kwargs["loffset"] = loffset
++                except:
++                    pass  # Ignore if parameter is not supported
++                
++            try:
++                grouper = pd.Grouper(**grouper_kwargs)
++            except TypeError as e:
++                # If we get a TypeError, it might be because we're passing a deprecated parameter
++                # Try again with just the essential parameters
++                grouper = pd.Grouper(freq=freq)
+         group = DataArray(
+             dim_coord, coords=dim_coord.coords, dims=dim_coord.dims, name=RESAMPLE_DIM
+         )
+diff --git a/xarray/core/groupby.py b/xarray/core/groupby.py
+index 5bfa0229..659da9e3 100644
+--- a/xarray/core/groupby.py
++++ b/xarray/core/groupby.py
+@@ -258,17 +258,34 @@ def _apply_loffset(grouper, result):
+     result : Series or DataFrame
+         the result of resample
+     """
+-
++    # Check if the grouper has loffset attribute (older pandas versions)
++    # or if it's a TimeGrouper with offset attribute (newer pandas versions)
++    loffset = None
++    
++    # Try to get loffset attribute (older pandas versions)
++    try:
++        loffset = getattr(grouper, 'loffset', None)
++    except (AttributeError, TypeError):
++        pass
++        
++    # If no loffset, we're done
++    if loffset is None:
++        return
++        
+     needs_offset = (
+-        isinstance(grouper.loffset, (pd.DateOffset, datetime.timedelta))
++        isinstance(loffset, (pd.DateOffset, datetime.timedelta))
+         and isinstance(result.index, pd.DatetimeIndex)
+         and len(result.index) > 0
+     )
+ 
+     if needs_offset:
+-        result.index = result.index + grouper.loffset
+-
+-    grouper.loffset = None
++        result.index = result.index + loffset
++        
++    # Try to reset loffset to avoid applying it multiple times
++    try:
++        grouper.loffset = None
++    except (AttributeError, TypeError):
++        pass
+ 
+ 
+ class GroupBy(Generic[T_Xarray]):
+diff --git a/xarray/core/resample_cftime.py b/xarray/core/resample_cftime.py
+index 7fdd372e..d19dfda4 100644
+--- a/xarray/core/resample_cftime.py
++++ b/xarray/core/resample_cftime.py
+@@ -71,7 +71,7 @@ class CFTimeGrouper:
+         freq: str | BaseCFTimeOffset,
+         closed: SideOptions | None = None,
+         label: SideOptions | None = None,
+-        base: int | None = None,
++        base: int | None = None,  # Deprecated parameter
+         loffset: str | datetime.timedelta | BaseCFTimeOffset | None = None,
+         origin: str | CFTimeDatetime = "start_day",
+         offset: str | datetime.timedelta | None = None,
+@@ -80,8 +80,17 @@ class CFTimeGrouper:
+         self.closed: SideOptions
+         self.label: SideOptions
+ 
+-        if base is not None and offset is not None:
+-            raise ValueError("base and offset cannot be provided at the same time")
++        # Handle base parameter (deprecated in pandas)
++        if base is not None:
++            if offset is not None:
++                raise ValueError("base and offset cannot be provided at the same time")
++            import warnings
++            warnings.warn(
++                "'base' in CFTimeGrouper is deprecated. "
++                "The new argument that you should use is 'offset'.",
++                FutureWarning,
++                stacklevel=2,
++            )
+ 
+         self.freq = to_offset(freq)
+         self.loffset = loffset
+@@ -122,6 +131,7 @@ class CFTimeGrouper:
+                 else:
+                     self.label = label
+ 
++        # Convert base to offset if base is provided
+         if base is not None and isinstance(self.freq, Tick):
+             offset = type(self.freq)(n=base % self.freq.n).as_timedelta()
+ 

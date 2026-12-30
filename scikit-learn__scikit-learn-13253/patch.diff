@@ -1,0 +1,144 @@
+diff --git a/sklearn/preprocessing/_encoders.py b/sklearn/preprocessing/_encoders.py
+index 396066eb5..8b7369654 100644
+--- a/sklearn/preprocessing/_encoders.py
++++ b/sklearn/preprocessing/_encoders.py
+@@ -18,6 +18,9 @@ from ..utils.validation import check_is_fitted
+ from .base import _transform_selected
+ from .label import _encode, _encode_check_unknown
+ 
++# For DataFrame support
++import pandas as pd
++
+ 
+ __all__ = [
+     'OneHotEncoder',
+@@ -38,8 +41,13 @@ class _BaseEncoder(BaseEstimator, TransformerMixin):
+         - convert list of strings to object dtype
+         - check for missing values for object dtype data (check_array does
+           not do that)
++        - handle pandas DataFrame without converting to array
+ 
+         """
++        if isinstance(X, pd.DataFrame):
++            # Keep DataFrame as is, will be processed column by column
++            return X
++        
+         X_temp = check_array(X, dtype=None)
+         if not hasattr(X, 'dtype') and np.issubdtype(X_temp.dtype, np.str_):
+             X = check_array(X, dtype=np.object)
+@@ -54,7 +62,7 @@ class _BaseEncoder(BaseEstimator, TransformerMixin):
+         n_samples, n_features = X.shape
+ 
+         if self._categories != 'auto':
+-            if X.dtype != object:
++            if not isinstance(X, pd.DataFrame) and X.dtype != object:
+                 for cats in self._categories:
+                     if not np.all(np.sort(cats) == np.array(cats)):
+                         raise ValueError("Unsorted categories are not "
+@@ -66,13 +74,30 @@ class _BaseEncoder(BaseEstimator, TransformerMixin):
+         self.categories_ = []
+ 
+         for i in range(n_features):
+-            Xi = X[:, i]
++            if isinstance(X, pd.DataFrame):
++                # Get column by position, not name
++                Xi = X.iloc[:, i]
++                
++                # Handle missing values for pandas Series
++                if Xi.isna().any():
++                    # Convert to numpy array and skip NaN values
++                    Xi_array = Xi.dropna().values
++                else:
++                    Xi_array = Xi.values
++            else:
++                Xi_array = X[:, i]
++                
+             if self._categories == 'auto':
+-                cats = _encode(Xi)
++                cats = _encode(Xi_array)
+             else:
+-                cats = np.array(self._categories[i], dtype=X.dtype)
++                # For DataFrames, use the original column dtype if possible
++                if isinstance(X, pd.DataFrame):
++                    cats = np.array(self._categories[i], dtype=Xi_array.dtype)
++                else:
++                    cats = np.array(self._categories[i], dtype=X.dtype)
++                    
+                 if handle_unknown == 'error':
+-                    diff = _encode_check_unknown(Xi, cats)
++                    diff = _encode_check_unknown(Xi_array, cats)
+                     if diff:
+                         msg = ("Found unknown categories {0} in column {1}"
+                                " during fit".format(diff, i))
+@@ -83,12 +108,43 @@ class _BaseEncoder(BaseEstimator, TransformerMixin):
+         X = self._check_X(X)
+ 
+         _, n_features = X.shape
+-        X_int = np.zeros_like(X, dtype=np.int)
+-        X_mask = np.ones_like(X, dtype=np.bool)
++        
++        # Initialize output arrays
++        if isinstance(X, pd.DataFrame):
++            # For DataFrames, we need to create arrays with appropriate dtypes
++            X_int = np.zeros((X.shape[0], n_features), dtype=np.int)
++            X_mask = np.ones((X.shape[0], n_features), dtype=np.bool)
++        else:
++            X_int = np.zeros_like(X, dtype=np.int)
++            X_mask = np.ones_like(X, dtype=np.bool)
+ 
+         for i in range(n_features):
+-            Xi = X[:, i]
+-            diff, valid_mask = _encode_check_unknown(Xi, self.categories_[i],
++            if isinstance(X, pd.DataFrame):
++                # Get column by position, not name
++                Xi = X.iloc[:, i]
++                
++                # Handle missing values for pandas Series
++                if Xi.isna().any():
++                    # Mark missing values in mask
++                    na_mask = Xi.isna().values
++                    X_mask[:, i] = ~na_mask
++                    
++                    # Create a copy of the column with NaN values replaced
++                    Xi_copy = Xi.copy()
++                    # Fill NaN with a placeholder value (first category)
++                    if len(self.categories_[i]) > 0:
++                        Xi_copy.fillna(self.categories_[i][0], inplace=True)
++                    else:
++                        # If no categories, use a default value
++                        Xi_copy.fillna(0, inplace=True)
++                    
++                    Xi_array = Xi_copy.values
++                else:
++                    Xi_array = Xi.values
++            else:
++                Xi_array = X[:, i]
++                
++            diff, valid_mask = _encode_check_unknown(Xi_array, self.categories_[i],
+                                                      return_mask=True)
+ 
+             if not np.all(valid_mask):
+@@ -100,17 +156,17 @@ class _BaseEncoder(BaseEstimator, TransformerMixin):
+                     # Set the problematic rows to an acceptable value and
+                     # continue `The rows are marked `X_mask` and will be
+                     # removed later.
+-                    X_mask[:, i] = valid_mask
++                    X_mask[:, i] = X_mask[:, i] & valid_mask
+                     # cast Xi into the largest string type necessary
+                     # to handle different lengths of numpy strings
+                     if (self.categories_[i].dtype.kind in ('U', 'S')
+-                            and self.categories_[i].itemsize > Xi.itemsize):
+-                        Xi = Xi.astype(self.categories_[i].dtype)
++                            and self.categories_[i].itemsize > Xi_array.itemsize):
++                        Xi_array = Xi_array.astype(self.categories_[i].dtype)
+                     else:
+-                        Xi = Xi.copy()
++                        Xi_array = Xi_array.copy()
+ 
+-                    Xi[~valid_mask] = self.categories_[i][0]
+-            _, encoded = _encode(Xi, self.categories_[i], encode=True)
++                    Xi_array[~valid_mask] = self.categories_[i][0]
++            _, encoded = _encode(Xi_array, self.categories_[i], encode=True)
+             X_int[:, i] = encoded
+ 
+         return X_int, X_mask

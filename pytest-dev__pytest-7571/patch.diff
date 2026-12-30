@@ -1,0 +1,14 @@
+diff --git a/src/_pytest/logging.py b/src/_pytest/logging.py
+index 11031f2f2..3bcbcc735 100644
+--- a/src/_pytest/logging.py
++++ b/src/_pytest/logging.py
+@@ -356,6 +356,9 @@ class LogCaptureFixture:
+         for logger_name, level in self._initial_logger_levels.items():
+             logger = logging.getLogger(logger_name)
+             logger.setLevel(level)
++        
++        # Reset the handler level to 0 (NOTSET)
++        self.handler.setLevel(0)
+ 
+     @property
+     def handler(self) -> LogCaptureHandler:

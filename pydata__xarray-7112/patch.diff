@@ -1,0 +1,108 @@
+diff --git a/xarray/core/utils.py b/xarray/core/utils.py
+index 0320ea81..a388e8b3 100644
+--- a/xarray/core/utils.py
++++ b/xarray/core/utils.py
+@@ -2,6 +2,7 @@
+ from __future__ import annotations
+ 
+ import contextlib
++import copy
+ import functools
+ import io
+ import itertools
+@@ -990,6 +991,70 @@ def contains_only_dask_or_numpy(obj) -> bool:
+     if isinstance(obj, DataArray):
+         obj = obj._to_temp_dataset()
+ 
++
++def safe_deepcopy(obj, memo=None):
++    """A wrapper around copy.deepcopy that handles circular references.
++    
++    This function is designed to prevent RecursionError when copying objects
++    with circular references, such as DataArrays that reference each other
++    in their attributes.
++    
++    Parameters
++    ----------
++    obj : any
++        The object to deep copy
++    memo : dict, optional
++        A dictionary to keep track of objects that have already been copied
++        
++    Returns
++    -------
++    any
++        A deep copy of the input object
++    """
++    if memo is None:
++        memo = {}
++    
++    obj_id = id(obj)
++    if obj_id in memo:
++        return memo[obj_id]
++    
++    # Handle basic types that don't need special treatment
++    if isinstance(obj, (str, int, float, bool, type(None))):
++        return obj
++    
++    # Handle lists
++    if isinstance(obj, list):
++        memo[obj_id] = result = []
++        for item in obj:
++            result.append(safe_deepcopy(item, memo))
++        return result
++    
++    # Handle dictionaries
++    if isinstance(obj, dict):
++        memo[obj_id] = result = {}
++        for key, value in obj.items():
++            # Copy both the key and value
++            copied_key = safe_deepcopy(key, memo)
++            copied_value = safe_deepcopy(value, memo)
++            result[copied_key] = copied_value
++        return result
++    
++    # Handle tuples
++    if isinstance(obj, tuple):
++        memo[obj_id] = result = []
++        for item in obj:
++            result.append(safe_deepcopy(item, memo))
++        return tuple(result)
++    
++    # For other types, use the standard deepcopy
++    try:
++        memo[obj_id] = result = copy.deepcopy(obj, memo)
++        return result
++    except RecursionError:
++        # If we hit a recursion error, return the original object
++        # This breaks the circular reference
++        return obj
++
+     return all(
+         [
+             isinstance(var.data, np.ndarray) or is_duck_dask_array(var.data)
+diff --git a/xarray/core/variable.py b/xarray/core/variable.py
+index 0733d0d5..acf70b87 100644
+--- a/xarray/core/variable.py
++++ b/xarray/core/variable.py
+@@ -974,6 +974,8 @@ class Variable(AbstractArray, NdimSizeLenMixin, VariableArithmetic):
+         --------
+         pandas.DataFrame.copy
+         """
++        from .utils import safe_deepcopy
++        
+         if data is None:
+             ndata = self._data
+ 
+@@ -993,8 +995,9 @@ class Variable(AbstractArray, NdimSizeLenMixin, VariableArithmetic):
+                     )
+                 )
+ 
+-        attrs = copy.deepcopy(self._attrs) if deep else copy.copy(self._attrs)
+-        encoding = copy.deepcopy(self._encoding) if deep else copy.copy(self._encoding)
++        # Use safe_deepcopy for attributes to handle circular references
++        attrs = safe_deepcopy(self._attrs) if deep else copy.copy(self._attrs)
++        encoding = safe_deepcopy(self._encoding) if deep else copy.copy(self._encoding)
+ 
+         # note: dims is already an immutable tuple
+         return self._replace(data=ndata, attrs=attrs, encoding=encoding)

@@ -1,0 +1,106 @@
+diff --git a/sklearn/preprocessing/__init__.py b/sklearn/preprocessing/__init__.py
+index 0563dd018..99ae7b09d 100644
+--- a/sklearn/preprocessing/__init__.py
++++ b/sklearn/preprocessing/__init__.py
+@@ -33,7 +33,7 @@ from .label import LabelEncoder
+ from .label import MultiLabelBinarizer
+ 
+ from ._target import TransformedTargetRegressor
+-from .imputation import Imputer
++from .imputation import Imputer, row_impute
+ 
+ 
+ __all__ = [
+@@ -65,4 +65,5 @@ __all__ = [
+     'label_binarize',
+     'quantile_transform',
+     'power_transform',
++    'row_impute',
+ ]
+diff --git a/sklearn/preprocessing/imputation.py b/sklearn/preprocessing/imputation.py
+index 43c5089e1..1070970c5 100644
+--- a/sklearn/preprocessing/imputation.py
++++ b/sklearn/preprocessing/imputation.py
+@@ -21,6 +21,7 @@ map = six.moves.map
+ 
+ __all__ = [
+     'Imputer',
++    'row_impute',
+ ]
+ 
+ 
+@@ -32,6 +33,45 @@ def _get_mask(X, value_to_mask):
+         return X == value_to_mask
+ 
+ 
++def row_impute(X, **kwargs):
++    """Impute missing values along rows by transposing the data.
++    
++    This is a helper function to provide a convenient way to impute along
++    rows instead of columns. It is equivalent to using an Imputer with
++    axis=1, which is deprecated.
++    
++    Parameters
++    ----------
++    X : {array-like, sparse matrix}, shape (n_samples, n_features)
++        Input data, where ``n_samples`` is the number of samples and
++        ``n_features`` is the number of features.
++    
++    **kwargs : key, value mappings
++        All other keyword arguments are passed to the Imputer constructor.
++    
++    Returns
++    -------
++    X_imputed : {array-like, sparse matrix}, shape (n_samples, n_features)
++        Data with imputed values.
++    
++    Examples
++    --------
++    >>> import numpy as np
++    >>> from sklearn.preprocessing import row_impute
++    >>> X = np.array([[1, 2, np.nan], [3, np.nan, 5], [np.nan, 6, 7]])
++    >>> row_impute(X)
++    array([[1. , 2. , 1.5],
++           [3. , 4. , 5. ],
++           [6.5, 6. , 7. ]])
++    """
++    if 'axis' in kwargs:
++        warnings.warn("The 'axis' parameter is ignored in row_impute. "
++                     "Data is always imputed along rows.", UserWarning)
++        kwargs.pop('axis')
++    
++    return Imputer(**kwargs).fit_transform(X.T).T
++
++
+ def _most_frequent(array, extra_value, n_repeat):
+     """Compute the most frequent value in a 1d array extended with
+        [extra_value] * n_repeat, where extra_value is assumed to be not part
+@@ -86,7 +126,12 @@ class Imputer(BaseEstimator, TransformerMixin):
+         The axis along which to impute.
+ 
+         - If `axis=0`, then impute along columns.
+-        - If `axis=1`, then impute along rows.
++        - If `axis=1`, then impute along rows. This is deprecated
++          and will be removed in 0.25. See :ref:`other imputation strategies
++          <impute_function_transformer>` for alternatives.
++        
++        .. deprecated:: 0.19
++           Using ``axis=1`` is deprecated in 0.19 and support will be removed in 0.25.
+ 
+     verbose : integer, optional (default=0)
+         Controls the verbosity of the imputer.
+@@ -121,6 +166,14 @@ class Imputer(BaseEstimator, TransformerMixin):
+         self.axis = axis
+         self.verbose = verbose
+         self.copy = copy
++        
++        if axis == 1:
++            warnings.warn(
++                "The axis parameter is deprecated and will be removed in "
++                "version 0.25. To impute along rows, use "
++                "sklearn.preprocessing.FunctionTransformer (with the "
++                "function np.transpose and validate=False) before and after "
++                "the imputer.", DeprecationWarning)
+ 
+     def fit(self, X, y=None):
+         """Fit the imputer on X.

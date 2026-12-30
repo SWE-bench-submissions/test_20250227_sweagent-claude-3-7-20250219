@@ -1,0 +1,74 @@
+diff --git a/pylint/lint/expand_modules.py b/pylint/lint/expand_modules.py
+index 289e1afce..fc6a7c7c3 100644
+--- a/pylint/lint/expand_modules.py
++++ b/pylint/lint/expand_modules.py
+@@ -16,7 +16,18 @@ from pylint.typing import ErrorDescriptionDict, ModuleDescriptionDict
+ 
+ def _modpath_from_file(filename: str, is_namespace: bool, path: list[str]) -> list[str]:
+     def _is_package_cb(inner_path: str, parts: list[str]) -> bool:
+-        return modutils.check_modpath_has_init(inner_path, parts) or is_namespace
++        # Check if the directory has an __init__.py file
++        has_init = modutils.check_modpath_has_init(inner_path, parts)
++        
++        # Check if the directory has a file with the same name
++        if not has_init and parts:
++            dir_path = os.path.join(inner_path, *parts[:-1]) if len(parts) > 1 else inner_path
++            dir_name = parts[-1] if parts else os.path.basename(inner_path)
++            same_name_file = os.path.join(dir_path, f"{dir_name}.py")
++            if os.path.exists(same_name_file):
++                return True
++        
++        return has_init or is_namespace
+ 
+     return modutils.modpath_from_file_with_callback(
+         filename, path=path, is_package_cb=_is_package_cb
+@@ -24,17 +35,27 @@ def _modpath_from_file(filename: str, is_namespace: bool, path: list[str]) -> li
+ 
+ 
+ def get_python_path(filepath: str) -> str:
+-    """TODO This get the python path with the (bad) assumption that there is always
+-    an __init__.py.
+-
+-    This is not true since python 3.3 and is causing problem.
++    """Get the python path for a given filepath.
++    
++    This function handles both traditional packages with __init__.py files
++    and namespace packages without __init__.py files.
++    It also handles the case where a directory and a file within it have the same name.
+     """
+     dirname = os.path.realpath(os.path.expanduser(filepath))
+     if not os.path.isdir(dirname):
+         dirname = os.path.dirname(dirname)
+     while True:
+-        if not os.path.exists(os.path.join(dirname, "__init__.py")):
++        # Check for __init__.py
++        init_path = os.path.join(dirname, "__init__.py")
++        # Check for a file with the same name as the directory
++        dir_basename = os.path.basename(dirname)
++        same_name_file = os.path.join(dirname, f"{dir_basename}.py")
++        
++        # If neither __init__.py nor a file with the same name as the directory exists,
++        # we've found the python path
++        if not os.path.exists(init_path) and not os.path.exists(same_name_file):
+             return dirname
++        
+         old_dirname = dirname
+         dirname = os.path.dirname(dirname)
+         if old_dirname == dirname:
+@@ -98,9 +119,13 @@ def expand_modules(
+             # suppose it's a module or package
+             modname = something
+             try:
+-                filepath = modutils.file_from_modpath(
+-                    modname.split("."), path=additional_search_path
+-                )
++                # Check if there's a file with the same name as the directory
++                if os.path.isdir(modname) and os.path.exists(os.path.join(modname, f"{os.path.basename(modname)}.py")):
++                    filepath = os.path.join(modname, f"{os.path.basename(modname)}.py")
++                else:
++                    filepath = modutils.file_from_modpath(
++                        modname.split("."), path=additional_search_path
++                    )
+                 if filepath is None:
+                     continue
+             except (ImportError, SyntaxError) as ex:

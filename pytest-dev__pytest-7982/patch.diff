@@ -1,0 +1,44 @@
+diff --git a/src/_pytest/pathlib.py b/src/_pytest/pathlib.py
+index f0bdb1481..00032d3d5 100644
+--- a/src/_pytest/pathlib.py
++++ b/src/_pytest/pathlib.py
+@@ -549,17 +549,33 @@ def resolve_package_path(path: Path) -> Optional[Path]:
+ 
+ 
+ def visit(
+-    path: str, recurse: Callable[["os.DirEntry[str]"], bool]
++    path: str, recurse: Callable[["os.DirEntry[str]"], bool], _visited=None
+ ) -> Iterator["os.DirEntry[str]"]:
+     """Walk a directory recursively, in breadth-first order.
+ 
+     Entries at each directory level are sorted.
+     """
+-    entries = sorted(os.scandir(path), key=lambda entry: entry.name)
+-    yield from entries
+-    for entry in entries:
+-        if entry.is_dir(follow_symlinks=False) and recurse(entry):
+-            yield from visit(entry.path, recurse)
++    if _visited is None:
++        _visited = set()
++    
++    real_path = os.path.realpath(path)
++    if real_path in _visited:
++        return
++    _visited.add(real_path)
++    
++    try:
++        entries = sorted(os.scandir(path), key=lambda entry: entry.name)
++        yield from entries
++        for entry in entries:
++            try:
++                if entry.is_dir() and recurse(entry):
++                    yield from visit(entry.path, recurse, _visited)
++            except OSError:
++                # Skip entries that can't be accessed (e.g., broken symlinks)
++                continue
++    except OSError:
++        # Skip directories that can't be accessed
++        return
+ 
+ 
+ def absolutepath(path: Union[Path, str]) -> Path:

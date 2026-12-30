@@ -1,0 +1,131 @@
+diff --git a/changelog/8100.feature.rst b/changelog/8100.feature.rst
+new file mode 100644
+index 000000000..5e4763175
+--- /dev/null
++++ b/changelog/8100.feature.rst
+@@ -0,0 +1 @@
++Added a new hook ``pytest_markeval_namespace`` that allows plugins to contribute additional global variables for the evaluation of skipif/xfail conditions.
+\ No newline at end of file
+diff --git a/doc/en/reference.rst b/doc/en/reference.rst
+index f62b51414..2b4c1be7d 100644
+--- a/doc/en/reference.rst
++++ b/doc/en/reference.rst
+@@ -652,6 +652,7 @@ Initialization hooks called for plugins and ``conftest.py`` files.
+ .. autofunction:: pytest_addoption
+ .. autofunction:: pytest_addhooks
+ .. autofunction:: pytest_configure
++.. autofunction:: pytest_markeval_namespace
+ .. autofunction:: pytest_unconfigure
+ .. autofunction:: pytest_sessionstart
+ .. autofunction:: pytest_sessionfinish
+diff --git a/doc/en/skipping.rst b/doc/en/skipping.rst
+index 282820545..1737f6017 100644
+--- a/doc/en/skipping.rst
++++ b/doc/en/skipping.rst
+@@ -136,6 +136,8 @@ so they are supported mainly for backward compatibility reasons.
+ 
+ **Reference**: :ref:`pytest.mark.skipif ref`
+ 
++For information on providing additional globals to your skipif expressions, see :ref:`contributing_global_vars`.
++
+ 
+ Skip all test functions of a class or module
+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+@@ -163,6 +165,38 @@ If you want to skip all test functions of a module, you may use the
+ If multiple ``skipif`` decorators are applied to a test function, it
+ will be skipped if any of the skip conditions is true.
+ 
++.. _contributing_global_vars:
++
++Contributing additional globals for skipif/xfail evaluation
++~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++
++By default, pytest's skipif/xfail evaluation provides the following globals:
++``os``, ``sys``, ``platform``, and ``config``. If you need to use additional
++globals in your skipif/xfail expressions, you can use the ``pytest_markeval_namespace``
++hook to add them:
++
++.. code-block:: python
++
++    # conftest.py or plugin
++    import math
++    import datetime
++
++    @pytest.hookimpl
++    def pytest_markeval_namespace():
++        return {"math": math, "datetime": datetime}
++
++This allows you to use these additional globals in your skipif/xfail expressions:
++
++.. code-block:: python
++
++    @pytest.mark.skipif("math.pi > 3", reason="math.pi is greater than 3")
++    def test_function():
++        ...
++
++    @pytest.mark.xfail("datetime.datetime.now().year > 2020", reason="current year is greater than 2020")
++    def test_another_function():
++        ...
++
+ .. _`whole class- or module level`: mark.html#scoped-marking
+ 
+ 
+@@ -264,6 +298,8 @@ internally by raising a known exception.
+ 
+ **Reference**: :ref:`pytest.mark.xfail ref`
+ 
++For information on providing additional globals to your xfail expressions, see :ref:`contributing_global_vars`.
++
+ 
+ ``condition`` parameter
+ ~~~~~~~~~~~~~~~~~~~~~~~
+diff --git a/src/_pytest/hookspec.py b/src/_pytest/hookspec.py
+index 33ca782cf..5edd2e199 100644
+--- a/src/_pytest/hookspec.py
++++ b/src/_pytest/hookspec.py
+@@ -132,6 +132,18 @@ def pytest_configure(config: "Config") -> None:
+     """
+ 
+ 
++@hookspec(firstresult=True)
++def pytest_markeval_namespace(config: "Config") -> Dict[str, Any]:
++    """Called when constructing the globals dictionary used for evaluating string conditions
++    in pytest.mark.skipif and pytest.mark.xfail.
++
++    This hook is called for each pytest.mark.skipif and pytest.mark.xfail with a string condition.
++    
++    :param _pytest.config.Config config: The pytest config object.
++    :returns: Dictionary of additional globals to add to the namespace.
++    """
++
++
+ # -------------------------------------------------------------------------
+ # Bootstrapping hooks called for plugins registered early enough:
+ # internal and 3rd party plugins.
+diff --git a/src/_pytest/skipping.py b/src/_pytest/skipping.py
+index afc3610eb..c71811b0c 100644
+--- a/src/_pytest/skipping.py
++++ b/src/_pytest/skipping.py
+@@ -79,6 +79,9 @@ def pytest_configure(config: Config) -> None:
+         "raises, and if the test fails in other ways, it will be reported as "
+         "a true failure. See https://docs.pytest.org/en/stable/reference.html#pytest-mark-xfail",
+     )
++    
++    # Initialize the hook that allows plugins to contribute additional globals for skipif/xfail
++    config.hook.pytest_markeval_namespace(config=config)
+ 
+ 
+ def evaluate_condition(item: Item, mark: Mark, condition: object) -> Tuple[bool, str]:
+@@ -98,6 +101,12 @@ def evaluate_condition(item: Item, mark: Mark, condition: object) -> Tuple[bool,
+             "platform": platform,
+             "config": item.config,
+         }
++        
++        # Get additional globals from the pytest_markeval_namespace hook
++        hook_globals = item.config.hook.pytest_markeval_namespace(config=item.config)
++        if hook_globals:
++            globals_.update(hook_globals)
++            
+         if hasattr(item, "obj"):
+             globals_.update(item.obj.__globals__)  # type: ignore[attr-defined]
+         try:

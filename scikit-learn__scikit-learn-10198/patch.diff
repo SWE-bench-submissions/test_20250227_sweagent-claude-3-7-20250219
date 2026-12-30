@@ -1,0 +1,32 @@
+diff --git a/sklearn/preprocessing/data.py b/sklearn/preprocessing/data.py
+index e3c72d688..c1fec265f 100644
+--- a/sklearn/preprocessing/data.py
++++ b/sklearn/preprocessing/data.py
+@@ -2681,3 +2681,27 @@ class CategoricalEncoder:
+             "CategoricalEncoder briefly existed in 0.20dev. Its functionality "
+             "has been rolled into the OneHotEncoder and OrdinalEncoder. "
+             "This stub will be removed in version 0.21.")
++            
++    def get_feature_names(self, input_features=None):
++        """
++        Return feature names for output features.
++        
++        Parameters
++        ----------
++        input_features : list of string, length n_features, optional
++            String names for input features if available. By default,
++            "x0", "x1", ... "xn_features" is used.
++            
++        Returns
++        -------
++        output_feature_names : list of string, length n_output_features
++        
++        Raises
++        ------
++        RuntimeError
++            This is a stub method that will always raise a RuntimeError.
++        """
++        raise RuntimeError(
++            "CategoricalEncoder briefly existed in 0.20dev. Its functionality "
++            "has been rolled into the OneHotEncoder and OrdinalEncoder. "
++            "This stub will be removed in version 0.21.")

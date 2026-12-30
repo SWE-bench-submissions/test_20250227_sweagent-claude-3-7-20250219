@@ -1,0 +1,31 @@
+diff --git a/pylint/__pkginfo__.py b/pylint/__pkginfo__.py
+index 8316089ec..6c1a3ffec 100644
+--- a/pylint/__pkginfo__.py
++++ b/pylint/__pkginfo__.py
+@@ -9,4 +9,25 @@ except DistributionNotFound:
+     __version__ = "2.8.2+"
+ 
+ # Kept for compatibility reason, see https://github.com/PyCQA/pylint/issues/4399
+-numversion = tuple(__version__.split("."))
++# Convert version string to tuple of integers for the first three elements (major, minor, patch)
++# This is needed for compatibility with plugins like pylint-quotes
++version_parts = __version__.split(".")
++numversion = []
++
++# Process each part of the version string
++for i, part in enumerate(version_parts):
++    if i < 3:
++        # For the first three elements (major, minor, patch), convert to integers
++        # Handle cases where the part might contain non-numeric characters (e.g., '3dev1', '2+', etc.)
++        try:
++            # Extract the numeric part by removing any non-numeric suffix
++            numeric_part = part.split("+")[0].split("dev")[0].split("a")[0].split("b")[0].split("rc")[0]
++            numversion.append(int(numeric_part))
++        except (ValueError, IndexError):
++            # If conversion fails, keep the original string
++            numversion.append(part)
++    else:
++        # Keep any additional version parts as strings
++        numversion.append(part)
++
++numversion = tuple(numversion)

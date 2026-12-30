@@ -1,0 +1,22 @@
+diff --git a/src/_pytest/_io/terminalwriter.py b/src/_pytest/_io/terminalwriter.py
+index 70bb2e2dc..59460654d 100644
+--- a/src/_pytest/_io/terminalwriter.py
++++ b/src/_pytest/_io/terminalwriter.py
+@@ -23,10 +23,16 @@ def get_terminal_width() -> int:
+ 
+ 
+ def should_do_markup(file: TextIO) -> bool:
+-    if os.environ.get("PY_COLORS") == "1":
++    # NO_COLOR takes precedence over everything else
++    if os.environ.get("NO_COLOR") is not None:
++        return False
++    # PY_COLORS=1 or FORCE_COLOR forces colors
++    if os.environ.get("PY_COLORS") == "1" or os.environ.get("FORCE_COLOR") is not None:
+         return True
++    # PY_COLORS=0 disables colors
+     if os.environ.get("PY_COLORS") == "0":
+         return False
++    # Default behavior: colors if output is a TTY
+     return (
+         hasattr(file, "isatty")
+         and file.isatty()

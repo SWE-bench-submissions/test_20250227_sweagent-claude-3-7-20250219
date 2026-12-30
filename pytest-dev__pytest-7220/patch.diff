@@ -1,0 +1,43 @@
+diff --git a/src/_pytest/_code/code.py b/src/_pytest/_code/code.py
+index 7b17d7612..f55835485 100644
+--- a/src/_pytest/_code/code.py
++++ b/src/_pytest/_code/code.py
+@@ -1115,7 +1115,18 @@ class ReprFileLocation(TerminalRepr):
+         i = msg.find("\n")
+         if i != -1:
+             msg = msg[:i]
+-        tw.write(self.path, bold=True, red=True)
++        
++        # If the path starts with ".." (which happens when the working directory
++        # has been changed by a fixture), use the basename instead
++        import os
++        display_path = self.path
++        if display_path.startswith("..") and not os.path.isabs(display_path):
++            # Get the basename of the file (the filename without the directory)
++            basename = os.path.basename(display_path)
++            # Use the basename directly
++            display_path = basename
++        
++        tw.write(display_path, bold=True, red=True)
+         tw.line(":{}: {}".format(self.lineno, msg))
+ 
+ 
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index bb5034ab1..ee55f1e07 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -906,9 +906,13 @@ class Config:
+                 sys.stderr.flush()
+ 
+     def cwd_relative_nodeid(self, nodeid):
+-        # nodeid's are relative to the rootpath, compute relative to cwd
++        # nodeid's are relative to the rootpath, compute relative to invocation_dir
++        # not the current working directory which might have been changed by a fixture
+         if self.invocation_dir != self.rootdir:
+             fullpath = self.rootdir.join(nodeid)
++            # Use the original invocation directory to calculate the relative path
++            # This ensures that even if the current working directory changes during test execution,
++            # the path in error messages will still be relative to the original invocation directory
+             nodeid = self.invocation_dir.bestrelpath(fullpath)
+         return nodeid
+ 

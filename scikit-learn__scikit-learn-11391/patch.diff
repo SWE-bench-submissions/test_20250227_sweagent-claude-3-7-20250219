@@ -1,0 +1,25 @@
+diff --git a/sklearn/impute.py b/sklearn/impute.py
+index 836bfb016..99ab1f65d 100644
+--- a/sklearn/impute.py
++++ b/sklearn/impute.py
+@@ -53,9 +53,17 @@ def _get_mask(X, value_to_mask):
+             return _object_dtype_isnan(X)
+ 
+     else:
+-        # X == value_to_mask with object dytpes does not always perform
+-        # element-wise for old versions of numpy
+-        return np.equal(X, value_to_mask)
++        # Check for type compatibility between X and value_to_mask
++        if isinstance(value_to_mask, str) and X.dtype.kind in ("i", "u", "f"):
++            # String missing_values can't be in numeric array
++            return np.zeros(X.shape, dtype=bool)
++        elif isinstance(value_to_mask, (int, float)) and X.dtype.kind == "U":
++            # Numeric missing_values can't be in string array
++            return np.zeros(X.shape, dtype=bool)
++        else:
++            # X == value_to_mask with object dytpes does not always perform
++            # element-wise for old versions of numpy
++            return np.equal(X, value_to_mask)
+ 
+ 
+ def _most_frequent(array, extra_value, n_repeat):

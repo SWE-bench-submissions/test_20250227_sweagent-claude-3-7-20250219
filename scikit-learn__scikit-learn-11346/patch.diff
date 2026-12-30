@@ -1,0 +1,15 @@
+diff --git a/sklearn/decomposition/dict_learning.py b/sklearn/decomposition/dict_learning.py
+index 85c539591..b719702aa 100644
+--- a/sklearn/decomposition/dict_learning.py
++++ b/sklearn/decomposition/dict_learning.py
+@@ -287,7 +287,9 @@ def sparse_encode(X, dictionary, gram=None, cov=None, algorithm='lasso_lars',
+         gram = np.dot(dictionary, dictionary.T)
+ 
+     if cov is None and algorithm != 'lasso_cd':
+-        copy_cov = False
++        # When using parallel processing, we need to ensure that cov is copied
++        # before being modified, as joblib memory-maps arrays which are read-only
++        copy_cov = n_jobs > 1
+         cov = np.dot(dictionary, X.T)
+ 
+     if algorithm in ('lars', 'omp'):

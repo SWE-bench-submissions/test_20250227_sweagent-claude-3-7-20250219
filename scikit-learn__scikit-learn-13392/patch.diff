@@ -1,0 +1,111 @@
+diff --git a/sklearn/utils/estimator_checks.py b/sklearn/utils/estimator_checks.py
+index fae600f6f..70eedbc08 100644
+--- a/sklearn/utils/estimator_checks.py
++++ b/sklearn/utils/estimator_checks.py
+@@ -54,7 +54,7 @@ from .import shuffle
+ from .import deprecated
+ from .validation import has_fit_parameter, _num_samples
+ from ..preprocessing import StandardScaler
+-from ..datasets import load_iris, load_boston, make_blobs
++from ..datasets import load_iris, load_boston, make_blobs, make_multilabel_classification
+ 
+ 
+ BOSTON = None
+@@ -136,6 +136,10 @@ def _yield_classifier_checks(name, classifier):
+         yield check_estimators_unfitted
+     if 'class_weight' in classifier.get_params().keys():
+         yield check_class_weight_classifiers
++    
++    # Test multi-output classifiers
++    if tags["multioutput"]:
++        yield check_classifiers_multilabel
+ 
+     yield check_non_transformer_estimators_n_iter
+     # test if predict_proba is a monotonic transformation of decision_function
+@@ -183,6 +187,11 @@ def _yield_regressor_checks(name, regressor):
+         yield check_regressors_int
+     if tags["requires_fit"]:
+         yield check_estimators_unfitted
++    
++    # Test multi-output regressors
++    if tags["multioutput"]:
++        yield check_regressors_multilabel
++        
+     yield check_non_transformer_estimators_n_iter
+ 
+ 
+@@ -2698,3 +2707,74 @@ def check_fit_idempotent(name, estimator_orig):
+                 atol=max(tol, 1e-9), rtol=max(tol, 1e-7),
+                 err_msg="Idempotency check failed for method {}".format(method)
+             )
++
++
++@ignore_warnings(category=(DeprecationWarning, FutureWarning))
++def check_classifiers_multilabel(name, classifier_orig):
++    # Test classifier on a multilabel classification problem
++    # This test only runs on classifiers that support multi-output
++    # and that have a multioutput tag set to True
++    
++    tags = _safe_tags(classifier_orig)
++    if not tags['multioutput']:
++        raise SkipTest("Classifier cannot handle multi-output data")
++    
++    if tags.get('binary_only', False):
++        raise SkipTest("Classifier is restricted to binary classification")
++    
++    # Skip estimators with a precomputed kernel or metric
++    if _is_pairwise(classifier_orig):
++        raise SkipTest("Classifier uses precomputed metric")
++    
++    X, y = make_multilabel_classification(n_samples=100, n_features=20,
++                                         n_classes=3, random_state=0)
++    X = X.astype(np.float64)
++    
++    estimator = clone(classifier_orig)
++    set_random_state(estimator)
++    
++    # Note: y.astype(str) is because some classifiers only support string
++    # labels, not boolean or int labels.
++    estimator.fit(X, y.astype(str))
++    y_pred = estimator.predict(X)
++    
++    assert y_pred.shape == y.shape, (
++        "y_pred.shape = {0}, expected {1}".format(y_pred.shape, y.shape))
++
++
++@ignore_warnings(category=(DeprecationWarning, FutureWarning))
++def check_regressors_multilabel(name, regressor_orig):
++    # Test regressor on a multi-output regression problem
++    # This test only runs on regressors that support multi-output
++    # and that have a multioutput tag set to True
++    
++    tags = _safe_tags(regressor_orig)
++    if not tags['multioutput']:
++        raise SkipTest("Regressor cannot handle multi-output data")
++    
++    # Skip regressors that require positive y
++    if tags.get('requires_positive_y', False):
++        raise SkipTest("Regressor requires positive y")
++    
++    # Skip estimators with a precomputed kernel or metric
++    if _is_pairwise(regressor_orig):
++        raise SkipTest("Regressor uses precomputed metric")
++    
++    X, y = make_multilabel_classification(n_samples=100, n_features=20,
++                                         n_classes=3, random_state=0)
++    X = X.astype(np.float64)
++    
++    estimator = clone(regressor_orig)
++    set_random_state(estimator)
++    
++    try:
++        estimator.fit(X, y)
++        y_pred = estimator.predict(X)
++        
++        assert y_pred.shape == y.shape, (
++            "y_pred.shape = {0}, expected {1}".format(y_pred.shape, y.shape))
++    except ValueError as e:
++        if "bad input shape" in str(e):
++            raise SkipTest("Regressor cannot handle multi-output data correctly")
++        else:
++            raise

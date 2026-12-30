@@ -1,0 +1,99 @@
+diff --git a/doc/en/example/nonpython/conftest.py b/doc/en/example/nonpython/conftest.py
+index 6e5a57092..559ccc005 100644
+--- a/doc/en/example/nonpython/conftest.py
++++ b/doc/en/example/nonpython/conftest.py
+@@ -15,6 +15,30 @@ class YamlFile(pytest.File):
+         raw = yaml.safe_load(self.fspath.open())
+         for name, spec in sorted(raw.items()):
+             yield YamlItem.from_parent(self, name=name, spec=spec)
++            
++    def gethookproxy(self, fspath):
++        """
++        Get a hook proxy for the given fspath.
++        
++        This method is required by pytest's FSCollector abstract class.
++        """
++        return self.session.gethookproxy(fspath)
++    
++    def isinitpath(self, path):
++        """
++        Return True if path is an initial path.
++        
++        This method is required by pytest's FSCollector abstract class.
++        """
++        return self.session.isinitpath(path)
++    
++    def get_closest_marker(self, name, default=None):
++        """
++        Return the closest marker matching the name.
++        
++        This method is required by pytest's Node abstract class.
++        """
++        return next(self.iter_markers(name=name), default)
+ 
+ 
+ class YamlItem(pytest.Item):
+@@ -41,6 +65,14 @@ class YamlItem(pytest.Item):
+ 
+     def reportinfo(self):
+         return self.fspath, 0, "usecase: {}".format(self.name)
++        
++    def get_closest_marker(self, name, default=None):
++        """
++        Return the closest marker matching the name.
++        
++        This method is required by pytest's Node abstract class.
++        """
++        return next(self.iter_markers(name=name), default)
+ 
+ 
+ class YamlException(Exception):
+diff --git a/testing/conftest.py b/testing/conftest.py
+index a667be42f..5e882f6fb 100644
+--- a/testing/conftest.py
++++ b/testing/conftest.py
+@@ -121,11 +121,43 @@ def dummy_yaml_custom_test(testdir):
+         class YamlFile(pytest.File):
+             def collect(self):
+                 yield YamlItem.from_parent(name=self.fspath.basename, parent=self)
++                
++            def gethookproxy(self, fspath):
++                '''
++                Get a hook proxy for the given fspath.
++                
++                This method is required by pytest's FSCollector abstract class.
++                '''
++                return self.session.gethookproxy(fspath)
++            
++            def isinitpath(self, path):
++                '''
++                Return True if path is an initial path.
++                
++                This method is required by pytest's FSCollector abstract class.
++                '''
++                return self.session.isinitpath(path)
++            
++            def get_closest_marker(self, name, default=None):
++                '''
++                Return the closest marker matching the name.
++                
++                This method is required by pytest's Node abstract class.
++                '''
++                return next(self.iter_markers(name=name), default)
+ 
+         class YamlItem(pytest.Item):
+             def runtest(self):
+                 pass
+-    """
++                
++            def get_closest_marker(self, name, default=None):
++                '''
++                Return the closest marker matching the name.
++                
++                This method is required by pytest's Node abstract class.
++                '''
++                return next(self.iter_markers(name=name), default)
++        """
+     )
+     testdir.makefile(".yaml", test1="")
+ 

@@ -1,0 +1,24 @@
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 377357846..ef777788f 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -1263,6 +1263,9 @@ def _show_fixtures_per_test(config, session):
+             funcargspec = "{} -- {}".format(argname, bestrel)
+         else:
+             funcargspec = argname
++        scope = fixture_def.scope
++        if scope != "function":  # function is the default scope, so only show non-default scopes
++            funcargspec = "{} [scope: {}]".format(funcargspec, scope)
+         tw.line(funcargspec, green=True)
+         fixture_doc = fixture_def.func.__doc__
+         if fixture_doc:
+@@ -1346,6 +1349,9 @@ def _showfixtures_main(config, session):
+             funcargspec = "%s -- %s" % (argname, bestrel)
+         else:
+             funcargspec = argname
++        scope = fixturedef.scope
++        if scope != "function":  # function is the default scope, so only show non-default scopes
++            funcargspec = "%s [scope: %s]" % (funcargspec, scope)
+         tw.line(funcargspec, green=True)
+         loc = getlocation(fixturedef.func, curdir)
+         doc = fixturedef.func.__doc__ or ""

@@ -1,0 +1,15 @@
+diff --git a/src/_pytest/capture.py b/src/_pytest/capture.py
+index a64c72b5a..3d04f20a5 100644
+--- a/src/_pytest/capture.py
++++ b/src/_pytest/capture.py
+@@ -642,7 +642,9 @@ class SysCaptureBinary:
+         self._state = "resumed"
+ 
+     def writeorg(self, data):
+-        self._old.write(data)
++        if isinstance(data, str):
++            data = data.encode("utf8")  # XXX use encoding of original stream
++        self._old.buffer.write(data) if hasattr(self._old, "buffer") else self._old.write(data)
+         self._old.flush()
+ 
+ 

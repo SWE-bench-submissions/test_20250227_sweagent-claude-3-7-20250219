@@ -1,0 +1,112 @@
+diff --git a/xarray/core/alignment.py b/xarray/core/alignment.py
+index 303eb6c0..ac61d990 100644
+--- a/xarray/core/alignment.py
++++ b/xarray/core/alignment.py
+@@ -213,6 +213,9 @@ class Aligner(Generic[DataAlignable]):
+ 
+         normalized_indexes = {}
+         normalized_index_vars = {}
++        
++        # Group indexes by their actual index object
++        index_groups = {}
+         for idx, index_vars in Indexes(xr_indexes, xr_variables).group_by_index():
+             coord_names_and_dims = []
+             all_dims: set[Hashable] = set()
+@@ -235,8 +238,23 @@ class Aligner(Generic[DataAlignable]):
+                 )
+ 
+             key = (tuple(coord_names_and_dims), type(idx))
+-            normalized_indexes[key] = idx
+-            normalized_index_vars[key] = index_vars
++            
++            # Check if this index is equal to any existing index
++            # This is important for MultiIndex after concat operations
++            found_match = False
++            for existing_key, existing_idx in normalized_indexes.items():
++                if (type(idx) == type(existing_idx) and 
++                    idx.equals(existing_idx) and 
++                    all_dims == set().union(*[set(dims) for _, dims in existing_key[0]])):
++                    # Use the existing key for this index
++                    normalized_indexes[existing_key] = idx
++                    normalized_index_vars[existing_key] = index_vars
++                    found_match = True
++                    break
++            
++            if not found_match:
++                normalized_indexes[key] = idx
++                normalized_index_vars[key] = index_vars
+ 
+         return normalized_indexes, normalized_index_vars
+ 
+diff --git a/xarray/tests/test_multiindex_concat.py b/xarray/tests/test_multiindex_concat.py
+new file mode 100644
+index 00000000..1c4b7ebd
+--- /dev/null
++++ b/xarray/tests/test_multiindex_concat.py
+@@ -0,0 +1,65 @@
++import pandas as pd
++import pytest
++import xarray as xr
++
++
++def test_multiindex_concat_reindex():
++    """Test that reindex_like works after concat with MultiIndex."""
++    # Create a MultiIndex
++    index = pd.MultiIndex.from_product([[1, 2], ['a', 'b']], names=('level1', 'level2'))
++    index.name = 'dim'
++
++    # Create a DataArray with the MultiIndex
++    var = xr.DataArray(1, coords=[index])
++    ds = xr.Dataset({"var": var})
++
++    # Apply concat
++    new = xr.concat([ds], dim='newdim')
++    
++    # These operations should work
++    xr.Dataset(new)  # This was failing before the fix
++    new.reindex_like(new)  # This was failing before the fix
++
++
++def test_multiindex_concat_multiple():
++    """Test concatenating multiple datasets with MultiIndex."""
++    # Create MultiIndexes
++    index1 = pd.MultiIndex.from_product([[1, 2], ['a', 'b']], names=('level1', 'level2'))
++    index1.name = 'dim'
++    
++    index2 = pd.MultiIndex.from_product([[3, 4], ['c', 'd']], names=('level1', 'level2'))
++    index2.name = 'dim'
++
++    # Create DataArrays with the MultiIndexes
++    var1 = xr.DataArray([1, 2, 3, 4], coords=[index1])
++    ds1 = xr.Dataset({"var": var1})
++    
++    var2 = xr.DataArray([5, 6, 7, 8], coords=[index2])
++    ds2 = xr.Dataset({"var": var2})
++
++    # Apply concat
++    new = xr.concat([ds1, ds2], dim='newdim')
++    
++    # These operations should work
++    xr.Dataset(new)
++    new.reindex_like(new)
++
++
++def test_multiindex_concat_with_other_dims():
++    """Test concatenating datasets with MultiIndex and other dimensions."""
++    # Create a MultiIndex
++    index = pd.MultiIndex.from_product([[1, 2], ['a', 'b']], names=('level1', 'level2'))
++    index.name = 'dim'
++
++    # Create a DataArray with the MultiIndex and another dimension
++    var = xr.DataArray([[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]], 
++                       coords=[index, ['x', 'y', 'z']], 
++                       dims=['dim', 'other_dim'])
++    ds = xr.Dataset({"var": var})
++
++    # Apply concat
++    new = xr.concat([ds], dim='newdim')
++    
++    # These operations should work
++    xr.Dataset(new)
++    new.reindex_like(new)
+\ No newline at end of file

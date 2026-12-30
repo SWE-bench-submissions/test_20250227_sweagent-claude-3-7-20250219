@@ -1,0 +1,59 @@
+diff --git a/sklearn/utils/estimator_checks.py b/sklearn/utils/estimator_checks.py
+index 9ddc8a803..c10e4d6c5 100644
+--- a/sklearn/utils/estimator_checks.py
++++ b/sklearn/utils/estimator_checks.py
+@@ -132,6 +132,27 @@ def _yield_classifier_checks(name, classifier):
+     yield check_estimators_unfitted
+     if 'class_weight' in classifier.get_params().keys():
+         yield check_class_weight_classifiers
++        
++        # Check if the classifier supports 'balanced' class_weight
++        # Most classifiers accept 'balanced' as a string option
++        try:
++            classifier_clone = clone(classifier)
++            classifier_clone.set_params(class_weight='balanced')
++            supports_balanced = True
++        except ValueError:
++            supports_balanced = False
++            
++        if supports_balanced:
++            # Run the balanced classifiers check, which requires data
++            X_train, y_train, X_test, y_test, weights = _make_balanced_dataset()
++            yield partial(check_class_weight_balanced_classifiers, 
++                          X_train=X_train, y_train=y_train, 
++                          X_test=X_test, y_test=y_test, weights=weights)
++        
++        # For linear classifiers, also check the balanced class_weight with non-contiguous class labels
++        # This is a separate check that should run for all linear classifiers that support class_weight
++        if hasattr(classifier, 'coef_') and supports_balanced:
++            yield check_class_weight_balanced_linear_classifier
+ 
+     yield check_non_transformer_estimators_n_iter
+     # test if predict_proba is a monotonic transformation of decision_function
+@@ -1761,6 +1782,26 @@ def check_classifiers_predictions(X, y, name, classifier_orig):
+                         ", ".join(map(str, classifier.classes_))))
+ 
+ 
++def _make_balanced_dataset():
++    """Create a balanced binary classification dataset for testing class_weight="balanced"."""
++    rng = np.random.RandomState(0)
++    n_samples = 200
++    # Create an imbalanced dataset
++    X = rng.normal(size=(n_samples, 10))
++    # Create a binary classification problem with imbalanced classes
++    y = np.zeros(n_samples, dtype=np.int)
++    y[:int(n_samples * 0.2)] = 1  # Only 20% of samples are in class 1
++    
++    # Split into train and test
++    X_train, X_test, y_train, y_test = train_test_split(
++        X, y, test_size=0.5, random_state=0, stratify=y)
++    
++    # Calculate sample weights (not used in the test but required by the function signature)
++    weights = np.ones(y_train.shape[0])
++    
++    return X_train, y_train, X_test, y_test, weights
++
++
+ def choose_check_classifiers_labels(name, y, y_names):
+     return y if name in ["LabelPropagation", "LabelSpreading"] else y_names
+ 

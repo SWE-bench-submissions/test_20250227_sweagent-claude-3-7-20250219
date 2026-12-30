@@ -1,0 +1,29 @@
+diff --git a/pylint/config/config_initialization.py b/pylint/config/config_initialization.py
+index d26f0e8c5..be5a51a04 100644
+--- a/pylint/config/config_initialization.py
++++ b/pylint/config/config_initialization.py
+@@ -120,4 +120,23 @@ def _config_initialization(
+ 
+     # parsed_args_list should now only be a list of files/directories to lint.
+     # All other options have been removed from the list.
+-    return parsed_args_list
++    
++    # Expand any glob patterns in the arguments
++    import glob
++    expanded_args = []
++    for arg in parsed_args_list:
++        # Check if the argument contains glob patterns
++        if any(char in arg for char in "*?[]"):
++            # Expand the glob pattern
++            # Use recursive=True to support ** patterns
++            glob_matches = glob.glob(arg, recursive=True)
++            if glob_matches:
++                expanded_args.extend(glob_matches)
++            else:
++                # If no matches found, keep the original argument
++                # This allows pylint to report a proper error for non-existent paths
++                expanded_args.append(arg)
++        else:
++            expanded_args.append(arg)
++    
++    return expanded_args

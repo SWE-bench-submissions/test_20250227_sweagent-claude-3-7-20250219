@@ -1,0 +1,39 @@
+diff --git a/src/_pytest/logging.py b/src/_pytest/logging.py
+index f9091399f..cb445ad02 100644
+--- a/src/_pytest/logging.py
++++ b/src/_pytest/logging.py
+@@ -297,6 +297,13 @@ def pytest_addoption(parser: Parser) -> None:
+         default=None,
+         help="Auto-indent multiline messages passed to the logging module. Accepts true|on, false|off or an integer.",
+     )
++    group.addoption(
++        "--logger-disabled",
++        action="append",
++        default=[],
++        dest="logger_disabled",
++        help="Logger names to disable (can be used multiple times to disable multiple loggers).",
++    )
+ 
+ 
+ _HandlerType = TypeVar("_HandlerType", bound=logging.Handler)
+@@ -544,6 +551,20 @@ class LoggingPlugin:
+         """
+         self._config = config
+ 
++        # Disable specified loggers
++        disabled_loggers = config.getoption("logger_disabled", [])
++        for logger_name in disabled_loggers:
++            # Get the logger
++            logger = logging.getLogger(logger_name)
++            logger.disabled = True
++            
++            # Also disable all child loggers
++            logger_prefix = logger_name + "."
++            for name in list(logging.root.manager.loggerDict.keys()):
++                if name == logger_name or name.startswith(logger_prefix):
++                    child_logger = logging.getLogger(name)
++                    child_logger.disabled = True
++
+         # Report logging.
+         self.formatter = self._create_formatter(
+             get_option_ini(config, "log_format"),

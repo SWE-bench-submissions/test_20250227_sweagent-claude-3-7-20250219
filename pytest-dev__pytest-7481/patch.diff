@@ -1,0 +1,64 @@
+diff --git a/src/_pytest/_io/terminalwriter.py b/src/_pytest/_io/terminalwriter.py
+index 0168dc13d..ea576c8bc 100644
+--- a/src/_pytest/_io/terminalwriter.py
++++ b/src/_pytest/_io/terminalwriter.py
+@@ -149,7 +149,18 @@ class TerminalWriter:
+ 
+             msg = self.markup(msg, **markup)
+ 
+-            self._file.write(msg)
++            try:
++                self._file.write(msg)
++            except UnicodeEncodeError:
++                # Handle encoding errors gracefully, especially for Windows terminals
++                # with limited charset support (cp1252)
++                encoding = getattr(self._file, 'encoding', None)
++                if encoding:
++                    # Use 'backslashreplace' to show Unicode escapes for unsupported characters
++                    self._file.write(msg.encode(encoding, errors='backslashreplace').decode(encoding))
++                else:
++                    # If we can't determine the encoding, use a simple replacement
++                    self._file.write(msg.encode('ascii', errors='replace').decode('ascii'))
+             if flush:
+                 self.flush()
+ 
+diff --git a/testing/io/test_terminalwriter.py b/testing/io/test_terminalwriter.py
+index b36a7bb6a..908497136 100644
+--- a/testing/io/test_terminalwriter.py
++++ b/testing/io/test_terminalwriter.py
+@@ -110,6 +110,35 @@ class TestTerminalWriter:
+         (line,) = tw.getlines()
+         # even though the string is wider than the line, still have a separator
+         assert line == "- aaaaaaaaaa -\n"
++        
++    def test_unicode_encode_error_handling(self) -> None:
++        """Test that unicode encode errors are handled gracefully."""
++        class LimitedEncodingFile(io.StringIO):
++            @property
++            def encoding(self):
++                return 'ascii'
++                
++            def write(self, s):
++                # Simulate a file that can only handle ASCII
++                try:
++                    s.encode('ascii')
++                except UnicodeEncodeError:
++                    # Let our terminalwriter handle the error
++                    raise
++                return super().write(s)
++                
++        file = LimitedEncodingFile()
++        tw = terminalwriter.TerminalWriter(file)
++        
++        # This should not raise an exception
++        tw.line("Test with emoji: 🌀")
++        tw.line("Test with accents: áéíóú")
++        
++        # Check that something was written
++        content = file.getvalue()
++        assert content  # Not empty
++        assert "Test with emoji" in content
++        assert "Test with accents" in content
+ 
+     @pytest.mark.skipif(sys.platform == "win32", reason="win32 has no native ansi")
+     @pytest.mark.parametrize("bold", (True, False))

@@ -1,0 +1,32 @@
+diff --git a/xarray/core/coordinates.py b/xarray/core/coordinates.py
+index 3a6b70f1..231a352f 100644
+--- a/xarray/core/coordinates.py
++++ b/xarray/core/coordinates.py
+@@ -166,10 +166,26 @@ class Coordinates(Mapping[Hashable, "T_DataArray"]):
+     def update(self, other: Mapping[Any, Any]) -> None:
+         other_vars = getattr(other, "variables", other)
+         self._maybe_drop_multiindex_coords(set(other_vars))
++        
++        # Get the coordinates that are being updated
+         coords, indexes = merge_coords(
+             [self.variables, other_vars], priority_arg=1, indexes=self.xindexes
+         )
+-        self._update_coords(coords, indexes)
++        
++        # Create a new dictionary with only the updated coordinates
++        updated_coords = dict(self.variables)
++        updated_indexes = dict(self.xindexes)
++        
++        # Update only the coordinates that are in other_vars
++        # This preserves the original indexes for coordinates that are not being updated
++        for k in other_vars:
++            if k in coords:
++                updated_coords[k] = coords[k]
++            if k in indexes:
++                updated_indexes[k] = indexes[k]
++                
++        # Update the coordinates
++        self._update_coords(updated_coords, updated_indexes)
+ 
+     def _merge_raw(self, other, reflexive):
+         """For use with binary arithmetic."""

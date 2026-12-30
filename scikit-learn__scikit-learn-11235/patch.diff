@@ -1,0 +1,76 @@
+diff --git a/sklearn/preprocessing/data.py b/sklearn/preprocessing/data.py
+index 4df7c295b..bc1b337b8 100644
+--- a/sklearn/preprocessing/data.py
++++ b/sklearn/preprocessing/data.py
+@@ -585,7 +585,10 @@ class StandardScaler(BaseEstimator, TransformerMixin):
+         if hasattr(self, 'scale_'):
+             del self.scale_
+             del self.n_samples_seen_
+-            del self.mean_
++            if hasattr(self, 'mean_'):
++                del self.mean_
++            if hasattr(self, '_internal_mean'):
++                del self._internal_mean
+             del self.var_
+ 
+     def fit(self, X, y=None):
+@@ -652,19 +655,38 @@ class StandardScaler(BaseEstimator, TransformerMixin):
+             else:
+                 self.mean_ = None
+                 self.var_ = None
++                # Set n_samples_seen_ attribute even when with_std=False
++                if not hasattr(self, 'n_samples_seen_'):
++                    self.n_samples_seen_ = X.shape[0]
++                else:
++                    self.n_samples_seen_ += X.shape[0]
+         else:
+             # First pass
+             if not hasattr(self, 'n_samples_seen_'):
+-                self.mean_ = .0
+                 self.n_samples_seen_ = 0
++                self._internal_mean = .0  # For incremental computation
+                 if self.with_std:
+                     self.var_ = .0
+                 else:
+                     self.var_ = None
++                
++                # Initialize mean_ based on parameters
++                if not self.with_mean and not self.with_std:
++                    self.mean_ = None
++                else:
++                    self.mean_ = .0
+ 
+-            self.mean_, self.var_, self.n_samples_seen_ = \
+-                _incremental_mean_and_var(X, self.mean_, self.var_,
++            # We need to compute the mean even if with_mean=False
++            # for the incremental computation of the variance
++            self._internal_mean, self.var_, self.n_samples_seen_ = \
++                _incremental_mean_and_var(X, self._internal_mean, self.var_,
+                                           self.n_samples_seen_)
++                                          
++            # Update mean_ if needed
++            if not self.with_mean and not self.with_std:
++                self.mean_ = None
++            else:
++                self.mean_ = self._internal_mean
+ 
+         if self.with_std:
+             self.scale_ = _handle_zeros_in_scale(np.sqrt(self.var_))
+@@ -705,7 +727,7 @@ class StandardScaler(BaseEstimator, TransformerMixin):
+             if self.scale_ is not None:
+                 inplace_column_scale(X, 1 / self.scale_)
+         else:
+-            if self.with_mean:
++            if self.with_mean and self.mean_ is not None:
+                 X -= self.mean_
+             if self.with_std:
+                 X /= self.scale_
+@@ -747,7 +769,7 @@ class StandardScaler(BaseEstimator, TransformerMixin):
+                 X = X.copy()
+             if self.with_std:
+                 X *= self.scale_
+-            if self.with_mean:
++            if self.with_mean and self.mean_ is not None:
+                 X += self.mean_
+         return X
+ 

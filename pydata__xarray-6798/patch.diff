@@ -1,0 +1,204 @@
+diff --git a/xarray/core/common.py b/xarray/core/common.py
+index 2905ac2a..54eb4e13 100644
+--- a/xarray/core/common.py
++++ b/xarray/core/common.py
+@@ -586,9 +586,50 @@ class DataWithCoords(AttrAccessMixin):
+         Dataset.assign
+         Dataset.swap_dims
+         """
++        from .indexes import PandasMultiIndex
++        import warnings
++
+         coords_combined = either_dict_or_kwargs(coords, coords_kwargs, "assign_coords")
+         data = self.copy(deep=False)
+         results: dict[Hashable, Any] = self._calc_assign_results(coords_combined)
++        
++        # Check if we're trying to update a MultiIndex coordinate
++        for name in list(results.keys()):
++            if name in data.coords.xindexes and isinstance(data.coords.xindexes[name], PandasMultiIndex):
++                # Get all coordinates associated with this MultiIndex
++                index_coords = set(data.coords.xindexes.get_all_coords(name))
++                
++                # If we're only updating the MultiIndex name and not all its coordinates,
++                # issue a deprecation warning but allow it for now
++                if len(index_coords) > 1:
++                    remaining_coords = index_coords - {name}
++                    remaining_coords_str = ", ".join(f"{k!r}" for k in remaining_coords)
++                    warnings.warn(
++                        f"Updating a MultiIndex variable without updating all of its coordinates "
++                        f"is deprecated and will raise an error in a future version. "
++                        f"Please also update the following coordinates: {remaining_coords_str}",
++                        FutureWarning,
++                        stacklevel=2,
++                    )
++                    
++                    # Create a new object with the same data but without any coordinates
++                    from .dataarray import DataArray
++                    if isinstance(data, DataArray):
++                        # For DataArray, create a new one with the same data but no coordinates
++                        new_obj = DataArray(data.data, dims=data.dims)
++                        # Add the new coordinate
++                        new_obj.coords[name] = results[name]
++                        return new_obj
++                    else:
++                        # For Dataset, drop all coordinates related to the MultiIndex
++                        # and then add the new one
++                        for coord in index_coords:
++                            if coord in data.coords:
++                                data = data.drop_vars(coord)
++                        # Add the new coordinate
++                        data.coords[name] = results[name]
++                        return data
++        
+         data.coords.update(results)
+         return data
+ 
+diff --git a/xarray/core/coordinates.py b/xarray/core/coordinates.py
+index 65949a24..eebe1cd4 100644
+--- a/xarray/core/coordinates.py
++++ b/xarray/core/coordinates.py
+@@ -153,7 +153,38 @@ class Coordinates(Mapping[Hashable, "DataArray"]):
+         return pd.MultiIndex(level_list, code_list, names=names)
+ 
+     def update(self, other: Mapping[Any, Any]) -> None:
++        from .indexes import assert_no_index_corrupted, PandasMultiIndex
++        import warnings
++
+         other_vars = getattr(other, "variables", other)
++        
++        # Handle MultiIndex variables specially
++        for name in set(other_vars.keys()):
++            if name in self.xindexes and isinstance(self.xindexes[name], PandasMultiIndex):
++                # Get all coordinates associated with this MultiIndex
++                index_coords = set(self.xindexes.get_all_coords(name))
++                
++                # If we're only updating the MultiIndex name and not all its coordinates,
++                # issue a deprecation warning but allow it for now
++                if len(index_coords) > 1:
++                    remaining_coords = index_coords - {name}
++                    remaining_coords_str = ", ".join(f"{k!r}" for k in remaining_coords)
++                    warnings.warn(
++                        f"Updating a MultiIndex variable without updating all of its coordinates "
++                        f"is deprecated and will raise an error in a future version. "
++                        f"Please also update the following coordinates: {remaining_coords_str}",
++                        FutureWarning,
++                        stacklevel=3,
++                    )
++        
++        # For non-MultiIndex variables, check if updating would corrupt indexes
++        non_multiindex_vars = {
++            name: var for name, var in other_vars.items() 
++            if name not in self.xindexes or not isinstance(self.xindexes[name], PandasMultiIndex)
++        }
++        if non_multiindex_vars:
++            assert_no_index_corrupted(self.xindexes, set(non_multiindex_vars.keys()), operation="update")
++        
+         coords, indexes = merge_coords(
+             [self.variables, other_vars], priority_arg=1, indexes=self.xindexes
+         )
+diff --git a/xarray/core/dataset.py b/xarray/core/dataset.py
+index 4849738f..1c2e17a1 100644
+--- a/xarray/core/dataset.py
++++ b/xarray/core/dataset.py
+@@ -4850,7 +4850,17 @@ class Dataset(
+                 stacklevel=2,
+             )
+ 
+-        assert_no_index_corrupted(self.xindexes, names)
++        # Check if removing coordinates would corrupt indexes
++        # We need to handle MultiIndex variables specially
++        multiindex_names = set()
++        for name in names:
++            if name in self._indexes and isinstance(self._indexes[name], PandasMultiIndex):
++                multiindex_names.add(name)
++        
++        # For non-MultiIndex variables, check if removing would corrupt indexes
++        non_multiindex_names = names - multiindex_names
++        if non_multiindex_names:
++            assert_no_index_corrupted(self.xindexes, non_multiindex_names)
+ 
+         variables = {k: v for k, v in self._variables.items() if k not in names}
+         coord_names = {k for k in self._coord_names if k in variables}
+diff --git a/xarray/core/indexes.py b/xarray/core/indexes.py
+index d7133683..8430ae72 100644
+--- a/xarray/core/indexes.py
++++ b/xarray/core/indexes.py
+@@ -1388,18 +1388,69 @@ def filter_indexes_from_coords(
+ def assert_no_index_corrupted(
+     indexes: Indexes[Index],
+     coord_names: set[Hashable],
++    operation: str = "remove",
+ ) -> None:
+-    """Assert removing coordinates will not corrupt indexes."""
++    """Assert removing or updating coordinates will not corrupt indexes.
++    
++    Parameters
++    ----------
++    indexes : Indexes
++        The indexes to check.
++    coord_names : set
++        The names of coordinates to remove or update.
++    operation : str, optional
++        The operation being performed, either "remove" or "update".
++    """
++    import warnings
+ 
+     # An index may be corrupted when the set of its corresponding coordinate name(s)
+-    # partially overlaps the set of coordinate names to remove
++    # partially overlaps the set of coordinate names to remove/update
+     for index, index_coords in indexes.group_by_index():
+         common_names = set(index_coords) & coord_names
+         if common_names and len(common_names) != len(index_coords):
+-            common_names_str = ", ".join(f"{k!r}" for k in common_names)
+-            index_names_str = ", ".join(f"{k!r}" for k in index_coords)
+-            raise ValueError(
+-                f"cannot remove coordinate(s) {common_names_str}, which would corrupt "
+-                f"the following index built from coordinates {index_names_str}:\n"
+-                f"{index}"
+-            )
++            # Check if this is a MultiIndex and one of the coordinates is the MultiIndex name
++            is_multiindex = isinstance(index, PandasMultiIndex)
++            multiindex_name_in_common = is_multiindex and index.dim in common_names
++            
++            if is_multiindex and multiindex_name_in_common:
++                # Allow dropping/updating a MultiIndex variable, but issue a deprecation warning
++                remaining_coords = set(index_coords) - common_names
++                remaining_coords_str = ", ".join(f"{k!r}" for k in remaining_coords)
++                
++                if operation == "remove":
++                    message = (
++                        f"Dropping a MultiIndex variable without dropping all of its coordinates "
++                        f"is deprecated and will raise an error in a future version. "
++                        f"Please also drop the following coordinates: {remaining_coords_str}"
++                    )
++                else:  # operation == "update"
++                    message = (
++                        f"Updating a MultiIndex variable without updating all of its coordinates "
++                        f"is deprecated and will raise an error in a future version. "
++                        f"Please also update the following coordinates: {remaining_coords_str}"
++                    )
++                
++                warnings.warn(
++                    message,
++                    FutureWarning,
++                    stacklevel=3,
++                )
++            else:
++                # For non-MultiIndex or when not dropping/updating the MultiIndex name, raise an error
++                common_names_str = ", ".join(f"{k!r}" for k in common_names)
++                index_names_str = ", ".join(f"{k!r}" for k in index_coords)
++                
++                if operation == "remove":
++                    message = (
++                        f"cannot remove coordinate(s) {common_names_str}, which would corrupt "
++                        f"the following index built from coordinates {index_names_str}:\n"
++                        f"{index}"
++                    )
++                else:  # operation == "update"
++                    message = (
++                        f"cannot set or update variable(s) {common_names_str}, which would corrupt "
++                        f"the following index built from coordinates {index_names_str}:\n"
++                        f"{index}"
++                    )
++                
++                raise ValueError(message)

@@ -1,0 +1,23 @@
+diff --git a/sklearn/metrics/cluster/unsupervised.py b/sklearn/metrics/cluster/unsupervised.py
+index 05206ab42..31eca83dc 100644
+--- a/sklearn/metrics/cluster/unsupervised.py
++++ b/sklearn/metrics/cluster/unsupervised.py
+@@ -216,6 +216,18 @@ def silhouette_samples(X, labels, metric='euclidean', **kwds):
+     label_freqs = np.bincount(labels)
+     check_number_of_labels(len(le.classes_), n_samples)
+ 
++    # If the metric is 'precomputed', ensure the diagonal entries are zero
++    if metric == 'precomputed':
++        from scipy import sparse
++        if sparse.issparse(X):
++            # For sparse matrices, convert to dense as the silhouette calculation
++            # with sparse matrices is not fully supported
++            X = X.toarray()
++        
++        # Now X is definitely dense
++        X = X.copy()
++        np.fill_diagonal(X, 0)
++
+     kwds['metric'] = metric
+     reduce_func = functools.partial(_silhouette_reduce,
+                                     labels=labels, label_freqs=label_freqs)

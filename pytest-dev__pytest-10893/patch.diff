@@ -1,0 +1,43 @@
+diff --git a/src/_pytest/pathlib.py b/src/_pytest/pathlib.py
+index 9f9463d88..8a8d18467 100644
+--- a/src/_pytest/pathlib.py
++++ b/src/_pytest/pathlib.py
+@@ -148,8 +148,13 @@ def rm_rf(path: Path) -> None:
+     """Remove the path contents recursively, even if some elements
+     are read-only."""
+     path = ensure_extended_length_path(path)
+-    onerror = partial(on_rm_rf_error, start_path=path)
+-    shutil.rmtree(str(path), onerror=onerror)
++    error_handler = partial(on_rm_rf_error, start_path=path)
++    
++    # Python 3.12+ uses onexc instead of onerror
++    if sys.version_info >= (3, 12):
++        shutil.rmtree(str(path), onexc=error_handler)
++    else:
++        shutil.rmtree(str(path), onerror=error_handler)
+ 
+ 
+ def find_prefixed(root: Path, prefix: str) -> Iterator[Path]:
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index c2df98653..7c08169f6 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -297,6 +297,18 @@ class TestCaseFunction(Function):
+ 
+     def stopTest(self, testcase: "unittest.TestCase") -> None:
+         pass
++        
++    def addDuration(self, testcase: "unittest.TestCase", elapsed: float) -> None:
++        """Called when a test finished to run, regardless of its outcome.
++        
++        This method was added in Python 3.12 to the unittest TestResult class.
++        We implement it here to avoid DeprecationWarnings when running with Python 3.12+.
++        
++        Args:
++            testcase: The test case that was run
++            elapsed: The time in seconds that the test took to run
++        """
++        pass
+ 
+     def runtest(self) -> None:
+         from _pytest.debugging import maybe_wrap_pytest_function_for_tracing

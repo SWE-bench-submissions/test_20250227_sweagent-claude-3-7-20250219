@@ -1,0 +1,35 @@
+diff --git a/pylint/checkers/variables.py b/pylint/checkers/variables.py
+index ec0154387..ec7398c42 100644
+--- a/pylint/checkers/variables.py
++++ b/pylint/checkers/variables.py
+@@ -26,6 +26,7 @@ from astroid.typing import InferenceResult
+ from pylint.checkers import BaseChecker, utils
+ from pylint.checkers.utils import (
+     in_type_checking_block,
++    is_module_ignored,
+     is_postponed_evaluation_enabled,
+ )
+ from pylint.constants import PY39_PLUS, TYPING_NEVER, TYPING_NORETURN
+@@ -2937,6 +2938,10 @@ class VariablesChecker(BaseChecker):
+         """Check that module_names (list of string) are accessible through the
+         given module, if the latest access name corresponds to a module, return it.
+         """
++        # Check if the module or any of its parent modules are in the ignored modules list
++        if utils.is_module_ignored(module, self._ignored_modules):
++            return None
++            
+         while module_names:
+             name = module_names.pop(0)
+             if name == "__dict__":
+@@ -2947,7 +2952,10 @@ class VariablesChecker(BaseChecker):
+                 if module is astroid.Uninferable:
+                     return None
+             except astroid.NotFoundError:
+-                if module.name in self._ignored_modules:
++                # Construct the full module path including the current attribute
++                full_module_path = f"{module.name}.{name}"
++                # Check if the full path is in the ignored modules
++                if module.name in self._ignored_modules or full_module_path in self._ignored_modules:
+                     return None
+                 self.add_message(
+                     "no-name-in-module", args=(name, module.name), node=node

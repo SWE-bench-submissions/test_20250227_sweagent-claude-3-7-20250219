@@ -1,0 +1,60 @@
+diff --git a/pylint/extensions/_check_docs_utils.py b/pylint/extensions/_check_docs_utils.py
+index 52f9e470c..1a95bcbd3 100644
+--- a/pylint/extensions/_check_docs_utils.py
++++ b/pylint/extensions/_check_docs_utils.py
+@@ -645,16 +645,9 @@ class GoogleDocstring(Docstring):
+             if not match:
+                 continue
+ 
+-            # check if parameter has description only
+-            re_only_desc = re.search(":\n", entry)
+-            if re_only_desc:
+-                param_name = match.group(1)
+-                param_desc = match.group(2)
+-                param_type = None
+-            else:
+-                param_name = match.group(1)
+-                param_type = match.group(2)
+-                param_desc = match.group(3)
++            param_name = match.group(1)
++            param_type = match.group(2)  # This might be None if no type is specified
++            param_desc = match.group(3)
+ 
+             if param_type:
+                 params_with_type.add(param_name)
+@@ -732,8 +725,12 @@ class NumpyDocstring(GoogleDocstring):
+     re_param_line = re.compile(
+         fr"""
+         \s*  (\*{{0,2}}\w+)                                                 # identifier with potential asterisks
+-        \s*  :
+-        \s*  (?:({GoogleDocstring.re_multiple_type})(?:,\s+optional)?)?     # optional type declaration
++        (?:
++            \s*  :
++            \s*  (?:({GoogleDocstring.re_multiple_type})(?:,\s+optional)?)?     # optional type declaration
++            |
++            \s*                                                             # no colon or type (numpy allows this)
++        )
+         \s* (.*)                                                            # optional description
+     """,
+         re.X | re.S,
+diff --git a/pylint/extensions/docparams.py b/pylint/extensions/docparams.py
+index 17ec303a9..2e499ba86 100644
+--- a/pylint/extensions/docparams.py
++++ b/pylint/extensions/docparams.py
+@@ -335,11 +335,11 @@ class DocstringParameterChecker(BaseChecker):
+         if not (doc.has_returns() or (doc.has_property_returns() and is_property)):
+             self.add_message("missing-return-doc", node=func_node)
+ 
+-        if func_node.returns:
+-            return
+-
+-        if not (doc.has_rtype() or (doc.has_property_type() and is_property)):
+-            self.add_message("missing-return-type-doc", node=func_node)
++        # Only check for return type documentation if the function has a return type annotation
++        # or if the function has a return type in the docstring
++        if func_node.returns or doc.has_rtype() or (doc.has_property_type() and is_property):
++            if not (doc.has_rtype() or (doc.has_property_type() and is_property)):
++                self.add_message("missing-return-type-doc", node=func_node)
+ 
+     def visit_yield(self, node: nodes.Yield) -> None:
+         func_node = node.frame()

@@ -1,0 +1,47 @@
+diff --git a/sklearn/metrics/pairwise.py b/sklearn/metrics/pairwise.py
+index 6258881cd..5f136d74c 100644
+--- a/sklearn/metrics/pairwise.py
++++ b/sklearn/metrics/pairwise.py
+@@ -1398,6 +1398,29 @@ def pairwise_distances(X, Y=None, metric="euclidean", n_jobs=None, **kwds):
+         dtype = bool if metric in PAIRWISE_BOOLEAN_FUNCTIONS else None
+         X, Y = check_pairwise_arrays(X, Y, dtype=dtype)
+ 
++        # For 'seuclidean' and 'mahalanobis' metrics, we need to compute
++        # variance/covariance on the whole dataset to avoid inconsistencies
++        # when the pairwise matrix is computed in parallel
++        if metric == 'seuclidean' and 'V' not in kwds:
++            if Y is X or Y is None:
++                # Variance is computed on X
++                kwds['V'] = np.var(X, axis=0, ddof=1)
++            else:
++                # Variance is computed on the combined dataset
++                kwds['V'] = np.var(np.vstack([X, Y]), axis=0, ddof=1)
++        
++        if metric == 'mahalanobis' and 'VI' not in kwds and 'V' not in kwds:
++            if Y is X or Y is None:
++                # Covariance is computed on X
++                V = np.cov(X.T)
++                VI = np.linalg.inv(V)
++                kwds['VI'] = VI
++            else:
++                # Covariance is computed on the combined dataset
++                V = np.cov(np.vstack([X, Y]).T)
++                VI = np.linalg.inv(V)
++                kwds['VI'] = VI
++
+         if effective_n_jobs(n_jobs) == 1 and X is Y:
+             return distance.squareform(distance.pdist(X, metric=metric,
+                                                       **kwds))
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index 305e9c4d3..709fb2c9a 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -477,7 +477,7 @@ def check_array(array, accept_sparse=False, accept_large_sparse=True,
+     # check if the object contains several dtypes (typically a pandas
+     # DataFrame), and store them. If not, store None.
+     dtypes_orig = None
+-    if hasattr(array, "dtypes") and len(array.dtypes):
++    if hasattr(array, "dtypes") and hasattr(array.dtypes, "__len__"):
+         dtypes_orig = np.array(array.dtypes)
+ 
+     if dtype_numeric:

@@ -1,0 +1,76 @@
+diff --git a/fix_pytest_ini.py b/fix_pytest_ini.py
+new file mode 100644
+index 000000000..3eceb44bc
+--- /dev/null
++++ b/fix_pytest_ini.py
+@@ -0,0 +1,60 @@
++"""
++Script to fix the pytest.ini file by adding the 'slow' mark
++"""
++import os
++import sys
++
++def main():
++    # Find the pytest.ini file
++    pytest_ini_path = os.path.join('/testbed', 'pytest.ini')
++    
++    # If the file doesn't exist, create it
++    if not os.path.exists(pytest_ini_path):
++        with open(pytest_ini_path, 'w') as f:
++            f.write("""[pytest]
++markers =
++    slow: mark test as slow
++""")
++        print(f"Created {pytest_ini_path} with 'slow' mark registration")
++        return
++    
++    # If the file exists, check if it already has the 'slow' mark
++    with open(pytest_ini_path, 'r') as f:
++        content = f.read()
++    
++    # If the file doesn't have a markers section, add it
++    if 'markers' not in content:
++        if '[pytest]' in content:
++            # Add markers section to existing pytest section
++            content = content.replace('[pytest]', '[pytest]\nmarkers =\n    slow: mark test as slow\n')
++        else:
++            # Create a new pytest section with markers
++            content = """[pytest]
++markers =
++    slow: mark test as slow
++""" + content
++        
++        with open(pytest_ini_path, 'w') as f:
++            f.write(content)
++        print(f"Updated {pytest_ini_path} to include 'slow' mark registration")
++        return
++    
++    # If the file has a markers section but doesn't have the 'slow' mark, add it
++    if 'slow:' not in content:
++        # Find the markers section and add the slow mark
++        lines = content.split('\n')
++        for i, line in enumerate(lines):
++            if line.strip() == 'markers =' or line.strip().startswith('markers ='):
++                # Add the slow mark after the markers line
++                lines.insert(i + 1, '    slow: mark test as slow')
++                break
++        
++        with open(pytest_ini_path, 'w') as f:
++            f.write('\n'.join(lines))
++        print(f"Added 'slow' mark to existing markers section in {pytest_ini_path}")
++        return
++    
++    print(f"The 'slow' mark is already registered in {pytest_ini_path}")
++
++if __name__ == "__main__":
++    main()
+\ No newline at end of file
+diff --git a/pytest.ini b/pytest.ini
+new file mode 100644
+index 000000000..641ce48ef
+--- /dev/null
++++ b/pytest.ini
+@@ -0,0 +1,3 @@
++[pytest]
++markers =
++    slow: mark test as slow

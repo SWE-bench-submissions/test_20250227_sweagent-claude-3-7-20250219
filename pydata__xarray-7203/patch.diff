@@ -1,0 +1,18 @@
+diff --git a/xarray/core/formatting.py b/xarray/core/formatting.py
+index e9aebe2f..07d5ccc3 100644
+--- a/xarray/core/formatting.py
++++ b/xarray/core/formatting.py
+@@ -269,6 +269,13 @@ def inline_sparse_repr(array):
+ 
+ def inline_variable_array_repr(var, max_width):
+     """Build a one-line summary of a variable's data."""
++    # Check size first to avoid loading large arrays for repr
++    # This prevents loading O(100) variables just for a repr, which can be slow
++    # especially for cloud-backed datasets
++    if var.size > 1000:  # Arbitrary threshold for "small" arrays
++        return f"<{type(var._data).__name__} with shape {var.shape}>"
++    
++    # For small arrays, proceed with the original logic
+     if hasattr(var._data, "_repr_inline_"):
+         return var._data._repr_inline_(max_width)
+     elif var._in_memory:

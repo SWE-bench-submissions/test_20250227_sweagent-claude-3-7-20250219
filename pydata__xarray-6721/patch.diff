@@ -1,0 +1,78 @@
+diff --git a/xarray/core/common.py b/xarray/core/common.py
+index 3c328f42..d9805fa0 100644
+--- a/xarray/core/common.py
++++ b/xarray/core/common.py
+@@ -2023,14 +2023,29 @@ def get_chunksizes(
+ 
+     chunks: dict[Any, tuple[int, ...]] = {}
+     for v in variables:
+-        if hasattr(v.data, "chunks"):
+-            for dim, c in v.chunksizes.items():
++        # First check if data has chunks attribute without loading data
++        if hasattr(v._data, "chunks"):
++            data_chunksizes = dict(zip(v.dims, v._data.chunks))
++            for dim, c in data_chunksizes.items():
+                 if dim in chunks and c != chunks[dim]:
+                     raise ValueError(
+                         f"Object has inconsistent chunks along dimension {dim}. "
+                         "This can be fixed by calling unify_chunks()."
+                     )
+                 chunks[dim] = c
++        # Fall back to encoding chunks if available
++        elif "chunks" in v.encoding:
++            # Get dimensions and chunk sizes from encoding
++            encoding_chunks = v.encoding["chunks"]
++            if encoding_chunks is not None:
++                encoding_chunksizes = dict(zip(v.dims, encoding_chunks))
++                for dim, c in encoding_chunksizes.items():
++                    if dim in chunks and c != chunks[dim]:
++                        raise ValueError(
++                            f"Object has inconsistent chunks along dimension {dim}. "
++                            "This can be fixed by calling unify_chunks()."
++                        )
++                    chunks[dim] = c
+     return Frozen(chunks)
+ 
+ 
+diff --git a/xarray/core/variable.py b/xarray/core/variable.py
+index 2d115ff0..550c2071 100644
+--- a/xarray/core/variable.py
++++ b/xarray/core/variable.py
+@@ -996,7 +996,15 @@ class Variable(AbstractArray, NdimSizeLenMixin, VariableArithmetic):
+         Variable.chunksizes
+         xarray.unify_chunks
+         """
+-        return getattr(self._data, "chunks", None)
++        # First check if data has chunks attribute without loading data
++        if hasattr(self._data, "chunks"):
++            return self._data.chunks
++        
++        # Fall back to encoding chunks if available
++        if "chunks" in self.encoding:
++            return self.encoding["chunks"]
++        
++        return None
+ 
+     @property
+     def chunksizes(self) -> Mapping[Any, tuple[int, ...]]:
+@@ -1014,10 +1022,17 @@ class Variable(AbstractArray, NdimSizeLenMixin, VariableArithmetic):
+         Variable.chunks
+         xarray.unify_chunks
+         """
++        # First check if data has chunks attribute without loading data
+         if hasattr(self._data, "chunks"):
+-            return Frozen({dim: c for dim, c in zip(self.dims, self.data.chunks)})
+-        else:
+-            return {}
++            return Frozen({dim: c for dim, c in zip(self.dims, self._data.chunks)})
++        
++        # Fall back to encoding chunks if available
++        if "chunks" in self.encoding:
++            encoding_chunks = self.encoding["chunks"]
++            if encoding_chunks is not None:
++                return Frozen({dim: c for dim, c in zip(self.dims, encoding_chunks)})
++        
++        return {}
+ 
+     _array_counter = itertools.count()
+ 

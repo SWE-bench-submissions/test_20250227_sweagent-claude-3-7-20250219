@@ -1,0 +1,374 @@
+diff --git a/sklearn/datasets/california_housing.py b/sklearn/datasets/california_housing.py
+index 84c80f331..8f0714671 100644
+--- a/sklearn/datasets/california_housing.py
++++ b/sklearn/datasets/california_housing.py
+@@ -50,7 +50,7 @@ MODULE_DOCS = __doc__
+ logger = logging.getLogger(__name__)
+ 
+ 
+-def fetch_california_housing(data_home=None, download_if_missing=True):
++def fetch_california_housing(data_home=None, download_if_missing=True, return_X_y=False):
+     """Loader for the California housing dataset from StatLib.
+ 
+     Read more in the :ref:`User Guide <datasets>`.
+@@ -64,6 +64,12 @@ def fetch_california_housing(data_home=None, download_if_missing=True):
+     download_if_missing : optional, default=True
+         If False, raise a IOError if the data is not locally available
+         instead of trying to download the data from the source site.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     -------
+@@ -80,6 +86,10 @@ def fetch_california_housing(data_home=None, download_if_missing=True):
+ 
+     dataset.DESCR : string
+         Description of the California housing dataset.
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+ 
+     Notes
+     ------
+@@ -132,6 +142,9 @@ def fetch_california_housing(data_home=None, download_if_missing=True):
+     # target in units of 100,000
+     target = target / 100000.0
+ 
++    if return_X_y:
++        return data, target
++
+     return Bunch(data=data,
+                  target=target,
+                  feature_names=feature_names,
+diff --git a/sklearn/datasets/covtype.py b/sklearn/datasets/covtype.py
+index c0c8f7899..2778dd1cc 100644
+--- a/sklearn/datasets/covtype.py
++++ b/sklearn/datasets/covtype.py
+@@ -42,7 +42,7 @@ logger = logging.getLogger(__name__)
+ 
+ 
+ def fetch_covtype(data_home=None, download_if_missing=True,
+-                  random_state=None, shuffle=False):
++                  random_state=None, shuffle=False, return_X_y=False):
+     """Load the covertype dataset, downloading it if necessary.
+ 
+     Read more in the :ref:`User Guide <datasets>`.
+@@ -66,6 +66,12 @@ def fetch_covtype(data_home=None, download_if_missing=True,
+ 
+     shuffle : bool, default=False
+         Whether to shuffle dataset.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     -------
+@@ -80,6 +86,10 @@ def fetch_covtype(data_home=None, download_if_missing=True,
+ 
+     dataset.DESCR : string
+         Description of the forest covertype dataset.
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+ 
+     """
+ 
+@@ -120,4 +130,7 @@ def fetch_covtype(data_home=None, download_if_missing=True,
+         X = X[ind]
+         y = y[ind]
+ 
++    if return_X_y:
++        return X, y
++
+     return Bunch(data=X, target=y, DESCR=__doc__)
+diff --git a/sklearn/datasets/kddcup99.py b/sklearn/datasets/kddcup99.py
+index e946be200..45738dc64 100644
+--- a/sklearn/datasets/kddcup99.py
++++ b/sklearn/datasets/kddcup99.py
+@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
+ 
+ def fetch_kddcup99(subset=None, data_home=None, shuffle=False,
+                    random_state=None,
+-                   percent10=True, download_if_missing=True):
++                   percent10=True, download_if_missing=True, return_X_y=False):
+     """Load and return the kddcup 99 dataset (classification).
+ 
+     The KDD Cup '99 dataset was created by processing the tcpdump portions
+@@ -154,6 +154,12 @@ def fetch_kddcup99(subset=None, data_home=None, shuffle=False,
+     download_if_missing : bool, default=True
+         If False, raise a IOError if the data is not locally available
+         instead of trying to download the data from the source site.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     -------
+@@ -161,6 +167,10 @@ def fetch_kddcup99(subset=None, data_home=None, shuffle=False,
+         Dictionary-like object, the interesting attributes are:
+         'data', the data to learn and 'target', the regression target for each
+         sample.
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+ 
+ 
+     References
+@@ -230,6 +240,9 @@ def fetch_kddcup99(subset=None, data_home=None, shuffle=False,
+     if shuffle:
+         data, target = shuffle_method(data, target, random_state=random_state)
+ 
++    if return_X_y:
++        return data, target
++
+     return Bunch(data=data, target=target)
+ 
+ 
+diff --git a/sklearn/datasets/olivetti_faces.py b/sklearn/datasets/olivetti_faces.py
+index 071903af6..697865824 100644
+--- a/sklearn/datasets/olivetti_faces.py
++++ b/sklearn/datasets/olivetti_faces.py
+@@ -49,7 +49,7 @@ MODULE_DOCS = __doc__
+ 
+ 
+ def fetch_olivetti_faces(data_home=None, shuffle=False, random_state=0,
+-                         download_if_missing=True):
++                         download_if_missing=True, return_X_y=False):
+     """Loader for the Olivetti faces data-set from AT&T.
+ 
+     Read more in the :ref:`User Guide <olivetti_faces>`.
+@@ -73,6 +73,12 @@ def fetch_olivetti_faces(data_home=None, shuffle=False, random_state=0,
+     download_if_missing : optional, True by default
+         If False, raise a IOError if the data is not locally available
+         instead of trying to download the data from the source site.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     -------
+@@ -92,6 +98,10 @@ def fetch_olivetti_faces(data_home=None, shuffle=False, random_state=0,
+ 
+     DESCR : string
+         Description of the modified Olivetti Faces Dataset.
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+ 
+     Notes
+     ------
+@@ -141,6 +151,9 @@ def fetch_olivetti_faces(data_home=None, shuffle=False, random_state=0,
+         order = random_state.permutation(len(faces))
+         faces = faces[order]
+         target = target[order]
++    if return_X_y:
++        return faces.reshape(len(faces), -1), target
++        
+     return Bunch(data=faces.reshape(len(faces), -1),
+                  images=faces,
+                  target=target,
+diff --git a/sklearn/datasets/rcv1.py b/sklearn/datasets/rcv1.py
+index 5b9689079..8f9aaaa26 100644
+--- a/sklearn/datasets/rcv1.py
++++ b/sklearn/datasets/rcv1.py
+@@ -70,7 +70,7 @@ logger = logging.getLogger(__name__)
+ 
+ 
+ def fetch_rcv1(data_home=None, subset='all', download_if_missing=True,
+-               random_state=None, shuffle=False):
++               random_state=None, shuffle=False, return_X_y=False):
+     """Load the RCV1 multilabel dataset, downloading it if necessary.
+ 
+     Version: RCV1-v2, vectors, full sets, topics multilabels.
+@@ -111,6 +111,12 @@ def fetch_rcv1(data_home=None, subset='all', download_if_missing=True,
+ 
+     shuffle : bool, default=False
+         Whether to shuffle dataset.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     -------
+@@ -131,6 +137,10 @@ def fetch_rcv1(data_home=None, subset='all', download_if_missing=True,
+ 
+     dataset.DESCR : string
+         Description of the RCV1 dataset.
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+ 
+     References
+     ----------
+@@ -254,6 +264,9 @@ def fetch_rcv1(data_home=None, subset='all', download_if_missing=True,
+     if shuffle:
+         X, y, sample_id = shuffle_(X, y, sample_id, random_state=random_state)
+ 
++    if return_X_y:
++        return X, y
++
+     return Bunch(data=X, target=y, sample_id=sample_id,
+                  target_names=categories, DESCR=__doc__)
+ 
+diff --git a/sklearn/datasets/species_distributions.py b/sklearn/datasets/species_distributions.py
+index d18af1806..c2ed964b3 100644
+--- a/sklearn/datasets/species_distributions.py
++++ b/sklearn/datasets/species_distributions.py
+@@ -146,7 +146,8 @@ def construct_grids(batch):
+ 
+ 
+ def fetch_species_distributions(data_home=None,
+-                                download_if_missing=True):
++                                download_if_missing=True,
++                                return_X_y=False):
+     """Loader for species distribution dataset from Phillips et. al. (2006)
+ 
+     Read more in the :ref:`User Guide <datasets>`.
+@@ -160,6 +161,12 @@ def fetch_species_distributions(data_home=None,
+     download_if_missing : optional, True by default
+         If False, raise a IOError if the data is not locally available
+         instead of trying to download the data from the source site.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     --------
+@@ -188,6 +195,10 @@ def fetch_species_distributions(data_home=None,
+ 
+     grid_size : float
+         The spacing between points of the grid, in degrees
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+ 
+     References
+     ----------
+@@ -269,4 +280,14 @@ def fetch_species_distributions(data_home=None,
+     else:
+         bunch = joblib.load(archive_path)
+ 
++    if return_X_y:
++        # Return (data, target) for both train and test sets
++        # This is a bit different from other datasets as we have two sets
++        # We'll return a tuple of tuples
++        train_data = np.c_[bunch.train['dd long'], bunch.train['dd lat']]
++        train_target = np.array([name == b'bradypus variegatus' for name in bunch.train['species']], dtype=np.int)
++        test_data = np.c_[bunch.test['dd long'], bunch.test['dd lat']]
++        test_target = np.array([name == b'bradypus variegatus' for name in bunch.test['species']], dtype=np.int)
++        return (train_data, train_target), (test_data, test_target)
++        
+     return bunch
+diff --git a/sklearn/datasets/twenty_newsgroups.py b/sklearn/datasets/twenty_newsgroups.py
+index 705052b3c..7a8bca6e4 100644
+--- a/sklearn/datasets/twenty_newsgroups.py
++++ b/sklearn/datasets/twenty_newsgroups.py
+@@ -144,7 +144,7 @@ def strip_newsgroup_footer(text):
+ def fetch_20newsgroups(data_home=None, subset='train', categories=None,
+                        shuffle=True, random_state=42,
+                        remove=(),
+-                       download_if_missing=True):
++                       download_if_missing=True, return_X_y=False):
+     """Load the filenames and data from the 20 newsgroups dataset.
+ 
+     Read more in the :ref:`User Guide <20newsgroups>`.
+@@ -188,6 +188,26 @@ def fetch_20newsgroups(data_home=None, subset='train', categories=None,
+     download_if_missing : optional, True by default
+         If False, raise an IOError if the data is not locally available
+         instead of trying to download the data from the source site.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
++        
++    Returns
++    -------
++    bunch : Bunch object with the following attributes:
++        - bunch.data: list, length [n_samples]
++        - bunch.target: array, shape [n_samples]
++        - bunch.filenames: list, length [n_samples]
++        - bunch.DESCR: a description of the dataset.
++        - bunch.target_names: a list of categories of the returned data,
++          length [n_classes]. This depends on the `categories` parameter.
++          
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+     """
+ 
+     data_home = get_data_home(data_home=data_home)
+@@ -271,11 +291,14 @@ def fetch_20newsgroups(data_home=None, subset='train', categories=None,
+         data_lst = data_lst[indices]
+         data.data = data_lst.tolist()
+ 
++    if return_X_y:
++        return data.data, data.target
++
+     return data
+ 
+ 
+ def fetch_20newsgroups_vectorized(subset="train", remove=(), data_home=None,
+-                                  download_if_missing=True):
++                                  download_if_missing=True, return_X_y=False):
+     """Load the 20 newsgroups dataset and transform it into tf-idf vectors.
+ 
+     This is a convenience function; the tf-idf transformation is done using the
+@@ -308,6 +331,12 @@ def fetch_20newsgroups_vectorized(subset="train", remove=(), data_home=None,
+     download_if_missing : optional, True by default
+         If False, raise an IOError if the data is not locally available
+         instead of trying to download the data from the source site.
++        
++    return_X_y : boolean, default=False.
++        If True, returns ``(data, target)`` instead of a Bunch object.
++        See below for more information about the `data` and `target` object.
++        
++        .. versionadded:: 0.20
+ 
+     Returns
+     -------
+@@ -315,6 +344,10 @@ def fetch_20newsgroups_vectorized(subset="train", remove=(), data_home=None,
+         bunch.data: sparse matrix, shape [n_samples, n_features]
+         bunch.target: array, shape [n_samples]
+         bunch.target_names: list, length [n_classes]
++        
++    (data, target) : tuple if ``return_X_y`` is True
++        
++        .. versionadded:: 0.20
+     """
+     data_home = get_data_home(data_home=data_home)
+     filebase = '20newsgroup_vectorized'
+@@ -369,4 +402,7 @@ def fetch_20newsgroups_vectorized(subset="train", remove=(), data_home=None,
+         raise ValueError("%r is not a valid subset: should be one of "
+                          "['train', 'test', 'all']" % subset)
+ 
++    if return_X_y:
++        return data, target
++
+     return Bunch(data=data, target=target, target_names=target_names)

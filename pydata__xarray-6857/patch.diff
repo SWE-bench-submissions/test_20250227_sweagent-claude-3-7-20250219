@@ -1,0 +1,39 @@
+diff --git a/xarray/core/dataarray.py b/xarray/core/dataarray.py
+index 9dfdb660..889fc06b 100644
+--- a/xarray/core/dataarray.py
++++ b/xarray/core/dataarray.py
+@@ -3532,19 +3532,26 @@ class DataArray(
+             return NotImplemented
+         if isinstance(other, DataArray):
+             align_type = OPTIONS["arithmetic_join"]
+-            self, other = align(self, other, join=align_type, copy=False)  # type: ignore
+-        other_variable = getattr(other, "variable", other)
+-        other_coords = getattr(other, "coords", None)
++            # Make a copy to avoid modifying the original
++            self_copy = self.copy(deep=True)
++            other_copy = other.copy(deep=True) if isinstance(other, DataArray) else other
++            self_aligned, other_aligned = align(self_copy, other_copy, join=align_type, copy=False)  # type: ignore
++        else:
++            self_aligned = self.copy(deep=True)
++            other_aligned = other
++            
++        other_variable = getattr(other_aligned, "variable", other_aligned)
++        other_coords = getattr(other_aligned, "coords", None)
+ 
+         variable = (
+-            f(self.variable, other_variable)
++            f(self_aligned.variable, other_variable)
+             if not reflexive
+-            else f(other_variable, self.variable)
++            else f(other_variable, self_aligned.variable)
+         )
+-        coords, indexes = self.coords._merge_raw(other_coords, reflexive)
+-        name = self._result_name(other)
++        coords, indexes = self_aligned.coords._merge_raw(other_coords, reflexive)
++        name = self_aligned._result_name(other_aligned)
+ 
+-        return self._replace(variable, coords, name, indexes=indexes)
++        return self_aligned._replace(variable, coords, name, indexes=indexes)
+ 
+     def _inplace_binary_op(self: T_DataArray, other: Any, f: Callable) -> T_DataArray:
+         from .groupby import GroupBy

@@ -1,0 +1,16 @@
+diff --git a/src/_pytest/doctest.py b/src/_pytest/doctest.py
+index 870920f5a..ed55cf92c 100644
+--- a/src/_pytest/doctest.py
++++ b/src/_pytest/doctest.py
+@@ -369,7 +369,10 @@ class DoctestItem(pytest.Item):
+ 
+     def reportinfo(self):
+         assert self.dtest is not None
+-        return legacy_path(self.path), self.dtest.lineno, "[doctest] %s" % self.name
++        # Use 0 as default line number if self.dtest.lineno is None
++        # This can happen with doctests inside contextmanagers
++        lineno = 0 if self.dtest.lineno is None else self.dtest.lineno
++        return legacy_path(self.path), lineno, "[doctest] %s" % self.name
+ 
+ 
+ def _get_flag_lookup() -> Dict[str, int]:

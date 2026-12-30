@@ -1,0 +1,269 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 000000000..1e41a1773
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,78 @@
++# Improved Assertion Messages for all() and any() in pytest
++
++This PR adds two new helper functions to pytest that provide better error messages when assertions involving `all()` and `any()` fail:
++
++- `all_of(iterable, predicate=None)`: A replacement for the built-in `all()` function that provides better error messages when an assertion fails.
++- `any_of(iterable, predicate=None)`: A replacement for the built-in `any()` function that provides better error messages when an assertion fails.
++
++## Problem
++
++When using the built-in `all()` and `any()` functions in assertions, the error messages are not very helpful:
++
++```python
++def test_all_even():
++    even_stevens = list(range(1, 100, 2))  # This will create odd numbers
++    assert all(is_even(number) for number in even_stevens)
++    # AssertionError: 
++    # No information about which element failed
++```
++
++## Solution
++
++The new helper functions provide much more detailed error messages:
++
++```python
++from _pytest.python_api import all_of, any_of
++
++def test_all_even_with_all_of():
++    even_stevens = list(range(1, 100, 2))  # This will create odd numbers
++    assert all_of(even_stevens, is_even)
++    # AssertionError: Item failed: 1
++    # Shows exactly which element failed
++```
++
++## Usage
++
++### all_of
++
++```python
++from _pytest.python_api import all_of
++
++def is_even(number):
++    return number % 2 == 0
++
++def test_all_even():
++    numbers = [2, 4, 6, 8, 9, 10]
++    assert all_of(numbers, is_even)  # Will fail with "Item failed: 9"
++```
++
++### any_of
++
++```python
++from _pytest.python_api import any_of
++
++def is_even(number):
++    return number % 2 == 0
++
++def test_any_even():
++    numbers = [1, 3, 5, 7, 9]
++    assert any_of(numbers, is_even)  # Will fail with "No item in [1, 3, 5, 7, 9] satisfied the predicate"
++```
++
++## Comparison with Built-in Functions
++
++| Function | Error Message on Failure |
++|----------|--------------------------|
++| `all(is_even(n) for n in [1,2,3])` | `AssertionError: ` (empty) |
++| `all_of([1,2,3], is_even)` | `AssertionError: Item failed: 1` |
++| `any(is_even(n) for n in [1,3,5])` | `AssertionError: ` (empty) |
++| `any_of([1,3,5], is_even)` | `AssertionError: No item in [1, 3, 5] satisfied the predicate` |
++
++## Implementation
++
++The implementation adds two new functions to the `_pytest.python_api` module:
++
++1. `all_of(iterable, predicate=None)`: Checks that all elements in the iterable satisfy the predicate.
++2. `any_of(iterable, predicate=None)`: Checks that at least one element in the iterable satisfies the predicate.
++
++Both functions provide detailed error messages when assertions fail, making it easier to debug test failures.
+\ No newline at end of file
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 2903b8995..23de2b345 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -833,6 +833,15 @@ class AssertionRewriter(ast.NodeVisitor):
+                 lineno=assert_.lineno,
+             )
+ 
++        # Special handling for all() and any() calls with generator expressions or list comprehensions
++        if (isinstance(assert_.test, ast.Call) and 
++                isinstance(assert_.test.func, ast.Name) and 
++                assert_.test.func.id in ('all', 'any') and 
++                assert_.test.args and len(assert_.test.args) == 1 and 
++                (isinstance(assert_.test.args[0], ast.GeneratorExp) or 
++                 isinstance(assert_.test.args[0], ast.ListComp))):
++            return self._handle_all_any_assert(assert_)
++
+         self.statements = []
+         self.variables = []
+         self.variable_counter = itertools.count()
+@@ -877,6 +886,95 @@ class AssertionRewriter(ast.NodeVisitor):
+         for stmt in self.statements:
+             set_location(stmt, assert_.lineno, assert_.col_offset)
+         return self.statements
++        
++    def _handle_all_any_assert(self, assert_):
++        """
++        Handle assertions with all() or any() calls with generator expressions or list comprehensions.
++        Transforms them into a for loop to get better error messages.
++        """
++        call = assert_.test
++        is_all = call.func.id == 'all'
++        gen_or_list_comp = call.args[0]
++        
++        # Initialize the statements list
++        self.statements = []
++        self.variables = []
++        self.variable_counter = itertools.count()
++        
++        # Extract the components of the generator expression or list comprehension
++        elt = gen_or_list_comp.elt
++        generators = gen_or_list_comp.generators
++        
++        if not generators:
++            # Fallback to normal handling if there are no generators
++            return self.visit_Assert(assert_)
++        
++        # Get the first generator (we'll handle only the first one for simplicity)
++        gen = generators[0]
++        target = gen.target
++        iter_expr = gen.iter
++        
++        if is_all:
++            # For all(), we need to assert that each element satisfies the condition
++            loop = ast.For(
++                target=target,
++                iter=iter_expr,
++                body=[
++                    ast.Assert(
++                        test=elt,
++                        msg=assert_.msg
++                    )
++                ],
++                orelse=[]
++            )
++            
++            # Set the line number and column offset
++            set_location(loop, assert_.lineno, assert_.col_offset)
++            
++            # Add the loop to our statements
++            self.statements.append(loop)
++        else:
++            # For any(), we need to check if at least one element satisfies the condition
++            # Create a variable to track if we found a match
++            found_var = self.variable()
++            self.statements.append(
++                ast.Assign([ast.Name(found_var, ast.Store())], _NameConstant(False))
++            )
++            
++            # Create a for loop that checks each element
++            loop_body = [
++                ast.If(
++                    test=elt,
++                    body=[
++                        ast.Assign([ast.Name(found_var, ast.Store())], _NameConstant(True)),
++                        ast.Break()
++                    ],
++                    orelse=[]
++                )
++            ]
++            
++            loop = ast.For(
++                target=target,
++                iter=iter_expr,
++                body=loop_body,
++                orelse=[]
++            )
++            
++            # Set the line number and column offset
++            set_location(loop, assert_.lineno, assert_.col_offset)
++            
++            # Add the loop and final assertion to our statements
++            self.statements.append(loop)
++            
++            # After the loop, assert that we found at least one match
++            self.statements.append(
++                ast.Assert(
++                    test=ast.Name(found_var, ast.Load()),
++                    msg=assert_.msg
++                )
++            )
++        
++        return self.statements
+ 
+     def warn_about_none_ast(self, node, module_path, lineno):
+         """
+diff --git a/src/_pytest/python_api.py b/src/_pytest/python_api.py
+index 7e7570008..93e25a53d 100644
+--- a/src/_pytest/python_api.py
++++ b/src/_pytest/python_api.py
+@@ -718,6 +718,63 @@ def raises(expected_exception, *args, **kwargs):
+ raises.Exception = fail.Exception
+ 
+ 
++def all_of(iterable, predicate=None):
++    """
++    Assert that all elements in an iterable satisfy a given predicate.
++    
++    This is a replacement for the built-in `all()` function that provides better
++    error messages when an assertion fails.
++    
++    Args:
++        iterable: An iterable of elements to check.
++        predicate: A function that takes an element and returns a boolean.
++                  If None, the identity function is used (checks if the element is truthy).
++    
++    Returns:
++        True if all elements satisfy the predicate, otherwise raises an AssertionError
++        with a detailed message about which element failed.
++    """
++    if predicate is None:
++        # If no predicate is provided, use the identity function
++        predicate = lambda x: x
++    
++    for item in iterable:
++        assert predicate(item), f"Item failed: {item}"
++    
++    return True
++
++
++def any_of(iterable, predicate=None):
++    """
++    Assert that at least one element in an iterable satisfies a given predicate.
++    
++    This is a replacement for the built-in `any()` function that provides better
++    error messages when an assertion fails.
++    
++    Args:
++        iterable: An iterable of elements to check.
++        predicate: A function that takes an element and returns a boolean.
++                  If None, the identity function is used (checks if the element is truthy).
++    
++    Returns:
++        True if at least one element satisfies the predicate, otherwise raises an AssertionError.
++    """
++    if predicate is None:
++        # If no predicate is provided, use the identity function
++        predicate = lambda x: x
++    
++    # Convert to a list to avoid consuming the iterable
++    items = list(iterable)
++    
++    # Check if any item satisfies the predicate
++    for item in items:
++        if predicate(item):
++            return True
++    
++    # If we get here, no item satisfied the predicate
++    assert False, f"No item in {items} satisfied the predicate"
++
++
+ class RaisesContext(object):
+     def __init__(self, expected_exception, message, match_expr):
+         self.expected_exception = expected_exception

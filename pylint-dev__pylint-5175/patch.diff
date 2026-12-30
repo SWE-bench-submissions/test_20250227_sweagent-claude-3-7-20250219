@@ -1,0 +1,18 @@
+diff --git a/pylint/extensions/_check_docs_utils.py b/pylint/extensions/_check_docs_utils.py
+index e1a7301e0..b19ef67a5 100644
+--- a/pylint/extensions/_check_docs_utils.py
++++ b/pylint/extensions/_check_docs_utils.py
+@@ -731,9 +731,11 @@ class NumpyDocstring(GoogleDocstring):
+ 
+     re_param_line = re.compile(
+         fr"""
+-        \s*  (\w+)                                                          # identifier
+-        \s*  :
++        ^(?!\s{{4}})                                                        # not starting with 4 spaces (to avoid matching description lines)
++        \s*  (\*{{0,2}}\w+)                                                 # identifier, possibly with asterisks (0-2)
++        \s*  (?::
+         \s*  (?:({GoogleDocstring.re_multiple_type})(?:,\s+optional)?)?     # optional type declaration
++        )?
+         \s* (.*)                                                            # optional description
+     """,
+         re.X | re.S,

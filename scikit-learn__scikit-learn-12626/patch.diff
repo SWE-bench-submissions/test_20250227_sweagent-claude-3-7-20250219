@@ -1,0 +1,107 @@
+diff --git a/sklearn/compose/_column_transformer.py b/sklearn/compose/_column_transformer.py
+index 68b9c65e4..9d1a07805 100644
+--- a/sklearn/compose/_column_transformer.py
++++ b/sklearn/compose/_column_transformer.py
+@@ -686,8 +686,10 @@ def _get_transformer_list(estimators):
+     Construct (name, trans, column) tuples from list
+ 
+     """
+-    transformers = [trans[1] for trans in estimators]
+-    columns = [trans[0] for trans in estimators]
++    # For each tuple in estimators, we expect (transformer, column)
++    # We need to convert this to (name, transformer, column) for ColumnTransformer
++    transformers = [trans[0] for trans in estimators]
++    columns = [trans[1] for trans in estimators]
+     names = [trans[0] for trans in _name_estimators(transformers)]
+ 
+     transformer_list = list(zip(names, transformers, columns))
+@@ -704,7 +706,10 @@ def make_column_transformer(*transformers, **kwargs):
+ 
+     Parameters
+     ----------
+-    *transformers : tuples of column selections and transformers
++    *transformers : tuples of transformers and column selections
++        Tuples of the form (transformer, column_selection).
++        The order is consistent with ColumnTransformer which uses
++        (name, transformer, column_selection) tuples.
+ 
+     remainder : {'drop', 'passthrough'} or estimator, default 'drop'
+         By default, only the specified columns in `transformers` are
+@@ -747,8 +752,8 @@ def make_column_transformer(*transformers, **kwargs):
+     >>> from sklearn.preprocessing import StandardScaler, OneHotEncoder
+     >>> from sklearn.compose import make_column_transformer
+     >>> make_column_transformer(
+-    ...     (['numerical_column'], StandardScaler()),
+-    ...     (['categorical_column'], OneHotEncoder()))
++    ...     (StandardScaler(), ['numerical_column']),
++    ...     (OneHotEncoder(), ['categorical_column']))
+     ...     # doctest: +NORMALIZE_WHITESPACE +ELLIPSIS
+     ColumnTransformer(n_jobs=None, remainder='drop', sparse_threshold=0.3,
+              transformer_weights=None,
+diff --git a/sklearn/compose/tests/test_column_transformer.py b/sklearn/compose/tests/test_column_transformer.py
+index b7631336e..3d62dc651 100644
+--- a/sklearn/compose/tests/test_column_transformer.py
++++ b/sklearn/compose/tests/test_column_transformer.py
+@@ -373,8 +373,8 @@ def test_column_transformer_mixed_cols_sparse():
+                   dtype='O')
+ 
+     ct = make_column_transformer(
+-        ([0], OneHotEncoder()),
+-        ([1, 2], 'passthrough'),
++        (OneHotEncoder(), [0]),
++        ('passthrough', [1, 2]),
+         sparse_threshold=1.0
+     )
+ 
+@@ -386,8 +386,8 @@ def test_column_transformer_mixed_cols_sparse():
+                                                     [0, 1, 2, 0]]))
+ 
+     ct = make_column_transformer(
+-        ([0], OneHotEncoder()),
+-        ([0], 'passthrough'),
++        (OneHotEncoder(), [0]),
++        ('passthrough', [0]),
+         sparse_threshold=1.0
+     )
+     with pytest.raises(ValueError,
+@@ -516,7 +516,7 @@ def test_column_transformer_invalid_transformer():
+ def test_make_column_transformer():
+     scaler = StandardScaler()
+     norm = Normalizer()
+-    ct = make_column_transformer(('first', scaler), (['second'], norm))
++    ct = make_column_transformer((scaler, 'first'), (norm, ['second']))
+     names, transformers, columns = zip(*ct.transformers)
+     assert_equal(names, ("standardscaler", "normalizer"))
+     assert_equal(transformers, (scaler, norm))
+@@ -526,11 +526,11 @@ def test_make_column_transformer():
+ def test_make_column_transformer_kwargs():
+     scaler = StandardScaler()
+     norm = Normalizer()
+-    ct = make_column_transformer(('first', scaler), (['second'], norm),
++    ct = make_column_transformer((scaler, 'first'), (norm, ['second']),
+                                  n_jobs=3, remainder='drop',
+                                  sparse_threshold=0.5)
+     assert_equal(ct.transformers, make_column_transformer(
+-        ('first', scaler), (['second'], norm)).transformers)
++        (scaler, 'first'), (norm, ['second'])).transformers)
+     assert_equal(ct.n_jobs, 3)
+     assert_equal(ct.remainder, 'drop')
+     assert_equal(ct.sparse_threshold, 0.5)
+@@ -538,7 +538,7 @@ def test_make_column_transformer_kwargs():
+     assert_raise_message(
+         TypeError,
+         'Unknown keyword arguments: "transformer_weights"',
+-        make_column_transformer, ('first', scaler), (['second'], norm),
++        make_column_transformer, (scaler, 'first'), (norm, ['second']),
+         transformer_weights={'pca': 10, 'Transf': 1}
+     )
+ 
+@@ -547,7 +547,7 @@ def test_make_column_transformer_remainder_transformer():
+     scaler = StandardScaler()
+     norm = Normalizer()
+     remainder = StandardScaler()
+-    ct = make_column_transformer(('first', scaler), (['second'], norm),
++    ct = make_column_transformer((scaler, 'first'), (norm, ['second']),
+                                  remainder=remainder)
+     assert ct.remainder == remainder
+ 

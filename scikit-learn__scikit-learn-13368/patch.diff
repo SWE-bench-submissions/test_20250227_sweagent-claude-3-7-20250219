@@ -1,0 +1,161 @@
+diff --git a/sklearn/model_selection/_validation.py b/sklearn/model_selection/_validation.py
+index 4ffa462ff..feaf307cf 100644
+--- a/sklearn/model_selection/_validation.py
++++ b/sklearn/model_selection/_validation.py
+@@ -751,35 +751,91 @@ def cross_val_predict(estimator, X, y=None, groups=None, cv='warn',
+ 
+     cv = check_cv(cv, y, classifier=is_classifier(estimator))
+ 
++    # Handle the case where method returns class probabilities
+     if method in ['decision_function', 'predict_proba', 'predict_log_proba']:
++        # Get the unique classes in the entire dataset
++        unique_y = np.unique(y)
++        n_classes = len(unique_y)
++        
++        # Create a mapping from class values to indices
++        class_to_idx = {class_val: idx for idx, class_val in enumerate(unique_y)}
++        
++        # Initialize predictions array for all samples and all classes
++        predictions_for_all_classes = np.zeros((len(X), n_classes))
++        
++        # We clone the estimator to make sure that all the folds are
++        # independent, and that it is pickle-able.
++        parallel = Parallel(n_jobs=n_jobs, verbose=verbose,
++                            pre_dispatch=pre_dispatch)
++        prediction_blocks = parallel(delayed(_fit_and_predict)(
++            clone(estimator), X, y, train, test, verbose, fit_params, method)
++            for train, test in cv.split(X, y, groups))
++        
++        # Process each fold's predictions
++        for fold_idx, (pred_block_i, indices_i) in enumerate(prediction_blocks):
++            # Get the estimator for this fold
++            estimator_fold = clone(estimator)
++            train_indices, _ = list(cv.split(X, y, groups))[fold_idx]
++            X_train_fold, y_train_fold = _safe_split(estimator_fold, X, y, train_indices)
++            estimator_fold.fit(X_train_fold, y_train_fold)
++            
++            # Get the classes that this fold's estimator was trained on
++            classes_in_fold = estimator_fold.classes_
++            
++            # Create a mapping from the estimator's classes to the output array indices
++            class_mapping = {class_val: class_to_idx[class_val] 
++                            for class_val in classes_in_fold if class_val in class_to_idx}
++            
++            # For each test sample in this fold
++            for i, idx in enumerate(indices_i):
++                if pred_block_i.ndim > 1:  # Multiclass case
++                    # Map predictions to the correct classes
++                    for j, class_val in enumerate(classes_in_fold):
++                        if class_val in class_mapping:
++                            output_idx = class_mapping[class_val]
++                            predictions_for_all_classes[idx, output_idx] = pred_block_i[i, j]
++                else:  # Binary classification case with 1D output
++                    # For binary classification, we assume the classes are [0, 1]
++                    if len(classes_in_fold) == 2:
++                        # Map the negative class (usually 0)
++                        if 0 in class_mapping:
++                            predictions_for_all_classes[idx, class_mapping[0]] = 1 - pred_block_i[i]
++                        # Map the positive class (usually 1)
++                        if 1 in class_mapping:
++                            predictions_for_all_classes[idx, class_mapping[1]] = pred_block_i[i]
++        
++        return predictions_for_all_classes
++    else:
++        # For methods that don't return per-class values (like 'predict')
++        # use the original implementation
+         le = LabelEncoder()
+         y = le.fit_transform(y)
+-
+-    # We clone the estimator to make sure that all the folds are
+-    # independent, and that it is pickle-able.
+-    parallel = Parallel(n_jobs=n_jobs, verbose=verbose,
+-                        pre_dispatch=pre_dispatch)
+-    prediction_blocks = parallel(delayed(_fit_and_predict)(
+-        clone(estimator), X, y, train, test, verbose, fit_params, method)
+-        for train, test in cv.split(X, y, groups))
+-
+-    # Concatenate the predictions
+-    predictions = [pred_block_i for pred_block_i, _ in prediction_blocks]
+-    test_indices = np.concatenate([indices_i
+-                                   for _, indices_i in prediction_blocks])
+-
+-    if not _check_is_permutation(test_indices, _num_samples(X)):
+-        raise ValueError('cross_val_predict only works for partitions')
+-
+-    inv_test_indices = np.empty(len(test_indices), dtype=int)
+-    inv_test_indices[test_indices] = np.arange(len(test_indices))
+-
+-    # Check for sparse predictions
+-    if sp.issparse(predictions[0]):
+-        predictions = sp.vstack(predictions, format=predictions[0].format)
+-    else:
+-        predictions = np.concatenate(predictions)
+-    return predictions[inv_test_indices]
++        
++        # We clone the estimator to make sure that all the folds are
++        # independent, and that it is pickle-able.
++        parallel = Parallel(n_jobs=n_jobs, verbose=verbose,
++                            pre_dispatch=pre_dispatch)
++        prediction_blocks = parallel(delayed(_fit_and_predict)(
++            clone(estimator), X, y, train, test, verbose, fit_params, method)
++            for train, test in cv.split(X, y, groups))
++
++        # Concatenate the predictions
++        predictions = [pred_block_i for pred_block_i, _ in prediction_blocks]
++        test_indices = np.concatenate([indices_i
++                                      for _, indices_i in prediction_blocks])
++
++        if not _check_is_permutation(test_indices, _num_samples(X)):
++            raise ValueError('cross_val_predict only works for partitions')
++
++        inv_test_indices = np.empty(len(test_indices), dtype=int)
++        inv_test_indices[test_indices] = np.arange(len(test_indices))
++
++        # Check for sparse predictions
++        if sp.issparse(predictions[0]):
++            predictions = sp.vstack(predictions, format=predictions[0].format)
++        else:
++            predictions = np.concatenate(predictions)
++        return predictions[inv_test_indices]
+ 
+ 
+ def _fit_and_predict(estimator, X, y, train, test, verbose, fit_params,
+@@ -837,8 +893,10 @@ def _fit_and_predict(estimator, X, y, train, test, verbose, fit_params,
+         estimator.fit(X_train, y_train, **fit_params)
+     func = getattr(estimator, method)
+     predictions = func(X_test)
++    
++    # For methods that return per-class predictions, we need to handle missing classes
+     if method in ['decision_function', 'predict_proba', 'predict_log_proba']:
+-        n_classes = len(set(y))
++        n_classes = len(np.unique(y))
+         if n_classes != len(estimator.classes_):
+             recommendation = (
+                 'To fix this, use a cross-validation '
+@@ -850,6 +908,8 @@ def _fit_and_predict(estimator, X, y, train, test, verbose, fit_params,
+                           '{}'.format(len(estimator.classes_),
+                                       n_classes, recommendation),
+                           RuntimeWarning)
++            
++            # Special handling for decision_function with incompatible shapes
+             if method == 'decision_function':
+                 if (predictions.ndim == 2 and
+                         predictions.shape[1] != len(estimator.classes_)):
+@@ -872,16 +932,7 @@ def _fit_and_predict(estimator, X, y, train, test, verbose, fit_params,
+                                      'with imbalanced folds. {}'.format(
+                                         len(estimator.classes_),
+                                         recommendation))
+-
+-            float_min = np.finfo(predictions.dtype).min
+-            default_values = {'decision_function': float_min,
+-                              'predict_log_proba': float_min,
+-                              'predict_proba': 0}
+-            predictions_for_all_classes = np.full((_num_samples(predictions),
+-                                                   n_classes),
+-                                                  default_values[method])
+-            predictions_for_all_classes[:, estimator.classes_] = predictions
+-            predictions = predictions_for_all_classes
++    
+     return predictions, test
+ 
+ 

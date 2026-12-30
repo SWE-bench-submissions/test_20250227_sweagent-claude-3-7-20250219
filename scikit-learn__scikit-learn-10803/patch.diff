@@ -1,0 +1,134 @@
+diff --git a/sklearn/neighbors/kde.py b/sklearn/neighbors/kde.py
+index 3cfdbc630..eca5ffaea 100644
+--- a/sklearn/neighbors/kde.py
++++ b/sklearn/neighbors/kde.py
+@@ -112,7 +112,7 @@ class KernelDensity(BaseEstimator):
+         else:
+             raise ValueError("invalid algorithm: '{0}'".format(algorithm))
+ 
+-    def fit(self, X, y=None):
++    def fit(self, X, y=None, sample_weight=None):
+         """Fit the Kernel Density model on the data.
+ 
+         Parameters
+@@ -120,6 +120,11 @@ class KernelDensity(BaseEstimator):
+         X : array_like, shape (n_samples, n_features)
+             List of n_features-dimensional data points.  Each row
+             corresponds to a single data point.
++        y : None
++            Ignored. This parameter exists only for compatibility with
++            :class:`sklearn.pipeline.Pipeline`.
++        sample_weight : array_like, shape (n_samples,), optional
++            List of sample weights attached to the data X.
+         """
+         algorithm = self._choose_algorithm(self.algorithm, self.metric)
+         X = check_array(X, order='C', dtype=DTYPE)
+@@ -130,6 +135,15 @@ class KernelDensity(BaseEstimator):
+         self.tree_ = TREE_DICT[algorithm](X, metric=self.metric,
+                                           leaf_size=self.leaf_size,
+                                           **kwargs)
++        
++        # Store sample weights if provided
++        if sample_weight is not None:
++            self.sample_weight_ = check_array(sample_weight, ensure_2d=False, dtype=DTYPE)
++            if self.sample_weight_.shape[0] != X.shape[0]:
++                raise ValueError("sample_weight.shape[0] should be the same as X.shape[0]")
++        else:
++            self.sample_weight_ = None
++            
+         return self
+ 
+     def score_samples(self, X):
+@@ -152,11 +166,59 @@ class KernelDensity(BaseEstimator):
+         X = check_array(X, order='C', dtype=DTYPE)
+         N = self.tree_.data.shape[0]
+         atol_N = self.atol * N
+-        log_density = self.tree_.kernel_density(
+-            X, h=self.bandwidth, kernel=self.kernel, atol=atol_N,
+-            rtol=self.rtol, breadth_first=self.breadth_first, return_log=True)
+-        log_density -= np.log(N)
+-        return log_density
++        
++        # Check if we have weights and if they're all equal
++        if (hasattr(self, 'sample_weight_') and self.sample_weight_ is not None and 
++            not np.allclose(self.sample_weight_, self.sample_weight_[0])):
++            # If we have non-uniform sample weights, we need to implement a weighted KDE
++            # We'll do this by computing the weighted sum of kernels
++            log_density = np.zeros(X.shape[0])
++            
++            # Compute the weighted kernel density estimate
++            for i in range(X.shape[0]):
++                # Get distances from point X[i] to all points in the training set
++                distances, indices = self.tree_.query(X[i:i+1], k=N, 
++                                                    return_distance=True,
++                                                    dualtree=False,
++                                                    breadth_first=self.breadth_first)
++                distances = distances[0]
++                indices = indices[0]
++                
++                # Apply kernel function to distances
++                if self.kernel == 'gaussian':
++                    kernel_values = np.exp(-0.5 * (distances / self.bandwidth)**2)
++                elif self.kernel == 'tophat':
++                    kernel_values = (distances <= self.bandwidth).astype(float)
++                elif self.kernel == 'epanechnikov':
++                    kernel_values = np.maximum(0, 1 - (distances / self.bandwidth)**2)
++                elif self.kernel == 'exponential':
++                    kernel_values = np.exp(-distances / self.bandwidth)
++                elif self.kernel == 'linear':
++                    kernel_values = np.maximum(0, 1 - distances / self.bandwidth)
++                elif self.kernel == 'cosine':
++                    kernel_values = np.zeros_like(distances)
++                    mask = distances <= self.bandwidth
++                    kernel_values[mask] = np.cos(np.pi * distances[mask] / (2 * self.bandwidth))
++                
++                # Apply weights and sum
++                weights = self.sample_weight_[indices]
++                weighted_sum = np.sum(kernel_values * weights)
++                total_weight = np.sum(weights)
++                
++                # Normalize by total weight
++                if total_weight > 0 and weighted_sum > 0:
++                    log_density[i] = np.log(weighted_sum) - np.log(total_weight)
++                else:
++                    log_density[i] = -np.inf
++                
++            return log_density
++        else:
++            # Use the standard KDE implementation if no weights or all weights are equal
++            log_density = self.tree_.kernel_density(
++                X, h=self.bandwidth, kernel=self.kernel, atol=atol_N,
++                rtol=self.rtol, breadth_first=self.breadth_first, return_log=True)
++            log_density -= np.log(N)
++            return log_density
+ 
+     def score(self, X, y=None):
+         """Compute the total log probability under the model.
+@@ -166,6 +228,9 @@ class KernelDensity(BaseEstimator):
+         X : array_like, shape (n_samples, n_features)
+             List of n_features-dimensional data points.  Each row
+             corresponds to a single data point.
++        y : None
++            Ignored. This parameter exists only for compatibility with
++            :class:`sklearn.pipeline.Pipeline`.
+ 
+         Returns
+         -------
+@@ -200,9 +265,15 @@ class KernelDensity(BaseEstimator):
+             raise NotImplementedError()
+ 
+         data = np.asarray(self.tree_.data)
+-
+         rng = check_random_state(random_state)
+-        i = rng.randint(data.shape[0], size=n_samples)
++        
++        # Use sample weights if available
++        if hasattr(self, 'sample_weight_') and self.sample_weight_ is not None:
++            # Normalize weights to probabilities
++            p = self.sample_weight_ / self.sample_weight_.sum()
++            i = rng.choice(data.shape[0], size=n_samples, p=p)
++        else:
++            i = rng.randint(data.shape[0], size=n_samples)
+ 
+         if self.kernel == 'gaussian':
+             return np.atleast_2d(rng.normal(data[i], self.bandwidth))

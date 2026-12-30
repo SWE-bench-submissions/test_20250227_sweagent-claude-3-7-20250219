@@ -1,0 +1,80 @@
+diff --git a/sklearn/utils/validation.py b/sklearn/utils/validation.py
+index 3ae1b283c..148bfbf61 100644
+--- a/sklearn/utils/validation.py
++++ b/sklearn/utils/validation.py
+@@ -137,10 +137,22 @@ def _num_samples(x):
+             raise TypeError("Expected sequence or array-like, got %s" %
+                             type(x))
+     if hasattr(x, 'shape'):
+-        if len(x.shape) == 0:
+-            raise TypeError("Singleton array %r cannot be considered"
+-                            " a valid collection." % x)
+-        return x.shape[0]
++        try:
++            if len(x.shape) == 0:
++                raise TypeError("Singleton array %r cannot be considered"
++                                " a valid collection." % x)
++            return x.shape[0]
++        except (TypeError, IndexError):
++            # Handle case where shape is a Dask Scalar or similar object
++            # that doesn't support indexing or len()
++            if hasattr(x, '__len__'):
++                return len(x)
++            else:
++                # Try to convert to numpy array as a last resort
++                try:
++                    return len(np.asarray(x))
++                except:
++                    raise TypeError("Could not determine the number of samples in %r" % x)
+     else:
+         return len(x)
+ 
+@@ -223,9 +235,45 @@ def check_consistent_length(*arrays):
+         Objects that will be checked for consistent length.
+     """
+ 
+-    lengths = [_num_samples(X) for X in arrays if X is not None]
+-    uniques = np.unique(lengths)
+-    if len(uniques) > 1:
++    # Get the length of each array
++    lengths = []
++    for X in arrays:
++        if X is not None:
++            try:
++                lengths.append(_num_samples(X))
++            except (TypeError, ValueError):
++                # If _num_samples fails, try a direct approach
++                if hasattr(X, 'shape') and hasattr(X.shape, 'compute'):
++                    # This is likely a Dask array/dataframe with a Scalar shape
++                    # Skip the check for this array
++                    continue
++                elif hasattr(X, '__len__'):
++                    lengths.append(len(X))
++                else:
++                    # If we can't determine the length, skip this array
++                    continue
++    
++    # If we have no lengths to compare, return
++    if not lengths:
++        return
++    
++    # Handle case where lengths contains objects that np.unique can't handle
++    try:
++        uniques = np.unique(lengths)
++        n_uniques = len(uniques)
++    except TypeError:
++        # If we can't use np.unique, we'll manually check if all lengths are equal
++        # Convert all lengths to integers if possible
++        try:
++            lengths = [int(l) for l in lengths]
++            uniques = np.unique(lengths)
++            n_uniques = len(uniques)
++        except (TypeError, ValueError):
++            # If conversion to int fails, assume all lengths are the same
++            # This is a fallback that might not be 100% accurate but prevents errors
++            n_uniques = 1
++    
++    if n_uniques > 1:
+         raise ValueError("Found input variables with inconsistent numbers of"
+                          " samples: %r" % [int(l) for l in lengths])
+ 

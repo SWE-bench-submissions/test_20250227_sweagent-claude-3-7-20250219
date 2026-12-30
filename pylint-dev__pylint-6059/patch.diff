@@ -1,0 +1,61 @@
+diff --git a/pylint/checkers/base_checker.py b/pylint/checkers/base_checker.py
+index 31e178b32..6fc4d6c64 100644
+--- a/pylint/checkers/base_checker.py
++++ b/pylint/checkers/base_checker.py
+@@ -59,9 +59,9 @@ class BaseChecker(OptionsProviderMixIn):
+ 
+             self.linter._register_options_provider(self)
+ 
+-    def __gt__(self, other):
++    def __lt__(self, other):
+         """Permit to sort a list of Checker by name."""
+-        return f"{self.name}{self.msgs}" > (f"{other.name}{other.msgs}")
++        return f"{self.name}{self.msgs}" < (f"{other.name}{other.msgs}")
+ 
+     def __repr__(self):
+         status = "Checker" if self.enabled else "Disabled checker"
+diff --git a/tests/checkers/unittest_base_checker_lt.py b/tests/checkers/unittest_base_checker_lt.py
+new file mode 100644
+index 000000000..cbec99630
+--- /dev/null
++++ b/tests/checkers/unittest_base_checker_lt.py
+@@ -0,0 +1,38 @@
++#!/usr/bin/env python3
++"""Test for the BaseChecker.__lt__ method."""
++
++import unittest
++
++from pylint.checkers import BaseChecker
++
++
++class TestCheckerA(BaseChecker):
++    name = "test-a"
++    msgs = {"E1234": ("Test message A", "test-message-a", "Test description A")}
++
++
++class TestCheckerB(BaseChecker):
++    name = "test-b"
++    msgs = {"E5678": ("Test message B", "test-message-b", "Test description B")}
++
++
++class TestBaseCheckerLt(unittest.TestCase):
++    """Test case for BaseChecker.__lt__ method."""
++
++    def test_lt_method(self):
++        """Test if the __lt__ method works correctly for sorting checkers."""
++        checker_a = TestCheckerA()
++        checker_b = TestCheckerB()
++        
++        # Test direct comparison
++        self.assertTrue(checker_a < checker_b)
++        self.assertFalse(checker_b < checker_a)
++        
++        # Test that total_ordering generates other comparison methods
++        self.assertFalse(checker_a > checker_b)
++        self.assertTrue(checker_b > checker_a)
++        
++        # Test sorting
++        checkers = [checker_b, checker_a]
++        sorted_checkers = sorted(checkers)
++        self.assertEqual([c.name for c in sorted_checkers], ["test-a", "test-b"])
+\ No newline at end of file

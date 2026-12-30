@@ -1,0 +1,37 @@
+diff --git a/pylint/checkers/similar.py b/pylint/checkers/similar.py
+index c65b1c893..7a6320146 100644
+--- a/pylint/checkers/similar.py
++++ b/pylint/checkers/similar.py
+@@ -236,6 +236,10 @@ def hash_lineset(
+     :return: a dict linking hashes to corresponding start index and a dict that links this
+              index to the start and end lines in the file
+     """
++    # If min_common_lines is 0, return empty dicts to disable the check
++    if min_common_lines == 0:
++        return defaultdict(list), {}
++        
+     hash2index = defaultdict(list)
+     index2lines = {}
+     # Comments, docstring and other specific patterns maybe excluded -> call to stripped_lines
+@@ -394,6 +398,10 @@ class Similar:
+ 
+     def _compute_sims(self) -> List[Tuple[int, Set[LinesChunkLimits_T]]]:
+         """compute similarities in appended files"""
++        # If min_lines is 0, disable the check completely
++        if self.min_lines == 0:
++            return []
++            
+         no_duplicates: Dict[int, List[Set[LinesChunkLimits_T]]] = defaultdict(list)
+ 
+         for commonality in self._iter_sims():
+@@ -471,6 +479,10 @@ class Similar:
+         Last regroups all successive couples in a bigger one. It allows to take into account common chunk of lines that have more
+         than the minimal number of successive lines required.
+         """
++        # If min_lines is 0, disable the check completely
++        if self.min_lines == 0:
++            return
++            
+         hash_to_index_1: HashToIndex_T
+         hash_to_index_2: HashToIndex_T
+         index_to_lines_1: IndexToLines_T

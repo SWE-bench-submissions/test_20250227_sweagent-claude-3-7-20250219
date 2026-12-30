@@ -1,0 +1,153 @@
+diff --git a/pylint/checkers/utils.py b/pylint/checkers/utils.py
+index 4f415dd34..a569aa257 100644
+--- a/pylint/checkers/utils.py
++++ b/pylint/checkers/utils.py
+@@ -425,7 +425,30 @@ def overrides_a_method(class_node: nodes.ClassDef, name: str) -> bool:
+ 
+ 
+ def check_messages(*messages: str) -> Callable:
+-    """Decorator to store messages that are handled by a checker method."""
++    """Decorator to optimize which checker methods are called during AST traversal.
++    
++    When a checker method is decorated with @check_messages, it will only be called
++    by the AST walker if at least one of the messages listed in the decorator
++    is enabled in the current run.
++    
++    This decorator only has an effect on methods whose name starts with 'visit_' or 'leave_'.
++    
++    Important notes:
++    1. The main purpose of this decorator is to improve performance.
++    2. If a method emits messages but is not decorated with @check_messages, it will
++       always be called (less efficient but functionally correct).
++    3. If a method is decorated but the list of messages is incomplete (missing messages
++       that the method can emit), it may lead to false negatives: the method won't be
++       called if only the unlisted messages are enabled.
++    4. If a method not only emits messages but also performs other important operations,
++       using this decorator might cause unexpected behavior.
++    
++    Args:
++        *messages: The message IDs that the decorated method can emit.
++    
++    Returns:
++        The decorated function with a 'checks_msgs' attribute containing the message IDs.
++    """
+ 
+     def store_messages(func):
+         func.checks_msgs = messages
+@@ -434,6 +457,66 @@ def check_messages(*messages: str) -> Callable:
+     return store_messages
+ 
+ 
++def only_required_for_messages(*messages: str) -> Callable:
++    """Decorator for methods that should only be called when specific messages are enabled.
++    
++    Unlike @check_messages, this decorator can be used on any method, not just top-level
++    visit/leave methods. It's intended to be used with helper methods that are called
++    from visit/leave methods.
++    
++    When a method is decorated with @only_required_for_messages, the caller should check
++    if the method should be called by using the is_method_enabled function.
++    
++    Example usage:
++        @only_required_for_messages('W1001', 'W1002')
++        def _check_something(self, node):
++            # This method will only be called if W1001 or W1002 is enabled
++            if some_condition:
++                self.add_message('W1001', node=node)
++            else:
++                self.add_message('W1002', node=node)
++                
++        def visit_module(self, node):
++            # Check if the method should be called
++            if is_method_enabled(self._check_something):
++                self._check_something(node)
++    
++    Args:
++        *messages: The message IDs that the decorated method can emit.
++    
++    Returns:
++        The decorated function with a 'checks_msgs' attribute containing the message IDs.
++    """
++    return check_messages(*messages)
++
++
++def is_method_enabled(method: Callable) -> bool:
++    """Check if a method decorated with @only_required_for_messages should be called.
++    
++    This function should be used to check if a helper method decorated with
++    @only_required_for_messages should be called based on whether any of its
++    messages are enabled.
++    
++    Args:
++        method: The method to check.
++        
++    Returns:
++        True if the method should be called, False otherwise.
++    """
++    # If the method doesn't have the checks_msgs attribute, it should always be called
++    if not hasattr(method, "checks_msgs"):
++        return True
++        
++    # Get the linter instance from the method's self parameter (assuming it's a method)
++    if hasattr(method, "__self__") and hasattr(method.__self__, "linter"):
++        linter = method.__self__.linter
++        # Check if any of the messages are enabled
++        return any(linter.is_message_enabled(msg) for msg in method.checks_msgs)
++    
++    # If we can't determine if the messages are enabled, err on the side of caution
++    return True
++
++
+ class IncompleteFormatString(Exception):
+     """A format string ended in the middle of a format specifier."""
+ 
+diff --git a/pylint/utils/ast_walker.py b/pylint/utils/ast_walker.py
+index 415bd97dd..c881c71d4 100644
+--- a/pylint/utils/ast_walker.py
++++ b/pylint/utils/ast_walker.py
+@@ -18,12 +18,26 @@ class ASTWalker:
+         self.exception_msg = False
+ 
+     def _is_method_enabled(self, method):
++        """Check if a method should be called based on enabled messages.
++        
++        If the method has a 'checks_msgs' attribute (added by the @check_messages decorator),
++        it will only be called if at least one of those messages is enabled.
++        Otherwise, it will always be called.
++        """
+         if not hasattr(method, "checks_msgs"):
+             return True
+         return any(self.linter.is_message_enabled(m) for m in method.checks_msgs)
+ 
+     def add_checker(self, checker):
+-        """Walk to the checker's dir and collect visit and leave methods."""
++        """Add a checker to the AST walker.
++        
++        This method collects all visit_* and leave_* methods from the checker
++        and registers them to be called when the corresponding node type is visited.
++        
++        Methods decorated with @check_messages will only be registered if at least
++        one of the messages listed in the decorator is enabled. This is an optimization
++        to avoid calling methods that won't emit any messages.
++        """
+         vcids = set()
+         lcids = set()
+         visits = self.visit_events
+@@ -34,13 +48,15 @@ class ASTWalker:
+                 continue
+             if member.startswith("visit_"):
+                 v_meth = getattr(checker, member)
+-                # don't use visit_methods with no activated message:
++                # Only register methods that are enabled based on @check_messages decorator
++                # If the method doesn't have the decorator, it's always enabled
+                 if self._is_method_enabled(v_meth):
+                     visits[cid].append(v_meth)
+                     vcids.add(cid)
+             elif member.startswith("leave_"):
+                 l_meth = getattr(checker, member)
+-                # don't use leave_methods with no activated message:
++                # Only register methods that are enabled based on @check_messages decorator
++                # If the method doesn't have the decorator, it's always enabled
+                 if self._is_method_enabled(l_meth):
+                     leaves[cid].append(l_meth)
+                     lcids.add(cid)

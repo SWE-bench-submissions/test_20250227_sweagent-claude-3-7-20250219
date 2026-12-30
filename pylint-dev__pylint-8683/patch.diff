@@ -1,0 +1,47 @@
+diff --git a/pylint/lint/pylinter.py b/pylint/lint/pylinter.py
+index ed607aca5..3c61c99a9 100644
+--- a/pylint/lint/pylinter.py
++++ b/pylint/lint/pylinter.py
+@@ -672,6 +672,17 @@ class PyLinter(
+ 
+         # TODO: Move the parallel invocation into step 3 of the checking process
+         if not self.config.from_stdin and self.config.jobs > 1:
++            # Check if custom plugins are loaded and raise an error
++            # Filter out built-in extensions
++            custom_plugins = {name: plugin for name, plugin in self._dynamic_plugins.items() 
++                             if not name.startswith("pylint.extensions.")}
++            if custom_plugins:
++                plugin_names = ", ".join(custom_plugins.keys())
++                raise exceptions.InvalidArgsError(
++                    f"Parallel execution is not supported with custom plugins: {plugin_names}. "
++                    "Please use --jobs=1 or remove the custom plugins."
++                )
++            
+             original_sys_path = sys.path[:]
+             check_parallel(
+                 self,
+diff --git a/pylint/lint/run.py b/pylint/lint/run.py
+index 776803f2e..d3b2bfd4c 100644
+--- a/pylint/lint/run.py
++++ b/pylint/lint/run.py
+@@ -186,6 +186,20 @@ group are mutually exclusive.",
+                 file=sys.stderr,
+             )
+             sys.exit(32)
++        
++        # Check if custom plugins are loaded and parallel execution is requested
++        if (linter.config.jobs > 1 or linter.config.jobs == 0) and self._plugins:
++            # Filter out built-in extensions
++            custom_plugins = [p for p in self._plugins if not p.startswith("pylint.extensions.")]
++            if custom_plugins:
++                plugin_names = ", ".join(custom_plugins)
++                print(
++                    f"Error: Parallel execution is not supported with custom plugins: {plugin_names}. "
++                    "Please use --jobs=1 or remove the custom plugins.",
++                    file=sys.stderr,
++                )
++                sys.exit(32)
++            
+         if linter.config.jobs > 1 or linter.config.jobs == 0:
+             if ProcessPoolExecutor is None:
+                 print(

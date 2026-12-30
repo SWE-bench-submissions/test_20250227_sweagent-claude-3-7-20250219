@@ -1,0 +1,68 @@
+diff --git a/src/_pytest/python_api.py b/src/_pytest/python_api.py
+index 5fa219619..c645459fd 100644
+--- a/src/_pytest/python_api.py
++++ b/src/_pytest/python_api.py
+@@ -899,6 +899,22 @@ def raises(
+     """
+     __tracebackhide__ = True
+ 
++    if expected_exception is None:
++        raise TypeError(
++            "Passing `expected_exception=None` is an error, because it's impossible to raise "
++            "an exception which is not an instance of any type. Raising exceptions is already "
++            "understood as failing the test, so you don't need any special code to say "
++            "'this should never raise an exception'."
++        )
++
++    if isinstance(expected_exception, tuple) and len(expected_exception) == 0:
++        raise TypeError(
++            "Passing `expected_exception=()` is an error, because it's impossible to raise "
++            "an exception which is not an instance of any type. Raising exceptions is already "
++            "understood as failing the test, so you don't need any special code to say "
++            "'this should never raise an exception'."
++        )
++
+     if isinstance(expected_exception, type):
+         excepted_exceptions: Tuple[Type[E], ...] = (expected_exception,)
+     else:
+diff --git a/src/_pytest/recwarn.py b/src/_pytest/recwarn.py
+index 49e1de282..9cc6d679d 100644
+--- a/src/_pytest/recwarn.py
++++ b/src/_pytest/recwarn.py
+@@ -248,6 +248,12 @@ class WarningsChecker(WarningsRecorder):
+             warnings.warn(WARNS_NONE_ARG, stacklevel=4)
+             expected_warning_tup = None
+         elif isinstance(expected_warning, tuple):
++            if len(expected_warning) == 0:
++                raise TypeError(
++                    "Passing `expected_warning=()` is an error, because it's impossible to emit "
++                    "a warning which is not an instance of any type. To assert that no warnings "
++                    "are emitted, use pytest.warns(None) with the appropriate filter."
++                )
+             for exc in expected_warning:
+                 if not issubclass(exc, Warning):
+                     raise TypeError(msg % type(exc))
+diff --git a/src/_pytest/skipping.py b/src/_pytest/skipping.py
+index ac7216f83..630b95e21 100644
+--- a/src/_pytest/skipping.py
++++ b/src/_pytest/skipping.py
+@@ -208,6 +208,19 @@ def evaluate_xfail_marks(item: Item) -> Optional[Xfail]:
+         run = mark.kwargs.get("run", True)
+         strict = mark.kwargs.get("strict", item.config.getini("xfail_strict"))
+         raises = mark.kwargs.get("raises", None)
++        
++        # Check for empty tuple or None in raises parameter
++        if raises is None:
++            # None is allowed as it means "no specific exception type expected"
++            pass
++        elif isinstance(raises, tuple) and len(raises) == 0:
++            raise TypeError(
++                "Passing `raises=()` to pytest.mark.xfail is an error, because it's impossible to raise "
++                "an exception which is not an instance of any type. Raising exceptions is already "
++                "understood as failing the test, so you don't need any special code to say "
++                "'this should never raise an exception'."
++            )
++            
+         if "condition" not in mark.kwargs:
+             conditions = mark.args
+         else:

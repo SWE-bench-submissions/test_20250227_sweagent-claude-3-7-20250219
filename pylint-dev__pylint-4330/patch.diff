@@ -1,0 +1,61 @@
+diff --git a/pylint/checkers/spelling.py b/pylint/checkers/spelling.py
+index 95b46cda2..d912de949 100644
+--- a/pylint/checkers/spelling.py
++++ b/pylint/checkers/spelling.py
+@@ -128,6 +128,18 @@ class SphinxDirectives(Filter):
+         return bool(self._pattern.match(word))
+ 
+ 
++class BacktickedWords(Filter):
++    r"""Filter skipping over words enclosed in backticks.
++    This filter skips any words that are part of a backticked code segment.
++    For example, in the text "``.qsize()``", the word "qsize" should be skipped.
++    """
++    
++    def _skip(self, word):
++        # This filter doesn't work at the individual word level
++        # We'll handle backticked words in the _check_spelling method
++        return False
++
++
+ class ForwardSlashChunkder(Chunker):
+     """
+     This chunker allows splitting words like 'before/after' into 'before' and 'after'
+@@ -292,6 +304,7 @@ class SpellingChecker(BaseTokenChecker):
+                 WordsWithUnderscores,
+                 CamelCasedWord,
+                 SphinxDirectives,
++                BacktickedWords,
+             ],
+         )
+         self.initialized = True
+@@ -311,8 +324,29 @@ class SpellingChecker(BaseTokenChecker):
+             starts_with_comment = True
+         else:
+             starts_with_comment = False
++            
++        # Find all backticked code segments in the line
++        backticked_segments = []
++        # Match both single and double backticks
++        backtick_pattern = re.compile(r'`+([^`]+)`+')
++        for match in backtick_pattern.finditer(line.strip()):
++            start, end = match.span()
++            backticked_segments.append((start, end))
++            
+         for word, word_start_at in self.tokenizer(line.strip()):
+             word_start_at += initial_space
++            
++            # Check if this word is inside a backticked segment
++            word_end_at = word_start_at + len(word)
++            in_backticked_segment = False
++            for start, end in backticked_segments:
++                if (start <= word_start_at < end) or (start < word_end_at <= end):
++                    in_backticked_segment = True
++                    break
++                    
++            if in_backticked_segment:
++                continue
++                
+             lower_cased_word = word.casefold()
+ 
+             # Skip words from ignore list.

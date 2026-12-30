@@ -1,0 +1,205 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..5d83bcd0d
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,30 @@
++import pytest
++
++class TestFoo:
++    # passes:
++    @staticmethod
++    def test_staticmethod() -> None:
++        print("Running test_staticmethod")
++        foo = 0
++        assert foo < 3
++
++    # passes:
++    @classmethod
++    def test_classmethod(cls) -> None:
++        print("Running test_classmethod")
++        foo = 0
++        assert foo < 3
++        
++    # passes:
++    @staticmethod
++    @pytest.mark.parametrize("val", [1, 2])
++    def test_staticmethod_outer(val) -> None:
++        print(f"Running test_staticmethod_outer with val={val}")
++        assert val < 3
++        
++    # passes:
++    @classmethod
++    @pytest.mark.parametrize("val", [1, 2])
++    def test_classmethod_outer(cls, val) -> None:
++        print(f"Running test_classmethod_outer with val={val}")
++        assert val < 3
+\ No newline at end of file
+diff --git a/src/_pytest/mark/structures.py b/src/_pytest/mark/structures.py
+index 5186c9ea3..6abcfeac6 100644
+--- a/src/_pytest/mark/structures.py
++++ b/src/_pytest/mark/structures.py
+@@ -378,7 +378,12 @@ def get_unpacked_marks(
+             else:
+                 mark_list.append(item)
+     else:
+-        mark_attribute = getattr(obj, "pytestmark", [])
++        # Handle staticmethod and classmethod
++        if isinstance(obj, (staticmethod, classmethod)):
++            func = getattr(obj, "__func__", obj)
++            mark_attribute = getattr(func, "pytestmark", [])
++        else:
++            mark_attribute = getattr(obj, "pytestmark", [])
+         if isinstance(mark_attribute, list):
+             mark_list = mark_attribute
+         else:
+diff --git a/src/_pytest/python.py b/src/_pytest/python.py
+index 1e30d42ce..aacadf1a6 100644
+--- a/src/_pytest/python.py
++++ b/src/_pytest/python.py
+@@ -190,6 +190,38 @@ def pytest_pyfunc_call(pyfuncitem: "Function") -> Optional[object]:
+     testfunction = pyfuncitem.obj
+     if is_async_function(testfunction):
+         async_warn_and_skip(pyfuncitem.nodeid)
++    
++    # Special handling for staticmethod and classmethod with parametrize
++    if isinstance(testfunction, (staticmethod, classmethod)):
++        # Get the underlying function
++        func_obj = getattr(testfunction, "__func__", testfunction)
++        # Check if it has parametrize marks
++        if hasattr(func_obj, "pytestmark"):
++            for mark in getattr(func_obj, "pytestmark", []):
++                if getattr(mark, "name", None) == "parametrize":
++                    # For parametrized staticmethod/classmethod, we need to call the function directly
++                    funcargs = pyfuncitem.funcargs
++                    testargs = {arg: funcargs[arg] for arg in pyfuncitem._fixtureinfo.argnames}
++                    
++                    # For classmethod, we need to pass the class as the first argument
++                    if isinstance(testfunction, classmethod):
++                        result = func_obj(pyfuncitem.cls, **testargs)
++                    else:  # staticmethod
++                        result = func_obj(**testargs)
++                    
++                    # Check the result
++                    if hasattr(result, "__await__") or hasattr(result, "__aiter__"):
++                        async_warn_and_skip(pyfuncitem.nodeid)
++                    elif result is not None:
++                        warnings.warn(
++                            PytestReturnNotNoneWarning(
++                                f"Expected None, but {pyfuncitem.nodeid} returned {result!r}, which will be an error in a "
++                                "future version of pytest.  Did you mean to use `assert` instead of `return`?"
++                            )
++                        )
++                    return True
++    
++    # Normal case
+     funcargs = pyfuncitem.funcargs
+     testargs = {arg: funcargs[arg] for arg in pyfuncitem._fixtureinfo.argnames}
+     result = testfunction(**testargs)
+@@ -244,21 +276,55 @@ def pytest_pycollect_makeitem(
+             klass: Class = Class.from_parent(collector, name=name, obj=obj)
+             return klass
+     elif collector.istestfunction(obj, name):
++        # Special handling for staticmethod and classmethod with parametrize
++        if isinstance(obj, (staticmethod, classmethod)):
++            func_obj = getattr(obj, "__func__", obj)
++            
++            # Check if the function has parametrize marks directly
++            if hasattr(func_obj, "pytestmark"):
++                for mark in getattr(func_obj, "pytestmark", []):
++                    if getattr(mark, "name", None) == "parametrize":
++                        # For parametrized staticmethod/classmethod, we need to generate the tests
++                        # Create a wrapper function that will call the original function
++                        if isinstance(obj, classmethod):
++                            def wrapper(*args, **kwargs):
++                                # For classmethod, we need to pass the class as the first argument
++                                return func_obj(collector.obj, *args, **kwargs)
++                        else:  # staticmethod
++                            def wrapper(*args, **kwargs):
++                                return func_obj(*args, **kwargs)
++                        
++                        # Copy the marks from the original function to the wrapper
++                        wrapper.__name__ = func_obj.__name__
++                        wrapper.__module__ = func_obj.__module__
++                        wrapper.__doc__ = func_obj.__doc__
++                        wrapper.pytestmark = func_obj.pytestmark
++                        
++                        # Generate the tests using the wrapper
++                        return list(collector._genfunctions(name, wrapper))
++        
+         # mock seems to store unbound methods (issue473), normalize it.
+         obj = getattr(obj, "__func__", obj)
+         # We need to try and unwrap the function if it's a functools.partial
+         # or a functools.wrapped.
+         # We mustn't if it's been wrapped with mock.patch (python 2 only).
+         if not (inspect.isfunction(obj) or inspect.isfunction(get_real_func(obj))):
+-            filename, lineno = getfslineno(obj)
+-            warnings.warn_explicit(
+-                message=PytestCollectionWarning(
+-                    "cannot collect %r because it is not a function." % name
+-                ),
+-                category=None,
+-                filename=str(filename),
+-                lineno=lineno + 1,
+-            )
++            # For classmethods and staticmethods with parametrize applied before the decorator,
++            # we need to try to collect them anyway to avoid silently ignoring tests
++            if isinstance(obj, (staticmethod, classmethod)) or name.startswith("test_"):
++                # For test methods, we want to try to collect them even if they're not recognized as functions
++                if name.startswith("test_"):
++                    return list(collector._genfunctions(name, obj))
++            else:
++                filename, lineno = getfslineno(obj)
++                warnings.warn_explicit(
++                    message=PytestCollectionWarning(
++                        "cannot collect %r because it is not a function." % name
++                    ),
++                    category=None,
++                    filename=str(filename),
++                    lineno=lineno + 1,
++                )
+         elif getattr(obj, "__test__", True):
+             if is_generator(obj):
+                 res: Function = Function.from_parent(collector, name=name)
+@@ -403,9 +469,16 @@ class PyCollector(PyobjMixin, nodes.Collector):
+ 
+     def istestfunction(self, obj: object, name: str) -> bool:
+         if self.funcnamefilter(name) or self.isnosetest(obj):
+-            if isinstance(obj, staticmethod):
+-                # staticmethods need to be unwrapped.
+-                obj = safe_getattr(obj, "__func__", False)
++            # Handle staticmethod and classmethod
++            if isinstance(obj, (staticmethod, classmethod)):
++                # Get the underlying function
++                func_obj = safe_getattr(obj, "__func__", False)
++                # For classmethods and staticmethods, we always want to collect them
++                # if they match the test name pattern
++                if self.funcnamefilter(name):
++                    return True
++                # Otherwise, check if it's callable and not a fixture
++                return callable(func_obj) and fixtures.getfixturemarker(func_obj) is None
+             return callable(obj) and fixtures.getfixturemarker(obj) is None
+         else:
+             return False
+@@ -1777,7 +1850,20 @@ class Function(PyobjMixin, nodes.Item):
+             parent_obj = self.parent.newinstance()
+         else:
+             parent_obj = self.parent.obj  # type: ignore[attr-defined]
+-        return getattr(parent_obj, self.originalname)
++        obj = getattr(parent_obj, self.originalname)
++        # Handle staticmethod and classmethod
++        if isinstance(obj, (staticmethod, classmethod)):
++            # Get the underlying function
++            func_obj = getattr(obj, "__func__", obj)
++            # Check if it has parametrize marks
++            if hasattr(func_obj, "pytestmark"):
++                for mark in getattr(func_obj, "pytestmark", []):
++                    if getattr(mark, "name", None) == "parametrize":
++                        # For parametrized staticmethod/classmethod, we need to return the function directly
++                        return func_obj
++            # Otherwise, unwrap the staticmethod/classmethod
++            obj = func_obj
++        return obj
+ 
+     @property
+     def _pyfuncitem(self):

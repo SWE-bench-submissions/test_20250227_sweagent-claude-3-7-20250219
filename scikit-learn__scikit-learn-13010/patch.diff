@@ -1,0 +1,26 @@
+diff --git a/sklearn/utils/extmath.py b/sklearn/utils/extmath.py
+index fef2c7aff..60e5e8adf 100644
+--- a/sklearn/utils/extmath.py
++++ b/sklearn/utils/extmath.py
+@@ -711,7 +711,7 @@ def _incremental_mean_and_var(X, last_mean, last_variance, last_sample_count):
+     if np.issubdtype(X.dtype, np.floating) and X.dtype.itemsize < 8:
+         # Use at least float64 for the accumulator to avoid precision issues;
+         # see https://github.com/numpy/numpy/issues/9393
+-        new_sum = np.nansum(X, axis=0, dtype=np.float64).astype(X.dtype)
++        new_sum = np.nansum(X, axis=0, dtype=np.float64)
+     else:
+         new_sum = np.nansum(X, axis=0)
+ 
+@@ -723,7 +723,11 @@ def _incremental_mean_and_var(X, last_mean, last_variance, last_sample_count):
+     if last_variance is None:
+         updated_variance = None
+     else:
+-        new_unnormalized_variance = np.nanvar(X, axis=0) * new_sample_count
++        # Use float64 for variance calculation to avoid overflow with float16 arrays
++        if np.issubdtype(X.dtype, np.floating) and X.dtype.itemsize < 8:
++            new_unnormalized_variance = np.nanvar(X, axis=0, dtype=np.float64) * new_sample_count
++        else:
++            new_unnormalized_variance = np.nanvar(X, axis=0) * new_sample_count
+         last_unnormalized_variance = last_variance * last_sample_count
+ 
+         with np.errstate(divide='ignore', invalid='ignore'):

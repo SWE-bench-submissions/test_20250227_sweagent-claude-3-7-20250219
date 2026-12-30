@@ -1,0 +1,55 @@
+diff --git a/setup.cfg b/setup.cfg
+index c4f5bd9d2..3545a9503 100644
+--- a/setup.cfg
++++ b/setup.cfg
+@@ -46,7 +46,6 @@ install_requires =
+     packaging
+     pluggy>=0.12,<2.0
+     py>=1.8.2
+-    atomicwrites>=1.0;sys_platform=="win32"
+     colorama;sys_platform=="win32"
+     importlib-metadata>=0.12;python_version<"3.8"
+     tomli>=1.0.0;python_version<"3.11"
+diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py
+index 9d0b431b4..927699153 100644
+--- a/src/_pytest/assertion/rewrite.py
++++ b/src/_pytest/assertion/rewrite.py
+@@ -303,22 +303,35 @@ def _write_pyc_fp(
+ 
+ 
+ if sys.platform == "win32":
+-    from atomicwrites import atomic_write
+-
+     def _write_pyc(
+         state: "AssertionState",
+         co: types.CodeType,
+         source_stat: os.stat_result,
+         pyc: Path,
+     ) -> bool:
++        # Implementation of atomic write for Windows without using atomicwrites
++        # Based on the approach used by atomicwrites but simplified for our needs
++        tmp_filename = f"{pyc}.{os.getpid()}.tmp"
+         try:
+-            with atomic_write(os.fspath(pyc), mode="wb", overwrite=True) as fp:
++            with open(tmp_filename, "wb") as fp:
+                 _write_pyc_fp(fp, source_stat, co)
++            # On Windows, we need to remove the destination file first
++            try:
++                os.unlink(pyc)
++            except OSError:
++                # Ignore if the file doesn't exist
++                pass
++            os.rename(tmp_filename, pyc)
+         except OSError as e:
+             state.trace(f"error writing pyc file at {pyc}: {e}")
+             # we ignore any failure to write the cache file
+             # there are many reasons, permission-denied, pycache dir being a
+             # file etc.
++            try:
++                os.unlink(tmp_filename)
++            except OSError:
++                # Ignore if the file doesn't exist
++                pass
+             return False
+         return True
+ 

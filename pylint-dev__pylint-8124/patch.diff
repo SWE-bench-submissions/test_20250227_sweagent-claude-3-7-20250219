@@ -1,0 +1,92 @@
+diff --git a/absolute_import_test.py b/absolute_import_test.py
+new file mode 100644
+index 000000000..bfd7d1a56
+--- /dev/null
++++ b/absolute_import_test.py
+@@ -0,0 +1,52 @@
++"""
++This script tests absolute imports in __init__.py files.
++"""
++
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test packages
++temp_dir = tempfile.mkdtemp()
++
++try:
++    # Create a package with absolute imports in __init__.py
++    package_dir = os.path.join(temp_dir, "package")
++    os.makedirs(package_dir)
++    
++    # Create a submodule
++    submodule_dir = os.path.join(package_dir, "submodule")
++    os.makedirs(submodule_dir)
++    
++    # Create the package files
++    with open(os.path.join(submodule_dir, "__init__.py"), "w") as f:
++        f.write("class Api:\n    pass\n")
++    
++    # In the main __init__.py, use absolute imports
++    with open(os.path.join(package_dir, "__init__.py"), "w") as f:
++        f.write("# pylint: disable=wrong-import-order, import-error\n")
++        f.write("from mypackage.submodule import Api as Api  # This should not be flagged (package re-export)\n")
++        f.write("from os import path as path  # This should be flagged (standard library)\n")
++    
++    # Create an empty __init__.py in the parent directory to make it a package
++    with open(os.path.join(temp_dir, "__init__.py"), "w") as f:
++        pass
++
++    # Add the temp directory to Python's path so we can import from it
++    sys.path.insert(0, temp_dir)
++
++    # Run pylint on the package
++    print("Test: Absolute imports in __init__.py")
++    print("Expected: Warning for 'from os import path as path' but not for 'from package.submodule import Api as Api'")
++    result = subprocess.run(
++        ["pylint", os.path.join(package_dir, "__init__.py")],
++        capture_output=True,
++        text=True
++    )
++    print(result.stdout)
++
++finally:
++    # Clean up the temporary directory
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/pylint/checkers/imports.py b/pylint/checkers/imports.py
+index 48f308f2a..fe3f49494 100644
+--- a/pylint/checkers/imports.py
++++ b/pylint/checkers/imports.py
+@@ -917,6 +917,28 @@ class ImportsChecker(DeprecatedMixin, BaseChecker):
+             if import_name != aliased_name:
+                 continue
+ 
++            # Skip the check for explicit re-exports in __init__.py files
++            # This is a common pattern for making internal modules' classes/functions
++            # available at the package level while maintaining mypy compatibility
++            parent = node.parent
++            is_init_file = (
++                isinstance(parent, nodes.Module) and 
++                (parent.name.endswith("__init__") or 
++                 parent.file and parent.file.endswith("__init__.py"))
++            )
++            
++            # For __init__.py files, skip the check for imports that are likely re-exports
++            if is_init_file and isinstance(node, nodes.ImportFrom):
++                # Skip for relative imports (from .submodule import X as X)
++                if node.level and node.level > 0:
++                    continue
++                
++                # Skip for absolute imports from submodules of the same package
++                # (from package.submodule import X as X)
++                if node.modname and not node.modname.startswith(('os', 'sys', 'builtins', 'typing', 'collections')):
++                    # This is likely an explicit re-export from a submodule, not a standard library
++                    continue
++                
+             if len(splitted_packages) == 1:
+                 self.add_message("useless-import-alias", node=node)
+             elif len(splitted_packages) == 2:

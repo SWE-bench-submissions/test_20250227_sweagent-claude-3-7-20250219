@@ -1,0 +1,53 @@
+diff --git a/doc/en/deprecations.rst b/doc/en/deprecations.rst
+index 732f92985..3628029ee 100644
+--- a/doc/en/deprecations.rst
++++ b/doc/en/deprecations.rst
+@@ -39,8 +39,32 @@ Node Construction changed to ``Node.from_parent``
+ 
+ .. deprecated:: 5.4
+ 
+-The construction of nodes new should use the named constructor ``from_parent``.
+-This limitation in api surface intends to enable better/simpler refactoring of the collection tree.
++The construction of nodes should now use the named constructor ``from_parent``.
++This limitation in API surface intends to enable better/simpler refactoring of the collection tree.
++
++When directly constructing a node (e.g., ``MyCustomNode(name="nodename", parent=parent)``) you will see a 
++deprecation warning::
++
++    PytestDeprecationWarning: direct construction of MyCustomNode has been deprecated, please use MyCustomNode.from_parent
++
++Here's an example of how to update your code:
++
++**Before:**
++
++.. code-block:: python
++
++    # Direct node construction (deprecated)
++    my_node = MyCustomNode(name="nodename", parent=parent_node)
++
++**After:**
++
++.. code-block:: python
++
++    # Use from_parent (recommended)
++    my_node = MyCustomNode.from_parent(parent=parent_node, name="nodename")
++
++Note that ``from_parent`` does not accept the ``config`` or ``session`` parameters that were previously
++available in the direct construction. These parameters are now obtained from the parent node.
+ 
+ 
+ ``junit_family`` default value change to "xunit2"
+diff --git a/src/_pytest/deprecated.py b/src/_pytest/deprecated.py
+index db43c6ca3..e62217480 100644
+--- a/src/_pytest/deprecated.py
++++ b/src/_pytest/deprecated.py
+@@ -36,7 +36,8 @@ FIXTURE_POSITIONAL_ARGUMENTS = PytestDeprecationWarning(
+ 
+ NODE_USE_FROM_PARENT = UnformattedWarning(
+     PytestDeprecationWarning,
+-    "direct construction of {name} has been deprecated, please use {name}.from_parent",
++    "direct construction of {name} has been deprecated, please use {name}.from_parent. "
++    "See https://docs.pytest.org/en/latest/deprecations.html#node-construction-changed-to-node-from-parent for more information.",
+ )
+ 
+ JUNIT_XML_DEFAULT_FAMILY = PytestDeprecationWarning(

@@ -1,0 +1,335 @@
+diff --git a/doc/en/contents.rst b/doc/en/contents.rst
+index c623d0602..0b415436f 100644
+--- a/doc/en/contents.rst
++++ b/doc/en/contents.rst
+@@ -30,6 +30,7 @@ Full pytest documentation
+    plugins
+    writing_plugins
+    logging
++   jsonlog
+    reference
+ 
+    goodpractices
+diff --git a/doc/en/deprecations.rst b/doc/en/deprecations.rst
+index 9d01e5f23..ff713be77 100644
+--- a/doc/en/deprecations.rst
++++ b/doc/en/deprecations.rst
+@@ -44,11 +44,9 @@ analysed at runtime. It uses a custom format which requires users to implement t
+ parser, but the team believes using a line-based format that can be parsed using standard
+ tools would provide a suitable and better alternative.
+ 
+-The current plan is to provide an alternative in the pytest 5.0 series and remove the ``--result-log``
+-option in pytest 6.0 after the new implementation proves satisfactory to all users and is deemed
+-stable.
+-
+-The actual alternative is still being discussed in issue `#4488 <https://github.com/pytest-dev/pytest/issues/4488>`__.
++The ``--result-log`` option will be removed in pytest 6.0. Users are encouraged to use the new
++``--jsonlog`` option instead, which creates a structured JSON log file that can be easily parsed
++by standard tools. See :ref:`JSON Logging <jsonlog>` for more information.
+ 
+ 
+ Removed Features
+diff --git a/doc/en/jsonlog.rst b/doc/en/jsonlog.rst
+new file mode 100644
+index 000000000..7168b7cc2
+--- /dev/null
++++ b/doc/en/jsonlog.rst
+@@ -0,0 +1,54 @@
++JSON Logging
++===========
++
++.. versionadded:: 5.3
++
++pytest can generate a machine-readable JSON log file with information about test session execution.
++This is a replacement for the deprecated ``--resultlog`` option.
++
++To enable JSON logging, use the ``--jsonlog`` command line option:
++
++.. code-block:: bash
++
++    pytest --jsonlog=path/to/log.json
++
++Each line in the log file is a JSON object containing information about a test event.
++The JSON objects have the following fields:
++
++* ``timestamp``: ISO format timestamp
++* ``nodeid``: ID of the test node
++* ``path``: Path to the test file
++* ``lineno``: Line number in the test file (if available)
++* ``status``: Test status (passed, failed, skipped, xfailed, xpassed)
++* ``when``: Test phase (setup, call, teardown)
++* ``duration``: Test duration in seconds
++* ``longrepr``: Long representation of the test outcome (if applicable)
++* ``prefix``: Custom prefix (if specified with ``--jsonlog-prefix``)
++
++Example output:
++
++.. code-block:: json
++
++    {"timestamp": "2020-01-01T12:00:00.000000", "nodeid": "test_file.py::test_func", "path": "test_file.py", "lineno": 10, "status": "passed", "when": "call", "duration": 0.0001}
++    {"timestamp": "2020-01-01T12:00:00.000000", "nodeid": "test_file.py::test_func2", "path": "test_file.py", "lineno": 20, "status": "failed", "when": "call", "duration": 0.0002, "longrepr": "assert False"}
++
++Additional Options
++-----------------
++
++``--jsonlog-prefix=PREFIX``
++    Add the specified prefix to each JSON object in the log file. This can be useful for filtering or identifying test runs.
++
++``--jsonlog-replay=PATH``
++    Replay a previous test run using the specified JSON log file. This will run only the tests that are present in the log file.
++
++Comparison with ``--resultlog``
++------------------------------
++
++The JSON log format provides several advantages over the old ``--resultlog`` format:
++
++1. Each line is a valid JSON object, making it easy to parse with standard tools
++2. More detailed information is included (timestamps, durations, line numbers)
++3. The format is more extensible for future enhancements
++4. Support for replaying test runs based on a previous log
++
++The ``--resultlog`` option is deprecated and will be removed in a future release.
+\ No newline at end of file
+diff --git a/setup.cfg b/setup.cfg
+index 60e866562..bd2cbaae9 100644
+--- a/setup.cfg
++++ b/setup.cfg
+@@ -44,8 +44,10 @@ python_requires = >=3.5
+ 
+ [options.entry_points]
+ console_scripts =
+-	pytest=pytest:main
+-	py.test=pytest:main
++        pytest=pytest:main
++        py.test=pytest:main
++pytest11 =
++        jsonlog=_pytest.jsonlog
+ 
+ [build_sphinx]
+ source-dir = doc/en/
+diff --git a/src/_pytest/jsonlog.py b/src/_pytest/jsonlog.py
+new file mode 100644
+index 000000000..af2784327
+--- /dev/null
++++ b/src/_pytest/jsonlog.py
+@@ -0,0 +1,219 @@
++""" log machine-parseable test session result information as JSON lines.
++"""
++import json
++import os
++from datetime import datetime
++
++
++def pytest_addoption(parser):
++    group = parser.getgroup("terminal reporting", "jsonlog plugin options")
++    group.addoption(
++        "--jsonlog",
++        action="store",
++        metavar="path",
++        default=None,
++        help="path for JSON test session log",
++    )
++    group.addoption(
++        "--jsonlog-prefix",
++        action="store",
++        default=None,
++        help="prefix for the JSON log file",
++    )
++    group.addoption(
++        "--jsonlog-replay",
++        action="store",
++        metavar="path",
++        default=None,
++        help="path for JSON test session log to replay",
++    )
++
++
++def pytest_configure(config):
++    jsonlog_path = config.option.jsonlog
++    # prevent opening jsonlog on slave nodes (xdist)
++    if jsonlog_path and not hasattr(config, "slaveinput"):
++        dirname = os.path.dirname(os.path.abspath(jsonlog_path))
++        if not os.path.isdir(dirname):
++            os.makedirs(dirname)
++        logfile = open(jsonlog_path, "w", 1)  # line buffered
++        config._jsonlog = JSONLog(config, logfile)
++        config.pluginmanager.register(config._jsonlog)
++
++    # Handle replay option
++    jsonlog_replay = config.option.jsonlog_replay
++    if jsonlog_replay and os.path.exists(jsonlog_replay):
++        config._jsonlog_replay = JSONLogReplay(config, jsonlog_replay)
++        config.pluginmanager.register(config._jsonlog_replay)
++
++
++def pytest_unconfigure(config):
++    jsonlog = getattr(config, "_jsonlog", None)
++    if jsonlog:
++        jsonlog.logfile.close()
++        del config._jsonlog
++        config.pluginmanager.unregister(jsonlog)
++
++    jsonlog_replay = getattr(config, "_jsonlog_replay", None)
++    if jsonlog_replay:
++        del config._jsonlog_replay
++        config.pluginmanager.unregister(jsonlog_replay)
++
++
++class JSONLog:
++    def __init__(self, config, logfile):
++        self.config = config
++        self.logfile = logfile  # preferably line buffered
++        self.prefix = config.option.jsonlog_prefix or ""
++
++    def _get_timestamp(self):
++        return datetime.utcnow().isoformat()
++
++    def log_json_entry(self, data):
++        """Write a JSON entry to the log file."""
++        entry = json.dumps(data)
++        print(entry, file=self.logfile)
++        self.logfile.flush()
++
++    def pytest_runtest_logreport(self, report):
++        """Handle a test report."""
++        if report.when != "call" and report.passed:
++            return
++
++        # Get test status
++        status = None
++        if hasattr(report, "wasxfail"):
++            if report.skipped:
++                status = "xfailed"
++            elif report.passed:
++                status = "xpassed"
++        elif report.passed:
++            status = "passed"
++        elif report.skipped:
++            status = "skipped"
++        elif report.failed:
++            status = "failed"
++
++        # Create JSON entry
++        data = {
++            "timestamp": self._get_timestamp(),
++            "nodeid": report.nodeid,
++            "path": report.fspath,
++            "lineno": report.location[1] if report.location else None,
++            "status": status,
++            "when": report.when,
++            "duration": report.duration,
++        }
++
++        # Add prefix if specified
++        if self.prefix:
++            data["prefix"] = self.prefix
++
++        # Add longrepr if available
++        if report.longrepr:
++            if hasattr(report.longrepr, "reprcrash") and report.longrepr.reprcrash is not None:
++                data["longrepr"] = report.longrepr.reprcrash.message
++            elif isinstance(report.longrepr, tuple) and len(report.longrepr) == 3:
++                data["longrepr"] = report.longrepr[2]
++            else:
++                data["longrepr"] = str(report.longrepr)
++
++        self.log_json_entry(data)
++
++    def pytest_collectreport(self, report):
++        """Handle a collection report."""
++        if not report.passed:
++            status = "failed" if report.failed else "skipped"
++            
++            data = {
++                "timestamp": self._get_timestamp(),
++                "nodeid": report.nodeid,
++                "path": report.fspath,
++                "status": status,
++                "type": "collection",
++            }
++            
++            # Add prefix if specified
++            if self.prefix:
++                data["prefix"] = self.prefix
++                
++            # Add longrepr if available
++            if report.longrepr:
++                if hasattr(report.longrepr, "reprcrash") and report.longrepr.reprcrash is not None:
++                    data["longrepr"] = report.longrepr.reprcrash.message
++                elif isinstance(report.longrepr, tuple) and len(report.longrepr) == 3:
++                    data["longrepr"] = report.longrepr[2]
++                else:
++                    data["longrepr"] = str(report.longrepr)
++                    
++            self.log_json_entry(data)
++
++    def pytest_internalerror(self, excrepr):
++        """Handle an internal error."""
++        data = {
++            "timestamp": self._get_timestamp(),
++            "status": "internal_error",
++            "type": "internal_error",
++        }
++        
++        # Add prefix if specified
++        if self.prefix:
++            data["prefix"] = self.prefix
++            
++        # Add path if available
++        reprcrash = getattr(excrepr, "reprcrash", None)
++        if reprcrash is not None:
++            path = getattr(reprcrash, "path", None)
++            if path is not None:
++                data["path"] = path
++        
++        # Add longrepr
++        data["longrepr"] = str(excrepr)
++        
++        self.log_json_entry(data)
++
++
++class JSONLogReplay:
++    """Replay a JSON log file."""
++    
++    def __init__(self, config, replay_path):
++        self.config = config
++        self.replay_path = replay_path
++        self.entries = self._load_entries()
++        
++    def _load_entries(self):
++        """Load entries from the JSON log file."""
++        entries = []
++        with open(self.replay_path, "r") as f:
++            for line in f:
++                try:
++                    entry = json.loads(line.strip())
++                    entries.append(entry)
++                except json.JSONDecodeError:
++                    continue
++        return entries
++        
++    def pytest_collection_modifyitems(self, session, config, items):
++        """Modify the collected items to match the replay log."""
++        if not self.entries:
++            return
++            
++        # Get all test nodeids from the log
++        nodeids = set()
++        for entry in self.entries:
++            if "nodeid" in entry and entry.get("type") != "collection":
++                nodeids.add(entry["nodeid"])
++                
++        # Filter items to only include those in the log
++        if nodeids:
++            remaining = []
++            deselected = []
++            for item in items:
++                if item.nodeid in nodeids:
++                    remaining.append(item)
++                else:
++                    deselected.append(item)
++                    
++            if deselected:
++                config.hook.pytest_deselected(items=deselected)
++                items[:] = remaining
+\ No newline at end of file

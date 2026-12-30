@@ -1,0 +1,19 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..60a74fe29
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,12 @@
++import numpy as np
++from sklearn.feature_extraction.text import TfidfVectorizer
++
++# Create a TfidfVectorizer with dtype=np.float32
++test = TfidfVectorizer(dtype=np.float32)
++
++# Fit and transform a simple document
++result = test.fit_transform(["Help I have a bug"])
++
++# Print the dtype of the result
++print("Expected dtype: float32")
++print(f"Actual dtype: {result.dtype}")
+\ No newline at end of file

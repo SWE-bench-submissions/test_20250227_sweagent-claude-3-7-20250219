@@ -1,0 +1,54 @@
+diff --git a/pylint/config/utils.py b/pylint/config/utils.py
+index 1fa940165..7310f39b3 100644
+--- a/pylint/config/utils.py
++++ b/pylint/config/utils.py
+@@ -179,9 +179,17 @@ def _set_output(run: Run, value: str | None) -> None:
+     run._output = value
+ 
+ 
+-def _add_plugins(run: Run, value: str | None) -> None:
++def _add_plugins(run: Run, value: str | None, option: str = None) -> None:
+     """Add plugins to the list of loadable plugins."""
+     assert value is not None
++    # Warn if the singular form is used
++    if option == "--load-plugin":
++        warnings.warn(
++            "The option '--load-plugin' is deprecated and will be removed in a future version. "
++            "Please use '--load-plugins' instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
+     run._plugins.extend(utils._splitstrip(value))
+ 
+ 
+@@ -200,6 +208,8 @@ def _enable_all_extensions(run: Run, value: str | None) -> None:
+                 run._plugins.append(extension_name)
+ 
+ 
++# Dictionary of preprocessable options with their callbacks
++# Each entry is a tuple of (takes_argument, callback_function)
+ PREPROCESSABLE_OPTIONS: dict[
+     str, tuple[bool, Callable[[Run, str | None], None]]
+ ] = {  # pylint: disable=consider-using-namedtuple-or-dataclass
+@@ -207,6 +217,8 @@ PREPROCESSABLE_OPTIONS: dict[
+     "--rcfile": (True, _set_rcfile),
+     "--output": (True, _set_output),
+     "--load-plugins": (True, _add_plugins),
++    # Support singular form for backward compatibility, but with a deprecation warning
++    "--load-plugin": (True, _add_plugins),
+     "--verbose": (False, _set_verbose_mode),
+     "-v": (False, _set_verbose_mode),
+     "--enable-all-extensions": (False, _enable_all_extensions),
+@@ -245,7 +257,11 @@ def _preprocess_options(run: Run, args: Sequence[str]) -> list[str]:
+         elif not takearg and value is not None:
+             raise ArgumentPreprocessingError(f"Option {option} doesn't expects a value")
+ 
+-        cb(run, value)
++        # Pass the option name to the callback if it's the _add_plugins function
++        if cb == _add_plugins:
++            cb(run, value, option)
++        else:
++            cb(run, value)
+         i += 1
+ 
+     return processed_args

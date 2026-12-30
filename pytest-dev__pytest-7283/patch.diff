@@ -1,0 +1,18 @@
+diff --git a/src/_pytest/unittest.py b/src/_pytest/unittest.py
+index fc3d1a515..9fbd1295f 100644
+--- a/src/_pytest/unittest.py
++++ b/src/_pytest/unittest.py
+@@ -221,8 +221,11 @@ class TestCaseFunction(Function):
+             # TestCase instance interacts with the results object, so better to only do it
+             # when absolutely needed
+             if self.config.getoption("usepdb"):
+-                self._explicit_tearDown = self._testcase.tearDown
+-                setattr(self._testcase, "tearDown", lambda *args: None)
++                # Check if the test is skipped before setting up the tearDown replacement
++                is_skipped = getattr(self._testcase.__class__, "__unittest_skip__", False) or hasattr(self.obj, "__unittest_skip__")
++                if not is_skipped:
++                    self._explicit_tearDown = self._testcase.tearDown
++                    setattr(self._testcase, "tearDown", lambda *args: None)
+ 
+             # we need to update the actual bound method with self.obj, because
+             # wrap_pytest_function_for_tracing replaces self.obj by a wrapper

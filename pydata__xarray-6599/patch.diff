@@ -1,0 +1,186 @@
+diff --git a/xarray/core/computation.py b/xarray/core/computation.py
+index 823cbe02..214cc48d 100644
+--- a/xarray/core/computation.py
++++ b/xarray/core/computation.py
+@@ -1892,6 +1892,8 @@ def polyval(
+     xarray.DataArray.polyfit
+     numpy.polynomial.polynomial.polyval
+     """
++    from .dataarray import DataArray
++    from .dataset import Dataset
+ 
+     if degree_dim not in coeffs._indexes:
+         raise ValueError(
+@@ -1901,39 +1903,152 @@ def polyval(
+         raise ValueError(
+             f"Dimension `{degree_dim}` should be of integer dtype. Received {coeffs[degree_dim].dtype} instead."
+         )
++    
++    # Check if we have timedelta coordinates
++    has_timedelta_coords = False
++    timedelta_dim = None
++    
++    # Handle both DataArray and Dataset cases
++    if isinstance(coord, DataArray):
++        for dim, values in coord.coords.items():
++            if values.dtype.kind == 'm':  # timedelta
++                has_timedelta_coords = True
++                timedelta_dim = dim
++                break
++    elif isinstance(coord, Dataset):
++        for dim, values in coord.coords.items():
++            if values.dtype.kind == 'm':  # timedelta
++                has_timedelta_coords = True
++                timedelta_dim = dim
++                break
++    
++    # Special handling for timedelta coordinates
++    if has_timedelta_coords and timedelta_dim is not None:
++        # Get the timedelta values and convert to seconds
++        time_coords = coord.coords[timedelta_dim].values
++        time_seconds = time_coords.astype('timedelta64[ns]').astype(np.float64) / 1e9
++        
++        # Get the coefficients
++        max_deg = coeffs[degree_dim].max().item()
++        coeffs_reindexed = coeffs.reindex(
++            {degree_dim: np.arange(max_deg + 1)}, fill_value=0, copy=False
++        )
++        
++        if isinstance(coord, DataArray):
++            # Create a result array for DataArray input
++            result_shape = (len(time_seconds), len(coeffs.coords["axis"]))
++            result_data = np.zeros(result_shape)
++            
++            # Evaluate the polynomial for each time and axis
++            for i, t in enumerate(time_seconds):
++                for j, axis_val in enumerate(coeffs.coords["axis"].values):
++                    # Get coefficients for this axis
++                    axis_coeffs = coeffs_reindexed.sel(axis=axis_val).values
++                    
++                    # Evaluate polynomial using Horner's method
++                    result = 0
++                    for deg in range(max_deg, -1, -1):
++                        result = result * t + axis_coeffs[max_deg - deg]
++                    
++                    result_data[i, j] = result
++            
++            # Create a DataArray with the result
++            result = DataArray(
++                result_data,
++                dims=(timedelta_dim, "axis"),
++                coords={
++                    timedelta_dim: coord.coords[timedelta_dim],
++                    "axis": coeffs.coords["axis"]
++                },
++                attrs=coord.attrs  # Preserve attributes from the input coordinate array
++            )
++            
++            return result
++        
++        elif isinstance(coord, Dataset):
++            # For Dataset input, apply polyval to each data variable
++            result_vars = {}
++            
++            for var_name, var in coord.data_vars.items():
++                # Create a result array for this variable
++                result_shape = (len(time_seconds), len(coeffs.coords["axis"]))
++                result_data = np.zeros(result_shape)
++                
++                # Evaluate the polynomial for each time and axis
++                for i, t in enumerate(time_seconds):
++                    for j, axis_val in enumerate(coeffs.coords["axis"].values):
++                        # Get coefficients for this axis
++                        axis_coeffs = coeffs_reindexed.sel(axis=axis_val).values
++                        
++                        # Evaluate polynomial using Horner's method
++                        result = 0
++                        for deg in range(max_deg, -1, -1):
++                            result = result * t + axis_coeffs[max_deg - deg]
++                        
++                        result_data[i, j] = result
++                
++                # Add the result for this variable to the result_vars dictionary
++                result_vars[var_name] = DataArray(
++                    result_data,
++                    dims=(timedelta_dim, "axis"),
++                    coords={
++                        timedelta_dim: coord.coords[timedelta_dim],
++                        "axis": coeffs.coords["axis"]
++                    },
++                    attrs=var.attrs  # Preserve attributes from the input variable
++                )
++            
++            # Create a Dataset with the results
++            result = Dataset(
++                result_vars,
++                coords={
++                    timedelta_dim: coord.coords[timedelta_dim],
++                    "axis": coeffs.coords["axis"]
++                },
++                attrs=coord.attrs  # Preserve attributes from the input dataset
++            )
++            
++            return result
++    
++    # For non-timedelta coordinates, use the original implementation
++    # Convert the coordinate array to numeric values
++    coord = _ensure_numeric(coord)  # type: ignore # https://github.com/python/mypy/issues/1533 ?
++    
++    # Prepare coefficients
+     max_deg = coeffs[degree_dim].max().item()
+     coeffs = coeffs.reindex(
+         {degree_dim: np.arange(max_deg + 1)}, fill_value=0, copy=False
+     )
+-    coord = _ensure_numeric(coord)  # type: ignore # https://github.com/python/mypy/issues/1533 ?
+-
++    
+     # using Horner's method
+     # https://en.wikipedia.org/wiki/Horner%27s_method
+-    res = coeffs.isel({degree_dim: max_deg}, drop=True) + zeros_like(coord)
++    highest_coeff = coeffs.isel({degree_dim: max_deg}, drop=True)
++    res = highest_coeff + zeros_like(coord)
++    
+     for deg in range(max_deg - 1, -1, -1):
+         res *= coord
+         res += coeffs.isel({degree_dim: deg}, drop=True)
+-
++    
+     return res
+ 
+ 
+ def _ensure_numeric(data: T_Xarray) -> T_Xarray:
+-    """Converts all datetime64 variables to float64
++    """Converts all datetime64 and timedelta64 variables to float64
+ 
+     Parameters
+     ----------
+     data : DataArray or Dataset
+-        Variables with possible datetime dtypes.
++        Variables with possible datetime or timedelta dtypes.
+ 
+     Returns
+     -------
+     DataArray or Dataset
+-        Variables with datetime64 dtypes converted to float64.
++        Variables with datetime64 or timedelta64 dtypes converted to float64.
+     """
+     from .dataset import Dataset
+ 
+     def to_floatable(x: DataArray) -> DataArray:
+-        if x.dtype.kind in "mM":
++        if x.dtype.kind == "M":  # datetime64
+             return x.copy(
+                 data=datetime_to_numeric(
+                     x.data,
+@@ -1941,6 +2056,11 @@ def _ensure_numeric(data: T_Xarray) -> T_Xarray:
+                     datetime_unit="ns",
+                 ),
+             )
++        elif x.dtype.kind == "m":  # timedelta64
++            # For timedeltas, convert to seconds (divide by 1e9 for nanoseconds)
++            return x.copy(
++                data=x.data.astype('timedelta64[ns]').astype(np.float64) / 1e9,
++            )
+         return x
+ 
+     if isinstance(data, Dataset):

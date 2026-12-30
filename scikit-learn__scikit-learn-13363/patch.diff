@@ -1,0 +1,26 @@
+diff --git a/sklearn/linear_model/ridge.py b/sklearn/linear_model/ridge.py
+index e1fc9b424..b9dafb7b2 100644
+--- a/sklearn/linear_model/ridge.py
++++ b/sklearn/linear_model/ridge.py
+@@ -405,6 +405,10 @@ def _ridge_regression(X, y, alpha, sample_weight=None, solver='auto',
+                          " %d != %d" % (n_samples, n_samples_))
+ 
+     has_sw = sample_weight is not None
++    
++    # Initialize intercept for all solvers when return_intercept is True
++    if return_intercept:
++        intercept = np.zeros((y.shape[1], ))
+ 
+     if solver == 'auto':
+         # cholesky if it's a dense array and cg in any other case
+@@ -471,7 +475,9 @@ def _ridge_regression(X, y, alpha, sample_weight=None, solver='auto',
+ 
+         coef = np.empty((y.shape[1], n_features))
+         n_iter = np.empty(y.shape[1], dtype=np.int32)
+-        intercept = np.zeros((y.shape[1], ))
++        # We already initialized intercept earlier if return_intercept is True
++        if not return_intercept:
++            intercept = np.zeros((y.shape[1], ))
+         for i, (alpha_i, target) in enumerate(zip(alpha, y.T)):
+             init = {'coef': np.zeros((n_features + int(return_intercept), 1))}
+             coef_, n_iter_, _ = sag_solver(

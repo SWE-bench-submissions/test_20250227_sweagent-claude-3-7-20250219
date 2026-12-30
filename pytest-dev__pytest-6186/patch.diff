@@ -1,0 +1,57 @@
+diff --git a/src/_pytest/config/__init__.py b/src/_pytest/config/__init__.py
+index 8e11b56e5..045fe27e8 100644
+--- a/src/_pytest/config/__init__.py
++++ b/src/_pytest/config/__init__.py
+@@ -1073,6 +1073,18 @@ class Config:
+     def getvalueorskip(self, name, path=None):
+         """ (deprecated, use getoption(skip=True)) """
+         return self.getoption(name, skip=True)
++        
++    def _get_explicit_option(self, name, opttype):
++        """Return True if an option was explicitly set via the command line or ini file."""
++        if opttype == "ini":
++            try:
++                return name in self.inicfg
++            except Exception:
++                return False
++        elif opttype == "cli":
++            return hasattr(self.option, name) and self.option.__dict__[name] is not None
++        else:
++            raise ValueError("opttype must be 'ini' or 'cli', got: %r" % (opttype,))
+ 
+ 
+ def _assertion_supported():
+diff --git a/src/_pytest/deprecated.py b/src/_pytest/deprecated.py
+index 5186067ef..4920b45b2 100644
+--- a/src/_pytest/deprecated.py
++++ b/src/_pytest/deprecated.py
+@@ -34,3 +34,8 @@ FIXTURE_POSITIONAL_ARGUMENTS = PytestDeprecationWarning(
+     "Passing arguments to pytest.fixture() as positional arguments is deprecated - pass them "
+     "as a keyword argument instead."
+ )
++
++JUNIT_XML_DEFAULT_FAMILY = PytestDeprecationWarning(
++    "The default family value for JUnit XML files is changing to 'xunit2' in pytest 6.0.\n"
++    "Add the 'junit_family' ini option with value 'legacy' or 'xunit1' to maintain the current format."
++)
+diff --git a/src/_pytest/junitxml.py b/src/_pytest/junitxml.py
+index fb951106f..0f76301b9 100644
+--- a/src/_pytest/junitxml.py
++++ b/src/_pytest/junitxml.py
+@@ -431,6 +431,16 @@ def pytest_configure(config):
+     xmlpath = config.option.xmlpath
+     # prevent opening xmllog on slave nodes (xdist)
+     if xmlpath and not hasattr(config, "slaveinput"):
++        # Show a deprecation warning if junit_family is not explicitly set in the config
++        # Check both ini file and command line options
++        explicit_ini = config._get_explicit_option("junit_family", "ini")
++        explicit_override = any(opt.startswith("junit_family=") for opt in config._override_ini)
++        
++        if not (explicit_ini or explicit_override):
++            from _pytest.deprecated import JUNIT_XML_DEFAULT_FAMILY
++            from _pytest.warnings import _issue_warning_captured
++            _issue_warning_captured(JUNIT_XML_DEFAULT_FAMILY, config.hook, stacklevel=2)
++            
+         config._xml = LogXML(
+             xmlpath,
+             config.option.junitprefix,

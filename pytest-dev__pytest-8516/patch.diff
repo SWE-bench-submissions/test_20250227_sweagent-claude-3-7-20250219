@@ -1,0 +1,78 @@
+diff --git a/src/_pytest/pathlib.py b/src/_pytest/pathlib.py
+index 63764b341..daeffef47 100644
+--- a/src/_pytest/pathlib.py
++++ b/src/_pytest/pathlib.py
+@@ -66,7 +66,7 @@ def ensure_reset_dir(path: Path) -> None:
+     """Ensure the given path is an empty directory."""
+     if path.exists():
+         rm_rf(path)
+-    path.mkdir()
++    path.mkdir(mode=0o700)
+ 
+ 
+ def on_rm_rf_error(func, path: str, exc, *, start_path: Path) -> bool:
+@@ -220,7 +220,8 @@ def make_numbered_dir(root: Path, prefix: str) -> Path:
+         new_number = max_existing + 1
+         new_path = root.joinpath(f"{prefix}{new_number}")
+         try:
+-            new_path.mkdir()
++            # Create directory with private permissions (mode 0o700)
++            new_path.mkdir(mode=0o700)
+         except Exception:
+             pass
+         else:
+diff --git a/src/_pytest/tmpdir.py b/src/_pytest/tmpdir.py
+index 99b54e9bf..98a6b7693 100644
+--- a/src/_pytest/tmpdir.py
++++ b/src/_pytest/tmpdir.py
+@@ -116,12 +116,47 @@ class TempPathFactory:
+             # use a sub-directory in the temproot to speed-up
+             # make_numbered_dir() call
+             rootdir = temproot.joinpath(f"pytest-of-{user}")
++            
++            # Check if rootdir exists and is owned by a different user
++            if rootdir.exists():
++                try:
++                    import stat
++                    rootdir_stat = rootdir.stat()
++                    
++                    # Check ownership (Unix-specific)
++                    if hasattr(os, 'getuid') and rootdir_stat.st_uid != os.getuid():
++                        raise OSError(
++                            f"The directory {rootdir} exists and is owned by a different user. "
++                            f"This could be a security issue."
++                        )
++                    
++                    # Try to ensure the directory has secure permissions
++                    try:
++                        os.chmod(rootdir, 0o700)
++                    except OSError:
++                        # If we can't set permissions, use a different directory
++                        # This could happen if the directory exists but is owned by another user
++                        # or if we don't have permission to change its mode
++                        rootdir = temproot.joinpath(f"pytest-of-{user}-{os.getpid()}")
++                except (OSError, AttributeError):
++                    # Fall back to unknown user if we can't check ownership
++                    # or if there's any other error
++                    rootdir = temproot.joinpath(f"pytest-of-unknown-{os.getpid()}")
++            
+             try:
+-                rootdir.mkdir(exist_ok=True)
++                # Create with private permissions
++                rootdir.mkdir(mode=0o700, exist_ok=True)
+             except OSError:
+                 # getuser() likely returned illegal characters for the platform, use unknown back off mechanism
+-                rootdir = temproot.joinpath("pytest-of-unknown")
+-                rootdir.mkdir(exist_ok=True)
++                rootdir = temproot.joinpath(f"pytest-of-unknown-{os.getpid()}")
++                try:
++                    rootdir.mkdir(mode=0o700, exist_ok=True)
++                except OSError:
++                    # If we still can't create the directory, fall back to a directory with a unique name
++                    import uuid
++                    rootdir = temproot.joinpath(f"pytest-{uuid.uuid4()}")
++                    rootdir.mkdir(mode=0o700)
++            
+             basetemp = make_numbered_dir_with_cleanup(
+                 prefix="pytest-", root=rootdir, keep=3, lock_timeout=LOCK_TIMEOUT
+             )

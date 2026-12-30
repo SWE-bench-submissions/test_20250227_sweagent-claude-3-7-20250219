@@ -1,0 +1,28 @@
+diff --git a/sklearn/decomposition/nmf.py b/sklearn/decomposition/nmf.py
+index 0617a1797..e9995fc8b 100644
+--- a/sklearn/decomposition/nmf.py
++++ b/sklearn/decomposition/nmf.py
+@@ -831,7 +831,7 @@ def _fit_multiplicative_update(X, W, H, beta_loss='frobenius',
+ 
+ 
+ def non_negative_factorization(X, W=None, H=None, n_components=None,
+-                               init='random', update_H=True, solver='cd',
++                               init=None, update_H=True, solver='cd',
+                                beta_loss='frobenius', tol=1e-4,
+                                max_iter=200, alpha=0., l1_ratio=0.,
+                                regularization=None, random_state=None,
+@@ -994,6 +994,14 @@ def non_negative_factorization(X, W=None, H=None, n_components=None,
+         raise ValueError("When beta_loss <= 0 and X contains zeros, "
+                          "the solver may diverge. Please add small values to "
+                          "X, or use a positive beta_loss.")
++                         
++    # Add deprecation warning for init=None (which previously defaulted to 'random')
++    if init is None:
++        warnings.warn("The default value of init will change from 'random' to "
++                      "None in 0.23 to be consistent with "
++                      "decomposition.NMF. To suppress this warning, "
++                      "explicitly pass init='random'.",
++                      FutureWarning)
+ 
+     n_samples, n_features = X.shape
+     if n_components is None:

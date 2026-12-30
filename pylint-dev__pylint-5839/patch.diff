@@ -1,0 +1,104 @@
+diff --git a/pylint/message/message_id_store.py b/pylint/message/message_id_store.py
+index e585be5a0..df94440ac 100644
+--- a/pylint/message/message_id_store.py
++++ b/pylint/message/message_id_store.py
+@@ -7,13 +7,19 @@ from pylint.exceptions import InvalidMessageError, UnknownMessageError
+ 
+ class MessageIdStore:
+ 
+-    """The MessageIdStore store MessageId and make sure that there is a 1-1 relation between msgid and symbol."""
++    """The MessageIdStore store MessageId and make sure that there is a 1-1 relation between msgid and symbol.
++    
++    It also ensures that message IDs and symbols that were used in the past cannot be reused.
++    """
+ 
+     def __init__(self) -> None:
+         self.__msgid_to_symbol: Dict[str, str] = {}
+         self.__symbol_to_msgid: Dict[str, str] = {}
+         self.__old_names: Dict[str, List[str]] = {}
+         self.__active_msgids: Dict[str, List[str]] = {}
++        # Keep track of all message IDs and symbols that have ever been used
++        self.__historical_msgids: Dict[str, str] = {}
++        self.__historical_symbols: Dict[str, str] = {}
+ 
+     def __len__(self) -> int:
+         return len(self.__msgid_to_symbol)
+@@ -56,6 +62,9 @@ class MessageIdStore:
+         """
+         self.__msgid_to_symbol[msgid] = symbol
+         self.__symbol_to_msgid[symbol] = msgid
++        # Add to historical records
++        self.__historical_msgids[msgid] = symbol
++        self.__historical_symbols[symbol] = msgid
+ 
+     def add_legacy_msgid_and_symbol(
+         self, msgid: str, symbol: str, new_msgid: str
+@@ -67,6 +76,9 @@ class MessageIdStore:
+         """
+         self.__msgid_to_symbol[msgid] = symbol
+         self.__symbol_to_msgid[symbol] = msgid
++        # Add to historical records
++        self.__historical_msgids[msgid] = symbol
++        self.__historical_symbols[symbol] = msgid
+         existing_old_names = self.__old_names.get(msgid, [])
+         existing_old_names.append(new_msgid)
+         self.__old_names[msgid] = existing_old_names
+@@ -74,6 +86,24 @@ class MessageIdStore:
+     def check_msgid_and_symbol(self, msgid: str, symbol: str) -> None:
+         existing_msgid: Optional[str] = self.__symbol_to_msgid.get(symbol)
+         existing_symbol: Optional[str] = self.__msgid_to_symbol.get(msgid)
++        
++        # Check if the msgid was used in the past but is no longer active
++        historical_symbol = self.__historical_msgids.get(msgid)
++        if historical_symbol is not None and msgid not in self.__msgid_to_symbol:
++            if historical_symbol != symbol:
++                self._raise_reused_msgid(msgid, historical_symbol)
++            else:
++                self._raise_reused_msgid_and_symbol(msgid, symbol)
++        
++        # Check if the symbol was used in the past but is no longer active
++        historical_msgid = self.__historical_symbols.get(symbol)
++        if historical_msgid is not None and symbol not in self.__symbol_to_msgid:
++            if historical_msgid != msgid:
++                self._raise_reused_symbol(symbol, historical_msgid)
++            else:
++                self._raise_reused_msgid_and_symbol(msgid, symbol)
++        
++        # Original checks for active messages
+         if existing_symbol is None and existing_msgid is None:
+             return  # both symbol and msgid are usable
+         if existing_msgid is not None:
+@@ -103,6 +133,33 @@ class MessageIdStore:
+             f" If you're creating an 'old_names' use 'old-{symbol}' as the old symbol."
+         )
+         raise InvalidMessageError(error_message)
++        
++    @staticmethod
++    def _raise_reused_msgid(msgid: str, historical_symbol: str) -> NoReturn:
++        """Raise an error when a msgid is reused that was previously removed."""
++        error_message = (
++            f"Message id '{msgid}' was previously used with symbol '{historical_symbol}' "
++            f"but has been removed. Reusing removed message ids is not allowed."
++        )
++        raise InvalidMessageError(error_message)
++        
++    @staticmethod
++    def _raise_reused_symbol(symbol: str, historical_msgid: str) -> NoReturn:
++        """Raise an error when a symbol is reused that was previously removed."""
++        error_message = (
++            f"Message symbol '{symbol}' was previously used with id '{historical_msgid}' "
++            f"but has been removed. Reusing removed message symbols is not allowed."
++        )
++        raise InvalidMessageError(error_message)
++        
++    @staticmethod
++    def _raise_reused_msgid_and_symbol(msgid: str, symbol: str) -> NoReturn:
++        """Raise an error when both msgid and symbol are reused that were previously removed."""
++        error_message = (
++            f"Message id '{msgid}' with symbol '{symbol}' was previously used "
++            f"but has been removed. Reusing removed message ids and symbols is not allowed."
++        )
++        raise InvalidMessageError(error_message)
+ 
+     def get_active_msgids(self, msgid_or_symbol: str) -> List[str]:
+         """Return msgids but the input can be a symbol.
