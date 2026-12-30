@@ -1,0 +1,456 @@
+diff --git a/debug_issue.py b/debug_issue.py
+new file mode 100644
+index 0000000000..e1dfb03661
+--- /dev/null
++++ b/debug_issue.py
+@@ -0,0 +1,27 @@
++from sympy import symbols, cos, exp, oo, AccumBounds
++
++x = symbols('x')
++
++# Test direct addition
++print("Direct addition:")
++print("oo + AccumBounds(-1, 1) =", oo + AccumBounds(-1, 1))
++
++# Test substitution
++expr1 = x + cos(x)
++expr2 = exp(x) + cos(x)
++
++# Evaluate components separately
++print("\nEvaluating components separately:")
++print("x.subs(x, oo) =", x.subs(x, oo))
++print("cos(x).subs(x, oo) =", cos(x).subs(x, oo))
++print("exp(x).subs(x, oo) =", exp(x).subs(x, oo))
++
++# Evaluate expressions
++print("\nEvaluating expressions:")
++print("(x + cos(x)).subs(x, oo) =", expr1.subs(x, oo))
++print("(exp(x) + cos(x)).subs(x, oo) =", expr2.subs(x, oo))
++
++# Test with manual substitution
++print("\nManual substitution:")
++print("oo + cos(oo) =", oo + cos(oo))
++print("exp(oo) + cos(oo) =", exp(oo) + cos(oo))
+\ No newline at end of file
+diff --git a/debug_issue2.py b/debug_issue2.py
+new file mode 100644
+index 0000000000..8a5ee01f3d
+--- /dev/null
++++ b/debug_issue2.py
+@@ -0,0 +1,39 @@
++from sympy import symbols, cos, exp, oo, AccumBounds, Add
++
++x = symbols('x')
++
++# Create expressions
++expr1 = x + cos(x)
++expr2 = exp(x) + cos(x)
++
++# Print expression types
++print("Type of x + cos(x):", type(expr1))
++print("Type of exp(x) + cos(x):", type(expr2))
++
++# Print expression args
++print("\nArgs of x + cos(x):", expr1.args)
++print("Args of exp(x) + cos(x):", expr2.args)
++
++# Substitute x with oo
++result1 = expr1.subs(x, oo)
++result2 = expr2.subs(x, oo)
++
++# Print result types
++print("\nType of (x + cos(x)).subs(x, oo):", type(result1))
++print("Type of (exp(x) + cos(x)).subs(x, oo):", type(result2))
++
++# Print result args if they are Add objects
++if isinstance(result1, Add):
++    print("\nArgs of (x + cos(x)).subs(x, oo):", result1.args)
++if isinstance(result2, Add):
++    print("Args of (exp(x) + cos(x)).subs(x, oo):", result2.args)
++
++# Test with manual substitution and addition
++print("\nManual substitution and addition:")
++print("oo + cos(oo) =", oo + cos(oo))
++print("exp(oo) + cos(oo) =", exp(oo) + cos(oo))
++
++# Test with direct creation of Add
++print("\nDirect creation of Add:")
++print("Add(oo, cos(oo)) =", Add(oo, cos(oo)))
++print("Add(exp(oo), cos(oo)) =", Add(exp(oo), cos(oo)))
+\ No newline at end of file
+diff --git a/debug_issue3.py b/debug_issue3.py
+new file mode 100644
+index 0000000000..8514e83184
+--- /dev/null
++++ b/debug_issue3.py
+@@ -0,0 +1,50 @@
++from sympy import symbols, cos, exp, oo, AccumBounds, Add
++from sympy.core.add import Add
++
++x = symbols('x')
++
++# Create expressions
++expr1 = x + cos(x)
++expr2 = exp(x) + cos(x)
++
++# Print expression types
++print("Type of x + cos(x):", type(expr1))
++print("Type of exp(x) + cos(x):", type(expr2))
++
++# Print expression args
++print("\nArgs of x + cos(x):", expr1.args)
++print("Args of exp(x) + cos(x):", expr2.args)
++
++# Substitute x with oo
++result1 = expr1.subs(x, oo)
++result2 = expr2.subs(x, oo)
++
++# Print results
++print("\nResults:")
++print("(x + cos(x)).subs(x, oo) =", result1)
++print("(exp(x) + cos(x)).subs(x, oo) =", result2)
++
++# Test with manual substitution
++print("\nManual substitution:")
++x_sub = x.subs(x, oo)
++cos_x_sub = cos(x).subs(x, oo)
++exp_x_sub = exp(x).subs(x, oo)
++
++print("x.subs(x, oo) =", x_sub)
++print("cos(x).subs(x, oo) =", cos_x_sub)
++print("exp(x).subs(x, oo) =", exp_x_sub)
++
++# Test with manual addition
++print("\nManual addition:")
++print("x_sub + cos_x_sub =", x_sub + cos_x_sub)
++print("exp_x_sub + cos_x_sub =", exp_x_sub + cos_x_sub)
++
++# Test with direct creation of Add
++print("\nDirect creation of Add:")
++print("Add(x_sub, cos_x_sub) =", Add(x_sub, cos_x_sub))
++print("Add(exp_x_sub, cos_x_sub) =", Add(exp_x_sub, cos_x_sub))
++
++# Test with Add.flatten
++print("\nAdd.flatten:")
++print("Add.flatten([x_sub, cos_x_sub]) =", Add.flatten([x_sub, cos_x_sub]))
++print("Add.flatten([exp_x_sub, cos_x_sub]) =", Add.flatten([exp_x_sub, cos_x_sub]))
+\ No newline at end of file
+diff --git a/debug_issue4.py b/debug_issue4.py
+new file mode 100644
+index 0000000000..dd0ce1e321
+--- /dev/null
++++ b/debug_issue4.py
+@@ -0,0 +1,50 @@
++from sympy import symbols, cos, exp, oo, AccumBounds, Add
++from sympy.core.add import Add
++
++x = symbols('x')
++
++# Create expressions
++expr1 = x + cos(x)
++expr2 = exp(x) + cos(x)
++
++# Substitute x with oo
++result1 = expr1.subs(x, oo)
++result2 = expr2.subs(x, oo)
++
++# Print results
++print("Results:")
++print("(x + cos(x)).subs(x, oo) =", result1)
++print("(exp(x) + cos(x)).subs(x, oo) =", result2)
++
++# Test with manual substitution and addition
++print("\nManual substitution and addition:")
++x_sub = x.subs(x, oo)
++cos_x_sub = cos(x).subs(x, oo)
++exp_x_sub = exp(x).subs(x, oo)
++
++print("x.subs(x, oo) =", x_sub)
++print("cos(x).subs(x, oo) =", cos_x_sub)
++print("exp(x).subs(x, oo) =", exp_x_sub)
++
++print("x_sub + cos_x_sub =", x_sub + cos_x_sub)
++print("exp_x_sub + cos_x_sub =", exp_x_sub + cos_x_sub)
++
++# Test with direct creation of Add
++print("\nDirect creation of Add:")
++print("Add(x_sub, cos_x_sub) =", Add(x_sub, cos_x_sub))
++print("Add(exp_x_sub, cos_x_sub) =", Add(exp_x_sub, cos_x_sub))
++
++# Test with Add.flatten
++print("\nAdd.flatten:")
++print("Add.flatten([x_sub, cos_x_sub]) =", Add.flatten([x_sub, cos_x_sub]))
++print("Add.flatten([exp_x_sub, cos_x_sub]) =", Add.flatten([exp_x_sub, cos_x_sub]))
++
++# Test with Add._from_args
++print("\nAdd._from_args:")
++print("Add._from_args([x_sub, cos_x_sub]) =", Add._from_args([x_sub, cos_x_sub]))
++print("Add._from_args([exp_x_sub, cos_x_sub]) =", Add._from_args([exp_x_sub, cos_x_sub]))
++
++# Test with Add.__new__
++print("\nAdd.__new__:")
++print("Add.__new__(Add, x_sub, cos_x_sub) =", Add.__new__(Add, x_sub, cos_x_sub))
++print("Add.__new__(Add, exp_x_sub, cos_x_sub) =", Add.__new__(Add, exp_x_sub, cos_x_sub))
+\ No newline at end of file
+diff --git a/debug_issue5.py b/debug_issue5.py
+new file mode 100644
+index 0000000000..26bece8e88
+--- /dev/null
++++ b/debug_issue5.py
+@@ -0,0 +1,62 @@
++from sympy import symbols, cos, exp, oo, AccumBounds, Add
++from sympy.core.add import Add
++
++x = symbols('x')
++
++# Create expressions
++expr1 = x + cos(x)
++expr2 = exp(x) + cos(x)
++
++# Substitute x with oo
++result1 = expr1.subs(x, oo)
++result2 = expr2.subs(x, oo)
++
++# Print results
++print("Results:")
++print("(x + cos(x)).subs(x, oo) =", result1)
++print("(exp(x) + cos(x)).subs(x, oo) =", result2)
++
++# Test with manual substitution
++print("\nManual substitution:")
++x_sub = x.subs(x, oo)
++cos_x_sub = cos(x).subs(x, oo)
++exp_x_sub = exp(x).subs(x, oo)
++
++print("x.subs(x, oo) =", x_sub)
++print("cos(x).subs(x, oo) =", cos_x_sub)
++print("exp(x).subs(x, oo) =", exp_x_sub)
++
++# Test with manual substitution and addition
++print("\nManual substitution and addition:")
++print("x_sub + cos_x_sub =", x_sub + cos_x_sub)
++print("exp_x_sub + cos_x_sub =", exp_x_sub + cos_x_sub)
++
++# Test with direct creation of Add
++print("\nDirect creation of Add:")
++print("Add(x_sub, cos_x_sub) =", Add(x_sub, cos_x_sub))
++print("Add(exp_x_sub, cos_x_sub) =", Add(exp_x_sub, cos_x_sub))
++
++# Test with Add.flatten
++print("\nAdd.flatten:")
++print("Add.flatten([x_sub, cos_x_sub]) =", Add.flatten([x_sub, cos_x_sub]))
++print("Add.flatten([exp_x_sub, cos_x_sub]) =", Add.flatten([exp_x_sub, cos_x_sub]))
++
++# Test with Add._from_args
++print("\nAdd._from_args:")
++print("Add._from_args([x_sub, cos_x_sub]) =", Add._from_args([x_sub, cos_x_sub]))
++print("Add._from_args([exp_x_sub, cos_x_sub]) =", Add._from_args([exp_x_sub, cos_x_sub]))
++
++# Test with Add.__new__
++print("\nAdd.__new__:")
++print("Add.__new__(Add, x_sub, cos_x_sub) =", Add.__new__(Add, x_sub, cos_x_sub))
++print("Add.__new__(Add, exp_x_sub, cos_x_sub) =", Add.__new__(Add, exp_x_sub, cos_x_sub))
++
++# Test with Add.__new__ with evaluate=False
++print("\nAdd.__new__ with evaluate=False:")
++print("Add.__new__(Add, x_sub, cos_x_sub, evaluate=False) =", Add.__new__(Add, x_sub, cos_x_sub, evaluate=False))
++print("Add.__new__(Add, exp_x_sub, cos_x_sub, evaluate=False) =", Add.__new__(Add, exp_x_sub, cos_x_sub, evaluate=False))
++
++# Test with Add._from_args with is_commutative=True
++print("\nAdd._from_args with is_commutative=True:")
++print("Add._from_args([x_sub, cos_x_sub], is_commutative=True) =", Add._from_args([x_sub, cos_x_sub], is_commutative=True))
++print("Add._from_args([exp_x_sub, cos_x_sub], is_commutative=True) =", Add._from_args([exp_x_sub, cos_x_sub], is_commutative=True))
+\ No newline at end of file
+diff --git a/debug_issue6.py b/debug_issue6.py
+new file mode 100644
+index 0000000000..0f80023d64
+--- /dev/null
++++ b/debug_issue6.py
+@@ -0,0 +1,33 @@
++from sympy import symbols, cos, exp, oo, AccumBounds, Add
++from sympy.core.add import Add
++from sympy.core.basic import Basic
++
++x = symbols('x')
++
++# Create expressions
++expr1 = x + cos(x)
++expr2 = exp(x) + cos(x)
++
++# Define a custom _subs method to track the substitution process
++def custom_subs(self, old, new, **hints):
++    print(f"Calling _subs on {self} with old={old}, new={new}")
++    result = Basic._subs(self, old, new, **hints)
++    print(f"Result of _subs on {self}: {result}")
++    return result
++
++# Monkey patch the _subs method
++original_subs = Basic._subs
++Basic._subs = custom_subs
++
++try:
++    # Substitute x with oo
++    print("Substituting x with oo in x + cos(x):")
++    result1 = expr1.subs(x, oo)
++    print("Result:", result1)
++    
++    print("\nSubstituting x with oo in exp(x) + cos(x):")
++    result2 = expr2.subs(x, oo)
++    print("Result:", result2)
++finally:
++    # Restore the original _subs method
++    Basic._subs = original_subs
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..24790a28b6
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,11 @@
++from sympy import symbols, cos, exp, oo
++
++x = symbols('x')
++
++# Test case 1: (x + cos(x)).subs(x, oo)
++result1 = (x + cos(x)).subs(x, oo)
++print("(x + cos(x)).subs(x, oo) =", result1)
++
++# Test case 2: (exp(x) + cos(x)).subs(x, oo)
++result2 = (exp(x) + cos(x)).subs(x, oo)
++print("(exp(x) + cos(x)).subs(x, oo) =", result2)
+\ No newline at end of file
+diff --git a/sympy/calculus/util.py b/sympy/calculus/util.py
+index 7174d92c28..e3c9283bfd 100644
+--- a/sympy/calculus/util.py
++++ b/sympy/calculus/util.py
+@@ -1106,15 +1106,23 @@ def __add__(self, other):
+                 return AccumBounds(
+                     Add(self.min, other.min),
+                     Add(self.max, other.max))
+-            if other is S.Infinity and self.min is S.NegativeInfinity or \
+-                    other is S.NegativeInfinity and self.max is S.Infinity:
+-                return AccumBounds(-oo, oo)
++            if other is S.Infinity:
++                if self.min is S.NegativeInfinity:
++                    return AccumBounds(-oo, oo)
++                else:
++                    return S.Infinity
++            if other is S.NegativeInfinity:
++                if self.max is S.Infinity:
++                    return AccumBounds(-oo, oo)
++                else:
++                    return S.NegativeInfinity
+             elif other.is_extended_real:
+                 return AccumBounds(Add(self.min, other), Add(self.max, other))
+             return Add(self, other, evaluate=False)
+         return NotImplemented
+ 
+-    __radd__ = __add__
++    def __radd__(self, other):
++        return self.__add__(other)
+ 
+     def __neg__(self):
+         return AccumBounds(-self.max, -self.min)
+diff --git a/sympy/core/add.py b/sympy/core/add.py
+index 38ab6cd074..42574ddf8b 100644
+--- a/sympy/core/add.py
++++ b/sympy/core/add.py
+@@ -147,7 +147,14 @@ def flatten(cls, seq):
+                 continue
+ 
+             elif isinstance(o, AccumBounds):
+-                coeff = o.__add__(coeff)
++                # If coeff is already infinity, adding AccumBounds doesn't change it
++                if coeff is S.Infinity or coeff is S.NegativeInfinity:
++                    continue
++                # If o is AccumBounds and coeff is 0, just set coeff to o
++                if coeff.is_zero:
++                    coeff = o
++                else:
++                    coeff = o.__add__(coeff)
+                 continue
+ 
+             elif isinstance(o, MatrixExpr):
+@@ -234,10 +241,15 @@ def flatten(cls, seq):
+ 
+         # oo, -oo
+         if coeff is S.Infinity:
+-            newseq = [f for f in newseq if not (f.is_extended_nonnegative or f.is_real)]
++            # When adding infinity, we can discard all extended_nonnegative terms
++            # and all real terms (including AccumBounds with real limits)
++            newseq = [f for f in newseq if not (f.is_extended_nonnegative or f.is_real or
++                                               (hasattr(f, 'is_extended_real') and f.is_extended_real))]
+ 
+         elif coeff is S.NegativeInfinity:
+-            newseq = [f for f in newseq if not (f.is_extended_nonpositive or f.is_real)]
++            # Similarly for negative infinity
++            newseq = [f for f in newseq if not (f.is_extended_nonpositive or f.is_real or
++                                               (hasattr(f, 'is_extended_real') and f.is_extended_real))]
+ 
+         if coeff is S.ComplexInfinity:
+             # zoo might be
+@@ -758,6 +770,22 @@ def _eval_subs(self, old, new):
+             if old is S.Infinity and -old in self.args:
+                 # foo - oo is foo + (-oo) internally
+                 return self.xreplace({-old: -new})
++            
++            # Check if any of the arguments is infinity after substitution
++            # If so, handle the case where one argument is infinity and the other is AccumBounds
++            from sympy.calculus.util import AccumBounds
++            if old.is_Symbol:
++                args_subbed = [arg.subs(old, new) for arg in self.args]
++                if any(arg is S.Infinity or arg is S.NegativeInfinity for arg in args_subbed):
++                    # If any argument is infinity, the result is infinity
++                    # unless there's a cancellation with -infinity
++                    if S.Infinity in args_subbed and S.NegativeInfinity in args_subbed:
++                        return S.NaN
++                    elif S.Infinity in args_subbed:
++                        return S.Infinity
++                    elif S.NegativeInfinity in args_subbed:
++                        return S.NegativeInfinity
++            
+             return None
+ 
+         coeff_self, terms_self = self.as_coeff_Add()
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..ade551ddc0
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,35 @@
++from sympy import symbols, cos, exp, sin, tan, oo, AccumBounds
++
++x = symbols('x')
++
++# Test case 1: (x + cos(x)).subs(x, oo)
++result1 = (x + cos(x)).subs(x, oo)
++print("(x + cos(x)).subs(x, oo) =", result1)
++
++# Test case 2: (exp(x) + cos(x)).subs(x, oo)
++result2 = (exp(x) + cos(x)).subs(x, oo)
++print("(exp(x) + cos(x)).subs(x, oo) =", result2)
++
++# Test case 3: (sin(x) + cos(x)).subs(x, oo)
++result3 = (sin(x) + cos(x)).subs(x, oo)
++print("(sin(x) + cos(x)).subs(x, oo) =", result3)
++
++# Test case 4: (tan(x) + cos(x)).subs(x, oo)
++result4 = (tan(x) + cos(x)).subs(x, oo)
++print("(tan(x) + cos(x)).subs(x, oo) =", result4)
++
++# Test case 5: (x + exp(x) + cos(x)).subs(x, oo)
++result5 = (x + exp(x) + cos(x)).subs(x, oo)
++print("(x + exp(x) + cos(x)).subs(x, oo) =", result5)
++
++# Test case 6: (x - exp(x)).subs(x, oo)
++result6 = (x - exp(x)).subs(x, oo)
++print("(x - exp(x)).subs(x, oo) =", result6)
++
++# Test case 7: (exp(x) - x).subs(x, oo)
++result7 = (exp(x) - x).subs(x, oo)
++print("(exp(x) - x).subs(x, oo) =", result7)
++
++# Test case 8: (exp(x) - exp(x)).subs(x, oo)
++result8 = (exp(x) - exp(x)).subs(x, oo)
++print("(exp(x) - exp(x)).subs(x, oo) =", result8)
+\ No newline at end of file

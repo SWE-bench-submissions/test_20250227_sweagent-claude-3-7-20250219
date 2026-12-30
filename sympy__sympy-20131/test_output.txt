@@ -1,0 +1,745 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch master
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   sympy/physics/vector/frame.py
+	modified:   sympy/physics/vector/point.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	sympy/physics/vector/graph_utils.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit 706007ca2fe279020e099d36dd1db0e33123ac4c
+Merge: 2fcd991a4e 419451405b
+Author: S.Y. Lee <sylee957@gmail.com>
+Date:   Wed Sep 30 16:36:52 2020 +0900
+
+    Merge pull request #20165 from Soumi7/GSoD_Core_5
+    
+    Added required sections in core
+
++ git -c core.fileMode=false diff 706007ca2fe279020e099d36dd1db0e33123ac4c
+diff --git a/sympy/physics/vector/frame.py b/sympy/physics/vector/frame.py
+index f991b8c05f..96fdaea074 100644
+--- a/sympy/physics/vector/frame.py
++++ b/sympy/physics/vector/frame.py
+@@ -385,6 +385,39 @@ def ang_vel_in(self, otherframe):
+         """
+ 
+         _check_frame(otherframe)
++        
++        # Check for multiple paths between frames which could lead to inconsistent angular velocities
++        from sympy.physics.vector.graph_utils import check_consistency, build_graph_from_dict
++        
++        # Build a graph from the dcm dictionary
++        graph = {}
++        for frame in [self] + list(self._dcm_dict.keys()) + [otherframe]:
++            if hasattr(frame, '_dcm_dict'):
++                graph[frame] = list(frame._dcm_dict.keys())
++        
++        # Find all paths from self to otherframe
++        paths = check_consistency(graph, self, otherframe)
++        
++        # If multiple paths exist, check if they give consistent angular velocities
++        if len(paths) > 1:
++            # Calculate angular velocities using each path
++            ang_vels = []
++            for path in paths:
++                path_vec = Vector(0)
++                for i in range(len(path) - 1):
++                    if path[i+1] in path[i]._ang_vel_dict:
++                        path_vec += path[i]._ang_vel_dict[path[i+1]]
++                    elif path[i] in path[i+1]._ang_vel_dict:
++                        path_vec -= path[i+1]._ang_vel_dict[path[i]]
++                ang_vels.append(path_vec)
++            
++            # Check if all angular velocities are the same
++            if not all(v == ang_vels[0] for v in ang_vels):
++                import warnings
++                warnings.warn(f"Inconsistent angular velocity calculations for {self} in frame {otherframe}. "
++                              f"Multiple paths in the frame graph lead to different angular velocities.", RuntimeWarning)
++        
++        # Use the original algorithm to calculate the angular velocity
+         flist = self._dict_list(otherframe, 1)
+         outvec = Vector(0)
+         for i in range(len(flist) - 1):
+@@ -689,6 +722,37 @@ def orient(self, parent, rot_type, amounts, rot_order=''):
+ 
+         from sympy.physics.vector.functions import dynamicsymbols
+         _check_frame(parent)
++        
++        # Check if this would create a cycle in the orientation graph
++        if parent in self._dcm_dict:
++            import warnings
++            warnings.warn(f"Redefining orientation of {self} relative to {parent}. "
++                          f"Previous definition will be overwritten.", RuntimeWarning)
++        
++        # Check if this would create inconsistent orientations
++        from sympy.physics.vector.graph_utils import build_graph_from_dict, has_cycle
++        
++        # Build a graph from the dcm dictionary
++        graph = {}
++        for frame in [self] + list(self._dcm_dict.keys()) + [parent]:
++            if hasattr(frame, '_dcm_dict'):
++                graph[frame] = list(frame._dcm_dict.keys())
++        
++        # Add the new connection
++        if parent not in graph:
++            graph[parent] = []
++        if self not in graph[parent]:
++            graph[parent].append(self)
++        if self not in graph:
++            graph[self] = []
++        if parent not in graph[self]:
++            graph[self].append(parent)
++            
++        # Check for cycles
++        if has_cycle(graph, self, set(), set()):
++            import warnings
++            warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
++                          f"This may lead to inconsistent orientation calculations.", RuntimeWarning)
+ 
+         # Allow passing a rotation matrix manually.
+         if rot_type == 'DCM':
+@@ -992,6 +1056,37 @@ def set_ang_vel(self, otherframe, value):
+             value = Vector(0)
+         value = _check_vector(value)
+         _check_frame(otherframe)
++        
++        # Check if this would create inconsistent angular velocities
++        if otherframe in self._ang_vel_dict:
++            import warnings
++            warnings.warn(f"Redefining angular velocity of {self} relative to {otherframe}. "
++                          f"Previous definition will be overwritten.", RuntimeWarning)
++        
++        # Check for potential inconsistencies in the angular velocity graph
++        from sympy.physics.vector.graph_utils import build_graph_from_dict, check_consistency
++        
++        # Build a graph from the dcm dictionary to find all connected frames
++        graph = {}
++        for frame in [self] + list(self._dcm_dict.keys()) + [otherframe]:
++            if hasattr(frame, '_dcm_dict'):
++                graph[frame] = list(frame._dcm_dict.keys())
++        
++        # Find all paths between frames that have angular velocities defined
++        for frame1 in list(self._ang_vel_dict.keys()) + [otherframe]:
++            for frame2 in self._ang_vel_dict.keys():
++                if frame1 != frame2:
++                    paths = check_consistency(graph, frame1, frame2)
++                    if len(paths) > 1:
++                        import warnings
++                        warnings.warn(f"Setting angular velocity between {self} and {otherframe} may create "
++                                      f"inconsistencies with existing angular velocity definitions. "
++                                      f"Multiple paths exist between connected frames.", RuntimeWarning)
++                        break
++            else:
++                continue
++            break
++        
+         self._ang_vel_dict.update({otherframe: value})
+         otherframe._ang_vel_dict.update({self: -value})
+ 
+diff --git a/sympy/physics/vector/point.py b/sympy/physics/vector/point.py
+index e49a978839..c4fa48cc37 100644
+--- a/sympy/physics/vector/point.py
++++ b/sympy/physics/vector/point.py
+@@ -364,6 +364,42 @@ def set_pos(self, otherpoint, value):
+             value = Vector(0)
+         value = _check_vector(value)
+         self._check_point(otherpoint)
++        
++        # Check if this would create a cycle in the position graph
++        from sympy.physics.vector.graph_utils import build_graph_from_dict, has_cycle
++        
++        # Create a temporary copy of the position dictionary
++        temp_pos_dict = {}
++        for point, pos in self._pos_dict.items():
++            temp_pos_dict[point] = pos
++        temp_pos_dict[otherpoint] = value
++        
++        # Build a graph from the position dictionary
++        graph = {}
++        for point in [self] + list(self._pos_dict.keys()) + [otherpoint]:
++            graph[point] = list(point._pos_dict.keys())
++        # Add the new connection
++        if otherpoint not in graph:
++            graph[otherpoint] = []
++        if self not in graph[otherpoint]:
++            graph[otherpoint].append(self)
++        if self not in graph:
++            graph[self] = []
++        if otherpoint not in graph[self]:
++            graph[self].append(otherpoint)
++            
++        # Check for cycles
++        if has_cycle(graph, self, set(), set()):
++            import warnings
++            warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
++                          f"This may lead to inconsistent position calculations.", RuntimeWarning)
++        
++        # Check for existing position definitions that might conflict
++        if otherpoint in self._pos_dict:
++            import warnings
++            warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
++                          f"Previous definition will be overwritten.", RuntimeWarning)
++        
+         self._pos_dict.update({otherpoint: value})
+         otherpoint._pos_dict.update({self: -value})
+ 
+@@ -529,19 +565,78 @@ def vel(self, frame):
+ 
+         _check_frame(frame)
+         if not (frame in self._vel_dict):
++            # First, check if there are multiple paths to points with defined velocities
++            # This could lead to inconsistent velocity calculations
+             visited = []
+             queue = [self]
+-            while queue: #BFS to find nearest point
++            paths_to_velocity = []
++            
++            # BFS to find all points with defined velocities
++            while queue:
+                 node = queue.pop(0)
+                 if node not in visited:
+                     visited.append(node)
++                    
++                    # If this node has velocity defined in the requested frame, record the path
++                    if frame in node._vel_dict and node != self:
++                        # Reconstruct path from self to node
++                        path = []
++                        current = node
++                        while current != self:
++                            for prev_node in visited:
++                                if current in prev_node._pos_dict:
++                                    path.insert(0, (prev_node, current))
++                                    current = prev_node
++                                    break
++                        paths_to_velocity.append((node, path))
++                    
++                    # Continue BFS
+                     for neighbor, neighbor_pos in node._pos_dict.items():
+                         try:
+-                            neighbor_pos.express(frame) #Checks if pos vector is valid
++                            neighbor_pos.express(frame)  # Checks if pos vector is valid
+                         except ValueError:
+                             continue
+-                        try :
+-                            neighbor_velocity = neighbor._vel_dict[frame] #Checks if point has its vel defined in req frame
++                        if neighbor not in visited:
++                            queue.append(neighbor)
++            
++            # If multiple paths exist, check if they give consistent velocities
++            if len(paths_to_velocity) > 1:
++                # Calculate velocities using each path
++                velocities = []
++                for end_point, path in paths_to_velocity:
++                    # Calculate velocity along this path
++                    vel = end_point._vel_dict[frame]
++                    current = end_point
++                    
++                    for start, end in reversed(path):
++                        if end == current:
++                            # Moving from start to end
++                            pos_vector = end.pos_from(start)
++                            vel = vel - pos_vector.dt(frame)
++                            current = start
++                    
++                    velocities.append(vel)
++                
++                # Check if all velocities are the same
++                if not all(v == velocities[0] for v in velocities):
++                    import warnings
++                    warnings.warn(f"Inconsistent velocity calculations for {self} in frame {frame}. "
++                                  f"Multiple paths in the point graph lead to different velocities.", RuntimeWarning)
++            
++            # Now proceed with the original algorithm to set the velocity
++            visited = []
++            queue = [self]
++            while queue:  # BFS to find nearest point
++                node = queue.pop(0)
++                if node not in visited:
++                    visited.append(node)
++                    for neighbor, neighbor_pos in node._pos_dict.items():
++                        try:
++                            neighbor_pos.express(frame)  # Checks if pos vector is valid
++                        except ValueError:
++                            continue
++                        try:
++                            neighbor_velocity = neighbor._vel_dict[frame]  # Checks if point has its vel defined in req frame
+                         except KeyError:
+                             queue.append(neighbor)
+                             continue
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: mpmath>=0.19 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from sympy==1.7.dev0) (1.3.0)
+Installing collected packages: sympy
+  Attempting uninstall: sympy
+    Found existing installation: sympy 1.7.dev0
+    Uninstalling sympy-1.7.dev0:
+      Successfully uninstalled sympy-1.7.dev0
+  Running setup.py develop for sympy
+  DEPRECATION: Legacy editable install of sympy==1.7.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.0 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+Successfully installed sympy
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout 706007ca2fe279020e099d36dd1db0e33123ac4c sympy/physics/vector/tests/test_point.py
+Updated 0 paths from 202f0c31e4
++ git apply -v -
+Checking patch sympy/physics/vector/tests/test_point.py...
+Applied patch sympy/physics/vector/tests/test_point.py cleanly.
++ : '>>>>> Start Test Output'
++ PYTHONWARNINGS=ignore::UserWarning,ignore::SyntaxWarning
++ bin/test -C --verbose sympy/physics/vector/tests/test_point.py
+============================= test process starts ==============================
+executable:         /opt/miniconda3/envs/testbed/bin/python  (3.9.20-final-0) [CPython]
+architecture:       64-bit
+cache:              no
+ground types:       python 
+numpy:              None
+random seed:        5321795
+hash randomization: on (PYTHONHASHSEED=1181823164)
+
+sympy/physics/vector/tests/test_point.py[18] 
+test_point_v1pt_theorys /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of O relative to P. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+ok
+test_point_a1pt_theorys /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of O relative to P. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+ok
+test_point_v2pt_theorys /testbed/sympy/physics/vector/frame.py:754: RuntimeWarning: Setting orientation of B relative to N creates a cycle in the frame graph. This may lead to inconsistent orientation calculations.
+  warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of O relative to P. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+ok
+test_point_a2pt_theorys /testbed/sympy/physics/vector/frame.py:754: RuntimeWarning: Setting orientation of B relative to N creates a cycle in the frame graph. This may lead to inconsistent orientation calculations.
+  warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of O relative to P. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of P relative to O. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+ok
+test_point_funcs /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of O relative to P. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+/testbed/sympy/physics/vector/frame.py:754: RuntimeWarning: Setting orientation of B relative to N creates a cycle in the frame graph. This may lead to inconsistent orientation calculations.
+  warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
+/testbed/sympy/physics/vector/frame.py:1063: RuntimeWarning: Redefining angular velocity of B relative to N. Previous definition will be overwritten.
+  warnings.warn(f"Redefining angular velocity of {self} relative to {otherframe}. "
+ok
+test_point_pos /testbed/sympy/physics/vector/frame.py:754: RuntimeWarning: Setting orientation of B relative to N creates a cycle in the frame graph. This may lead to inconsistent orientation calculations.
+  warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of O relative to P. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of Q relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to Q creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:400: RuntimeWarning: Redefining position of P relative to Q. Previous definition will be overwritten.
+  warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
+ok
+test_point_partial_velocity ok
+test_point_vel /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of Q relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+ok
+test_auto_point_vel /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of Q relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P2 relative to P1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+ok
+test_auto_point_vel_multiple_point_path /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P2 relative to P1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P3 relative to P2 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:623: RuntimeWarning: Inconsistent velocity calculations for P3 in frame B. Multiple paths in the point graph lead to different velocities.
+  warnings.warn(f"Inconsistent velocity calculations for {self} in frame {frame}. "
+ok
+test_auto_vel_dont_overwrite /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+ok
+test_auto_point_vel_if_tree_has_vel_but_inappropriate_pos_vector /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+ok
+test_auto_point_vel_shortest_path /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P2 relative to P1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P3 relative to P2 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P4 relative to P3 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O1 relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P4 relative to O1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+E
+test_auto_point_vel_connected_frames /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P relative to O creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/frame.py:754: RuntimeWarning: Setting orientation of N relative to B creates a cycle in the frame graph. This may lead to inconsistent orientation calculations.
+  warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
+ok
+test_auto_point_vel_multiple_paths_warning_arises /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to Q creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to R creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+E
+test_auto_vel_cyclic_warning_arises /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P2 relative to P1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P3 relative to P2 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P3 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+E
+test_auto_vel_cyclic_warning_msg /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P2 relative to P1 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P3 relative to P2 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of P1 relative to P3 creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+E
+test_auto_vel_multiple_path_warning_msg /testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to P creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+/testbed/sympy/physics/vector/point.py:394: RuntimeWarning: Setting position of O relative to Q creates a cycle in the position graph. This may lead to inconsistent position calculations.
+  warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
+F                                 [FAIL]
+
+
+________________________________________________________________________________
+__ sympy/physics/vector/tests/test_point.py:test_auto_point_vel_shortest_path __
+Traceback (most recent call last):
+  File "/testbed/sympy/physics/vector/tests/test_point.py", line 222, in test_auto_point_vel_shortest_path
+    assert P4.vel(B) == q1.diff(t) * B.x + u2 * B.y + 2 * q2.diff(t) * B.z
+  File "/testbed/sympy/physics/vector/point.py", line 623, in vel
+    warnings.warn(f"Inconsistent velocity calculations for {self} in frame {frame}. "
+RuntimeWarning: Inconsistent velocity calculations for P4 in frame B. Multiple paths in the point graph lead to different velocities.
+________________________________________________________________________________
+ sympy/physics/vector/tests/test_point.py:test_auto_point_vel_multiple_paths_warning_arises 
+Traceback (most recent call last):
+  File "/testbed/sympy/physics/vector/tests/test_point.py", line 252, in test_auto_point_vel_multiple_paths_warning_arises
+    raises(UserWarning ,lambda: O.vel(N))
+  File "/testbed/sympy/testing/pytest.py", line 104, in raises
+    code()
+  File "/testbed/sympy/physics/vector/tests/test_point.py", line 252, in <lambda>
+    raises(UserWarning ,lambda: O.vel(N))
+  File "/testbed/sympy/physics/vector/point.py", line 623, in vel
+    warnings.warn(f"Inconsistent velocity calculations for {self} in frame {frame}. "
+RuntimeWarning: Inconsistent velocity calculations for O in frame N. Multiple paths in the point graph lead to different velocities.
+________________________________________________________________________________
+_ sympy/physics/vector/tests/test_point.py:test_auto_vel_cyclic_warning_arises _
+Traceback (most recent call last):
+  File "/testbed/sympy/physics/vector/tests/test_point.py", line 267, in test_auto_vel_cyclic_warning_arises
+    raises(UserWarning ,lambda: P2.vel(N))
+  File "/testbed/sympy/testing/pytest.py", line 107, in raises
+    raise Failed("DID NOT RAISE")
+sympy.testing.pytest.Failed: DID NOT RAISE
+________________________________________________________________________________
+__ sympy/physics/vector/tests/test_point.py:test_auto_vel_cyclic_warning_msg ___
+Traceback (most recent call last):
+  File "/testbed/sympy/physics/vector/tests/test_point.py", line 283, in test_auto_vel_cyclic_warning_msg
+    assert issubclass(w[-1].category, UserWarning)
+IndexError: list index out of range
+
+________________________________________________________________________________
+ sympy/physics/vector/tests/test_point.py:test_auto_vel_multiple_path_warning_msg 
+Traceback (most recent call last):
+  File "/testbed/sympy/physics/vector/tests/test_point.py", line 298, in test_auto_vel_multiple_path_warning_msg
+    assert issubclass(w[-1].category, UserWarning)
+AssertionError
+
+====== tests finished: 13 passed, 1 failed, 4 exceptions, in 0.56 seconds ======
+DO *NOT* COMMIT!
++ : '>>>>> End Test Output'
++ git checkout 706007ca2fe279020e099d36dd1db0e33123ac4c sympy/physics/vector/tests/test_point.py
+Updated 1 path from 202f0c31e4

@@ -1,0 +1,58 @@
+diff --git a/sympy/core/power.py b/sympy/core/power.py
+index 57544fef88..34e840a7b0 100644
+--- a/sympy/core/power.py
++++ b/sympy/core/power.py
+@@ -507,7 +507,14 @@ def _eval_is_extended_positive(self):
+                 return True
+         elif self.base.is_positive:
+             if self.exp.is_real:
+-                return True
++                # Check if the result could be zero
++                is_zero = self._eval_is_zero()
++                if is_zero is True:
++                    return False
++                if is_zero is False:
++                    return True
++                # If we can't determine if it's zero, we can't determine if it's positive
++                return None
+         elif self.base.is_extended_negative:
+             if self.exp.is_even:
+                 return True
+@@ -562,17 +569,32 @@ def _eval_is_zero(self):
+                 return False
+         elif self.base.is_zero is False:
+             if self.exp.is_negative:
+-                return self.base.is_infinite
++                # a**(-n) is zero if a is infinite
++                if self.base.is_infinite:
++                    return True
++                # a**(-n) is not zero if a is nonzero and finite
++                if self.base.is_finite and self.base.is_nonzero:
++                    return False
++                # If we can't determine if base is finite or infinite, we can't determine if it's zero
++                return None
+             elif self.exp.is_nonnegative:
+-                return False
++                if self.base.is_finite:
++                    # a**n is not zero for finite, nonzero a and nonnegative n
++                    return False
++                # If base might be infinite, we can't determine if it's zero
++                return None
+             elif self.exp.is_infinite:
++                # Cases where a**oo or a**(-oo) could be zero:
++                # 1. abs(a)<1 and exp is oo
++                # 2. abs(a)>1 and exp is -oo
+                 if (1 - abs(self.base)).is_extended_positive:
+                     return self.exp.is_extended_positive
+                 elif (1 - abs(self.base)).is_extended_negative:
+                     return self.exp.is_extended_negative
+-        else:
+-            # when self.base.is_zero is None
+-            return None
++                # If we can't determine if |a| < 1 or |a| > 1, we can't determine if a**oo is zero
++                return None
++        # when self.base.is_zero is None or we can't determine the result
++        return None
+ 
+     def _eval_is_integer(self):
+         b, e = self.args

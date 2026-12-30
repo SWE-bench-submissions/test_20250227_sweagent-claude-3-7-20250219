@@ -1,0 +1,16 @@
+diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py
+index 0f55936eff..ac0019138e 100644
+--- a/sympy/matrices/expressions/blockmatrix.py
++++ b/sympy/matrices/expressions/blockmatrix.py
+@@ -306,7 +306,10 @@ class BlockDiagMatrix(BlockMatrix):
+     sympy.matrices.dense.diag
+     """
+     def __new__(cls, *mats):
+-        return Basic.__new__(BlockDiagMatrix, *mats)
++        # Convert any mutable matrices to immutable ones
++        from sympy.matrices.immutable import ImmutableMatrix
++        immutable_mats = [mat if hasattr(mat, '__hash__') and mat.__hash__ is not None else ImmutableMatrix(mat) for mat in mats]
++        return Basic.__new__(BlockDiagMatrix, *immutable_mats)
+ 
+     @property
+     def diag(self):

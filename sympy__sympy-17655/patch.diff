@@ -1,0 +1,78 @@
+diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py
+index 7c978c47be..b41ce6ac76 100644
+--- a/sympy/geometry/point.py
++++ b/sympy/geometry/point.py
+@@ -213,6 +213,36 @@ def __add__(self, other):
+         sympy.geometry.point.Point.translate
+ 
+         """
++        from sympy.core.mul import Mul
++        
++        # Handle the case when other is a Mul object (e.g., scalar * Point)
++        if isinstance(other, Mul):
++            point_found = None
++            scalar_part = None
++            
++            # Try to identify if one of the factors is a Point
++            for arg in other.args:
++                if isinstance(arg, Point):
++                    point_found = arg
++                    # Calculate the scalar part by dividing the Mul by the Point
++                    # We can't use division directly as it might not be implemented
++                    # So we reconstruct the scalar part from the remaining args
++                    remaining_args = list(other.args)
++                    remaining_args.remove(arg)
++                    if remaining_args:
++                        from sympy import Mul as sympyMul
++                        scalar_part = sympyMul(*remaining_args)
++                    else:
++                        scalar_part = sympify(1)
++                    break
++            
++            if point_found is not None:
++                # Now we have both the Point and the scalar part
++                # Use the Point's __mul__ method to scale it
++                scaled_point = point_found.__mul__(scalar_part)
++                # Add the scaled point to self
++                return self.__add__(scaled_point)
++        
+         try:
+             s, o = Point._normalize_dimension(self, Point(other, evaluate=False))
+         except TypeError:
+@@ -277,6 +307,36 @@ def __mul__(self, factor):
+         factor = sympify(factor)
+         coords = [simplify(x*factor) for x in self.args]
+         return Point(coords, evaluate=False)
++        
++    def __rmul__(self, factor):
++        """Multiply point's coordinates by a factor (from the left).
++        
++        This is the same as `__mul__` but allows the factor to be on the left.
++        
++        Examples
++        ========
++        
++        >>> from sympy.geometry.point import Point
++        >>> from sympy import sympify
++        >>> 2 * Point(1, 2)
++        Point2D(2, 4)
++        >>> sympify(2.0) * Point(1, 2)
++        Point2D(2.0, 4.0)
++        """
++        # We need to handle the case when factor is a sympy object
++        # that doesn't know how to multiply with a Point
++        factor = sympify(factor)
++        coords = [simplify(factor*x) for x in self.args]
++        return Point(coords, evaluate=False)
++        
++    # Methods to make Point compatible with SymPy's multiplication system
++    def as_coeff_Mul(self, rational=False):
++        """Return the tuple (c, self/c) where c is a Rational."""
++        return S.One, self
++        
++    def as_coeff_mul(self, *deps, **kwargs):
++        """Return the tuple (c, args) where self = c*args and c is a Rational."""
++        return S.One, (self,)
+ 
+     def __neg__(self):
+         """Negate the point."""

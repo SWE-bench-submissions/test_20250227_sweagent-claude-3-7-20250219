@@ -1,0 +1,34 @@
+diff --git a/sympy/sets/handlers/functions.py b/sympy/sets/handlers/functions.py
+index 365b0060ca..02d963a3ca 100644
+--- a/sympy/sets/handlers/functions.py
++++ b/sympy/sets/handlers/functions.py
+@@ -183,6 +183,8 @@ def _set_function(f, self):
+     neg_count = lambda e: sum(_coeff_isneg(_) for _ in Add.make_args(e))
+     if neg_count(f_x) < neg_count(fx):
+         expr = f_x + c
++    else:
++        expr = fx + c  # Make sure to add c back to the expression
+ 
+     a = Wild('a', exclude=[n])
+     b = Wild('b', exclude=[n])
+@@ -191,11 +193,15 @@ def _set_function(f, self):
+         # canonical shift
+         b = match[b]
+         if abs(match[a]) == 1:
+-            nonint = []
+-            for bi in Add.make_args(b):
+-                if not bi.is_integer:
+-                    nonint.append(bi)
+-            b = Add(*nonint)
++            # Only remove integer parts if they're zero or if the coefficient is real
++            # For complex coefficients like I, we need to keep the constant term
++            if match[a].is_real:
++                nonint = []
++                for bi in Add.make_args(b):
++                    if not bi.is_integer:
++                        nonint.append(bi)
++                if nonint:
++                    b = Add(*nonint)
+         if b.is_number and match[a].is_real:
+             mod = b % match[a]
+             reps = dict([(m, m.args[0]) for m in mod.atoms(Mod)

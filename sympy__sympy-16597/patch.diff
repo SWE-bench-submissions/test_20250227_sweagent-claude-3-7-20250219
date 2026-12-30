@@ -1,0 +1,75 @@
+diff --git a/sympy/assumptions/handlers/ntheory.py b/sympy/assumptions/handlers/ntheory.py
+index 91761bad0d..41dd28df5c 100644
+--- a/sympy/assumptions/handlers/ntheory.py
++++ b/sympy/assumptions/handlers/ntheory.py
+@@ -125,6 +125,11 @@ def _number(expr, assumptions):
+ 
+     @staticmethod
+     def Basic(expr, assumptions):
++        # Check if the expression is finite
++        is_finite = expr.is_finite
++        if is_finite is False:
++            return None
++        
+         if expr.is_number:
+             return AskEvenHandler._number(expr, assumptions)
+ 
+@@ -240,6 +245,11 @@ def Expr(expr, assumptions):
+ 
+     @staticmethod
+     def Basic(expr, assumptions):
++        # Check if the expression is finite
++        is_finite = expr.is_finite
++        if is_finite is False:
++            return None
++            
+         _integer = ask(Q.integer(expr), assumptions)
+         if _integer:
+             _even = ask(Q.even(expr), assumptions)
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index aa717b97ef..bc02a5a29a 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -2661,6 +2661,12 @@ class Infinity(with_metaclass(Singleton, Number)):
+     is_prime = False
+ 
+     __slots__ = []
++    
++    def _eval_is_even(self):
++        return None
++        
++    def _eval_is_odd(self):
++        return None
+ 
+     def __new__(cls):
+         return AtomicExpr.__new__(cls)
+@@ -2884,6 +2890,12 @@ class NegativeInfinity(with_metaclass(Singleton, Number)):
+     is_number = True
+ 
+     __slots__ = []
++    
++    def _eval_is_even(self):
++        return None
++        
++    def _eval_is_odd(self):
++        return None
+ 
+     def __new__(cls):
+         return AtomicExpr.__new__(cls)
+diff --git a/sympy/core/symbol.py b/sympy/core/symbol.py
+index 44674d1984..cfb808ee6a 100644
+--- a/sympy/core/symbol.py
++++ b/sympy/core/symbol.py
+@@ -232,6 +232,12 @@ def __new_stage2__(cls, name, **assumptions):
+         # be strict about commutativity
+         is_commutative = fuzzy_bool(assumptions.get('commutative', True))
+         assumptions['commutative'] = is_commutative
++        
++        # If even or odd is True, or if integer is True and odd is False, then the symbol must be finite
++        if assumptions.get('even', False) or assumptions.get('odd', False) or \
++           (assumptions.get('integer', False) and assumptions.get('odd') is False):
++            assumptions['finite'] = True
++            
+         obj._assumptions = StdFactKB(assumptions)
+         obj._assumptions._generator = tmp_asm_copy  # Issue #8873
+         return obj

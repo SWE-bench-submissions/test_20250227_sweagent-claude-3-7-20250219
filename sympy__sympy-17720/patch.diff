@@ -1,0 +1,19 @@
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index c82993e2b0..2cfea03853 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -2400,6 +2400,14 @@ def _eval_power(self, expt):
+             result = out_int*out_rad*Pow(sqr_int, Rational(sqr_gcd, expt.q))
+             if self.is_negative:
+                 result *= Pow(S.NegativeOne, expt)
++            
++            # Verify that the result is correct by checking that result**q == self
++            # This is to catch cases where factorization might be incorrect
++            if expt.q == 2 and expt.p == 1:  # Only for square roots for now
++                if result**2 != self:
++                    # If the result is incorrect, return the unevaluated form
++                    return Pow(self, expt, evaluate=False)
++                
+         return result
+ 
+     def _eval_is_prime(self):

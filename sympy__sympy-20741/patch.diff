@@ -1,0 +1,147 @@
+diff --git a/sympy/matrices/expressions/matadd.py b/sympy/matrices/expressions/matadd.py
+index bdc70fb07b..ce76b75aa6 100644
+--- a/sympy/matrices/expressions/matadd.py
++++ b/sympy/matrices/expressions/matadd.py
+@@ -11,6 +11,7 @@
+     exhaust, do_one, glom)
+ from sympy.matrices.expressions.matexpr import MatrixExpr
+ from sympy.matrices.expressions.special import ZeroMatrix, GenericZeroMatrix
++from sympy.matrices.expressions.matmul import MatMul
+ from sympy.utilities import default_sort_key, sift
+ 
+ # XXX: MatAdd should perhaps not subclass directly from Add
+@@ -73,6 +74,31 @@ def _eval_adjoint(self):
+     def _eval_trace(self):
+         from .trace import trace
+         return Add(*[trace(arg) for arg in self.args]).doit()
++        
++    def _eval_simplify(self, **kwargs):
++        # First simplify each argument
++        args = [arg.simplify(**kwargs) for arg in self.args]
++        
++        # Create a new MatAdd with the simplified arguments
++        simplified = MatAdd(*args)
++        
++        # Apply our custom collection of like terms
++        collected = collect_like_terms(simplified)
++        
++        # If collection changed the expression, return the collected form
++        if collected != simplified:
++            return collected
++            
++        # If no change, return the original expression with simplified args
++        return simplified
++        
++    def _eval_expand_mul(self, **hints):
++        # Expand each term in the sum
++        from sympy.core.function import expand_mul
++        args = [expand_mul(arg) for arg in self.args]
++        
++        # Apply our custom collection of like terms to the expanded result
++        return collect_like_terms(MatAdd(*args))
+ 
+     def doit(self, **kwargs):
+         deep = kwargs.get('deep', True)
+@@ -80,7 +106,17 @@ def doit(self, **kwargs):
+             args = [arg.doit(**kwargs) for arg in self.args]
+         else:
+             args = self.args
+-        return canonicalize(MatAdd(*args))
++            
++        # Apply canonicalization
++        result = canonicalize(MatAdd(*args))
++        
++        # If the result is still a MatAdd, try to collect like terms
++        if isinstance(result, MatAdd):
++            collected = collect_like_terms(result)
++            if collected != result:
++                return collected
++                
++        return result
+ 
+     def _eval_derivative_matrix_lines(self, x):
+         add_lines = [arg._eval_derivative_matrix_lines(x) for arg in self.args]
+@@ -134,11 +170,83 @@ def merge_explicit(matadd):
+         return matadd
+ 
+ 
++# Helper function to collect like terms
++def collect_like_terms(matexpr):
++    """
++    Collect like terms in a matrix expression.
++    
++    This helps with expressions like A - B - A + B which should simplify to 0.
++    """
++    from sympy import sympify, S
++    from sympy.core.function import expand_mul
++    
++    # If it's not a MatAdd, we can't collect terms
++    if not isinstance(matexpr, MatAdd):
++        return matexpr
++    
++    # First, expand each argument individually using expand_mul
++    expanded_args = []
++    for arg in matexpr.args:
++        expanded_args.append(expand_mul(arg))
++    
++    # Create a new MatAdd with the expanded arguments
++    if expanded_args:
++        matexpr = MatAdd(*expanded_args)
++    
++    # Group terms by their matrix part
++    terms = {}
++    shape = matexpr.shape
++    
++    for arg in matexpr.args:
++        if isinstance(arg, MatrixExpr):
++            # Extract coefficient and matrix part
++            coeff, mat = arg.as_coeff_mmul()
++            mat = unpack(mat)
++            
++            # For matrix expressions with scalar coefficients
++            if hasattr(mat, 'is_MatMul') and mat.is_MatMul:
++                # Check if the first factor is a scalar
++                if not mat.args[0].is_Matrix:
++                    coeff *= mat.args[0]
++                    mat = MatMul(*mat.args[1:])
++            
++            # Convert the matrix to a hashable representation for dictionary keys
++            mat_key = str(mat)
++            
++            # Store in our dictionary
++            if mat_key in terms:
++                terms[mat_key] = (terms[mat_key][0] + coeff, mat)
++            else:
++                terms[mat_key] = (coeff, mat)
++        else:
++            # Handle scalar terms
++            if 'scalar' in terms:
++                terms['scalar'] = (terms['scalar'][0] + arg, 1)
++            else:
++                terms['scalar'] = (arg, 1)
++    
++    # Reconstruct the expression, dropping terms with zero coefficient
++    result = []
++    for _, (coeff, mat) in terms.items():
++        if coeff != 0:
++            if coeff == 1 and mat != 1:
++                result.append(mat)
++            else:
++                result.append(coeff * mat)
++    
++    if not result:
++        return ZeroMatrix(*shape)
++    elif len(result) == 1:
++        return result[0]
++    else:
++        return MatAdd(*result)
++
+ rules = (rm_id(lambda x: x == 0 or isinstance(x, ZeroMatrix)),
+          unpack,
+          flatten,
+          glom(matrix_of, factor_of, combine),
+          merge_explicit,
++         collect_like_terms,  # Add the new rule to collect like terms
+          sort(default_sort_key))
+ 
+ canonicalize = exhaust(condition(lambda x: isinstance(x, MatAdd),

@@ -1,0 +1,563 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch master
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   sympy/functions/elementary/exponential.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit 8ca4a683d58ac1f61cfd2e4dacf7f58b9c0fefab
+Merge: 8dbd9dcc15 0731fe23c8
+Author: S.Y. Lee <sylee957@gmail.com>
+Date:   Tue Jul 23 20:33:07 2019 +0900
+
+    Merge pull request #17241 from sylee957/fix_matrix_sum
+    
+    Matrix summation improvements
+
++ git -c core.fileMode=false diff 8ca4a683d58ac1f61cfd2e4dacf7f58b9c0fefab
+diff --git a/sympy/functions/elementary/exponential.py b/sympy/functions/elementary/exponential.py
+index 047e2d52ea..d1a3045ef8 100644
+--- a/sympy/functions/elementary/exponential.py
++++ b/sympy/functions/elementary/exponential.py
+@@ -249,19 +249,61 @@ def eval(cls, arg):
+             return AccumBounds(exp(arg.min), exp(arg.max))
+         elif isinstance(arg, SetExpr):
+             return arg._eval_func(cls)
+-        elif arg.is_Mul:
+-            if arg.is_number or arg.is_Symbol:
+-                coeff = arg.coeff(S.Pi*S.ImaginaryUnit)
+-                if coeff:
+-                    if ask(Q.integer(2*coeff)):
+-                        if ask(Q.even(coeff)):
+-                            return S.One
+-                        elif ask(Q.odd(coeff)):
+-                            return S.NegativeOne
+-                        elif ask(Q.even(coeff + S.Half)):
+-                            return -S.ImaginaryUnit
+-                        elif ask(Q.odd(coeff + S.Half)):
+-                            return S.ImaginaryUnit
++        
++        # Handle periodicity for complex arguments
++        # exp(a + b*I) where b = 2*pi*n for integer n
++        # can be simplified to exp(a)
++        if arg.is_Add:
++            # Extract real and imaginary parts
++            real_part, imag_part = S.Zero, S.Zero
++            for term in arg.args:
++                if term.is_real:
++                    real_part += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_part += term
++                else:
++                    # If we can't separate cleanly, don't simplify
++                    imag_part = None
++                    break
++            
++            if imag_part is not None:
++                # Check if imaginary part is a multiple of 2*pi*I
++                coeff = imag_part.coeff(S.ImaginaryUnit)
++                if coeff is not None:
++                    pi_coeff = coeff.coeff(S.Pi)
++                    if pi_coeff is not None and pi_coeff.is_number:
++                        # Reduce modulo 2
++                        from sympy import Mod
++                        reduced_pi_coeff = Mod(pi_coeff, 2)
++                        if reduced_pi_coeff != pi_coeff:
++                            # Reconstruct with reduced coefficient
++                            new_imag = reduced_pi_coeff*S.Pi*S.ImaginaryUnit
++                            return cls(real_part + new_imag)
++        
++        # Handle the case where arg is just I*pi*coeff
++        if arg.is_Mul:
++            coeff = arg.coeff(S.Pi*S.ImaginaryUnit)
++            if coeff:
++                # First, handle the special cases where we know the exact value
++                if ask(Q.integer(2*coeff)):
++                    if ask(Q.even(coeff)):
++                        return S.One
++                    elif ask(Q.odd(coeff)):
++                        return S.NegativeOne
++                    elif ask(Q.even(coeff + S.Half)):
++                        return -S.ImaginaryUnit
++                    elif ask(Q.odd(coeff + S.Half)):
++                        return S.ImaginaryUnit
++                
++                # Now handle general periodicity for numerical coefficients
++                if coeff.is_number:
++                    # Reduce the coefficient modulo 2
++                    from sympy import Mod
++                    reduced_coeff = Mod(coeff, 2)
++                    if reduced_coeff != coeff:
++                        # If there are other terms, preserve them
++                        other_terms = arg - coeff*S.Pi*S.ImaginaryUnit
++                        return cls(reduced_coeff*S.Pi*S.ImaginaryUnit + other_terms)
+ 
+             # Warning: code in risch.py will be very sensitive to changes
+             # in this (see DifferentialExtension).
+@@ -403,6 +445,81 @@ def _eval_is_extended_positive(self):
+         elif self.args[0].is_imaginary:
+             arg2 = -S.ImaginaryUnit * self.args[0] / S.Pi
+             return arg2.is_even
++            
++    def _eval_equals(self, other):
++        """
++        Compare two exponential expressions with respect to periodicity.
++        
++        For complex arguments, exp(a + b*I) = exp(a + (b + 2*pi*n)*I) for any integer n.
++        """
++        if not isinstance(other, exp):
++            return None
++            
++        # Get the arguments
++        arg_self = self.args[0]
++        arg_other = other.args[0]
++        
++        # If both arguments are purely imaginary
++        if arg_self.has(S.ImaginaryUnit) and arg_other.has(S.ImaginaryUnit):
++            # Try to extract real and imaginary parts
++            from sympy import re, im
++            real_self = re(arg_self)
++            imag_self = im(arg_self)
++            real_other = re(arg_other)
++            imag_other = im(arg_other)
++            
++            # If real parts are equal, check if imaginary parts differ by a multiple of 2*pi
++            if real_self == real_other:
++                from sympy import Mod, Rational
++                # Check if they differ by a multiple of 2*pi
++                diff = imag_self - imag_other
++                if diff.is_number:
++                    return Mod(diff, 2*S.Pi) == 0
++                
++        # Special case for purely imaginary arguments
++        if arg_self.is_imaginary and arg_other.is_imaginary:
++            # Extract the coefficients of I
++            coeff_self = arg_self.coeff(S.ImaginaryUnit)
++            coeff_other = arg_other.coeff(S.ImaginaryUnit)
++            
++            if coeff_self is not None and coeff_other is not None:
++                # Check if they differ by a multiple of 2*pi
++                from sympy import Mod
++                diff = coeff_self - coeff_other
++                if diff.is_number:
++                    return Mod(diff, 2*S.Pi) == 0
++                
++        # If both arguments have real and imaginary parts as a sum
++        if arg_self.is_Add and arg_other.is_Add:
++            # Extract real and imaginary parts
++            real_self, imag_self = S.Zero, S.Zero
++            real_other, imag_other = S.Zero, S.Zero
++            
++            for term in arg_self.args:
++                if term.is_real:
++                    real_self += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_self += term
++                    
++            for term in arg_other.args:
++                if term.is_real:
++                    real_other += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_other += term
++            
++            # If real parts are equal and imaginary parts differ by 2*pi*n
++            if real_self == real_other and imag_self.has(S.ImaginaryUnit) and imag_other.has(S.ImaginaryUnit):
++                coeff_self = imag_self.coeff(S.ImaginaryUnit)
++                coeff_other = imag_other.coeff(S.ImaginaryUnit)
++                
++                if coeff_self is not None and coeff_other is not None:
++                    # Check if they differ by a multiple of 2*pi
++                    from sympy import Mod
++                    diff = coeff_self - coeff_other
++                    if diff.is_number:
++                        return Mod(diff, 2*S.Pi) == 0
++                    
++        return None
+ 
+     def _eval_nseries(self, x, n, logx):
+         # NOTE Please see the comment at the beginning of this file, labelled
+@@ -666,6 +783,49 @@ def _eval_simplify(self, **kwargs):
+         if len(self.args) == 2:  # it's unevaluated
+             return simplify(self.func(*self.args), **kwargs)
+ 
++        # First, try to simplify based on periodicity
++        arg = self.args[0]
++        
++        # Handle the case where arg is a sum with an imaginary part
++        if arg.is_Add:
++            real_part, imag_part = S.Zero, S.Zero
++            for term in arg.args:
++                if term.is_real:
++                    real_part += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_part += term
++                else:
++                    # If we can't separate cleanly, don't simplify
++                    imag_part = None
++                    break
++            
++            if imag_part is not None:
++                # Check if imaginary part is a multiple of 2*pi*I
++                coeff = imag_part.coeff(S.ImaginaryUnit)
++                if coeff is not None:
++                    pi_coeff = coeff.coeff(S.Pi)
++                    if pi_coeff is not None and pi_coeff.is_number:
++                        # Reduce modulo 2
++                        from sympy import Mod
++                        reduced_pi_coeff = Mod(pi_coeff, 2)
++                        if reduced_pi_coeff != pi_coeff:
++                            # Reconstruct with reduced coefficient
++                            new_imag = reduced_pi_coeff*S.Pi*S.ImaginaryUnit
++                            new_arg = real_part + new_imag
++                            return self.func(simplify(new_arg, **kwargs))
++        
++        # Handle the case where arg is just I*pi*coeff
++        if arg.is_Mul:
++            coeff = arg.coeff(S.Pi*S.ImaginaryUnit)
++            if coeff and coeff.is_number:
++                # Reduce the coefficient modulo 2
++                from sympy import Mod
++                reduced_coeff = Mod(coeff, 2)
++                if reduced_coeff != coeff:
++                    other_terms = arg - coeff*S.Pi*S.ImaginaryUnit
++                    new_arg = reduced_coeff*S.Pi*S.ImaginaryUnit + other_terms
++                    return self.func(simplify(new_arg, **kwargs))
++
+         expr = self.func(simplify(self.args[0], **kwargs))
+         if kwargs['inverse']:
+             expr = inversecombine(expr)
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: mpmath>=0.19 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from sympy==1.5.dev0) (1.3.0)
+Installing collected packages: sympy
+  Attempting uninstall: sympy
+    Found existing installation: sympy 1.5.dev0
+    Uninstalling sympy-1.5.dev0:
+      Successfully uninstalled sympy-1.5.dev0
+  DEPRECATION: Legacy editable install of sympy==1.5.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.0 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for sympy
+Successfully installed sympy
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout 8ca4a683d58ac1f61cfd2e4dacf7f58b9c0fefab sympy/functions/elementary/tests/test_exponential.py
+Updated 0 paths from 4061e795be
++ git apply -v -
+Checking patch sympy/functions/elementary/tests/test_exponential.py...
+Applied patch sympy/functions/elementary/tests/test_exponential.py cleanly.
++ : '>>>>> Start Test Output'
++ PYTHONWARNINGS=ignore::UserWarning,ignore::SyntaxWarning
++ bin/test -C --verbose sympy/functions/elementary/tests/test_exponential.py
+============================= test process starts ==============================
+executable:         /opt/miniconda3/envs/testbed/bin/python  (3.9.20-final-0) [CPython]
+architecture:       64-bit
+cache:              no
+ground types:       python 
+numpy:              None
+random seed:        49325670
+hash randomization: on (PYTHONHASHSEED=2805541841)
+
+sympy/functions/elementary/tests/test_exponential.py[36] 
+test_exp_values ok
+test_exp_period ok
+test_exp_log ok
+test_exp_expand ok
+test_exp__as_base_exp ok
+test_exp_infinity ok
+test_exp_subs ok
+test_exp_conjugate ok
+test_exp_rewrite ok
+test_exp_leading_term ok
+test_exp_taylor_term ok
+test_exp_MatrixSymbol ok
+test_exp_fdiff ok
+test_log_values ok
+test_log_base ok
+test_log_symbolic ok
+test_exp_assumptions ok
+test_exp_AccumBounds ok
+test_log_assumptions ok
+test_log_hashing ok
+test_log_sign ok
+test_log_expand_complex ok
+test_log_apply_evalf ok
+test_log_expand ok
+test_log_simplify ok
+test_log_AccumBounds ok
+test_lambertw ok
+test_issue_5673 ok
+test_log_fdiff ok
+test_log_taylor_term ok
+test_exp_expand_NC ok
+test_as_numer_denom ok
+test_polar ok
+test_log_product ok
+test_issue_8866 ok
+test_issue_9116 ok                                                          [OK]
+
+
+________________________________ slowest tests _________________________________
+test_exp_rewrite - Took 87.203 seconds
+test_exp_subs - Took 248.366 seconds
+================= tests finished: 36 passed, in 343.08 seconds =================
++ : '>>>>> End Test Output'
++ git checkout 8ca4a683d58ac1f61cfd2e4dacf7f58b9c0fefab sympy/functions/elementary/tests/test_exponential.py
+Updated 1 path from 4061e795be

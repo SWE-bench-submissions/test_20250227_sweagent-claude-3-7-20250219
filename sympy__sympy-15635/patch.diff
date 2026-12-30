@@ -1,0 +1,128 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index a696db1262..58ac751c2a 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -1824,17 +1824,27 @@ def _print_Interval(self, i):
+             return self._print_seq(i.args[:1], '{', '}')
+ 
+         else:
+-            if i.left_open:
+-                left = '('
++            # Use Interval constructor syntax for pretty printing
++            if i.left_open and i.right_open:
++                name = 'Interval.open'
++            elif i.left_open:
++                name = 'Interval.Lopen'
++            elif i.right_open:
++                name = 'Interval.Ropen'
+             else:
+-                left = '['
+-
+-            if i.right_open:
+-                right = ')'
+-            else:
+-                right = ']'
+-
+-            return self._print_seq(i.args[:2], left, right)
++                name = 'Interval'
++                
++            name_form = prettyForm(pretty_symbol(name))
++            start_form = self._print(i.start)
++            end_form = self._print(i.end)
++            
++            # Create the form: name(start, end)
++            pform = prettyForm(*name_form.right('('))
++            pform = prettyForm(*pform.right(start_form))
++            pform = prettyForm(*pform.right(', '))
++            pform = prettyForm(*pform.right(end_form))
++            pform = prettyForm(*pform.right(')'))
++            return pform
+ 
+     def _print_AccumulationBounds(self, i):
+         left = '<'
+@@ -1851,12 +1861,25 @@ def _print_Intersection(self, u):
+                                set.is_Union or set.is_Complement)
+ 
+     def _print_Union(self, u):
+-
+-        union_delimiter = ' %s ' % pretty_atom('Union', 'U')
+-
+-        return self._print_seq(u.args, None, None, union_delimiter,
+-                               parenthesize=lambda set: set.is_ProductSet or
+-                               set.is_Intersection or set.is_Complement)
++        # Use Union constructor syntax for pretty printing
++        name_form = prettyForm(pretty_symbol('Union'))
++        arg_forms = [self._print(arg) for arg in u.args]
++        
++        # Join the arguments with commas
++        if not arg_forms:
++            pform = prettyForm(*name_form.right('('))
++            pform = prettyForm(*pform.right(')'))
++            return pform
++            
++        pform = prettyForm(*name_form.right('('))
++        pform = prettyForm(*pform.right(arg_forms[0]))
++        
++        for form in arg_forms[1:]:
++            pform = prettyForm(*pform.right(', '))
++            pform = prettyForm(*pform.right(form))
++            
++        pform = prettyForm(*pform.right(')'))
++        return pform
+ 
+     def _print_SymmetricDifference(self, u):
+         if not self._use_unicode:
+diff --git a/sympy/printing/repr.py b/sympy/printing/repr.py
+index ae0e494cf0..f92865dd81 100644
+--- a/sympy/printing/repr.py
++++ b/sympy/printing/repr.py
+@@ -160,6 +160,21 @@ def _print_Symbol(self, expr):
+             attr = ['%s=%s' % (k, v) for k, v in d.items()]
+             return "%s(%s, %s)" % (expr.__class__.__name__,
+                                    self._print(expr.name), ', '.join(attr))
++                                   
++    def _print_Integers(self, expr):
++        return "S.Integers"
++        
++    def _print_Naturals(self, expr):
++        return "S.Naturals"
++        
++    def _print_Naturals0(self, expr):
++        return "S.Naturals0"
++        
++    def _print_Reals(self, expr):
++        return "S.Reals"
++        
++    def _print_Complexes(self, expr):
++        return "S.Complexes"
+ 
+     def _print_Predicate(self, expr):
+         return "%s(%s)" % (expr.__class__.__name__, self._print(expr.name))
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 89d8b761b1..43471ed557 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -570,16 +570,19 @@ def _print_Integer(self, expr):
+         return str(expr.p)
+ 
+     def _print_Integers(self, expr):
+-        return 'Integers'
++        return 'S.Integers'
+ 
+     def _print_Naturals(self, expr):
+-        return 'Naturals'
++        return 'S.Naturals'
+ 
+     def _print_Naturals0(self, expr):
+-        return 'Naturals0'
++        return 'S.Naturals0'
+ 
+     def _print_Reals(self, expr):
+-        return 'Reals'
++        return 'S.Reals'
++        
++    def _print_Complexes(self, expr):
++        return 'S.Complexes'
+ 
+     def _print_int(self, expr):
+         return str(expr)

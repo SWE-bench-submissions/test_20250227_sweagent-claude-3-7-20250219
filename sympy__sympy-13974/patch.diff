@@ -1,0 +1,126 @@
+diff --git a/sympy/core/mul.py b/sympy/core/mul.py
+index b399e9d7ae..d2b1ed6b24 100644
+--- a/sympy/core/mul.py
++++ b/sympy/core/mul.py
+@@ -850,6 +850,18 @@ def _expandsums(sums):
+         added = Add(*terms)
+         return Add.make_args(added)  # it may have collapsed down to one term
+ 
++    def _eval_expand_tensorproduct(self, **hints):
++        """
++        Expand tensor products in a Mul.
++        """
++        # Check if any of the arguments are TensorProducts
++        has_tensor = any(hasattr(arg, '__class__') and arg.__class__.__name__ == 'TensorProduct' for arg in self.args)
++        if has_tensor:
++            # Import here to avoid circular imports
++            from sympy.physics.quantum.tensorproduct import tensor_product_simp
++            return tensor_product_simp(self)
++        return self
++        
+     def _eval_expand_mul(self, **hints):
+         from sympy import fraction
+ 
+diff --git a/sympy/core/power.py b/sympy/core/power.py
+index 02ec6480cb..1a1e7f3f62 100644
+--- a/sympy/core/power.py
++++ b/sympy/core/power.py
+@@ -940,6 +940,20 @@ def pred(x):
+             rv *= self.func(Mul(*other), e, evaluate=False)
+         return rv
+ 
++    def _eval_expand_tensorproduct(self, **hints):
++        """
++        Handle powers of tensor products.
++        """
++        base, exp = self.args
++        
++        # Check if the base is a TensorProduct
++        if hasattr(base, '__class__') and base.__class__.__name__ == 'TensorProduct':
++            # Import here to avoid circular imports
++            from sympy.physics.quantum.tensorproduct import tensor_product_simp
++            return tensor_product_simp(self)
++        
++        return self
++        
+     def _eval_expand_multinomial(self, **hints):
+         """(a+b+..) ** n -> a**n + n*a**(n-1)*b + .., n is nonzero integer"""
+ 
+diff --git a/sympy/physics/quantum/tensorproduct.py b/sympy/physics/quantum/tensorproduct.py
+index 9dd10d219e..c77eaf1a32 100644
+--- a/sympy/physics/quantum/tensorproduct.py
++++ b/sympy/physics/quantum/tensorproduct.py
+@@ -251,11 +251,36 @@ def _eval_expand_tensorproduct(self, **hints):
+                         tp = tp._eval_expand_tensorproduct()
+                     add_args.append(tp)
+                 break
++            # Handle powers in tensor product arguments
++            elif isinstance(args[i], Pow) and hasattr(args[i].base, 'is_commutative') and not args[i].base.is_commutative:
++                # For non-commutative bases with integer powers, we can simplify
++                if args[i].exp.is_Integer and args[i].exp > 1:
++                    # Create a new tensor product with the base raised to the power
++                    new_args = list(args)
++                    new_args[i] = args[i].base
++                    tp = TensorProduct(*new_args)
++                    # Use tensor_product_simp to handle the power
++                    return tensor_product_simp(tp ** args[i].exp)
+ 
+         if add_args:
+             return Add(*add_args)
+         else:
+             return self
++            
++    def expand(self, **hints):
++        """Expand each element in the tensor product."""
++        if hints.get('tensorproduct', False):
++            # First expand the tensor product itself
++            result = self._eval_expand_tensorproduct(**hints)
++            # If the result is a Pow with a TensorProduct base, apply tensor_product_simp
++            if isinstance(result, Pow) and isinstance(result.base, TensorProduct):
++                return tensor_product_simp(result)
++            # If the result is a Mul with TensorProducts, apply tensor_product_simp
++            elif isinstance(result, Mul) and any(isinstance(arg, TensorProduct) for arg in result.args):
++                return tensor_product_simp(result)
++            return result
++        else:
++            return Expr.expand(self, **hints)
+ 
+     def _eval_trace(self, **kwargs):
+         indices = kwargs.get('indices', None)
+@@ -378,11 +403,35 @@ def tensor_product_simp(e, **hints):
+     >>> tensor_product_simp(e**2)
+     (A*C)x(B*D)**2
+ 
++    It also handles powers of tensor products:
++
++    >>> from sympy.physics.paulialgebra import Pauli
++    >>> t = TensorProduct(1, Pauli(3))**2
++    >>> t
++    1xsigma3**2
++    >>> tensor_product_simp(t)
++    1x1
++
+     """
+     if isinstance(e, Add):
+         return Add(*[tensor_product_simp(arg) for arg in e.args])
+     elif isinstance(e, Pow):
+-        return tensor_product_simp(e.base) ** e.exp
++        # Handle powers of TensorProducts
++        if isinstance(e.base, TensorProduct) and e.exp.is_Integer and e.exp > 1:
++            # For integer powers > 1, we can simplify by creating a new tensor product
++            # with each element raised to the power
++            tp_args = e.base.args
++            new_args = []
++            for arg in tp_args:
++                if hasattr(arg, 'is_commutative') and not arg.is_commutative:
++                    # For non-commutative elements, we need to handle powers specially
++                    new_args.append(arg ** e.exp)
++                else:
++                    # For commutative elements, we can just raise to the power
++                    new_args.append(arg ** e.exp)
++            return TensorProduct(*new_args)
++        else:
++            return tensor_product_simp(e.base) ** e.exp
+     elif isinstance(e, Mul):
+         return tensor_product_simp_Mul(e)
+     elif isinstance(e, Commutator):

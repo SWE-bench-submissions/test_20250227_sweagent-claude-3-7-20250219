@@ -1,0 +1,24 @@
+diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py
+index 3b112d9748..16d19c350f 100644
+--- a/sympy/utilities/iterables.py
++++ b/sympy/utilities/iterables.py
+@@ -2251,11 +2251,16 @@ def generate_derangements(perm):
+     ========
+     sympy.functions.combinatorial.factorials.subfactorial
+     """
++    perm_list = list(perm)  # Convert to list to ensure consistent indexing
++    
++    # Handle empty list or single element list (no derangements possible)
++    if len(perm_list) <= 1:
++        return
++        
+     p = multiset_permutations(perm)
+-    indices = range(len(perm))
+-    p0 = next(p)
++    indices = range(len(perm_list))
+     for pi in p:
+-        if all(pi[i] != p0[i] for i in indices):
++        if all(pi[i] != perm_list[i] for i in indices):
+             yield pi
+ 
+ 

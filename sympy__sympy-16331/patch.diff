@@ -1,0 +1,46 @@
+diff --git a/sympy/utilities/autowrap.py b/sympy/utilities/autowrap.py
+index e562bc9b13..eb3e6f5b5b 100644
+--- a/sympy/utilities/autowrap.py
++++ b/sympy/utilities/autowrap.py
+@@ -386,7 +386,15 @@ def dump_pyx(self, routines, f, prefix):
+ 
+             # Function Body
+             args_c = ", ".join([self._call_arg(a) for a in routine.arguments])
+-            rets = ", ".join([str(r.name) for r in py_rets])
++            # Modify return variable names for output arguments
++            rets = []
++            for r in py_rets:
++                if isinstance(r, OutputArgument) and str(r.name).startswith('_'):
++                    rets.append(str(r.name) + '_out')
++                else:
++                    rets.append(str(r.name))
++            rets = ", ".join(rets)
++            
+             if routine.results:
+                 body = '    return %s(%s)' % (routine.name, args_c)
+                 if rets:
+@@ -450,6 +458,11 @@ def _prototype_arg(self, arg):
+ 
+     def _declare_arg(self, arg):
+         proto = self._prototype_arg(arg)
++        # For output arguments, use a different variable name to avoid conflicts
++        # with input arguments that have the same name
++        if isinstance(arg, OutputArgument) and str(arg.name).startswith('_'):
++            # Append '_out' to the variable name to avoid conflicts
++            proto = proto.replace(str(arg.name), str(arg.name) + '_out')
+         if arg.dimensions:
+             shape = '(' + ','.join(str(i[1] + 1) for i in arg.dimensions) + ')'
+             return proto + " = np.empty({shape})".format(shape=shape)
+@@ -459,7 +472,11 @@ def _declare_arg(self, arg):
+     def _call_arg(self, arg):
+         if arg.dimensions:
+             t = arg.get_datatype('c')
+-            return "<{0}*> {1}.data".format(t, arg.name)
++            # For output arguments, use the modified variable name
++            if isinstance(arg, OutputArgument) and str(arg.name).startswith('_'):
++                return "<{0}*> {1}_out.data".format(t, arg.name)
++            else:
++                return "<{0}*> {1}.data".format(t, arg.name)
+         elif isinstance(arg, ResultBase):
+             return "&{0}".format(arg.name)
+         else:

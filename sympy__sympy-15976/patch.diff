@@ -1,0 +1,78 @@
+diff --git a/sympy/printing/conventions.py b/sympy/printing/conventions.py
+index c0ca33fec5..3e2d17e852 100644
+--- a/sympy/printing/conventions.py
++++ b/sympy/printing/conventions.py
+@@ -11,7 +11,7 @@
+ _name_with_digits_p = re.compile(r'^([a-zA-Z]+)([0-9]+)$')
+ 
+ 
+-def split_super_sub(text):
++def split_super_sub(text, digits_as_subscripts=True):
+     """Split a symbol name into a name, superscripts and subscripts
+ 
+     The first part of the symbol name is considered to be its actual
+@@ -20,6 +20,15 @@ def split_super_sub(text):
+     by a "_" character.  The three return values are the actual name, a
+     list with superscripts and a list with subscripts.
+ 
++    Parameters
++    ==========
++
++    text : str
++        The symbol name to split.
++    digits_as_subscripts : bool, optional
++        If True (default), treat trailing digits as subscripts.
++        If False, treat the entire text as the name.
++
+     Examples
+     ========
+ 
+@@ -28,6 +37,10 @@ def split_super_sub(text):
+     ('a', ['1'], ['x'])
+     >>> split_super_sub('var_sub1__sup_sub2')
+     ('var', ['sup'], ['sub1', 'sub2'])
++    >>> split_super_sub('x2', digits_as_subscripts=True)
++    ('x', [], ['2'])
++    >>> split_super_sub('x2', digits_as_subscripts=False)
++    ('x2', [], [])
+ 
+     """
+     if len(text) == 0:
+@@ -63,10 +76,11 @@ def split_super_sub(text):
+ 
+     # make a little exception when a name ends with digits, i.e. treat them
+     # as a subscript too.
+-    m = _name_with_digits_p.match(name)
+-    if m:
+-        name, sub = m.groups()
+-        subs.insert(0, sub)
++    if digits_as_subscripts:
++        m = _name_with_digits_p.match(name)
++        if m:
++            name, sub = m.groups()
++            subs.insert(0, sub)
+ 
+     return name, supers, subs
+ 
+diff --git a/sympy/printing/mathml.py b/sympy/printing/mathml.py
+index 3f8b8d49e0..e29fa54a22 100644
+--- a/sympy/printing/mathml.py
++++ b/sympy/printing/mathml.py
+@@ -359,6 +359,7 @@ def translate(s):
+             else:
+                 return s
+ 
++        # For content MathML, we still use the default behavior
+         name, supers, subs = split_super_sub(sym.name)
+         name = translate(name)
+         supers = [translate(sup) for sup in supers]
+@@ -772,7 +773,8 @@ def translate(s):
+             else:
+                 return s
+ 
+-        name, supers, subs = split_super_sub(sym.name)
++        # For presentation MathML, don't treat trailing digits as subscripts
++        name, supers, subs = split_super_sub(sym.name, digits_as_subscripts=False)
+         name = translate(name)
+         supers = [translate(sup) for sup in supers]
+         subs = [translate(sub) for sub in subs]

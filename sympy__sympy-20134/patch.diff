@@ -1,0 +1,76 @@
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..12833da7be
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,17 @@
++from sympy import integrate, sqrt, lambdify, symbols
++
++x, y = symbols('x y')
++
++# Create the integral expression
++expr = integrate(1/sqrt(x**2+x), (x, 1, y))
++print("Integral expression:", expr)
++
++# Create a lambda function from the expression
++func = lambdify([y], expr)
++
++# Try to evaluate the function
++try:
++    result = func(2)
++    print("Result:", result)
++except Exception as e:
++    print("Error:", e)
+\ No newline at end of file
+diff --git a/sympy/integrals/integrals.py b/sympy/integrals/integrals.py
+index d70867293b..dc615275d8 100644
+--- a/sympy/integrals/integrals.py
++++ b/sympy/integrals/integrals.py
+@@ -34,6 +34,16 @@ class Integral(AddWithLimits):
+     """Represents unevaluated integral."""
+ 
+     __slots__ = ('is_commutative',)
++    
++    def _eval_evalf(self, prec):
++        """Evaluate the integral numerically."""
++        return self.doit()._eval_evalf(prec)
++        
++    def evalf(self, n=15, **options):
++        """Evaluate the integral numerically."""
++        return self.doit().evalf(n, **options)
++        
++    n = evalf
+ 
+     def __new__(cls, function, *symbols, **assumptions):
+         """Create an unevaluated integral.
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index 3d61c59d1c..df27eacb25 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -369,6 +369,10 @@ def _print_NoneToken(self, arg):
+ 
+ 
+ class PythonCodePrinter(AbstractPythonCodePrinter):
++    
++    def _print_Integral(self, expr):
++        """Print an Integral object."""
++        return "float(%s)" % self._print(expr.doit())
+ 
+     def _print_sign(self, e):
+         return '(0.0 if {e} == 0 else {f}(1, {e}))'.format(
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index 98bedcc745..a6dc33eea7 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -735,6 +735,11 @@ def _lambdifygenerated(x):
+     and SciPy namespaces.
+     """
+     from sympy.core.symbol import Symbol
++    from sympy.integrals.integrals import Integral
++    
++    # If the expression is an Integral, evaluate it first
++    if isinstance(expr, Integral):
++        expr = expr.doit()
+ 
+     # If the user hasn't specified any modules, use what is available.
+     if modules is None:

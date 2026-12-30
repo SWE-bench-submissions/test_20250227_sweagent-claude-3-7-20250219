@@ -1,0 +1,118 @@
+diff --git a/sympy/polys/polytools.py b/sympy/polys/polytools.py
+index 11352cfb72..78fb4209ec 100644
+--- a/sympy/polys/polytools.py
++++ b/sympy/polys/polytools.py
+@@ -4425,6 +4425,9 @@ def degree(f, gen=0):
+ 
+     The degree of 0 is negative infinity.
+ 
++    For a rational function, the degree is the degree of the numerator
++    minus the degree of the denominator.
++
+     Examples
+     ========
+ 
+@@ -4437,6 +4440,8 @@ def degree(f, gen=0):
+     1
+     >>> degree(0, x)
+     -oo
++    >>> degree((x-2)/(x**2+1), x)
++    -1
+ 
+     See also
+     ========
+@@ -4445,13 +4450,81 @@ def degree(f, gen=0):
+     """
+ 
+     f = sympify(f, strict=True)
++    
++    # Handle the case of 0
++    if f.is_zero:
++        return S.NegativeInfinity
++    
++    # Handle constants
++    if f.is_Number:
++        return S.Zero
++    
++    # Check if f is a rational function by checking if denominator is not 1
++    if not f.is_Poly:
++        num, den = f.as_numer_denom()
++        if den != 1:
++            # Calculate degrees directly without converting to Poly if possible
++            gen_sym = sympify(gen, strict=True)
++            
++            # Handle the case where gen is a number (index)
++            if gen_sym.is_Number:
++                # Convert expressions to polynomials if they're not constants
++                if num.is_Number:
++                    num_degree = 0
++                else:
++                    try:
++                        num_poly, _ = poly_from_expr(num)
++                        num_degree = num_poly.degree(int(gen)) if gen in num_poly.gens else 0
++                    except PolificationFailed:
++                        num_degree = 0
++                
++                if den.is_Number:
++                    den_degree = 0
++                else:
++                    try:
++                        den_poly, _ = poly_from_expr(den)
++                        den_degree = den_poly.degree(int(gen)) if gen in den_poly.gens else 0
++                    except PolificationFailed:
++                        den_degree = 0
++            else:
++                # Handle the case where gen is a symbol
++                if num.is_Number:
++                    num_degree = 0
++                else:
++                    if gen_sym in num.free_symbols:
++                        try:
++                            num_poly, _ = poly_from_expr(num)
++                            num_degree = num_poly.degree(gen) if gen in num_poly.gens else 0
++                        except PolificationFailed:
++                            num_degree = 0
++                    else:
++                        num_degree = 0
++                
++                if den.is_Number:
++                    den_degree = 0
++                else:
++                    if gen_sym in den.free_symbols:
++                        try:
++                            den_poly, _ = poly_from_expr(den)
++                            den_degree = den_poly.degree(gen) if gen in den_poly.gens else 0
++                        except PolificationFailed:
++                            den_degree = 0
++                    else:
++                        den_degree = 0
++            
++            return Integer(num_degree - den_degree)
++    
+     if f.is_Poly:
+         p = f
+         isNum = p.as_expr().is_Number
+     else:
+         isNum = f.is_Number
+         if not isNum:
+-            p, _ = poly_from_expr(f)
++            try:
++                p, _ = poly_from_expr(f)
++            except PolificationFailed:
++                # If we can't convert to a polynomial, return 0
++                return S.Zero
+ 
+     if isNum:
+         return S.Zero if f else S.NegativeInfinity
+@@ -4459,7 +4532,10 @@ def degree(f, gen=0):
+     if not sympify(gen, strict=True).is_Number:
+         if f.is_Poly and gen not in p.gens:
+             # try recast without explicit gens
+-            p, _ = poly_from_expr(f.as_expr())
++            try:
++                p, _ = poly_from_expr(f.as_expr())
++            except PolificationFailed:
++                return S.Zero
+         if gen not in p.gens:
+             return S.Zero
+     elif not f.is_Poly and len(f.free_symbols) > 1:

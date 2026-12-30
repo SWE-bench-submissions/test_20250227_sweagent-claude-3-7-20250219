@@ -1,0 +1,97 @@
+diff --git a/sympy/parsing/sympy_parser.py b/sympy/parsing/sympy_parser.py
+index a74e3a6540..62f9e557f6 100644
+--- a/sympy/parsing/sympy_parser.py
++++ b/sympy/parsing/sympy_parser.py
+@@ -45,8 +45,12 @@ def _token_callable(token, local_dict, global_dict, nextToken=None):
+     Essentially wraps ``callable``, but looks up the token name in the
+     locals and globals.
+     """
++    # If the token is in local_dict and is a Symbol, it's not callable
++    if token[1] in local_dict and isinstance(local_dict.get(token[1]), Symbol):
++        return False
++    
+     func = local_dict.get(token[1])
+-    if not func:
++    if func is None:
+         func = global_dict.get(token[1])
+     return callable(func) and not isinstance(func, Symbol)
+ 
+@@ -181,7 +185,18 @@ def _apply_functions(tokens, local_dict, global_dict):
+             symbol = tok
+             result.append(tok)
+         elif isinstance(tok, ParenthesisGroup):
+-            if symbol and _token_callable(symbol, local_dict, global_dict):
++            # Check if the previous token is a NAME token followed by ** and another NAME token
++            # that is a Symbol in local_dict
++            if (len(result) >= 3 and 
++                result[-3][0] == NAME and 
++                result[-2][0] == OP and result[-2][1] == '**' and 
++                result[-1][0] == NAME and 
++                result[-1][1] in local_dict and 
++                isinstance(local_dict.get(result[-1][1]), Symbol)):
++                # Don't apply the function, just extend the tokens
++                result.extend(tok)
++                symbol = None
++            elif symbol and _token_callable(symbol, local_dict, global_dict):
+                 result[-1] = AppliedFunction(symbol, tok)
+                 symbol = None
+             else:
+@@ -272,6 +287,21 @@ def _implicit_application(tokens, local_dict, global_dict):
+               # capture **, ^, etc.)
+     exponentSkip = False  # skipping tokens before inserting parentheses to
+                           # work with function exponentiation
++    
++    # Check if we have a pattern like E**x(...)
++    # where x is a Symbol in local_dict
++    i = 0
++    while i < len(tokens) - 3:
++        if (tokens[i][0] == NAME and  # E
++            tokens[i+1][0] == OP and tokens[i+1][1] == '**' and  # **
++            tokens[i+2][0] == NAME and  # x
++            tokens[i+2][1] in local_dict and 
++            isinstance(local_dict.get(tokens[i+2][1]), Symbol) and
++            tokens[i+3][0] == OP and tokens[i+3][1] == '('):  # (
++            # Insert a multiplication operator between x and (
++            tokens = tokens[:i+3] + [(OP, '*')] + tokens[i+3:]
++        i += 1
++    
+     for tok, nextTok in zip(tokens, tokens[1:]):
+         result.append(tok)
+         if (tok[0] == NAME and nextTok[0] not in [OP, ENDMARKER, NEWLINE]):
+@@ -294,8 +324,12 @@ def _implicit_application(tokens, local_dict, global_dict):
+                 # stop skipping tokens)
+                 if not (nextTok[0] == OP and nextTok[1] == '*'):
+                     if not(nextTok[0] == OP and nextTok[1] == '('):
+-                        result.append((OP, '('))
+-                        appendParen += 1
++                        # Check if the next token is a NAME and it's in local_dict
++                        # and it's a Symbol - if so, don't add parentheses
++                        if not (nextTok[0] == NAME and nextTok[1] in local_dict and 
++                                isinstance(local_dict.get(nextTok[1]), Symbol)):
++                            result.append((OP, '('))
++                            appendParen += 1
+                     exponentSkip = False
+         elif appendParen:
+             if nextTok[0] == OP and nextTok[1] in ('^', '**', '*'):
+@@ -993,6 +1027,21 @@ def parse_expr(s, local_dict=None, transformations=standard_transformations,
+     elif not isinstance(global_dict, dict):
+         raise TypeError('expecting global_dict to be a dict')
+ 
++    # Special case for expressions like 'E**x(...)' or 'f(x)**y(...)' where x and y are Symbols in local_dict
++    # This is a workaround for the issue where the parser treats x or y as a function
++    # when it should be treated as a Symbol
++    import re
++    if local_dict:
++        # Match patterns like 'E**x(' or 'f(x)**y('
++        pattern = r'([a-zA-Z_][a-zA-Z0-9_]*(?:\([^)]*\))?\*\*([a-zA-Z_][a-zA-Z0-9_]*))\('
++        matches = re.finditer(pattern, s)
++        for match in matches:
++            full_match = match.group(1)  # E**x or f(x)**y
++            var_name = match.group(2)    # x or y
++            if var_name in local_dict and isinstance(local_dict[var_name], Symbol):
++                # Replace 'E**x(' or 'f(x)**y(' with 'E**x*(' or 'f(x)**y*('
++                s = s.replace(full_match + '(', full_match + '*(', 1)
++
+     transformations = transformations or ()
+     if transformations:
+         if not iterable(transformations):

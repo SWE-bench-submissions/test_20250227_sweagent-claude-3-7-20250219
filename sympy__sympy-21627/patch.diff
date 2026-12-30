@@ -1,0 +1,186 @@
+diff --git a/debug_recursion.py b/debug_recursion.py
+new file mode 100644
+index 0000000000..6430ebc314
+--- /dev/null
++++ b/debug_recursion.py
+@@ -0,0 +1,65 @@
++from sympy import sympify, Symbol, I
++import sys
++import traceback
++
++# Set recursion limit to a higher value to see more of the stack
++sys.setrecursionlimit(2000)
++
++# Create a counter to track recursion depth
++recursion_counter = 0
++call_stack = []
++
++# Let's try a different approach - let's implement a fix directly
++from sympy.functions.elementary.hyperbolic import cosh
++
++# Let's look at the expression that's causing the issue
++g = Symbol('g')
++expr = sympify("cosh(acos(-i + acosh(-g + i)))")
++print("Expression to debug:", expr)
++
++# Let's try to evaluate the expression step by step
++arg = expr.args[0]  # acos(-i + acosh(-g + i))
++print("Argument of cosh:", arg)
++
++inner_arg = arg.args[0]  # -i + acosh(-g + i)
++print("Argument of acos:", inner_arg)
++
++innermost_arg = inner_arg.args[1].args[0]  # -g + i
++print("Argument of acosh:", innermost_arg)
++
++# Let's try to understand why the recursion happens
++# We'll add a simple fix to the cosh._eval_is_zero method
++
++original_eval_is_zero = getattr(cosh, '_eval_is_zero', None)
++
++def patched_eval_is_zero(self):
++    # Simple implementation that avoids recursion
++    arg = self.args[0]
++    
++    # Only check if arg is zero, don't recurse into complex expressions
++    if arg.is_zero is True:  # Only return True if arg.is_zero is explicitly True
++        return True
++    
++    # For all other cases, return None (unknown)
++    return None
++
++# Apply the patch
++cosh._eval_is_zero = patched_eval_is_zero
++
++def test_cosh_recursion_error():
++    print("Testing cosh recursion error...")
++    g = Symbol('g')
++    expr = sympify("cosh(acos(-i + acosh(-g + i)))")
++    print("Expression:", expr)
++    print("Checking if expression is zero...")
++    try:
++        result = expr.is_zero
++        print("Result:", result)
++    except RecursionError as e:
++        print("RecursionError occurred:", e)
++    finally:
++        # Restore the original method
++        cosh._eval_is_zero = original_eval_is_zero
++
++if __name__ == "__main__":
++    test_cosh_recursion_error()
+\ No newline at end of file
+diff --git a/fix_cosh_recursion.py b/fix_cosh_recursion.py
+new file mode 100644
+index 0000000000..09a7690336
+--- /dev/null
++++ b/fix_cosh_recursion.py
+@@ -0,0 +1,15 @@
++from sympy import sympify
++
++def test_cosh_recursion_error():
++    print("Testing cosh recursion error...")
++    expr = sympify("cosh(acos(-i + acosh(-g + i)))")
++    print("Expression:", expr)
++    print("Checking if expression is zero...")
++    try:
++        result = expr.is_zero
++        print("Result:", result)
++    except RecursionError as e:
++        print("RecursionError occurred:", e)
++
++if __name__ == "__main__":
++    test_cosh_recursion_error()
+\ No newline at end of file
+diff --git a/fix_implementation.py b/fix_implementation.py
+new file mode 100644
+index 0000000000..5740f94842
+--- /dev/null
++++ b/fix_implementation.py
+@@ -0,0 +1,47 @@
++"""
++This script implements a fix for the recursion error in cosh.is_zero.
++"""
++
++from sympy import sympify, Symbol, I
++import sys
++
++# Let's implement the fix directly in the hyperbolic.py file
++def apply_fix():
++    # Add the _eval_is_zero method to the cosh class
++    from sympy.functions.elementary.hyperbolic import cosh
++    
++    # Define a safer implementation of _eval_is_zero
++    def safe_eval_is_zero(self):
++        arg = self.args[0]
++        # Only return True if arg.is_zero is explicitly True
++        if arg.is_zero is True:
++            return True
++        # For all other cases, return None (unknown)
++        return None
++    
++    # Apply the patch
++    cosh._eval_is_zero = safe_eval_is_zero
++    
++    print("Fix applied successfully.")
++
++def test_fix():
++    # Test the fix with the problematic expression
++    g = Symbol('g')
++    expr = sympify("cosh(acos(-i + acosh(-g + i)))")
++    print("Testing expression:", expr)
++    
++    try:
++        result = expr.is_zero
++        print("Result:", result)
++        return True
++    except RecursionError as e:
++        print("RecursionError still occurs:", e)
++        return False
++
++if __name__ == "__main__":
++    apply_fix()
++    success = test_fix()
++    if success:
++        print("Fix works correctly!")
++    else:
++        print("Fix failed to resolve the issue.")
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..09a7690336
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,15 @@
++from sympy import sympify
++
++def test_cosh_recursion_error():
++    print("Testing cosh recursion error...")
++    expr = sympify("cosh(acos(-i + acosh(-g + i)))")
++    print("Expression:", expr)
++    print("Checking if expression is zero...")
++    try:
++        result = expr.is_zero
++        print("Result:", result)
++    except RecursionError as e:
++        print("RecursionError occurred:", e)
++
++if __name__ == "__main__":
++    test_cosh_recursion_error()
+\ No newline at end of file
+diff --git a/sympy/functions/elementary/hyperbolic.py b/sympy/functions/elementary/hyperbolic.py
+index 892e19cabb..51d91867fe 100644
+--- a/sympy/functions/elementary/hyperbolic.py
++++ b/sympy/functions/elementary/hyperbolic.py
+@@ -499,6 +499,11 @@ def _eval_is_finite(self):
+         arg = self.args[0]
+         return arg.is_finite
+ 
++    def _eval_is_zero(self):
++        arg = self.args[0]
++        if arg.is_zero:
++            return True
++
+ 
+ class tanh(HyperbolicFunction):
+     r"""

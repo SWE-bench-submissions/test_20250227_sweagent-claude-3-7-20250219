@@ -1,0 +1,20 @@
+diff --git a/sympy/functions/elementary/miscellaneous.py b/sympy/functions/elementary/miscellaneous.py
+index 5f9fe73c5c..084a936509 100644
+--- a/sympy/functions/elementary/miscellaneous.py
++++ b/sympy/functions/elementary/miscellaneous.py
+@@ -340,7 +340,14 @@ def real_root(arg, n=None, evaluate=None):
+ class MinMaxBase(Expr, LatticeOp):
+     def __new__(cls, *args, **assumptions):
+         if not args:
+-            raise ValueError("The Max/Min functions must have arguments.")
++            # For Min(), return +oo (infinity)
++            # For Max(), return -oo (negative infinity)
++            # This is mathematically consistent with the empty set behavior
++            # See https://en.wikipedia.org/wiki/Empty_set#Extended_real_numbers
++            if cls is Min:
++                return S.Infinity
++            else:  # cls is Max
++                return S.NegativeInfinity
+ 
+         args = (sympify(arg) for arg in args)
+ 

@@ -1,0 +1,25 @@
+diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py
+index ea7e3a2d94..eea5846829 100644
+--- a/sympy/printing/mathematica.py
++++ b/sympy/printing/mathematica.py
+@@ -100,6 +100,20 @@ def _print_Function(self, expr):
+                 if cond(*expr.args):
+                     return "%s[%s]" % (mfunc, self.stringify(expr.args, ", "))
+         return expr.func.__name__ + "[%s]" % self.stringify(expr.args, ", ")
++        
++    def _print_Max(self, expr):
++        # For Max, we need to reverse the order of arguments for Mathematica compatibility
++        # SymPy sorts arguments (numbers first, then symbols), but Mathematica expects
++        # the original order of arguments
++        args = reversed(expr.args)
++        return "Max[%s]" % self.stringify(args, ", ")
++        
++    def _print_Min(self, expr):
++        # For Min, we need to reverse the order of arguments for Mathematica compatibility
++        # SymPy sorts arguments (numbers first, then symbols), but Mathematica expects
++        # the original order of arguments
++        args = reversed(expr.args)
++        return "Min[%s]" % self.stringify(args, ", ")
+ 
+     def _print_Integral(self, expr):
+         if len(expr.variables) == 1 and not expr.limits[0][1:]:

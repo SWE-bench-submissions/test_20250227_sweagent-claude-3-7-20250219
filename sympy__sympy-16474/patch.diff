@@ -1,0 +1,187 @@
+diff --git a/sympy/matrices/expressions/hadamard.py b/sympy/matrices/expressions/hadamard.py
+index e1b7eec8dc..121251c0d8 100644
+--- a/sympy/matrices/expressions/hadamard.py
++++ b/sympy/matrices/expressions/hadamard.py
+@@ -1,6 +1,6 @@
+ from __future__ import print_function, division
+ 
+-from sympy.core import Mul, sympify, Pow
++from sympy.core import Mul, sympify, Pow, S
+ from sympy.strategies import unpack, flatten, condition, exhaust, do_one
+ 
+ from sympy.matrices.expressions.matexpr import MatrixExpr, ShapeError
+@@ -67,6 +67,23 @@ def _eval_transpose(self):
+ 
+     def doit(self, **ignored):
+         return canonicalize(self)
++        
++    def __truediv__(self, other):
++        if not other.is_Matrix:
++            return hadamard_product(self, S.One / other)
++            
++        # Handle the case where other is a HadamardPower
++        if isinstance(other, HadamardPower):
++            base = other.base
++            exp = other.exp
++            return hadamard_product(self, hadamard_power(base, -exp))
++            
++        return hadamard_product(self, hadamard_power(other, S.NegativeOne))
++        
++    def __rtruediv__(self, other):
++        if not other.is_Matrix:
++            return hadamard_product(other, hadamard_power(self, S.NegativeOne))
++        return hadamard_product(other, hadamard_power(self, S.NegativeOne))
+ 
+ def validate(*args):
+     if not all(arg.is_Matrix for arg in args):
+diff --git a/sympy/matrices/expressions/matexpr.py b/sympy/matrices/expressions/matexpr.py
+index 5f54bb907f..ae4ce16faf 100644
+--- a/sympy/matrices/expressions/matexpr.py
++++ b/sympy/matrices/expressions/matexpr.py
+@@ -142,13 +142,35 @@ def __rpow__(self, other):
+     @_sympifyit('other', NotImplemented)
+     @call_highest_priority('__rdiv__')
+     def __div__(self, other):
++        other = sympify(other)
++        if other.is_Matrix:
++            # Check if other is a matrix of the same shape
++            if hasattr(other, 'shape') and hasattr(self, 'shape') and self.shape == other.shape:
++                # Use Hadamard division
++                from sympy.matrices.expressions.hadamard import hadamard_product, hadamard_power, HadamardPower
++                
++                # Handle the case where other is a HadamardPower
++                if isinstance(other, HadamardPower):
++                    base = other.base
++                    exp = other.exp
++                    return hadamard_product(self, hadamard_power(base, -exp))
++                    
++                return hadamard_product(self, hadamard_power(other, S.NegativeOne))
++        # Default to standard division
+         return self * other**S.NegativeOne
+ 
+     @_sympifyit('other', NotImplemented)
+     @call_highest_priority('__div__')
+     def __rdiv__(self, other):
+-        raise NotImplementedError()
+-        #return MatMul(other, Pow(self, S.NegativeOne))
++        other = sympify(other)
++        if other.is_Matrix:
++            # Check if other is a matrix of the same shape
++            if hasattr(other, 'shape') and hasattr(self, 'shape') and self.shape == other.shape:
++                # Use Hadamard division
++                from sympy.matrices.expressions.hadamard import hadamard_product, hadamard_power
++                return hadamard_product(other, hadamard_power(self, S.NegativeOne))
++        # For scalar / matrix, use scalar multiplication with inverse
++        return other * self**S.NegativeOne
+ 
+     __truediv__ = __div__
+     __rtruediv__ = __rdiv__
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 70ac656090..07d00ba0ff 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -1565,6 +1565,19 @@ def parens(x):
+                 return r"\left(%s\right)" % self._print(x)
+             return self._print(x)
+         return r' \circ '.join(map(parens, expr.args))
++        
++    def _print_HadamardPower(self, expr):
++        from sympy import Add, MatAdd, MatMul, HadamardPower
++        
++        base = expr.base
++        exp = expr.exp
++        
++        if isinstance(base, (Add, MatAdd, MatMul)):
++            base_str = r"\left(%s\right)" % self._print(base)
++        else:
++            base_str = self._print(base)
++            
++        return r"%s^{%s}" % (base_str, self._print(exp))
+ 
+     def _print_KroneckerProduct(self, expr):
+         from sympy import Add, MatAdd, MatMul
+diff --git a/sympy/printing/mathml.py b/sympy/printing/mathml.py
+index a0d72e83be..64f8c6fcc0 100644
+--- a/sympy/printing/mathml.py
++++ b/sympy/printing/mathml.py
+@@ -395,6 +395,22 @@ def translate(s):
+         return ci
+ 
+     _print_MatrixSymbol = _print_Symbol
++    
++    def _print_HadamardProduct(self, expr):
++        x = self.dom.createElement('apply')
++        x.appendChild(self.dom.createElement('csymbol'))
++        x.lastChild.appendChild(self.dom.createTextNode('hadamard_product'))
++        for arg in expr.args:
++            x.appendChild(self._print(arg))
++        return x
++        
++    def _print_HadamardPower(self, expr):
++        x = self.dom.createElement('apply')
++        x.appendChild(self.dom.createElement('csymbol'))
++        x.lastChild.appendChild(self.dom.createTextNode('hadamard_power'))
++        x.appendChild(self._print(expr.base))
++        x.appendChild(self._print(expr.exp))
++        return x
+     _print_RandomSymbol = _print_Symbol
+ 
+     def _print_Pow(self, e):
+@@ -868,6 +884,23 @@ def translate(s):
+     def _print_MatrixSymbol(self, sym):
+         return self._print_Symbol(sym,
+                                   style=self._settings['mat_symbol_style'])
++                                  
++    def _print_HadamardProduct(self, expr):
++        x = self.dom.createElement('mrow')
++        for i, arg in enumerate(expr.args):
++            if i > 0:
++                # Add the circled dot operator between elements
++                circledot = self.dom.createElement('mo')
++                circledot.appendChild(self.dom.createTextNode('⊙'))
++                x.appendChild(circledot)
++            x.appendChild(self.parenthesize(arg, PRECEDENCE["Atom"], strict=True))
++        return x
++        
++    def _print_HadamardPower(self, expr):
++        x = self.dom.createElement('msup')
++        x.appendChild(self.parenthesize(expr.base, PRECEDENCE["Atom"], strict=True))
++        x.appendChild(self._print(expr.exp))
++        return x
+ 
+     _print_RandomSymbol = _print_Symbol
+ 
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 7a3de33522..8a6c6daa90 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -881,6 +881,29 @@ def _print_HadamardProduct(self, expr):
+             delim = '.*'
+         return self._print_seq(expr.args, None, None, delim,
+                 parenthesize=lambda x: isinstance(x, (MatAdd, MatMul)))
++                
++    def _print_HadamardPower(self, expr):
++        from sympy import MatAdd, MatMul
++        
++        # Handle the base (the matrix being raised to a power)
++        base = expr.base
++        if isinstance(base, (MatAdd, MatMul)):
++            base_str = self._print(base)
++            if pretty_use_unicode():
++                base_str = prettyForm(*base_str.parens())
++        else:
++            base_str = self._print(base)
++            
++        # Handle the exponent
++        exp = expr.exp
++        exp_str = self._print(exp)
++        
++        # Combine with power symbol
++        if pretty_use_unicode():
++            power_str = base_str**exp_str
++            return prettyForm(*power_str.right('.**'))
++        else:
++            return prettyForm(*base_str.right('.**' + exp_str))
+ 
+     def _print_KroneckerProduct(self, expr):
+         from sympy import MatAdd, MatMul

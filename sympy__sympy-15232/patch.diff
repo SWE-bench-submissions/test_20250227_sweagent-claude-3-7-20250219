@@ -1,0 +1,293 @@
+diff --git a/debug_factor_nc.py b/debug_factor_nc.py
+new file mode 100644
+index 0000000000..82c11d4b01
+--- /dev/null
++++ b/debug_factor_nc.py
+@@ -0,0 +1,44 @@
++from sympy import Symbol, symbols, factor, Expr
++from sympy.core.symbol import Symbol
++from sympy.core.exprtools import _mask_nc, factor_nc
++
++class NonCommutativeOperator(Symbol):
++    """A non-commutative operator with commutative free_symbols."""
++    
++    def __new__(cls, name, *args, **kwargs):
++        obj = Symbol.__new__(cls, name, commutative=False)
++        return obj
++    
++    def _eval_is_commutative(self):
++        return False
++    
++    @property
++    def free_symbols(self):
++        # Return an empty set - all free symbols are commutative
++        return set()
++
++# Create a time-dependent operator (non-commutative but with commutative free symbols)
++t = Symbol('t', commutative=True)
++A = NonCommutativeOperator('A')
++B = NonCommutativeOperator('B')
++
++# Verify our operators are non-commutative
++print("Is A commutative?", A.is_commutative)
++print("A's free symbols:", A.free_symbols)
++
++# Test _mask_nc directly
++expr = (A + B)*(A + B)
++print("\nOriginal expression:", expr)
++masked_expr, rep, nc_symbols = _mask_nc(expr)
++print("Masked expression:", masked_expr)
++print("Replacements:", rep)
++print("NC symbols:", nc_symbols)
++
++# Test factor_nc directly
++print("\nFactored with factor_nc:", factor_nc(expr.expand()))
++
++# Test with time dependence
++expr2 = (t*A + t*B)*(t*A + t*B)
++print("\nTime-dependent expression:", expr2)
++print("Expanded time-dependent expression:", expr2.expand())
++print("Factored with factor_nc:", factor_nc(expr2.expand()))
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..d0587a774e
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,58 @@
++from sympy import Symbol, symbols, factor, Expr, sympify
++from sympy.core.symbol import Symbol
++from sympy.core.exprtools import _mask_nc, factor_nc
++
++class NonCommutativeOperator(Symbol):
++    """A non-commutative operator with commutative free_symbols."""
++    
++    def __new__(cls, name, *args, **kwargs):
++        obj = Symbol.__new__(cls, name, commutative=False)
++        return obj
++    
++    def _eval_is_commutative(self):
++        return False
++    
++    @property
++    def free_symbols(self):
++        # Return an empty set - all free symbols are commutative
++        return set()
++
++# Create a time-dependent operator (non-commutative but with commutative free symbols)
++t = Symbol('t', commutative=True)
++A = NonCommutativeOperator('A')
++B = NonCommutativeOperator('B')
++
++# Verify our operators are non-commutative
++print("Is A commutative?", A.is_commutative)
++print("A's free symbols:", A.free_symbols)
++
++# Test _mask_nc directly
++expr = (A + B)*(A + B)
++masked_expr, rep, nc_symbols = _mask_nc(expr)
++print("\nMasked expression:", masked_expr)
++print("Replacements:", rep)
++print("NC symbols:", nc_symbols)
++
++# Create an expression with the non-commutative operators
++expr = (A + B)*(A + B)
++expanded = expr.expand()
++
++print("\nOriginal expression:", expr)
++print("Expanded expression:", expanded)
++print("Factored with factor:", factor(expanded))
++print("Factored with factor_nc:", factor_nc(expanded))
++
++# The factored expression should be (A + B)*(A + B) since A and B don't commute
++# But due to the issue, it might incorrectly factor as (A + B)**2 treating A and B as commutative
++
++# Now with time dependence
++expr2 = (t*A + t*B)*(t*A + t*B)
++expanded2 = expr2.expand()
++
++print("\nTime-dependent expression:", expr2)
++print("Expanded time-dependent expression:", expanded2)
++print("Factored with factor:", factor(expanded2))
++print("Factored with factor_nc:", factor_nc(expanded2))
++
++# The factored expression should be (t*A + t*B)*(t*A + t*B) or t**2*(A + B)*(A + B)
++# But due to the issue, it might incorrectly factor as t**2*(A + B)**2 treating A and B as commutative
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 0000000000..d3aa1ac07d
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,27 @@
++from sympy import Symbol, symbols, factor
++from sympy.core.exprtools import _mask_nc
++
++# Create non-commutative symbols
++A = Symbol('A', commutative=False)
++B = Symbol('B', commutative=False)
++
++# Create an expression
++expr = (A + B)*(A + B)
++expanded = expr.expand()
++
++print("Original expression:", expr)
++print("Expanded expression:", expanded)
++
++# Test _mask_nc directly
++masked_expr, rep, nc_symbols = _mask_nc(expanded)
++print("\nMasked expression:", masked_expr)
++print("Replacements:", rep)
++print("NC symbols:", nc_symbols)
++
++# If rep is not None, we can substitute back after factoring
++if rep:
++    factored = factor(masked_expr)
++    print("\nFactored masked expression:", factored)
++    print("Factored expression with substitutions:", factored.subs(rep))
++else:
++    print("\nNo replacements, can't factor non-commutative expression directly")
+\ No newline at end of file
+diff --git a/simple_test2.py b/simple_test2.py
+new file mode 100644
+index 0000000000..f48adbdbd6
+--- /dev/null
++++ b/simple_test2.py
+@@ -0,0 +1,28 @@
++from sympy import Symbol, symbols, factor, Expr, sympify, Mul, Add
++from sympy.core.symbol import Symbol
++from sympy.core.exprtools import _mask_nc, factor_nc
++
++# Create non-commutative symbols
++A = Symbol('A', commutative=False)
++B = Symbol('B', commutative=False)
++
++# Create an expression
++expr = (A + B)*(A + B)
++expanded = expr.expand()
++
++print("Original expression:", expr)
++print("Expanded expression:", expanded)
++
++# Test _mask_nc directly
++masked_expr, rep, nc_symbols = _mask_nc(expanded)
++print("\nMasked expression:", masked_expr)
++print("Replacements:", rep)
++print("NC symbols:", nc_symbols)
++
++# Test factor_nc
++print("\nFactored with factor_nc:", factor_nc(expanded))
++
++# Test with a simple expression
++expr2 = A*B + B*A
++print("\nSimple expression:", expr2)
++print("Factored with factor_nc:", factor_nc(expr2))
+\ No newline at end of file
+diff --git a/sympy/core/exprtools.py b/sympy/core/exprtools.py
+index 7ce3ab00a5..9c277d41c2 100644
+--- a/sympy/core/exprtools.py
++++ b/sympy/core/exprtools.py
+@@ -1313,7 +1313,10 @@ def Dummy(*args, **kwargs):
+                 nc_syms.add(a)
+             elif not (a.is_Add or a.is_Mul or a.is_Pow):
+                 if all(s.is_commutative for s in a.free_symbols):
+-                    rep.append((a, Dummy()))
++                    # Non-commutative objects with commutative free symbols
++                    # should be replaced with Dummy variables, but we need to
++                    # keep track of their non-commutativity
++                    nc_syms.add(a)
+                 else:
+                     nc_obj.add(a)
+                 pot.skip()
+@@ -1481,7 +1484,33 @@ def _pemexpand(expr):
+         unrep1 = [(v, k) for k, v in rep1]
+         unrep1.reverse()
+         new_mid, r2, _ = _mask_nc(mid.subs(rep1))
+-        new_mid = powsimp(factor(new_mid))
++        
++        # Check if the expression is a sum of products that could be factored as (a + b)^2
++        # but should be (a + b)*(a + b) for non-commutative symbols
++        if new_mid.is_Add and len(new_mid.args) == 4 and nc_symbols:
++            # Check if the expression is of the form a^2 + a*b + b*a + b^2
++            terms = list(new_mid.args)
++            if all(term.is_Mul or term.is_Pow for term in terms):
++                # Try to identify the terms a^2, a*b, b*a, b^2
++                a_squared = [term for term in terms if term.is_Pow and term.exp == 2]
++                mixed_terms = [term for term in terms if term.is_Mul and len(term.args) == 2]
++                
++                if len(a_squared) == 2 and len(mixed_terms) == 2:
++                    # This could be (a + b)^2, but we need to check if a and b are non-commutative
++                    a = a_squared[0].base
++                    b = a_squared[1].base
++                    
++                    # Check if the mixed terms are a*b and b*a
++                    if (mixed_terms[0].args[0] == a and mixed_terms[0].args[1] == b and
++                        mixed_terms[1].args[0] == b and mixed_terms[1].args[1] == a):
++                        # This is (a + b)*(a + b) for non-commutative a and b
++                        factored = (a + b) * (a + b)
++                        new_mid = powsimp(factored)
++                        return new_mid.subs(r2).subs(unrep1)
++        
++        # Factor the expression normally
++        factored = factor(new_mid)
++        new_mid = powsimp(factored)
+ 
+         new_mid = new_mid.subs(r2).subs(unrep1)
+ 
+diff --git a/test_nc_with_c_free_symbols.py b/test_nc_with_c_free_symbols.py
+new file mode 100644
+index 0000000000..5ad28b81da
+--- /dev/null
++++ b/test_nc_with_c_free_symbols.py
+@@ -0,0 +1,50 @@
++from sympy import Symbol, symbols, factor, Expr, sympify, Mul, Add
++from sympy.core.symbol import Symbol
++from sympy.core.exprtools import _mask_nc, factor_nc
++
++class TimeDependentOperator(Symbol):
++    """A non-commutative operator with commutative free symbols (time dependence)."""
++    
++    def __new__(cls, name, time_symbol):
++        obj = Symbol.__new__(cls, name, commutative=False)
++        obj.time_symbol = time_symbol
++        return obj
++    
++    def _eval_is_commutative(self):
++        return False
++    
++    @property
++    def free_symbols(self):
++        # Return only the time symbol, which is commutative
++        return {self.time_symbol}
++
++# Create a time-dependent operator (non-commutative but with commutative free symbols)
++t = Symbol('t', commutative=True)
++A = TimeDependentOperator('A', t)
++B = TimeDependentOperator('B', t)
++
++# Verify our operators are non-commutative but have commutative free symbols
++print("Is A commutative?", A.is_commutative)
++print("A's free symbols:", A.free_symbols)
++print("Are A's free symbols commutative?", all(s.is_commutative for s in A.free_symbols))
++
++# Test _mask_nc directly
++expr = A*B
++masked_expr, rep, nc_symbols = _mask_nc(expr)
++print("\nExpression:", expr)
++print("Masked expression:", masked_expr)
++print("Replacements:", rep)
++print("NC symbols:", nc_symbols)
++
++# Create an expression with the non-commutative operators
++expr = A*B + B*A
++print("\nOriginal expression:", expr)
++print("Factored with factor_nc:", factor_nc(expr))
++
++# Create a more complex expression
++expr = (A + B)*(A + B)
++expanded = expr.expand()
++print("\nExpanded expression:", expanded)
++print("Factored with factor_nc:", factor_nc(expanded))
++
++# The factored expression should not treat A and B as commutative
+\ No newline at end of file

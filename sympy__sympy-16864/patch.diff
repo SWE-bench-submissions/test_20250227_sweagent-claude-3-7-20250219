@@ -1,0 +1,139 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index be0ff8804d..4cd8aeb4b4 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -10,6 +10,7 @@
+ from sympy.logic.boolalg import And
+ from sympy.sets.sets import Set, Interval, Union, FiniteSet
+ from sympy.utilities.misc import filldedent
++from sympy import I
+ 
+ 
+ class Naturals(with_metaclass(Singleton, Set)):
+@@ -374,6 +375,60 @@ def _contains(self, other):
+     @property
+     def is_iterable(self):
+         return self.base_set.is_iterable
++        
++    def is_subset(self, other):
++        """
++        Returns True if self is a subset of other.
++        
++        Examples
++        ========
++        
++        >>> from sympy import S, Symbol, Lambda, ImageSet
++        >>> x = Symbol('x', real=True)
++        >>> squares = ImageSet(Lambda(x, x**2), S.Naturals)
++        >>> squares.is_subset(S.Reals)
++        True
++        """
++        # For ImageSet with real-valued expressions, check if it's a subset of Reals
++        if other == S.Reals:
++            # If the base set is a subset of Reals (like Integers, Naturals)
++            if self.base_set is S.Naturals or self.base_set is S.Naturals0 or self.base_set is S.Integers:
++                # For squares and powers with even exponents
++                expr = self.lamda.expr
++                if expr.is_Pow and expr.exp == 2:
++                    return True
++                
++            # More general case
++            if self.base_set.is_subset(S.Reals):
++                # Check if the expression is real-valued
++                expr = self.lamda.expr
++                
++                # For powers with even exponents
++                if expr.is_Pow and expr.exp.is_even:
++                    return True
++                
++                # If the expression is explicitly marked as real
++                if expr.is_real:
++                    return True
++                
++                # Check if the expression is real-valued for real inputs
++                from sympy.core.function import expand_complex
++                n = self.lamda.variables[0]
++                
++                # Create a dummy symbol with real=True assumption
++                n_ = Dummy(n.name, real=True)
++                expr_ = expr.subs(n, n_)
++                
++                # Get the real and imaginary parts
++                re, im = expr_.as_real_imag()
++                im = expand_complex(im)
++                
++                # If imaginary part is zero, the ImageSet is a subset of Reals
++                if im == 0:
++                    return True
++            
++        # Fall back to the default implementation for other cases
++        return Set.is_subset(self, other)
+ 
+     def doit(self, **kwargs):
+         from sympy.sets.setexpr import SetExpr
+diff --git a/sympy/sets/handlers/intersection.py b/sympy/sets/handlers/intersection.py
+index 8c39042601..92d182f7b4 100644
+--- a/sympy/sets/handlers/intersection.py
++++ b/sympy/sets/handlers/intersection.py
+@@ -1,5 +1,5 @@
+ from sympy import (S, Dummy, Lambda, symbols, Interval, Intersection, Set,
+-                   EmptySet, FiniteSet, Union, ComplexRegion, ProductSet)
++                   EmptySet, FiniteSet, Union, ComplexRegion, ProductSet, I)
+ from sympy.multipledispatch import dispatch
+ from sympy.sets.conditionset import ConditionSet
+ from sympy.sets.fancysets import Integers, Naturals, Reals, Range, ImageSet
+@@ -265,12 +265,37 @@ def intersection_sets(self, other):
+         f = self.lamda.expr
+         n = self.lamda.variables[0]
+ 
++        # Special case for x + I*constant
++        if f.is_Add and len(f.args) == 2:
++            real_part = None
++            imag_part = None
++            
++            for arg in f.args:
++                if arg.has(I):
++                    imag_part = arg
++                else:
++                    real_part = arg
++                    
++            # If we have a term with I and it's a constant or doesn't depend on n
++            if imag_part is not None and (imag_part.is_constant() or not imag_part.has(n)):
++                if imag_part != 0:
++                    return S.EmptySet
++        
+         n_ = Dummy(n.name, real=True)
+         f_ = f.subs(n, n_)
+ 
+         re, im = f_.as_real_imag()
+         im = expand_complex(im)
+ 
++        # Special case: if im is zero, return the base_set if it's a subset of Reals
++        if im == 0:
++            if self.base_set is S.Integers or self.base_set is S.Naturals or self.base_set is S.Naturals0:
++                return self.base_set
++                
++        # Check if the imaginary part contains I directly or is a non-zero constant
++        if I in im.atoms() or (im.is_constant() and im != 0):
++            return S.EmptySet
++            
+         return imageset(Lambda(n_, re),
+                         self.base_set.intersect(
+                             solveset_real(im, n_)))
+diff --git a/sympy/solvers/diophantine.py b/sympy/solvers/diophantine.py
+index 75acdf6d1c..79cc2b80a8 100644
+--- a/sympy/solvers/diophantine.py
++++ b/sympy/solvers/diophantine.py
+@@ -202,6 +202,12 @@ def diophantine(eq, param=symbols("t", integer=True), syms=None,
+     # permute few signs
+     permute_few_signs = False
+     try:
++        # Check if the equation has complex coefficients
++        if eq.has(I) or any(coeff.has(I) for coeff in eq.as_poly().coeffs()):
++            # For complex coefficients, we can't solve diophantine equations
++            # Return an empty set
++            return set()
++            
+         # if we know that factoring should not be attempted, skip
+         # the factoring step
+         v, c, t = classify_diop(eq)

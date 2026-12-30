@@ -1,0 +1,1049 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch master
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   sympy/sets/fancysets.py
+	modified:   sympy/sets/handlers/intersection.py
+	modified:   sympy/solvers/diophantine.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit dec525f376a5b62bfc3dd361db057b44e7ebff14
+Merge: 6ffc2f04ad 4794459a34
+Author: S.Y. Lee <sylee957@gmail.com>
+Date:   Wed May 22 21:32:04 2019 +0900
+
+    Merge pull request #16867 from tBuLi/fix_16857
+    
+    BlockMatrix is now printed to numpy with the correct output shape.
+
++ git -c core.fileMode=false diff dec525f376a5b62bfc3dd361db057b44e7ebff14
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index be0ff8804d..4cd8aeb4b4 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -10,6 +10,7 @@
+ from sympy.logic.boolalg import And
+ from sympy.sets.sets import Set, Interval, Union, FiniteSet
+ from sympy.utilities.misc import filldedent
++from sympy import I
+ 
+ 
+ class Naturals(with_metaclass(Singleton, Set)):
+@@ -374,6 +375,60 @@ def _contains(self, other):
+     @property
+     def is_iterable(self):
+         return self.base_set.is_iterable
++        
++    def is_subset(self, other):
++        """
++        Returns True if self is a subset of other.
++        
++        Examples
++        ========
++        
++        >>> from sympy import S, Symbol, Lambda, ImageSet
++        >>> x = Symbol('x', real=True)
++        >>> squares = ImageSet(Lambda(x, x**2), S.Naturals)
++        >>> squares.is_subset(S.Reals)
++        True
++        """
++        # For ImageSet with real-valued expressions, check if it's a subset of Reals
++        if other == S.Reals:
++            # If the base set is a subset of Reals (like Integers, Naturals)
++            if self.base_set is S.Naturals or self.base_set is S.Naturals0 or self.base_set is S.Integers:
++                # For squares and powers with even exponents
++                expr = self.lamda.expr
++                if expr.is_Pow and expr.exp == 2:
++                    return True
++                
++            # More general case
++            if self.base_set.is_subset(S.Reals):
++                # Check if the expression is real-valued
++                expr = self.lamda.expr
++                
++                # For powers with even exponents
++                if expr.is_Pow and expr.exp.is_even:
++                    return True
++                
++                # If the expression is explicitly marked as real
++                if expr.is_real:
++                    return True
++                
++                # Check if the expression is real-valued for real inputs
++                from sympy.core.function import expand_complex
++                n = self.lamda.variables[0]
++                
++                # Create a dummy symbol with real=True assumption
++                n_ = Dummy(n.name, real=True)
++                expr_ = expr.subs(n, n_)
++                
++                # Get the real and imaginary parts
++                re, im = expr_.as_real_imag()
++                im = expand_complex(im)
++                
++                # If imaginary part is zero, the ImageSet is a subset of Reals
++                if im == 0:
++                    return True
++            
++        # Fall back to the default implementation for other cases
++        return Set.is_subset(self, other)
+ 
+     def doit(self, **kwargs):
+         from sympy.sets.setexpr import SetExpr
+diff --git a/sympy/sets/handlers/intersection.py b/sympy/sets/handlers/intersection.py
+index 8c39042601..92d182f7b4 100644
+--- a/sympy/sets/handlers/intersection.py
++++ b/sympy/sets/handlers/intersection.py
+@@ -1,5 +1,5 @@
+ from sympy import (S, Dummy, Lambda, symbols, Interval, Intersection, Set,
+-                   EmptySet, FiniteSet, Union, ComplexRegion, ProductSet)
++                   EmptySet, FiniteSet, Union, ComplexRegion, ProductSet, I)
+ from sympy.multipledispatch import dispatch
+ from sympy.sets.conditionset import ConditionSet
+ from sympy.sets.fancysets import Integers, Naturals, Reals, Range, ImageSet
+@@ -265,12 +265,37 @@ def intersection_sets(self, other):
+         f = self.lamda.expr
+         n = self.lamda.variables[0]
+ 
++        # Special case for x + I*constant
++        if f.is_Add and len(f.args) == 2:
++            real_part = None
++            imag_part = None
++            
++            for arg in f.args:
++                if arg.has(I):
++                    imag_part = arg
++                else:
++                    real_part = arg
++                    
++            # If we have a term with I and it's a constant or doesn't depend on n
++            if imag_part is not None and (imag_part.is_constant() or not imag_part.has(n)):
++                if imag_part != 0:
++                    return S.EmptySet
++        
+         n_ = Dummy(n.name, real=True)
+         f_ = f.subs(n, n_)
+ 
+         re, im = f_.as_real_imag()
+         im = expand_complex(im)
+ 
++        # Special case: if im is zero, return the base_set if it's a subset of Reals
++        if im == 0:
++            if self.base_set is S.Integers or self.base_set is S.Naturals or self.base_set is S.Naturals0:
++                return self.base_set
++                
++        # Check if the imaginary part contains I directly or is a non-zero constant
++        if I in im.atoms() or (im.is_constant() and im != 0):
++            return S.EmptySet
++            
+         return imageset(Lambda(n_, re),
+                         self.base_set.intersect(
+                             solveset_real(im, n_)))
+diff --git a/sympy/solvers/diophantine.py b/sympy/solvers/diophantine.py
+index 75acdf6d1c..79cc2b80a8 100644
+--- a/sympy/solvers/diophantine.py
++++ b/sympy/solvers/diophantine.py
+@@ -202,6 +202,12 @@ def diophantine(eq, param=symbols("t", integer=True), syms=None,
+     # permute few signs
+     permute_few_signs = False
+     try:
++        # Check if the equation has complex coefficients
++        if eq.has(I) or any(coeff.has(I) for coeff in eq.as_poly().coeffs()):
++            # For complex coefficients, we can't solve diophantine equations
++            # Return an empty set
++            return set()
++            
+         # if we know that factoring should not be attempted, skip
+         # the factoring step
+         v, c, t = classify_diop(eq)
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: mpmath>=0.19 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from sympy==1.5.dev0) (1.3.0)
+Installing collected packages: sympy
+  Attempting uninstall: sympy
+    Found existing installation: sympy 1.5.dev0
+    Uninstalling sympy-1.5.dev0:
+      Successfully uninstalled sympy-1.5.dev0
+  DEPRECATION: Legacy editable install of sympy==1.5.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.0 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for sympy
+Successfully installed sympy
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout dec525f376a5b62bfc3dd361db057b44e7ebff14 sympy/core/tests/test_arit.py sympy/sets/tests/test_contains.py sympy/sets/tests/test_fancysets.py sympy/sets/tests/test_sets.py sympy/solvers/tests/test_solveset.py
+Updated 0 paths from 0ce364dd5d
++ git apply -v -
+Checking patch sympy/core/tests/test_arit.py...
+Checking patch sympy/sets/tests/test_contains.py...
+Checking patch sympy/sets/tests/test_fancysets.py...
+Checking patch sympy/sets/tests/test_sets.py...
+Checking patch sympy/solvers/tests/test_solveset.py...
+Applied patch sympy/core/tests/test_arit.py cleanly.
+Applied patch sympy/sets/tests/test_contains.py cleanly.
+Applied patch sympy/sets/tests/test_fancysets.py cleanly.
+Applied patch sympy/sets/tests/test_sets.py cleanly.
+Applied patch sympy/solvers/tests/test_solveset.py cleanly.
++ : '>>>>> Start Test Output'
++ PYTHONWARNINGS=ignore::UserWarning,ignore::SyntaxWarning
++ bin/test -C --verbose sympy/core/tests/test_arit.py sympy/sets/tests/test_contains.py sympy/sets/tests/test_fancysets.py sympy/sets/tests/test_sets.py sympy/solvers/tests/test_solveset.py
+============================= test process starts ==============================
+executable:         /opt/miniconda3/envs/testbed/bin/python  (3.9.20-final-0) [CPython]
+architecture:       64-bit
+cache:              no
+ground types:       python 
+numpy:              None
+random seed:        16617740
+hash randomization: on (PYTHONHASHSEED=1341543470)
+
+sympy/core/tests/test_arit.py[85] 
+test_bug1 ok
+test_Symbol ok
+test_arit0 ok
+test_div ok
+test_pow ok
+test_pow2 ok
+test_pow3 ok
+test_mod_pow ok
+test_pow_E ok
+test_pow_issue_3516 ok
+test_pow_im ok
+test_real_mul ok
+test_ncmul ok
+test_ncpow ok
+test_powerbug ok
+test_Mul_doesnt_expand_exp ok
+test_Add_Mul_is_integer ok
+test_Add_Mul_is_finite ok
+test_Mul_is_even_odd F
+test_evenness_in_ternary_integer_product_with_odd f
+test_evenness_in_ternary_integer_product_with_even ok
+test_oddness_in_ternary_integer_product_with_odd f
+test_oddness_in_ternary_integer_product_with_even ok
+test_Mul_is_rational ok
+test_Add_is_rational ok
+test_Add_is_even_odd ok
+test_Mul_is_negative_positive ok
+test_Mul_is_negative_positive_2 ok
+test_Mul_is_nonpositive_nonnegative ok
+test_Add_is_negative_positive ok
+test_Add_is_nonpositive_nonnegative ok
+test_Pow_is_integer ok
+test_Pow_is_real ok
+test_real_Pow ok
+test_Pow_is_finite ok
+test_Pow_is_even_odd ok
+test_Pow_is_negative_positive ok
+test_Pow_is_zero ok
+test_Pow_is_nonpositive_nonnegative ok
+test_Mul_is_imaginary_real ok
+test_Mul_hermitian_antihermitian ok
+test_Add_is_comparable ok
+test_Mul_is_comparable ok
+test_Pow_is_comparable ok
+test_Add_is_positive_2 ok
+test_Add_is_irrational ok
+test_issue_3531 f
+test_issue_3531b ok
+test_bug3 ok
+test_suppressed_evaluation ok
+test_Add_as_coeff_mul ok
+test_Pow_as_coeff_mul_doesnt_expand ok
+test_issue_3514 ok
+test_make_args ok
+test_issue_5126 ok
+test_Rational_as_content_primitive ok
+test_Add_as_content_primitive ok
+test_Mul_as_content_primitive ok
+test_Pow_as_content_primitive ok
+test_issue_5460 ok
+test_product_irrational ok
+test_issue_5919 ok
+test_Mod F
+test_Mod_is_integer ok
+test_Mod_is_nonposneg ok
+test_issue_6001 ok
+test_polar ok
+test_issue_6040 ok
+test_issue_6082 ok
+test_issue_6077 ok
+test_mul_flatten_oo ok
+test_add_flatten ok
+test_issue_5160_6087_6089_6090 ok
+test_float_int_round ok
+test_issue_6611a ok
+test_denest_add_mul ok
+test_mul_coeff ok
+test_mul_zero_detection ok
+test_Mul_with_zero_infinite ok
+test_Mul_does_not_cancel_infinities ok
+test_Mul_does_not_distribute_infinity ok
+test_issue_8247_8354 ok
+test_Add_is_zero ok
+test_issue_14392 ok
+test_divmod ok                                                            [FAIL]
+
+sympy/sets/tests/test_contains.py[5] 
+test_contains_basic ok
+test_issue_6194 ok
+test_issue_10326 ok
+test_binary_symbols ok
+test_as_set ok                                                              [OK]
+
+sympy/sets/tests/test_fancysets.py[40] 
+test_naturals ok
+test_naturals0 ok
+test_integers ok
+test_ImageSet F
+test_image_is_ImageSet ok
+test_halfcircle ok
+test_ImageSet_iterator_not_injective ok
+test_inf_Range_len ok
+test_Range_set ok
+test_range_range_intersection ok
+test_range_interval_intersection ok
+test_Integers_eval_imageset E
+test_Range_eval_imageset ok
+test_fun ok
+test_Reals ok
+test_Complex ok
+test_intersections ok
+test_infinitely_indexed_set_1 E
+test_infinitely_indexed_set_2 ok
+test_imageset_intersect_real F
+test_imageset_intersect_interval ok
+test_infinitely_indexed_set_3 E
+test_ImageSet_simplification F
+test_ImageSet_contains F
+test_ComplexRegion_contains ok
+test_ComplexRegion_intersect ok
+test_ComplexRegion_union ok
+test_ComplexRegion_measure ok
+test_normalize_theta_set ok
+test_ComplexRegion_FiniteSet ok
+test_union_RealSubSet ok
+test_issue_9980 ok
+test_issue_11732 ok
+test_issue_11730 ok
+test_issue_11938 ok
+test_issue_11914 ok
+test_issue_9543 ok
+test_issue_16871 E
+test_issue_16871b f
+test_no_mod_on_imaginary F                                                [FAIL]
+
+sympy/sets/tests/test_sets.py[76] 
+test_imageset E
+test_interval_arguments ok
+test_interval_symbolic_end_points ok
+test_union ok
+test_union_iter ok
+test_difference ok
+test_Complement ok
+test_complement ok
+test_intersect1 F
+test_intersection ok
+test_issue_9623 ok
+test_is_disjoint ok
+test_ProductSet_of_single_arg_is_arg ok
+test_interval_subs ok
+test_interval_to_mpi ok
+test_measure ok
+test_is_subset F
+test_is_proper_subset ok
+test_is_superset ok
+test_is_proper_superset ok
+test_contains ok
+test_interval_symbolic ok
+test_union_contains ok
+test_is_number ok
+test_Interval_is_left_unbounded ok
+test_Interval_is_right_unbounded ok
+test_Interval_as_relational ok
+test_Finite_as_relational ok
+test_Union_as_relational ok
+test_Intersection_as_relational ok
+test_EmptySet ok
+test_finite_basic ok
+test_powerset ok
+test_product_basic ok
+test_real ok
+test_supinf ok
+test_universalset ok
+test_Union_of_ProductSets_shares ok
+test_Interval_free_symbols ok
+test_image_interval ok
+test_image_piecewise ok
+test_image_Intersection f
+test_image_FiniteSet ok
+test_image_Union ok
+test_image_EmptySet ok
+test_issue_5724_7680 ok
+test_boundary ok
+test_boundary_Union ok
+test_union_boundary_of_joining_sets f
+test_boundary_ProductSet ok
+test_boundary_ProductSet_line ok
+test_is_open ok
+test_is_closed ok
+test_closure ok
+test_interior ok
+test_issue_7841 ok
+test_Eq ok
+test_SymmetricDifference ok
+test_issue_9536 ok
+test_issue_9637 ok
+test_issue_9808 f
+test_issue_9956 ok
+test_issue_Symbol_inter ok
+test_issue_11827 ok
+test_issue_10113 ok
+test_issue_10248 ok
+test_issue_9447 ok
+test_issue_10337 ok
+test_issue_10326 ok
+test_issue_2799 ok
+test_issue_9706 ok
+test_issue_8257 ok
+test_issue_10931 ok
+test_issue_11174 ok
+test_finite_set_intersection ok
+test_union_intersection_constructor ok                                    [FAIL]
+
+sympy/solvers/tests/test_solveset.py[124] 
+test_invert_real F
+test_invert_complex ok
+test_domain_check ok
+test_issue_11536 ok
+test_is_function_class_equation ok
+test_garbage_input ok
+test_solve_mul ok
+test_solve_invert ok
+test_errorinverses ok
+test_solve_polynomial ok
+test_return_root_of ok
+test__has_rational_power ok
+test_solveset_sqrt_1 ok
+test_solveset_sqrt_2 ok
+test_solve_sqrt_fail f
+test_solve_sqrt_3 Slow w
+test_solve_polynomial_symbolic_param ok
+test_solve_rational ok
+test_solveset_real_gen_is_pow ok
+test_no_sol ok
+test_sol_zero_real ok
+test_no_sol_rational_extragenous ok
+test_solve_polynomial_cv_1a ok
+test_solveset_real_rational ok
+test_solveset_real_log ok
+test_poly_gens ok
+test_solve_abs ok
+test_issue_9565 ok
+test_issue_10069 ok
+test_rewrite_trigh f
+test_real_imag_splitting ok
+test_units ok
+test_solve_only_exp_1 ok
+test_atan2 ok
+test_piecewise_solveset ok
+test_solveset_complex_polynomial ok
+test_sol_zero_complex ok
+test_solveset_complex_rational ok
+test_solve_quintics This test is too slow s
+test_solveset_complex_exp ok
+test_solveset_real_exp ok
+test_solve_complex_log ok
+test_solve_complex_sqrt ok
+test_solveset_complex_tan E
+test_solve_trig F
+test_solve_invalid_sol ok
+test_solve_trig_simplified f
+test_solve_lambert f
+test_other_lambert f
+test_solveset ok
+test_conditionset ok
+test_conditionset_equality f
+test_solveset_domain ok
+test_improve_coverage ok
+test_issue_9522 ok
+test_solvify F
+test_abs_invert_solvify ok
+test_linear_eq_to_matrix ok
+test_issue_16577 ok
+test_linsolve ok
+test_solve_decomposition F
+test_nonlinsolve_basic F
+test_nonlinsolve_abs ok
+test_raise_exception_nonlinsolve ok
+test_trig_system E
+test_trig_system_fail f
+test_nonlinsolve_positive_dimensional ok
+test_nonlinsolve_polysys ok
+test_nonlinsolve_using_substitution ok
+test_nonlinsolve_complex F
+test_solve_nonlinear_trans f
+test_issue_5132_1 F
+test_issue_5132_2 ok
+test_issue_6752 ok
+test_issue_5114_solveset slow s
+test_issue_2777 ok
+test_issue_8828 ok
+test_nonlinsolve_conditionset ok
+test_substitution_basic ok
+test_issue_5132_substitution F
+test_raises_substitution ok
+test_issue_9556 ok
+test_issue_9611 ok
+test_issue_9557 ok
+test_issue_9778 ok
+test_issue_10214 ok
+test_issue_9849 ok
+test_issue_9953 ok
+test_issue_9913 ok
+test_issue_10397 ok
+test_issue_14987 ok
+test_simplification ok
+test_issue_10555 ok
+test_issue_8715 ok
+test_issue_11174 ok
+test_issue_11534 ok
+test_issue_10477 ok
+test_issue_10671 ok
+test_issue_11064 ok
+test_issue_12478 ok
+test_issue_12429 ok
+test_solveset_arg ok
+test__is_finite_with_finite_vars ok
+test_issue_13550 ok
+test_issue_13849 ok
+test_issue_14223 ok
+test_issue_10158 ok
+test_issue_14300 ok
+test_issue_14454 ok
+test_term_factors ok
+test_transolve ok
+test_exponential_real ok
+test_exponential_complex f
+test_expo_conditionset ok
+test_exponential_symbols ok
+test_issue_10864 f
+test_solve_only_exp_2 f
+test_is_exponential ok
+test_solve_exponential ok
+test_logarithmic ok
+test_uselogcombine_2 f
+test_is_logarithmic ok
+test_solve_logarithm ok
+test_linear_coeffs ok                                                     [FAIL]
+
+
+________________________________ slowest tests _________________________________
+test_image_interval - Took 46.685 seconds
+test_issue_10113 - Took 51.986 seconds
+test_trig_system_fail - Took 93.812 seconds
+________________________________________________________________________________
+________ sympy/sets/tests/test_fancysets.py:test_Integers_eval_imageset ________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 348, in test_Integers_eval_imageset
+    assert y + 4 in L
+  File "/testbed/sympy/sets/sets.py", line 557, in __contains__
+    raise TypeError('contains did not evaluate to a bool: %r' % symb)
+TypeError: contains did not evaluate to a bool: Contains(0.5*y - 0.5*Mod(y, 2) + 2.0, Integers)
+________________________________________________________________________________
+_______ sympy/sets/tests/test_fancysets.py:test_infinitely_indexed_set_1 _______
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 423, in test_infinitely_indexed_set_1
+    assert imageset(Lambda(n, 2*n), S.Integers).intersect(
+  File "/testbed/sympy/sets/sets.py", line 110, in intersect
+    return Intersection(self, other)
+  File "/testbed/sympy/sets/sets.py", line 1213, in __new__
+    return simplify_intersection(args)
+  File "/testbed/sympy/sets/sets.py", line 1966, in simplify_intersection
+    new_set = intersection_sets(s, t)
+  File "/testbed/sympy/multipledispatch/dispatcher.py", line 198, in __call__
+    return func(*args, **kwargs)
+  File "/testbed/sympy/sets/handlers/intersection.py", line 246, in intersection_sets
+    solns_set = diophantine(f - g)
+  File "/testbed/sympy/solvers/diophantine.py", line 206, in diophantine
+    if eq.has(I) or any(coeff.has(I) for coeff in eq.as_poly().coeffs()):
+NameError: name 'I' is not defined
+________________________________________________________________________________
+_______ sympy/sets/tests/test_fancysets.py:test_infinitely_indexed_set_3 _______
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 498, in test_infinitely_indexed_set_3
+    assert imageset(Lambda(m, 2*pi*m), S.Integers).intersect(
+  File "/testbed/sympy/sets/sets.py", line 110, in intersect
+    return Intersection(self, other)
+  File "/testbed/sympy/sets/sets.py", line 1213, in __new__
+    return simplify_intersection(args)
+  File "/testbed/sympy/sets/sets.py", line 1966, in simplify_intersection
+    new_set = intersection_sets(s, t)
+  File "/testbed/sympy/multipledispatch/dispatcher.py", line 198, in __call__
+    return func(*args, **kwargs)
+  File "/testbed/sympy/sets/handlers/intersection.py", line 246, in intersection_sets
+    solns_set = diophantine(f - g)
+  File "/testbed/sympy/solvers/diophantine.py", line 206, in diophantine
+    if eq.has(I) or any(coeff.has(I) for coeff in eq.as_poly().coeffs()):
+NameError: name 'I' is not defined
+________________________________________________________________________________
+_____________ sympy/sets/tests/test_fancysets.py:test_issue_16871 ______________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 790, in test_issue_16871
+    assert ImageSet(Lambda(x, x - 3), S.Integers
+  File "/testbed/sympy/sets/sets.py", line 116, in intersection
+    return self.intersect(other)
+  File "/testbed/sympy/sets/sets.py", line 110, in intersect
+    return Intersection(self, other)
+  File "/testbed/sympy/sets/sets.py", line 1213, in __new__
+    return simplify_intersection(args)
+  File "/testbed/sympy/sets/sets.py", line 1966, in simplify_intersection
+    new_set = intersection_sets(s, t)
+  File "/testbed/sympy/multipledispatch/dispatcher.py", line 198, in __call__
+    return func(*args, **kwargs)
+  File "/testbed/sympy/sets/handlers/intersection.py", line 246, in intersection_sets
+    solns_set = diophantine(f - g)
+  File "/testbed/sympy/solvers/diophantine.py", line 206, in diophantine
+    if eq.has(I) or any(coeff.has(I) for coeff in eq.as_poly().coeffs()):
+NameError: name 'I' is not defined
+________________________________________________________________________________
+_________________ sympy/sets/tests/test_sets.py:test_imageset __________________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_sets.py", line 23, in test_imageset
+    assert imageset(f, ints) == imageset(x, cos(x), ints)
+  File "/testbed/sympy/sets/sets.py", line 1803, in imageset
+    raise TypeError(filldedent('''
+TypeError: 
+expecting lambda, Lambda, or FunctionClass, not 'f'.
+________________________________________________________________________________
+________ sympy/solvers/tests/test_solveset.py:test_solveset_complex_tan ________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 748, in test_solveset_complex_tan
+    s = solveset_complex(tan(x).rewrite(exp), x)
+  File "/testbed/sympy/solvers/solveset.py", line 1726, in solveset_complex
+    return solveset(f, symbol, S.Complexes)
+  File "/testbed/sympy/solvers/solveset.py", line 1718, in solveset
+    return _solveset(f, symbol, domain, _check=True)
+  File "/testbed/sympy/solvers/solveset.py", line 962, in _solveset
+    result_rational = _solve_as_rational(equation, symbol, domain)
+  File "/testbed/sympy/solvers/solveset.py", line 516, in _solve_as_rational
+    return valid_solns - invalid_solns
+  File "/testbed/sympy/sets/sets.py", line 552, in __sub__
+    return Complement(self, other)
+  File "/testbed/sympy/sets/sets.py", line 1361, in __new__
+    return Complement.reduce(a, b)
+  File "/testbed/sympy/sets/sets.py", line 1371, in reduce
+    if B == S.UniversalSet or A.is_subset(B):
+  File "/testbed/sympy/sets/fancysets.py", line 431, in is_subset
+    return Set.is_subset(self, other)
+  File "/testbed/sympy/sets/sets.py", line 310, in is_subset
+    return self.intersect(other) == self
+  File "/testbed/sympy/sets/sets.py", line 110, in intersect
+    return Intersection(self, other)
+  File "/testbed/sympy/sets/sets.py", line 1213, in __new__
+    return simplify_intersection(args)
+  File "/testbed/sympy/sets/sets.py", line 1966, in simplify_intersection
+    new_set = intersection_sets(s, t)
+  File "/testbed/sympy/multipledispatch/dispatcher.py", line 198, in __call__
+    return func(*args, **kwargs)
+  File "/testbed/sympy/sets/handlers/intersection.py", line 246, in intersection_sets
+    solns_set = diophantine(f - g)
+  File "/testbed/sympy/solvers/diophantine.py", line 206, in diophantine
+    if eq.has(I) or any(coeff.has(I) for coeff in eq.as_poly().coeffs()):
+NameError: name 'I' is not defined
+________________________________________________________________________________
+____________ sympy/solvers/tests/test_solveset.py:test_trig_system _____________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1240, in test_trig_system
+    assert nonlinsolve([sin(x) - 1, cos(x) -1 ], x) == S.EmptySet
+  File "/testbed/sympy/solvers/solveset.py", line 3066, in nonlinsolve
+    result = substitution(
+  File "/testbed/sympy/solvers/solveset.py", line 2722, in substitution
+    new_result_real, solve_call1, cnd_call1 = _solve_using_known_values(
+  File "/testbed/sympy/solvers/solveset.py", line 2602, in _solve_using_known_values
+    result = _new_order_result(result, eq)
+  File "/testbed/sympy/solvers/solveset.py", line 2577, in _new_order_result
+    if eq.subs(res) == 0:
+  File "/testbed/sympy/core/basic.py", line 997, in subs
+    rv = rv._subs(old, new, **kwargs)
+  File "/testbed/sympy/core/basic.py", line 1111, in _subs
+    rv = fallback(self, old, new)
+  File "/testbed/sympy/core/basic.py", line 1083, in fallback
+    arg = arg._subs(old, new, **hints)
+  File "/testbed/sympy/core/basic.py", line 1111, in _subs
+    rv = fallback(self, old, new)
+  File "/testbed/sympy/core/basic.py", line 1088, in fallback
+    rv = self.func(*args)
+  File "/testbed/sympy/core/function.py", line 458, in __new__
+    result = super(Function, cls).__new__(cls, *args, **options)
+  File "/testbed/sympy/core/function.py", line 277, in __new__
+    evaluated = cls.eval(*args)
+  File "/testbed/sympy/functions/elementary/trigonometric.py", line 554, in eval
+    if arg.could_extract_minus_sign():
+AttributeError: 'Integers' object has no attribute 'could_extract_minus_sign'
+
+________________________________________________________________________________
+______________ sympy/core/tests/test_arit.py:test_Mul_is_even_odd ______________
+Traceback (most recent call last):
+  File "/testbed/sympy/core/tests/test_arit.py", line 439, in test_Mul_is_even_odd
+    assert (k/2).is_integer is False
+AssertionError
+________________________________________________________________________________
+____________________ sympy/core/tests/test_arit.py:test_Mod ____________________
+Traceback (most recent call last):
+  File "/testbed/sympy/core/tests/test_arit.py", line 1673, in test_Mod
+    assert Mod(x, y).rewrite(floor) == x - y*floor(x/y)
+AssertionError
+________________________________________________________________________________
+_______________ sympy/sets/tests/test_fancysets.py:test_ImageSet _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 102, in test_ImageSet
+    assert imageset(lambda x, y: x + y, S.Integers, S.Naturals
+AssertionError
+________________________________________________________________________________
+_______ sympy/sets/tests/test_fancysets.py:test_imageset_intersect_real ________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 463, in test_imageset_intersect_real
+    assert s.intersect(S.Reals) == imageset(
+AssertionError
+________________________________________________________________________________
+_______ sympy/sets/tests/test_fancysets.py:test_ImageSet_simplification ________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 513, in test_ImageSet_simplification
+    assert imageset(n, 1 + 2*n, S.Naturals) == Range(3, oo, 2)
+AssertionError
+________________________________________________________________________________
+__________ sympy/sets/tests/test_fancysets.py:test_ImageSet_contains ___________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 524, in test_ImageSet_contains
+    assert q.subs(y, I*i).intersection(S.Integers) is S.Integers
+AssertionError
+________________________________________________________________________________
+_________ sympy/sets/tests/test_fancysets.py:test_no_mod_on_imaginary __________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_fancysets.py", line 800, in test_no_mod_on_imaginary
+    assert imageset(Lambda(x, 2*x + 3*I), S.Integers
+AssertionError
+________________________________________________________________________________
+________________ sympy/sets/tests/test_sets.py:test_intersect1 _________________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_sets.py", line 248, in test_intersect1
+    assert all(S.Integers.intersection(i) is i for i in
+AssertionError
+________________________________________________________________________________
+_________________ sympy/sets/tests/test_sets.py:test_is_subset _________________
+Traceback (most recent call last):
+  File "/testbed/sympy/sets/tests/test_sets.py", line 418, in test_is_subset
+    assert S.Naturals.is_subset(S.Integers)
+AssertionError
+________________________________________________________________________________
+____________ sympy/solvers/tests/test_solveset.py:test_invert_real _____________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 121, in test_invert_real
+    assert invert_real(cos(exp(x)), y, x) == \
+AssertionError
+________________________________________________________________________________
+_____________ sympy/solvers/tests/test_solveset.py:test_solve_trig _____________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 755, in test_solve_trig
+    assert solveset_real(sin(x), x) == \
+AssertionError
+________________________________________________________________________________
+______________ sympy/solvers/tests/test_solveset.py:test_solvify _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1013, in test_solvify
+    assert solvify(cos(x), x, S.Reals) == [pi/2, 3*pi/2]
+AssertionError
+________________________________________________________________________________
+________ sympy/solvers/tests/test_solveset.py:test_solve_decomposition _________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1190, in test_solve_decomposition
+    assert solve_decomposition(f2, x, S.Reals) == s3
+AssertionError
+________________________________________________________________________________
+_________ sympy/solvers/tests/test_solveset.py:test_nonlinsolve_basic __________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1207, in test_nonlinsolve_basic
+    assert nonlinsolve([sin(x) - 1], [x]) == FiniteSet(tuple(soln))
+AssertionError
+________________________________________________________________________________
+________ sympy/solvers/tests/test_solveset.py:test_nonlinsolve_complex _________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1335, in test_nonlinsolve_complex
+    assert nonlinsolve([exp(x) - sin(y), 1/y - 3], [x, y]) == {
+AssertionError
+________________________________________________________________________________
+____________ sympy/solvers/tests/test_solveset.py:test_issue_5132_1 ____________
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1386, in test_issue_5132_1
+    assert nonlinsolve(eqs, [y, z]) == soln
+AssertionError
+________________________________________________________________________________
+______ sympy/solvers/tests/test_solveset.py:test_issue_5132_substitution _______
+Traceback (most recent call last):
+  File "/testbed/sympy/solvers/tests/test_solveset.py", line 1544, in test_issue_5132_substitution
+    assert substitution(eqs, [y, z]) == soln
+AssertionError
+
+ tests finished: 284 passed, 17 failed, 3 skipped, 19 expected to fail, 
+7 exceptions, in 273.87 seconds 
+DO *NOT* COMMIT!
++ : '>>>>> End Test Output'
++ git checkout dec525f376a5b62bfc3dd361db057b44e7ebff14 sympy/core/tests/test_arit.py sympy/sets/tests/test_contains.py sympy/sets/tests/test_fancysets.py sympy/sets/tests/test_sets.py sympy/solvers/tests/test_solveset.py
+Updated 5 paths from 0ce364dd5d

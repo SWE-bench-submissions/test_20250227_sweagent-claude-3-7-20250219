@@ -1,0 +1,180 @@
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index 1d04195fce..b80ad0a69e 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -904,6 +904,143 @@ def _print_CodegenArrayElementwiseAdd(self, expr):
+     'assoc_laguerre': 'eval_genlaguerre',
+     'beta': 'beta',
+     'LambertW' : 'lambertw',
++    # Additional special functions from SciPy
++    'airy': 'airy',
++    'airye': 'airye',
++    'ai_zeros': 'ai_zeros',
++    'bi_zeros': 'bi_zeros',
++    'ellipj': 'ellipj',
++    'ellipk': 'ellipk',
++    'ellipkinc': 'ellipkinc',
++    'ellipe': 'ellipe',
++    'ellipeinc': 'ellipeinc',
++    'elliprc': 'elliprc',
++    'elliprd': 'elliprd',
++    'elliprf': 'elliprf',
++    'ellipkm1': 'ellipkm1',
++    'exp1': 'exp1',
++    'expi': 'expi',
++    'expn': 'expn',
++    'exprel': 'exprel',
++    'fresnel': 'fresnel',
++    'fresnel_zeros': 'fresnel_zeros',
++    'gammainc': 'gammainc',
++    'gammaincc': 'gammaincc',
++    'gammainccinv': 'gammainccinv',
++    'gammaincinv': 'gammaincinv',
++    'gammasgn': 'gammasgn',
++    'gdtr': 'gdtr',
++    'gdtrc': 'gdtrc',
++    'gdtria': 'gdtria',
++    'gdtrib': 'gdtrib',
++    'gdtrix': 'gdtrix',
++    'hankel1': 'hankel1',
++    'hankel2': 'hankel2',
++    'huber': 'huber',
++    'hyp0f1': 'hyp0f1',
++    'hyp1f1': 'hyp1f1',
++    'hyp2f1': 'hyp2f1',
++    'hyperu': 'hyperu',
++    'i0': 'i0',
++    'i0e': 'i0e',
++    'i1': 'i1',
++    'i1e': 'i1e',
++    'it2i0k0': 'it2i0k0',
++    'itairy': 'itairy',
++    'iti0k0': 'iti0k0',
++    'itj0y0': 'itj0y0',
++    'itjv': 'itjv',
++    'itmodstruve0': 'itmodstruve0',
++    'itstre0': 'itstre0',
++    'ive': 'ive',
++    'j0': 'j0',
++    'j1': 'j1',
++    'jn': 'jn',
++    'jve': 'jve',
++    'k0': 'k0',
++    'k0e': 'k0e',
++    'k1': 'k1',
++    'k1e': 'k1e',
++    'kei': 'kei',
++    'keip': 'keip',
++    'kelvin': 'kelvin',
++    'ker': 'ker',
++    'kerp': 'kerp',
++    'kn': 'kn',
++    'kve': 'kve',
++    'log1p': 'log1p',
++    'lpmv': 'lpmv',
++    'mathieu_a': 'mathieu_a',
++    'mathieu_b': 'mathieu_b',
++    'mathieu_cem': 'mathieu_cem',
++    'mathieu_sem': 'mathieu_sem',
++    'mathieu_modcem1': 'mathieu_modcem1',
++    'mathieu_modcem2': 'mathieu_modcem2',
++    'mathieu_modsem1': 'mathieu_modsem1',
++    'mathieu_modsem2': 'mathieu_modsem2',
++    'modstruve': 'modstruve',
++    'nbdtr': 'nbdtr',
++    'nbdtrc': 'nbdtrc',
++    'nbdtri': 'nbdtri',
++    'nbdtrik': 'nbdtrik',
++    'nbdtrin': 'nbdtrin',
++    'ncfdtr': 'ncfdtr',
++    'ncfdtri': 'ncfdtri',
++    'ncfdtridfd': 'ncfdtridfd',
++    'ncfdtridfn': 'ncfdtridfn',
++    'ncfdtrinc': 'ncfdtrinc',
++    'nctdtr': 'nctdtr',
++    'nctdtridf': 'nctdtridf',
++    'nctdtrinc': 'nctdtrinc',
++    'nctdtrit': 'nctdtrit',
++    'ndtr': 'ndtr',
++    'ndtri': 'ndtri',
++    'nrdtrimn': 'nrdtrimn',
++    'nrdtrisd': 'nrdtrisd',
++    'obl_ang1': 'obl_ang1',
++    'obl_ang1_cv': 'obl_ang1_cv',
++    'obl_cv': 'obl_cv',
++    'obl_rad1': 'obl_rad1',
++    'obl_rad1_cv': 'obl_rad1_cv',
++    'obl_rad2': 'obl_rad2',
++    'obl_rad2_cv': 'obl_rad2_cv',
++    'pbdv': 'pbdv',
++    'pbvv': 'pbvv',
++    'pbwa': 'pbwa',
++    'pdtr': 'pdtr',
++    'pdtrc': 'pdtrc',
++    'pdtri': 'pdtri',
++    'pdtrik': 'pdtrik',
++    'pro_ang1': 'pro_ang1',
++    'pro_ang1_cv': 'pro_ang1_cv',
++    'pro_cv': 'pro_cv',
++    'pro_rad1': 'pro_rad1',
++    'pro_rad1_cv': 'pro_rad1_cv',
++    'pro_rad2': 'pro_rad2',
++    'pro_rad2_cv': 'pro_rad2_cv',
++    'pseudo_huber': 'pseudo_huber',
++    'radian': 'radian',
++    'rel_entr': 'rel_entr',
++    'round': 'round',
++    'sinc': 'sinc',
++    'sindg': 'sindg',
++    'smirnov': 'smirnov',
++    'smirnovi': 'smirnovi',
++    'spence': 'spence',
++    'sph_harm': 'sph_harm',
++    'spherical_jn': 'spherical_jn',
++    'spherical_yn': 'spherical_yn',
++    'spherical_in': 'spherical_in',
++    'spherical_kn': 'spherical_kn',
++    'stdtr': 'stdtr',
++    'stdtridf': 'stdtridf',
++    'stdtrit': 'stdtrit',
++    'struve': 'struve',
++    'y0': 'y0',
++    'y1': 'y1',
++    'yn': 'yn',
++    'yve': 'yve',
++    'zetac': 'zetac',
+ }
+ 
+ _known_constants_scipy_constants = {
+@@ -970,6 +1107,31 @@ def _print_fresnelc(self, expr):
+                 self._module_format("scipy.special.fresnel"),
+                 self._print(expr.args[0]))
+ 
++    def _print_airyai(self, expr):
++        return "{0}({1})[0]".format(
++                self._module_format("scipy.special.airy"),
++                self._print(expr.args[0]))
++
++    def _print_airybi(self, expr):
++        return "{0}({1})[2]".format(
++                self._module_format("scipy.special.airy"),
++                self._print(expr.args[0]))
++
++    def _print_airyaiprime(self, expr):
++        return "{0}({1})[1]".format(
++                self._module_format("scipy.special.airy"),
++                self._print(expr.args[0]))
++
++    def _print_airybiprime(self, expr):
++        return "{0}({1})[3]".format(
++                self._module_format("scipy.special.airy"),
++                self._print(expr.args[0]))
++
++    def _print_spence(self, expr):
++        return "{0}({1})".format(
++                self._module_format("scipy.special.spence"),
++                self._print(expr.args[0]))
++
+ 
+ for k in SciPyPrinter._kf:
+     setattr(SciPyPrinter, '_print_%s' % k, _print_known_func)

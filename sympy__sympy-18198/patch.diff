@@ -1,0 +1,373 @@
+diff --git a/sympy/core/evaluate.py b/sympy/core/evaluate.py
+index 0cd4296783..5ea98e6aa9 100644
+--- a/sympy/core/evaluate.py
++++ b/sympy/core/evaluate.py
+@@ -1,72 +1,11 @@
+-from .cache import clear_cache
+-from contextlib import contextmanager
+-
+-
+-class _global_function(list):
+-    """ The cache must be cleared whenever _global_function is changed. """
+-
+-    def __setitem__(self, key, value):
+-        if (self[key] != value):
+-            clear_cache()
+-        super(_global_function, self).__setitem__(key, value)
+-
+-
+-global_evaluate = _global_function([True])
+-global_distribute = _global_function([True])
+-
+-
+-@contextmanager
+-def evaluate(x):
+-    """ Control automatic evaluation
+-
+-    This context manager controls whether or not all SymPy functions evaluate
+-    by default.
+-
+-    Note that much of SymPy expects evaluated expressions.  This functionality
+-    is experimental and is unlikely to function as intended on large
+-    expressions.
+-
+-    Examples
+-    ========
+-
+-    >>> from sympy.abc import x
+-    >>> from sympy.core.evaluate import evaluate
+-    >>> print(x + x)
+-    2*x
+-    >>> with evaluate(False):
+-    ...     print(x + x)
+-    x + x
+-    """
+-
+-    old = global_evaluate[0]
+-
+-    global_evaluate[0] = x
+-    yield
+-    global_evaluate[0] = old
+-
+-
+-@contextmanager
+-def distribute(x):
+-    """ Control automatic distribution of Number over Add
+-
+-    This context manager controls whether or not Mul distribute Number over
+-    Add. Plan is to avoid distributing Number over Add in all of sympy. Once
+-    that is done, this contextmanager will be removed.
+-
+-    Examples
+-    ========
+-
+-    >>> from sympy.abc import x
+-    >>> from sympy.core.evaluate import distribute
+-    >>> print(2*(x + 1))
+-    2*x + 2
+-    >>> with distribute(False):
+-    ...     print(2*(x + 1))
+-    2*(x + 1)
+-    """
+-
+-    old = global_distribute[0]
+-
+-    global_distribute[0] = x
+-    yield
+-    global_distribute[0] = old
++"""
++This module is deprecated. Use sympy.core.parameters instead.
++"""
++
++from .parameters import (
++    _global_function as _global_parameter,
++    global_evaluate,
++    global_distribute,
++    evaluate,
++    distribute,
++)
+\ No newline at end of file
+diff --git a/sympy/core/parameters.py b/sympy/core/parameters.py
+new file mode 100644
+index 0000000000..c5954ee2f0
+--- /dev/null
++++ b/sympy/core/parameters.py
+@@ -0,0 +1,152 @@
++from .cache import clear_cache
++from contextlib import contextmanager
++
++
++class _global_function(list):
++    """ The cache must be cleared whenever _global_function is changed. """
++
++    def __setitem__(self, key, value):
++        if (self[key] != value):
++            clear_cache()
++        super(_global_function, self).__setitem__(key, value)
++
++
++class GlobalParameter:
++    """A callable class for global parameters that can be used as context managers."""
++    
++    def __init__(self, name, global_param):
++        self.name = name
++        self.global_param = global_param
++    
++    def __call__(self, value):
++        """Allow the parameter to be used as a context manager."""
++        @contextmanager
++        def parameter_context():
++            old = self.global_param[0]
++            self.global_param[0] = value
++            yield
++            self.global_param[0] = old
++        
++        return parameter_context()
++    
++    def __repr__(self):
++        """Return the string representation of the parameter."""
++        return repr(self.global_param[0])
++
++
++class GlobalParameters(dict):
++    """A dict-like handler for global parameters.
++    
++    This class provides a unified interface for all global parameters in SymPy.
++    It allows accessing parameters both as dictionary items and as properties.
++    
++    Examples
++    ========
++    
++    >>> from sympy.core.parameters import global_parameters
++    >>> global_parameters
++    {'evaluate': [True], 'distribute': [True]}
++    >>> global_parameters['evaluate']
++    [True]
++    >>> global_parameters.evaluate
++    True
++    >>> global_parameters.evaluate = False
++    >>> global_parameters.evaluate
++    False
++    >>> global_parameters
++    {'evaluate': [False], 'distribute': [True]}
++    
++    Parameters can also be used as context managers:
++    
++    >>> from sympy.abc import x
++    >>> with global_parameters.evaluate(False):
++    ...     print(x + x)
++    x + x
++    """
++    
++    def __init__(self):
++        super(GlobalParameters, self).__init__()
++        self._parameter_objects = {}
++    
++    def register(self, name, param_list):
++        """Register a new parameter."""
++        self[name] = param_list
++        self._parameter_objects[name] = GlobalParameter(name, param_list)
++    
++    def __getattr__(self, name):
++        """Get a parameter object."""
++        if name in self._parameter_objects:
++            return self._parameter_objects[name]
++        raise AttributeError(f"'GlobalParameters' object has no attribute '{name}'")
++    
++    def __setattr__(self, name, value):
++        """Set a parameter value."""
++        if name.startswith('_'):
++            # For internal attributes, use normal attribute setting
++            super(GlobalParameters, self).__setattr__(name, value)
++        elif name in self:
++            # Set the parameter value
++            self[name][0] = value
++        else:
++            # Set a normal attribute
++            super(GlobalParameters, self).__setattr__(name, value)
++
++
++# Create global parameter objects
++global_evaluate = _global_function([True])
++global_distribute = _global_function([True])
++
++# Create the global parameters handler
++global_parameters = GlobalParameters()
++global_parameters.register('evaluate', global_evaluate)
++global_parameters.register('distribute', global_distribute)
++
++
++# For backward compatibility
++@contextmanager
++def evaluate(x):
++    """ Control automatic evaluation
++    
++    This context manager controls whether or not all SymPy functions evaluate
++    by default.
++    
++    Note that much of SymPy expects evaluated expressions.  This functionality
++    is experimental and is unlikely to function as intended on large
++    expressions.
++    
++    Examples
++    ========
++    
++    >>> from sympy.abc import x
++    >>> from sympy.core.parameters import evaluate
++    >>> print(x + x)
++    2*x
++    >>> with evaluate(False):
++    ...     print(x + x)
++    x + x
++    """
++    with global_parameters.evaluate(x):
++        yield
++
++
++@contextmanager
++def distribute(x):
++    """ Control automatic distribution of Number over Add
++    
++    This context manager controls whether or not Mul distribute Number over
++    Add. Plan is to avoid distributing Number over Add in all of sympy. Once
++    that is done, this contextmanager will be removed.
++    
++    Examples
++    ========
++    
++    >>> from sympy.abc import x
++    >>> from sympy.core.parameters import distribute
++    >>> print(2*(x + 1))
++    2*x + 2
++    >>> with distribute(False):
++    ...     print(2*(x + 1))
++    2*(x + 1)
++    """
++    with global_parameters.distribute(x):
++        yield
+\ No newline at end of file
+diff --git a/sympy/core/tests/test_parameters.py b/sympy/core/tests/test_parameters.py
+new file mode 100644
+index 0000000000..46800dbfe6
+--- /dev/null
++++ b/sympy/core/tests/test_parameters.py
+@@ -0,0 +1,118 @@
++from sympy.abc import x
++from sympy.core.parameters import global_parameters, evaluate, distribute, _global_function, global_evaluate, global_distribute
++from sympy import Symbol, Add, Mul
++from sympy.utilities.pytest import raises
++
++
++def test_global_parameters_dict_access():
++    """Test dictionary-like access to global_parameters."""
++    assert 'evaluate' in global_parameters
++    assert 'distribute' in global_parameters
++    assert global_parameters['evaluate'] == global_evaluate
++    assert global_parameters['distribute'] == global_distribute
++
++
++def test_global_parameters_property_access():
++    """Test property access to global_parameters."""
++    # Save original values
++    orig_evaluate = global_parameters.evaluate
++    orig_distribute = global_parameters.distribute
++    
++    try:
++        # Test property access
++        assert isinstance(global_parameters.evaluate, bool)
++        assert isinstance(global_parameters.distribute, bool)
++        
++        # Test property setting
++        global_parameters.evaluate = False
++        assert global_parameters.evaluate is False
++        assert global_parameters['evaluate'][0] is False
++        
++        global_parameters.evaluate = True
++        assert global_parameters.evaluate is True
++        assert global_parameters['evaluate'][0] is True
++    finally:
++        # Restore original values
++        global_parameters.evaluate = orig_evaluate
++        global_parameters.distribute = orig_distribute
++
++
++def test_global_parameters_context_manager():
++    """Test context manager functionality of global_parameters."""
++    # Test evaluate context manager
++    assert x + x == 2*x  # Should evaluate
++    with global_parameters.evaluate(False):
++        assert isinstance(x + x, Add)
++        assert (x + x).args == (x, x)
++    assert x + x == 2*x  # Should evaluate again
++    
++    # Test distribute context manager
++    assert 2*(x + 1) == 2*x + 2  # Should distribute
++    with global_parameters.distribute(False):
++        assert 2*(x + 1) != 2*x + 2
++        assert isinstance(2*(x + 1), Mul)
++        assert (2*(x + 1)).args == (2, x + 1)
++    assert 2*(x + 1) == 2*x + 2  # Should distribute again
++
++
++def test_original_context_managers():
++    """Test that the original context managers still work."""
++    # Test evaluate context manager
++    assert x + x == 2*x  # Should evaluate
++    with evaluate(False):
++        assert isinstance(x + x, Add)
++        assert (x + x).args == (x, x)
++    assert x + x == 2*x  # Should evaluate again
++    
++    # Test distribute context manager
++    assert 2*(x + 1) == 2*x + 2  # Should distribute
++    with distribute(False):
++        assert 2*(x + 1) != 2*x + 2
++        assert isinstance(2*(x + 1), Mul)
++        assert (2*(x + 1)).args == (2, x + 1)
++    assert 2*(x + 1) == 2*x + 2  # Should distribute again
++
++
++def test_nested_context_managers():
++    """Test nested context managers."""
++    assert x + x == 2*x  # Should evaluate
++    with global_parameters.evaluate(False):
++        assert isinstance(x + x, Add)
++        assert (x + x).args == (x, x)
++        
++        with global_parameters.evaluate(True):
++            assert x + x == 2*x  # Should evaluate
++        
++        assert isinstance(x + x, Add)
++        assert (x + x).args == (x, x)
++    assert x + x == 2*x  # Should evaluate again
++
++
++def test_adding_new_parameter():
++    """Test adding a new parameter to global_parameters."""
++    # Add a new parameter
++    new_param = _global_function([False])
++    global_parameters.register('new_param', new_param)
++    
++    try:
++        # Test property access
++        assert global_parameters.new_param is False
++        
++        # Test property setting
++        global_parameters.new_param = True
++        assert global_parameters.new_param is True
++        assert global_parameters['new_param'][0] is True
++        
++        # Test context manager
++        with global_parameters.new_param(False):
++            assert global_parameters.new_param is False
++        assert global_parameters.new_param is True
++    finally:
++        # Clean up
++        del global_parameters['new_param']
++        
++        # Test that the parameter is gone
++        with raises(AttributeError):
++            global_parameters.new_param
++        with raises(KeyError):
++            global_parameters['new_param']
+\ No newline at end of file

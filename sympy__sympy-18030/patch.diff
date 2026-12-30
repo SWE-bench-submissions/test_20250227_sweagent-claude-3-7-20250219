@@ -1,0 +1,39 @@
+diff --git a/sympy/polys/polyfuncs.py b/sympy/polys/polyfuncs.py
+index d69a292388..55922312b9 100644
+--- a/sympy/polys/polyfuncs.py
++++ b/sympy/polys/polyfuncs.py
+@@ -232,19 +232,34 @@ def interpolate(data, x):
+     >>> interpolate({-1: 2, 1: 2, 2: 5}, x)
+     x**2 + 1
+ 
++    When x is exactly one of the data points, the corresponding y value is returned:
++
++    >>> y = (18, 25, 43, 70, 115)
++    >>> interpolate(y, 5)
++    115
++
+     """
+     n = len(data)
+     poly = None
+ 
+     if isinstance(data, dict):
+         X, Y = list(zip(*data.items()))
++        # Check if x is exactly one of the data points
++        if x in X:
++            return Y[X.index(x)]
+         poly = interpolating_poly(n, x, X, Y)
+     else:
+         if isinstance(data[0], tuple):
+             X, Y = list(zip(*data))
++            # Check if x is exactly one of the data points
++            if x in X:
++                return Y[X.index(x)]
+             poly = interpolating_poly(n, x, X, Y)
+         else:
+             Y = list(data)
++            # Check if x is an integer between 1 and n
++            if isinstance(x, int) and 1 <= x <= n:
++                return Y[x-1]
+ 
+             numert = Mul(*[(x - i) for i in range(1, n + 1)])
+             denom = -factorial(n - 1) if n%2 == 0 else factorial(n - 1)

@@ -1,0 +1,62 @@
+diff --git a/sympy/matrices/dense.py b/sympy/matrices/dense.py
+index d21ffb52ea..39fb1300fc 100644
+--- a/sympy/matrices/dense.py
++++ b/sympy/matrices/dense.py
+@@ -53,6 +53,11 @@ def __eq__(self, other):
+                 return _compare_sequence(self._mat,  other._mat)
+             elif isinstance(other, MatrixBase):
+                 return _compare_sequence(self._mat, Matrix(other)._mat)
++            elif hasattr(other, 'is_MatrixExpr') and other.is_MatrixExpr:
++                try:
++                    return _compare_sequence(self._mat, Matrix(other.as_explicit())._mat)
++                except (TypeError, ValueError, NotImplementedError):
++                    return False
+         except AttributeError:
+             return False
+ 
+diff --git a/sympy/matrices/expressions/matexpr.py b/sympy/matrices/expressions/matexpr.py
+index 69124d89fe..70c96a03bd 100644
+--- a/sympy/matrices/expressions/matexpr.py
++++ b/sympy/matrices/expressions/matexpr.py
+@@ -346,6 +346,41 @@ def equals(self, other):
+         True
+         """
+         return self.as_explicit().equals(other)
++        
++    def __eq__(self, other):
++        """
++        Test equality between matrices.
++        
++        When comparing a Matrix with a MatrixExpr, the MatrixExpr is converted
++        to an explicit matrix (if possible) and then compared.
++        
++        >>> from sympy import Identity, eye
++        >>> Identity(3) == eye(3)
++        True
++        """
++        from sympy.matrices.matrices import MatrixBase
++        
++        if isinstance(other, MatrixBase):
++            return other == self
++        
++        if not isinstance(other, Basic):
++            return False
++            
++        if not isinstance(other, MatrixExpr):
++            return False
++            
++        if self.shape != other.shape:
++            return False
++            
++        if (self.is_Identity and other.is_Identity) or \
++           (self.is_ZeroMatrix and other.is_ZeroMatrix):
++            return True
++            
++        try:
++            return self.as_explicit() == other.as_explicit()
++        except (TypeError, ValueError, NotImplementedError):
++            # Can't be converted to explicit matrix, so compare expressions structurally
++            return super(MatrixExpr, self).__eq__(other)
+ 
+     def canonicalize(self):
+         return self

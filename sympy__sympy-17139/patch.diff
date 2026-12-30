@@ -1,0 +1,17 @@
+diff --git a/sympy/simplify/fu.py b/sympy/simplify/fu.py
+index ad1130ef96..ea7b431d90 100644
+--- a/sympy/simplify/fu.py
++++ b/sympy/simplify/fu.py
+@@ -501,6 +501,12 @@ def _f(rv):
+         if not (rv.is_Pow and rv.base.func == f):
+             return rv
+ 
++        # Skip complex exponents or exponents that might be complex
++        if rv.exp.is_complex is True and rv.exp.is_real is False:
++            return rv
++        # If we can't determine if it's complex or real, try to check if it contains I
++        if rv.exp.has(S.ImaginaryUnit):
++            return rv
+         if (rv.exp < 0) == True:
+             return rv
+         if (rv.exp > max) == True:

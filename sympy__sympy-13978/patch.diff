@@ -1,0 +1,19 @@
+diff --git a/sympy/printing/octave.py b/sympy/printing/octave.py
+index bef7bd5df2..c23d0bce70 100644
+--- a/sympy/printing/octave.py
++++ b/sympy/printing/octave.py
+@@ -128,7 +128,13 @@ def _print_Mul(self, expr):
+         # print complex numbers nicely in Octave
+         if (expr.is_number and expr.is_imaginary and
+                 expr.as_coeff_Mul()[0].is_integer):
+-            return "%si" % self._print(-S.ImaginaryUnit*expr)
++            coeff = self._print(-S.ImaginaryUnit*expr)
++            # Add multiplication operator for non-integer coefficients
++            # to avoid errors in Octave (e.g., sqrt(3)i is invalid, should be sqrt(3)*i)
++            if not coeff.isdigit() and (not coeff.startswith('-') or not all(c.isdigit() for c in coeff[1:])):
++                return "%s*i" % coeff
++            else:
++                return "%si" % coeff
+ 
+         # cribbed from str.py
+         prec = precedence(expr)

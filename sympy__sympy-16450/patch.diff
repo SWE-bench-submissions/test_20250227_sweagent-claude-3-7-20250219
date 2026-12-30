@@ -1,0 +1,56 @@
+diff --git a/sympy/simplify/simplify.py b/sympy/simplify/simplify.py
+index c6b511f206..0f26f6160a 100644
+--- a/sympy/simplify/simplify.py
++++ b/sympy/simplify/simplify.py
+@@ -251,8 +251,49 @@ def posify(eq):
+             eq[i] = e.subs(reps)
+         return f(eq), {r: s for s, r in reps.items()}
+ 
+-    reps = {s: Dummy(s.name, positive=True)
+-                 for s in eq.free_symbols if s.is_positive is None}
++    reps = {}
++    for s in eq.free_symbols:
++        if s.is_positive is None:
++            # Preserve important assumptions from the original symbol
++            assumptions = {'positive': True}
++            
++            # Preserve finite assumption
++            if s.is_finite is True:
++                assumptions['finite'] = True
++            elif s.is_finite is False:
++                assumptions['finite'] = False
++                
++            # Preserve integer assumption
++            if s.is_integer is True:
++                assumptions['integer'] = True
++            elif s.is_integer is False:
++                assumptions['integer'] = False
++                
++            # Preserve rational assumption
++            if s.is_rational is True:
++                assumptions['rational'] = True
++            elif s.is_rational is False:
++                assumptions['rational'] = False
++                
++            # Preserve prime assumption
++            if s.is_prime is True:
++                assumptions['prime'] = True
++            elif s.is_prime is False:
++                assumptions['prime'] = False
++                
++            # Preserve even/odd assumptions
++            if s.is_even is True:
++                assumptions['even'] = True
++            elif s.is_even is False:
++                assumptions['even'] = False
++                
++            if s.is_odd is True:
++                assumptions['odd'] = True
++            elif s.is_odd is False:
++                assumptions['odd'] = False
++                
++            reps[s] = Dummy(s.name, **assumptions)
++            
+     eq = eq.subs(reps)
+     return eq, {r: s for s, r in reps.items()}
+ 

@@ -1,0 +1,31 @@
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 943483d34f..3ca182e258 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -150,12 +150,14 @@ def _print_ExprCondPair(self, expr):
+         return '(%s, %s)' % (self._print(expr.expr), self._print(expr.cond))
+ 
+     def _print_FiniteSet(self, s):
++        if not s:
++            return 'FiniteSet()'
+         s = sorted(s, key=default_sort_key)
+         if len(s) > 10:
+-            printset = s[:3] + ['...'] + s[-3:]
++            # Don't use ellipsis for string representation as it can't be evaluated
++            return 'FiniteSet(' + ', '.join(self._print(el) for el in s) + ')'
+         else:
+-            printset = s
+-        return '{' + ', '.join(self._print(el) for el in printset) + '}'
++            return 'FiniteSet(' + ', '.join(self._print(el) for el in s) + ')'
+ 
+     def _print_Function(self, expr):
+         return expr.func.__name__ + "(%s)" % self.stringify(expr.args, ", ")
+@@ -618,7 +620,7 @@ def _print_Complexes(self, expr):
+         return 'Complexes'
+ 
+     def _print_EmptySet(self, expr):
+-        return 'EmptySet'
++        return 'FiniteSet()'
+ 
+     def _print_EmptySequence(self, expr):
+         return 'EmptySequence'

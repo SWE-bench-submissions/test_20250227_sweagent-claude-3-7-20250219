@@ -1,0 +1,84 @@
+diff --git a/sympy/physics/optics/utils.py b/sympy/physics/optics/utils.py
+index fe644a7f15..9070a89acb 100644
+--- a/sympy/physics/optics/utils.py
++++ b/sympy/physics/optics/utils.py
+@@ -444,10 +444,16 @@ def critical_angle(medium1, medium2):
+ 
+ 
+ 
+-def lens_makers_formula(n_lens, n_surr, r1, r2):
++def lens_makers_formula(n_lens, n_surr, r1, r2, thickness=0):
+     """
+-    This function calculates focal length of a thin lens.
++    This function calculates focal length of a lens.
+     It follows cartesian sign convention.
++    
++    The formula handles:
++    - Thin lenses (thickness = 0)
++    - Thick lenses (thickness > 0)
++    - Plano-convex lenses (one radius is infinity)
++    - Plano-concave lenses (one radius is infinity)
+ 
+     Parameters
+     ==========
+@@ -460,15 +466,23 @@ def lens_makers_formula(n_lens, n_surr, r1, r2):
+         Radius of curvature of first surface.
+     r2 : sympifiable
+         Radius of curvature of second surface.
++    thickness : sympifiable, optional
++        Thickness of the lens. Default is 0 (thin lens).
+ 
+     Examples
+     ========
+ 
+     >>> from sympy.physics.optics import lens_makers_formula
+-    >>> lens_makers_formula(1.33, 1, 10, -10)
++    >>> lens_makers_formula(1.33, 1, 10, -10)  # Thin lens
+     15.1515151515151
++    >>> lens_makers_formula(1.5, 1, 10, oo)    # Plano-convex lens
++    20.0000000000000
++    >>> lens_makers_formula(1.5, 1, 10, -10, 5)  # Thick lens
++    9.4339622641509
+ 
+     """
++    from sympy import oo
++    
+     if isinstance(n_lens, Medium):
+         n_lens = n_lens.refractive_index
+     else:
+@@ -480,8 +494,33 @@ def lens_makers_formula(n_lens, n_surr, r1, r2):
+ 
+     r1 = sympify(r1)
+     r2 = sympify(r2)
+-
+-    return 1/((n_lens - n_surr)/n_surr*(1/r1 - 1/r2))
++    thickness = sympify(thickness)
++
++    # Handle edge cases
++    
++    # If both surfaces are flat (r1 = r2 = oo), the lens has no optical power
++    if r1 == oo and r2 == oo:
++        return oo  # Infinite focal length means no optical power
++    
++    # If refractive indices are the same, the lens has no optical power
++    if n_lens == n_surr:
++        return oo  # Infinite focal length means no optical power
++
++    # For thin lens or when thickness is negligible
++    if thickness == 0:
++        return 1/((n_lens - n_surr)/n_surr*(1/r1 - 1/r2))
++    
++    # For thick lens
++    # The formula for thick lens includes the thickness term
++    p1 = (n_lens - n_surr)/(n_surr * r1)  # Power of first surface
++    p2 = (n_surr - n_lens)/(n_surr * r2)  # Power of second surface
++    p3 = (thickness * (n_lens - n_surr)**2)/(n_lens * n_surr**2 * r1 * r2)  # Correction term for thickness
++    
++    # Total power is the sum of powers minus the correction term
++    power = p1 + p2 - p3
++    
++    # Focal length is the reciprocal of power
++    return 1/power
+ 
+ 
+ def mirror_formula(focal_length=None, u=None, v=None):

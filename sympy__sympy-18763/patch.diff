@@ -1,0 +1,18 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 8743723ea0..f07c6c94a3 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -698,7 +698,12 @@ def _print_Derivative(self, expr):
+ 
+     def _print_Subs(self, subs):
+         expr, old, new = subs.args
+-        latex_expr = self._print(expr)
++        # For Add expressions, we need to add parentheses
++        if isinstance(expr, Add):
++            latex_expr = r'\left(%s\right)' % self._print(expr)
++        else:
++            latex_expr = self._print(expr)
++        
+         latex_old = (self._print(e) for e in old)
+         latex_new = (self._print(e) for e in new)
+         latex_subs = r'\\ '.join(

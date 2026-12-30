@@ -1,0 +1,116 @@
+diff --git a/sympy/physics/vector/frame.py b/sympy/physics/vector/frame.py
+index aa9e21e4b5..b0aa86c6d5 100644
+--- a/sympy/physics/vector/frame.py
++++ b/sympy/physics/vector/frame.py
+@@ -529,37 +529,81 @@ def dcm(self, otherframe):
+         return outdcm
+ 
+     def _dcm(self, parent, parent_orient):
+-        # If parent.oreint(self) is already defined,then
+-        # update the _dcm_dict of parent while over write
+-        # all content of self._dcm_dict and self._dcm_cache
+-        # with new dcm relation.
+-        # Else update _dcm_cache and _dcm_dict of both
+-        # self and parent.
+-        frames = self._dcm_cache.keys()
+-        dcm_dict_del = []
+-        dcm_cache_del = []
+-        if parent in frames:
+-            for frame in frames:
+-                if frame in self._dcm_dict:
+-                    dcm_dict_del += [frame]
+-                dcm_cache_del += [frame]
+-            # Reset the _dcm_cache of this frame, and remove it from the
+-            # _dcm_caches of the frames it is linked to. Also remove it from the
+-            # _dcm_dict of its parent
+-            for frame in dcm_dict_del:
+-                del frame._dcm_dict[self]
+-            for frame in dcm_cache_del:
+-                del frame._dcm_cache[self]
+-        # Reset the _dcm_dict
+-            self._dcm_dict = self._dlist[0] = {}
+-        # Reset the _dcm_cache
++        """Updates the direction cosine matrix between self and parent.
++        
++        This method establishes or updates the DCM relationship between
++        self and parent frames. It also checks for loops in the reference
++        frame graph to prevent inconsistent relationships.
++        
++        Parameters
++        ==========
++        parent : ReferenceFrame
++            The parent reference frame
++        parent_orient : Matrix
++            The direction cosine matrix of parent relative to self
++        
++        Raises
++        ======
++        ValueError
++            When adding this relationship would create a loop in the graph
++        """
++        # Check if adding this relationship would create a loop
++        # A loop exists if there's already a path from parent to self
++        # that doesn't go through the direct parent->self link
++        if parent in self._dcm_dict:
++            # If we're just updating an existing direct relationship, that's fine
++            pass
++        else:
++            # We need to check if there's a path from parent to self
++            # First, save the current state
++            temp_self_dict = None
++            if self in parent._dcm_dict:
++                temp_self_dict = parent._dcm_dict.pop(self)
++            
++            # Now check for a path from parent to self
++            try:
++                # Use a breadth-first search to find a path
++                visited = set()
++                queue = [parent]
++                
++                while queue:
++                    current = queue.pop(0)
++                    if current == self:
++                        # Found a path from parent to self, which means a loop would be created
++                        raise ValueError(f"Cannot orient {self} with {parent} as this would create a loop in the reference frame graph")
++                    
++                    if current in visited:
++                        continue
++                    
++                    visited.add(current)
++                    
++                    # Add all adjacent frames to the queue
++                    for adjacent in current._dcm_dict.keys():
++                        if adjacent not in visited:
++                            queue.append(adjacent)
++            finally:
++                # Restore the original state
++                if temp_self_dict is not None:
++                    parent._dcm_dict[self] = temp_self_dict
++        
++        # If we're updating an existing relationship between self and parent,
++        # we only need to update the DCM values, not clear all relationships
++        if parent in self._dcm_dict:
++            # Just update the existing relationship
++            self._dcm_dict[parent] = parent_orient.T
++            parent._dcm_dict[self] = parent_orient
++            
++            # Clear the cache since the relationship has changed
++            self._dcm_cache = {}
++            parent._dcm_cache = {}
++        else:
++            # Add the new relationship
++            self._dcm_dict.update({parent: parent_orient.T})
++            parent._dcm_dict.update({self: parent_orient})
++            
++            # Clear the cache since we've added a new relationship
+             self._dcm_cache = {}
+-        # Add the dcm relationship to _dcm_dict
+-        self._dcm_dict.update({parent: parent_orient.T})
+-        parent._dcm_dict.update({self: parent_orient})
+-        # Update the dcm cache
+-        self._dcm_cache.update({parent: parent_orient.T})
+-        parent._dcm_cache.update({self: parent_orient})
++            parent._dcm_cache = {}
+ 
+     def orient_axis(self, parent, axis, angle):
+         """Sets the orientation of this reference frame with respect to a

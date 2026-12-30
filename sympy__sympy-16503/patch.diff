@@ -1,0 +1,27 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 7a3de33522..af86770586 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -617,9 +617,9 @@ def adjust(s, wid=None, how='<^>'):
+             prettySign = prettyForm(*prettySign.below(prettyLower))
+ 
+             if first:
+-                # change F baseline so it centers on the sign
+-                prettyF.baseline -= d - (prettyF.height()//2 -
+-                                         prettyF.baseline) - adjustment
++                # change F baseline so it aligns with the center of the sum sign
++                # This ensures proper alignment with other terms in the expression
++                prettyF.baseline = prettyF.height()//2
+                 first = False
+ 
+             # put padding to the right
+@@ -629,7 +629,8 @@ def adjust(s, wid=None, how='<^>'):
+             # put the present prettyF to the right
+             prettyF = prettyForm(*prettySign.right(prettyF))
+ 
+-        prettyF.baseline = max_upper + sign_height//2
++        # Don't override the baseline that was set in the loop above
++        # This ensures that the function part is properly aligned
+         prettyF.binding = prettyForm.MUL
+         return prettyF
+ 

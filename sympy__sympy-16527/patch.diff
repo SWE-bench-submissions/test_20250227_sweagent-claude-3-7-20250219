@@ -1,0 +1,31 @@
+diff --git a/sympy/simplify/radsimp.py b/sympy/simplify/radsimp.py
+index 216ae26204..c7d4ded2c9 100644
+--- a/sympy/simplify/radsimp.py
++++ b/sympy/simplify/radsimp.py
+@@ -589,6 +589,12 @@ def collect_const(expr, *vars, **kwargs):
+     >>> collect_const(2*x - 2*y - 2*z, -2)
+     2*x - 2*(y + z)
+ 
++    Rational numbers can also be collected:
++    
++    >>> from sympy import Rational
++    >>> collect_const(a + b + c/2 + d/2, Rational(1, 2))
++    a + b + (c + d)/2
++
+     See Also
+     ========
+ 
+@@ -617,6 +623,13 @@ def collect_const(expr, *vars, **kwargs):
+         terms = defaultdict(list)
+         Fv = Factors(v)
+         for m in Add.make_args(expr):
++            # Handle rational coefficients specially
++            if v.is_Rational:
++                coeff, rest = m.as_coeff_Mul()
++                if coeff == v:
++                    terms[v].append(rest)
++                    continue
++            
+             f = Factors(m)
+             q, r = f.div(Fv)
+             if r.is_one:

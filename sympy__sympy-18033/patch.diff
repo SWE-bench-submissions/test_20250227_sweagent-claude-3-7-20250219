@@ -1,0 +1,175 @@
+diff --git a/sympy/combinatorics/permutations.py b/sympy/combinatorics/permutations.py
+index ce21700fe8..896e4d230e 100644
+--- a/sympy/combinatorics/permutations.py
++++ b/sympy/combinatorics/permutations.py
+@@ -14,6 +14,23 @@
+ from mpmath.libmp.libintmath import ifac
+ 
+ 
++# Define a descriptor for the print_cyclic flag
++class PrintCyclicDescriptor:
++    def __init__(self):
++        self.value = False
++        
++    def __get__(self, obj, objtype=None):
++        return self.value
++        
++    def __set__(self, obj, value):
++        from sympy.utilities.exceptions import SymPyDeprecationWarning
++        SymPyDeprecationWarning(
++            feature="Permutation.print_cyclic",
++            useinstead="init_printing(perm_cyclic=True)",
++            issue=15198,
++            deprecated_since_version="1.5").warn()
++        self.value = value
++
+ def _af_rmul(a, b):
+     """
+     Return the product b*a; input and output are array forms. The ith value
+@@ -1010,7 +1027,16 @@ def array_form(self):
+         return self._array_form[:]
+ 
+     def __repr__(self):
++        # For backward compatibility, use cyclic notation if the flag is True
+         if Permutation.print_cyclic:
++            # Issue deprecation warning
++            from sympy.utilities.exceptions import SymPyDeprecationWarning
++            SymPyDeprecationWarning(
++                feature="Permutation.print_cyclic",
++                useinstead="init_printing(perm_cyclic=True)",
++                issue=15198,
++                deprecated_since_version="1.5").warn()
++                
+             if not self.size:
+                 return 'Permutation()'
+             # before taking Cycle notation, see if the last element is
+@@ -1019,18 +1045,11 @@ def __repr__(self):
+             last = s.rfind('(')
+             if not last == 0 and ',' not in s[last:]:
+                 s = s[last:] + s[:last]
+-            return 'Permutation%s' %s
+-        else:
+-            s = self.support()
+-            if not s:
+-                if self.size < 5:
+-                    return 'Permutation(%s)' % str(self.array_form)
+-                return 'Permutation([], size=%s)' % self.size
+-            trim = str(self.array_form[:s[-1] + 1]) + ', size=%s' % self.size
+-            use = full = str(self.array_form)
+-            if len(trim) < len(full):
+-                use = trim
+-            return 'Permutation(%s)' % use
++            return 'Permutation%s' %s.replace(',', '')
++        
++        # Otherwise use the standard printer
++        from sympy.printing import sstr
++        return sstr(self)
+ 
+     def list(self, size=None):
+         """Return the permutation as an explicit list, possibly
+@@ -2835,7 +2854,9 @@ def unrank_lex(cls, size, rank):
+     # global flag to control how permutations are printed
+     # when True, Permutation([0, 2, 1, 3]) -> Cycle(1, 2)
+     # when False, Permutation([0, 2, 1, 3]) -> Permutation([0, 2, 1])
+-    print_cyclic = True
++    # This is deprecated and will be removed in a future version.
++    # Use init_printing(perm_cyclic=True) instead.
++    print_cyclic = PrintCyclicDescriptor()
+ 
+ 
+ def _merge(arr, temp, left, mid, right):
+diff --git a/sympy/interactive/printing.py b/sympy/interactive/printing.py
+index fd04879575..8cfdae8e25 100644
+--- a/sympy/interactive/printing.py
++++ b/sympy/interactive/printing.py
+@@ -343,7 +343,7 @@ def init_printing(pretty_print=True, order=None, use_unicode=None,
+                   backcolor='Transparent', fontsize='10pt',
+                   latex_mode='plain', print_builtin=True,
+                   str_printer=None, pretty_printer=None,
+-                  latex_printer=None, scale=1.0, **settings):
++                  latex_printer=None, scale=1.0, perm_cyclic=False, **settings):
+     r"""
+     Initializes pretty-printer depending on the environment.
+ 
+@@ -420,6 +420,9 @@ def init_printing(pretty_print=True, order=None, use_unicode=None,
+     scale : float, optional, default=1.0
+         Scale the LaTeX output when using the ``png`` or ``svg`` backends.
+         Useful for high dpi screens.
++    perm_cyclic : boolean, optional, default=False
++        If True, use cyclic notation for printing permutations;
++        if False, use array form notation for printing permutations.
+     settings :
+         Any additional settings for the ``latex`` and ``pretty`` commands can
+         be used to fine-tune the output.
+@@ -545,7 +548,8 @@ def init_printing(pretty_print=True, order=None, use_unicode=None,
+ 
+     if not NO_GLOBAL and not no_global:
+         Printer.set_global_settings(order=order, use_unicode=use_unicode,
+-                                    wrap_line=wrap_line, num_columns=num_columns)
++                                    wrap_line=wrap_line, num_columns=num_columns,
++                                    perm_cyclic=perm_cyclic)
+     else:
+         _stringify_func = stringify_func
+ 
+@@ -554,10 +558,15 @@ def init_printing(pretty_print=True, order=None, use_unicode=None,
+                              _stringify_func(expr, order=order,
+                                              use_unicode=use_unicode,
+                                              wrap_line=wrap_line,
+-                                             num_columns=num_columns)
++                                             num_columns=num_columns,
++                                             **settings)
+         else:
+-            stringify_func = lambda expr: _stringify_func(expr, order=order)
++            stringify_func = lambda expr: _stringify_func(expr, order=order, **settings)
+ 
++    # Add perm_cyclic to settings if not already present
++    if 'perm_cyclic' not in settings:
++        settings['perm_cyclic'] = perm_cyclic
++    
+     if in_ipython:
+         mode_in_settings = settings.pop("mode", None)
+         if mode_in_settings:
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 0280f2e46c..09b9bc10db 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -386,6 +386,14 @@ def _print_Cycle(self, dc):
+             l = self._print(str(tuple(i)).replace(',', ''))
+             cyc = prettyForm(*cyc.right(l))
+         return cyc
++        
++    def _print_Permutation(self, perm):
++        from sympy.combinatorics.permutations import Permutation, Cycle
++        if not perm.size:
++            return prettyForm('()')
++            
++        # Use the Cycle's pretty printing
++        return self._print_Cycle(Cycle(perm))
+ 
+     def _print_Integral(self, integral):
+         f = integral.function
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index e2f459f840..25f8ebb695 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -22,6 +22,7 @@ class StrPrinter(Printer):
+         "full_prec": "auto",
+         "sympy_integers": False,
+         "abbrev": False,
++        "perm_cyclic": False,  # Print permutations in cyclic notation
+     }
+ 
+     _relationals = dict()
+@@ -354,7 +355,11 @@ def _print_Cycle(self, expr):
+ 
+     def _print_Permutation(self, expr):
+         from sympy.combinatorics.permutations import Permutation, Cycle
+-        if Permutation.print_cyclic:
++        
++        # For backward compatibility, check the deprecated flag
++        use_cyclic = self._settings.get("perm_cyclic", False) or Permutation.print_cyclic
++        
++        if use_cyclic:
+             if not expr.size:
+                 return '()'
+             # before taking Cycle notation, see if the last element is

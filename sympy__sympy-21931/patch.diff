@@ -1,0 +1,24 @@
+diff --git a/sympy/combinatorics/partitions.py b/sympy/combinatorics/partitions.py
+index c036965f00..e4b61c2180 100644
+--- a/sympy/combinatorics/partitions.py
++++ b/sympy/combinatorics/partitions.py
+@@ -24,6 +24,19 @@ class Partition(FiniteSet):
+ 
+     _rank = None
+     _partition = None
++    
++    def __str__(self):
++        """
++        Return a string representation of the partition using sets.
++        """
++        parts = []
++        for part in self.args:
++            # Convert each part to a set for display
++            try:
++                parts.append(str(set(part)))
++            except TypeError:  # Handle unhashable types
++                parts.append(str(list(part)))
++        return "Partition(%s)" % ", ".join(parts)
+ 
+     def __new__(cls, *partition):
+         """

@@ -1,0 +1,111 @@
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index 28e73670ff..4486cc2f1c 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -73,8 +73,8 @@
+     "FallingFactorial": "ff",
+ }
+ 
+-NUMPY_TRANSLATIONS = {}
+-SCIPY_TRANSLATIONS = {}
++NUMPY_TRANSLATIONS = {"Matrix": "Matrix"}
++SCIPY_TRANSLATIONS = {"Matrix": "Matrix"}
+ 
+ TENSORFLOW_TRANSLATIONS = {
+     "Abs": "abs",
+@@ -92,15 +92,15 @@
+ MODULES = {
+     "math": (MATH, MATH_DEFAULT, MATH_TRANSLATIONS, ("from math import *",)),
+     "mpmath": (MPMATH, MPMATH_DEFAULT, MPMATH_TRANSLATIONS, ("from mpmath import *",)),
+-    "numpy": (NUMPY, NUMPY_DEFAULT, NUMPY_TRANSLATIONS, ("import numpy; from numpy import *",)),
+-    "scipy": (SCIPY, SCIPY_DEFAULT, SCIPY_TRANSLATIONS, ("import numpy; import scipy; from scipy import *; from scipy.special import *",)),
+-    "tensorflow": (TENSORFLOW, TENSORFLOW_DEFAULT, TENSORFLOW_TRANSLATIONS, ("import_module('tensorflow')",)),
++    "numpy": (NUMPY, NUMPY_DEFAULT, NUMPY_TRANSLATIONS, ("import numpy; from numpy import *", "from sympy.matrices import Matrix",)),
++    "scipy": (SCIPY, SCIPY_DEFAULT, SCIPY_TRANSLATIONS, ("import numpy; import scipy; from scipy import *; from scipy.special import *", "from sympy.matrices import Matrix",)),
++    "tensorflow": (TENSORFLOW, TENSORFLOW_DEFAULT, TENSORFLOW_TRANSLATIONS, ("import_module('tensorflow')", "from sympy.matrices import Matrix",)),
+     "sympy": (SYMPY, SYMPY_DEFAULT, {}, (
+         "from sympy.functions import *",
+         "from sympy.matrices import *",
+         "from sympy import Integral, pi, oo, nan, zoo, E, I",)),
+     "numexpr" : (NUMEXPR, NUMEXPR_DEFAULT, NUMEXPR_TRANSLATIONS,
+-                 ("import_module('numexpr')", )),
++                 ("import_module('numexpr')", "from sympy.matrices import Matrix", )),
+ }
+ 
+ 
+diff --git a/sympy/utilities/tests/test_matrix_lambdify.py b/sympy/utilities/tests/test_matrix_lambdify.py
+new file mode 100644
+index 0000000000..fff8a50e9c
+--- /dev/null
++++ b/sympy/utilities/tests/test_matrix_lambdify.py
+@@ -0,0 +1,69 @@
++from sympy import Matrix, symbols, lambdify
++import sympy
++import pytest
++
++# Skip tests if numpy is not available
++numpy = pytest.importorskip("numpy")
++
++class dot(sympy.Function):
++    pass
++
++def test_matrix_in_lambdify():
++    """Test that Matrix works correctly in lambdify"""
++    x = sympy.Symbol("x")
++    expr = dot(x, Matrix([[2], [1], [0]]))
++    f = sympy.lambdify(x, expr)
++    X = numpy.zeros((5, 3))
++    val = f(X)
++    assert val.shape == (5, 1)
++    assert numpy.all(val == 0)
++
++def test_multiple_matrices_in_lambdify():
++    """Test that multiple Matrix objects work correctly in lambdify"""
++    x = sympy.Symbol("x")
++    expr = dot(x, Matrix([[2], [1], [0]])) + dot(x, Matrix([[1], [2], [3]]))
++    f = sympy.lambdify(x, expr)
++    X = numpy.ones((3, 3))
++    val = f(X)
++    assert val.shape == (3, 1)
++    assert numpy.all(val == 9)
++
++def test_matrix_with_different_modules():
++    """Test that Matrix works with different modules in lambdify"""
++    x = sympy.Symbol("x")
++    expr = dot(x, Matrix([[2], [1], [0]]))
++    
++    # Test with numpy
++    f_numpy = sympy.lambdify(x, expr, modules="numpy")
++    X = numpy.zeros((2, 3))
++    val_numpy = f_numpy(X)
++    assert val_numpy.shape == (2, 1)
++    assert numpy.all(val_numpy == 0)
++    
++    # Test with custom module
++    custom_module = {"dot": lambda x, y: numpy.dot(x, y)}
++    f_custom = sympy.lambdify(x, expr, modules=[custom_module, "numpy"])
++    X = numpy.ones((2, 3))
++    val_custom = f_custom(X)
++    assert val_custom.shape == (2, 1)
++    assert numpy.all(val_custom == 3)
++
++def test_vector2vector_with_matrix():
++    """Test that vector2vector works with Matrix in lambdify"""
++    def vector2vector(x):
++        out = numpy.array(x)
++        if len(out.shape) == 2 and out.shape[1] == 1:
++            out = out[:, 0]
++        return out
++    
++    x = sympy.Symbol("x")
++    expr = dot(x, Matrix([[2], [1], [0]]))
++    
++    # Use vector2vector in the modules
++    mods = [{"ImmutableDenseMatrix": vector2vector}, "numpy"]
++    f = sympy.lambdify(x, expr, modules=mods)
++    
++    X = numpy.ones((2, 3))
++    val = f(X)
++    assert val.shape == (2, 1)
++    assert numpy.all(val == 3)
+\ No newline at end of file

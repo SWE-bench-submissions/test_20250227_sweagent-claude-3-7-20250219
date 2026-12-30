@@ -1,0 +1,186 @@
+diff --git a/sympy/geometry/ellipse.py b/sympy/geometry/ellipse.py
+index 93766e25d3..a6098966b7 100644
+--- a/sympy/geometry/ellipse.py
++++ b/sympy/geometry/ellipse.py
+@@ -1338,7 +1338,11 @@ class Circle(Ellipse):
+     >>> c2 = Circle(Point(0, 0), Point(1, 1), Point(1, 0))
+     >>> c2.hradius, c2.vradius, c2.radius, c2.center
+     (sqrt(2)/2, sqrt(2)/2, sqrt(2)/2, Point2D(1/2, 1/2))
+-
++    
++    >>> # a circle constructed from an equation
++    >>> from sympy.abc import x, y
++    >>> Circle.object_from_equation((x-2)**2 + (y-3)**2 - 4)
++    Circle(Point2D(2, 3), 2)
+     """
+ 
+     def __new__(cls, *args, **kwargs):
+@@ -1531,6 +1535,74 @@ def vradius(self):
+         6
+         """
+         return abs(self.radius)
++        
++    @classmethod
++    def object_from_equation(cls, equation):
++        """Create a Circle object from an equation.
++        
++        Parameters
++        ==========
++        
++        equation : sympy expression
++            The equation of the circle in the form (x-h)^2 + (y-k)^2 - r^2 = 0
++            or x^2 + y^2 + ax + by + c = 0.
++            
++        Returns
++        =======
++        
++        Circle : Circle object
++        
++        Examples
++        ========
++        
++        >>> from sympy.abc import x, y
++        >>> from sympy.geometry import Circle
++        >>> Circle.object_from_equation((x-2)**2 + (y-3)**2 - 4)
++        Circle(Point2D(2, 3), 2)
++        >>> Circle.object_from_equation(x**2 + y**2 - 25)
++        Circle(Point2D(0, 0), 5)
++        >>> Circle.object_from_equation(x**2 + y**2 + 6*x - 8*y + 16)
++        Circle(Point2D(-3, 4), 5)
++        """
++        from sympy import symbols, expand, sqrt
++        from sympy.geometry import Point
++        
++        x, y = symbols('x y')
++        
++        # Expand the equation to get the standard form
++        equation = expand(equation)
++        
++        # Get coefficients of x^2, y^2, x, y, and constant term
++        coeff_dict = equation.expand().as_coefficients_dict()
++        a_x2 = coeff_dict.get(x**2, 0)
++        a_y2 = coeff_dict.get(y**2, 0)
++        a_x = coeff_dict.get(x, 0)
++        a_y = coeff_dict.get(y, 0)
++        a_const = coeff_dict.get(1, 0)
++        
++        # For a circle, coefficients of x^2 and y^2 must be equal
++        if a_x2 == a_y2 and a_x2 != 0:
++            # Normalize to make coefficients of x^2 and y^2 equal to 1
++            if a_x2 != 1:
++                a_x = a_x / a_x2
++                a_y = a_y / a_x2
++                a_const = a_const / a_x2
++            
++            # Complete the square to find center and radius
++            h = -a_x / 2
++            k = -a_y / 2
++            r_squared = h**2 + k**2 - a_const
++            
++            if r_squared > 0:
++                return Circle(Point(h, k), sqrt(r_squared))
++            elif r_squared == 0:
++                # This is a point circle (radius = 0)
++                raise ValueError("The equation represents a point (radius = 0), not a proper circle")
++            else:
++                # This is an imaginary circle (radius is imaginary)
++                raise ValueError("The equation does not represent a real circle (radius squared is negative)")
++        else:
++            raise ValueError("The equation does not represent a circle (coefficients of x^2 and y^2 must be equal and non-zero)")
+ 
+ 
+ from .polygon import Polygon
+diff --git a/sympy/geometry/line.py b/sympy/geometry/line.py
+index 1411bdd5ac..13ce762ed4 100644
+--- a/sympy/geometry/line.py
++++ b/sympy/geometry/line.py
+@@ -1083,6 +1083,12 @@ class Line(LinearEntity):
+     >>> s = Segment((0, 0), (0, 1))
+     >>> Line(s).equation()
+     x
++
++    Create a line from an equation:
++
++    >>> from sympy.abc import x, y
++    >>> Line.object_from_equation(2*x + 3*y - 6)
++    Line2D(Point2D(0, 2), Point2D(3, 0))
+     """
+ 
+     def __new__(cls, p1, p2=None, **kwargs):
+@@ -1179,6 +1185,76 @@ def equals(self, other):
+         if not isinstance(other, Line):
+             return False
+         return Point.is_collinear(self.p1, other.p1, self.p2, other.p2)
++        
++    @classmethod
++    def object_from_equation(cls, equation):
++        """Create a Line object from an equation.
++        
++        Parameters
++        ==========
++        
++        equation : sympy expression
++            The equation of the line, in the form ax + by + c = 0.
++            
++        Returns
++        =======
++        
++        Line : Line2D object
++        
++        Examples
++        ========
++        
++        >>> from sympy.abc import x, y
++        >>> from sympy.geometry import Line
++        >>> Line.object_from_equation(2*x + 3*y - 6)
++        Line2D(Point2D(0, 2), Point2D(3, 0))
++        >>> Line.object_from_equation(x - 1)
++        Line2D(Point2D(1, 0), Point2D(1, 1))
++        >>> Line.object_from_equation(y - 1)
++        Line2D(Point2D(0, 1), Point2D(1, 1))
++        """
++        from sympy import solve, symbols, Eq
++        from sympy.geometry import Point
++        
++        x, y = symbols('x y')
++        
++        # Ensure the equation is in the form ax + by + c = 0
++        if not equation.is_Add and not equation.is_Mul:
++            # Handle cases like x - 1 or y - 2
++            if (equation - x).is_constant():
++                # Equation is of the form x = constant
++                x_val = solve(equation, x)[0]
++                return Line(Point(x_val, 0), Point(x_val, 1))
++            elif (equation - y).is_constant():
++                # Equation is of the form y = constant
++                y_val = solve(equation, y)[0]
++                return Line(Point(0, y_val), Point(1, y_val))
++        
++        # Find two points on the line by setting x=0 and x=1
++        try:
++            y_when_x_is_0 = solve(equation.subs(x, 0), y)
++            if not y_when_x_is_0:
++                # Handle vertical line (x = constant)
++                x_val = solve(equation, x)[0]
++                return Line(Point(x_val, 0), Point(x_val, 1))
++            
++            y_when_x_is_0 = y_when_x_is_0[0]
++            
++            y_when_x_is_other = solve(equation.subs(x, 3), y)
++            if not y_when_x_is_other:
++                # This shouldn't happen if we've handled vertical lines correctly
++                raise ValueError("Could not determine second point on line")
++            
++            y_when_x_is_other = y_when_x_is_other[0]
++            
++            return Line(Point(0, y_when_x_is_0), Point(3, y_when_x_is_other))
++        except:
++            # Handle horizontal line (y = constant)
++            try:
++                y_val = solve(equation, y)[0]
++                return Line(Point(0, y_val), Point(1, y_val))
++            except:
++                raise ValueError("Could not create line from equation: " + str(equation))
+ 
+     def plot_interval(self, parameter='t'):
+         """The plot interval for the default geometric plot of line. Gives

@@ -1,0 +1,28 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 901918674a..ceca8fcb13 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -1437,8 +1437,22 @@ def _print_MatrixBase(self, expr):
+                            = _print_MatrixBase
+ 
+     def _print_MatrixElement(self, expr):
++        from sympy import Symbol
++        i, j = expr.i, expr.j
++        
++        # Handle indices that are Dummy symbols with names like "i_1"
++        if hasattr(i, 'name') and '_' in i.name:
++            i_str = i.name.replace('_', r'\_')
++        else:
++            i_str = self._print(i)
++            
++        if hasattr(j, 'name') and '_' in j.name:
++            j_str = j.name.replace('_', r'\_')
++        else:
++            j_str = self._print(j)
++            
+         return self.parenthesize(expr.parent, PRECEDENCE["Atom"], strict=True) \
+-            + '_{%s, %s}' % (expr.i, expr.j)
++            + '_{%s, %s}' % (i_str, j_str)
+ 
+     def _print_MatrixSlice(self, expr):
+         def latexslice(x):

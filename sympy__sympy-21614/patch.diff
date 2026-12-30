@@ -1,0 +1,26 @@
+diff --git a/sympy/core/function.py b/sympy/core/function.py
+index 69df976b8b..7022f9b9be 100644
+--- a/sympy/core/function.py
++++ b/sympy/core/function.py
+@@ -1706,6 +1706,21 @@ def free_symbols(self):
+         for var, count in self.variable_count:
+             ret.update(count.free_symbols)
+         return ret
++        
++    @property
++    def kind(self):
++        from sympy.core.kind import NumberKind
++        
++        # If the expression is a function, we need to handle it specially
++        # since functions don't have a kind property defined
++        if self.expr.is_Function and self.expr.is_commutative:
++            return NumberKind
++        
++        # For expressions like x**2, we need to check if they're commutative
++        if self.expr.is_commutative:
++            return NumberKind
++            
++        return self.expr.kind
+ 
+     def _eval_subs(self, old, new):
+         # The substitution (old, new) cannot be done inside

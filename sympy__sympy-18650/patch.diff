@@ -1,0 +1,320 @@
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..0fdfa3d596
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,9 @@
++from sympy import sqrt, Rational, simplify
++
++# Reproduce the issue
++expr = sqrt(8)**Rational(2, 3)
++print("Original expression:", expr)
++print("Simplified expression:", simplify(expr))
++
++# The expected result should be 2
++print("Expected result:", 2)
+\ No newline at end of file
+diff --git a/reproduce2.py b/reproduce2.py
+new file mode 100644
+index 0000000000..89981edc23
+--- /dev/null
++++ b/reproduce2.py
+@@ -0,0 +1,12 @@
++from sympy import sqrt, Rational, simplify, init_printing
++
++init_printing()
++
++# Just print the expression without simplifying
++expr = sqrt(8)**Rational(2, 3)
++print(">>> sqrt(8)**Rational(2, 3)")
++print(expr)
++
++# Now simplify it
++print("\n>>> simplify(sqrt(8)**Rational(2, 3))")
++print(simplify(expr))
+\ No newline at end of file
+diff --git a/reproduce3.py b/reproduce3.py
+new file mode 100644
+index 0000000000..4446d78846
+--- /dev/null
++++ b/reproduce3.py
+@@ -0,0 +1,17 @@
++from sympy import sqrt, Rational
++
++# Check how sqrt(8) is evaluated
++print(">>> sqrt(8)")
++print(sqrt(8))
++
++# Check how sqrt(8) is represented internally
++print("\n>>> sqrt(8).args")
++print(sqrt(8).args)
++
++# Check how sqrt(8)**Rational(2, 3) is evaluated
++print("\n>>> sqrt(8)**Rational(2, 3)")
++print(sqrt(8)**Rational(2, 3))
++
++# Check how sqrt(8)**Rational(2, 3) is represented internally
++print("\n>>> (sqrt(8)**Rational(2, 3)).args")
++print((sqrt(8)**Rational(2, 3)).args)
+\ No newline at end of file
+diff --git a/reproduce4.py b/reproduce4.py
+new file mode 100644
+index 0000000000..0ea9c57d46
+--- /dev/null
++++ b/reproduce4.py
+@@ -0,0 +1,27 @@
++from sympy import sqrt, Rational, Symbol, sympify
++
++# Check how sqrt(8) is evaluated
++print(">>> sqrt(8)")
++print(sqrt(8))
++
++# Check how sqrt(8)**Rational(2, 3) is evaluated
++print("\n>>> sqrt(8)**Rational(2, 3)")
++print(sqrt(8)**Rational(2, 3))
++
++# Check the internal structure
++print("\n>>> type(sqrt(8))")
++print(type(sqrt(8)))
++print("\n>>> sqrt(8).args")
++print(sqrt(8).args)
++
++# Check if sqrt(8) is a Pow object
++print("\n>>> from sympy.core.power import Pow")
++print(">>> isinstance(sqrt(8), Pow)")
++from sympy.core.power import Pow
++print(isinstance(sqrt(8), Pow))
++
++# Check if sqrt(8) is a Mul object
++print("\n>>> from sympy.core.mul import Mul")
++print(">>> isinstance(sqrt(8), Mul)")
++from sympy.core.mul import Mul
++print(isinstance(sqrt(8), Mul))
+\ No newline at end of file
+diff --git a/reproduce5.py b/reproduce5.py
+new file mode 100644
+index 0000000000..d3dc3ede52
+--- /dev/null
++++ b/reproduce5.py
+@@ -0,0 +1,39 @@
++from sympy import sqrt, Rational, Symbol, sympify
++from sympy.core.power import Pow
++from sympy.core.mul import Mul
++
++# Check how sqrt(8) is evaluated
++print(">>> sqrt(8)")
++print(sqrt(8))
++
++# Check the internal structure
++print("\n>>> sqrt(8).args")
++print(sqrt(8).args)
++
++# Check if the second argument is a Pow object
++print("\n>>> isinstance(sqrt(8).args[1], Pow)")
++print(isinstance(sqrt(8).args[1], Pow))
++
++# Check the structure of the second argument
++print("\n>>> sqrt(8).args[1].args")
++print(sqrt(8).args[1].args)
++
++# Check how sqrt(8)**Rational(2, 3) is evaluated
++print("\n>>> sqrt(8)**Rational(2, 3)")
++print(sqrt(8)**Rational(2, 3))
++
++# Check the internal structure
++print("\n>>> (sqrt(8)**Rational(2, 3)).args")
++print((sqrt(8)**Rational(2, 3)).args)
++
++# Check if the arguments are Pow objects
++print("\n>>> isinstance((sqrt(8)**Rational(2, 3)).args[0], Pow)")
++print(isinstance((sqrt(8)**Rational(2, 3)).args[0], Pow))
++print(">>> isinstance((sqrt(8)**Rational(2, 3)).args[1], Pow)")
++print(isinstance((sqrt(8)**Rational(2, 3)).args[1], Pow))
++
++# Check the structure of the arguments
++print("\n>>> (sqrt(8)**Rational(2, 3)).args[0].args")
++print((sqrt(8)**Rational(2, 3)).args[0].args)
++print(">>> (sqrt(8)**Rational(2, 3)).args[1].args")
++print((sqrt(8)**Rational(2, 3)).args[1].args)
+\ No newline at end of file
+diff --git a/reproduce6.py b/reproduce6.py
+new file mode 100644
+index 0000000000..68b0373e4a
+--- /dev/null
++++ b/reproduce6.py
+@@ -0,0 +1,39 @@
++from sympy import sqrt, Rational, Symbol, sympify, simplify
++from sympy.core.power import Pow
++from sympy.core.mul import Mul
++
++# Check how sqrt(8) is evaluated
++print(">>> sqrt(8)")
++print(sqrt(8))
++
++# Check how sqrt(8)**Rational(2, 3) is evaluated
++print("\n>>> sqrt(8)**Rational(2, 3)")
++print(sqrt(8)**Rational(2, 3))
++
++# Check the internal structure
++print("\n>>> (sqrt(8)**Rational(2, 3)).args")
++print((sqrt(8)**Rational(2, 3)).args)
++
++# Check if the arguments are Pow objects
++print("\n>>> isinstance((sqrt(8)**Rational(2, 3)).args[0], Pow)")
++print(isinstance((sqrt(8)**Rational(2, 3)).args[0], Pow))
++print(">>> isinstance((sqrt(8)**Rational(2, 3)).args[1], Pow)")
++print(isinstance((sqrt(8)**Rational(2, 3)).args[1], Pow))
++
++# Check the structure of the arguments
++print("\n>>> (sqrt(8)**Rational(2, 3)).args[0].args")
++print((sqrt(8)**Rational(2, 3)).args[0].args)
++print(">>> (sqrt(8)**Rational(2, 3)).args[1].args")
++print((sqrt(8)**Rational(2, 3)).args[1].args)
++
++# Try to simplify the expression
++print("\n>>> simplify(sqrt(8)**Rational(2, 3))")
++print(simplify(sqrt(8)**Rational(2, 3)))
++
++# Try to simplify the expression manually
++print("\n>>> 2**(1/3) * 2**(2/3)")
++print(2**(Rational(1, 3)) * 2**(Rational(2, 3)))
++
++# Try to simplify the expression manually with simplify
++print("\n>>> simplify(2**(1/3) * 2**(2/3))")
++print(simplify(2**(Rational(1, 3)) * 2**(Rational(2, 3))))
+\ No newline at end of file
+diff --git a/reproduce7.py b/reproduce7.py
+new file mode 100644
+index 0000000000..a87beed635
+--- /dev/null
++++ b/reproduce7.py
+@@ -0,0 +1,35 @@
++from sympy import sqrt, Rational, Symbol, sympify, simplify, expand
++from sympy.core.power import Pow
++from sympy.core.mul import Mul
++
++# Check how sqrt(8) is evaluated
++print(">>> sqrt(8)")
++print(sqrt(8))
++
++# Check how sqrt(8)**Rational(2, 3) is evaluated
++print("\n>>> sqrt(8)**Rational(2, 3)")
++print(sqrt(8)**Rational(2, 3))
++
++# Check the internal structure
++print("\n>>> (sqrt(8)**Rational(2, 3)).args")
++print((sqrt(8)**Rational(2, 3)).args)
++
++# Check if the arguments are Pow objects
++print("\n>>> isinstance((sqrt(8)**Rational(2, 3)).args[0], Pow)")
++print(isinstance((sqrt(8)**Rational(2, 3)).args[0], Pow))
++print(">>> isinstance((sqrt(8)**Rational(2, 3)).args[1], Pow)")
++print(isinstance((sqrt(8)**Rational(2, 3)).args[1], Pow))
++
++# Check the structure of the arguments
++print("\n>>> (sqrt(8)**Rational(2, 3)).args[0].args")
++print((sqrt(8)**Rational(2, 3)).args[0].args)
++print(">>> (sqrt(8)**Rational(2, 3)).args[1].args")
++print((sqrt(8)**Rational(2, 3)).args[1].args)
++
++# Try to simplify the expression
++print("\n>>> simplify(sqrt(8)**Rational(2, 3))")
++print(simplify(sqrt(8)**Rational(2, 3)))
++
++# Try to expand the expression
++print("\n>>> expand(sqrt(8)**Rational(2, 3))")
++print(expand(sqrt(8)**Rational(2, 3)))
+\ No newline at end of file
+diff --git a/sympy/core/mul.py b/sympy/core/mul.py
+index c744438225..e807d239ba 100644
+--- a/sympy/core/mul.py
++++ b/sympy/core/mul.py
+@@ -636,6 +636,33 @@ def _eval_power(b, e):
+         # don't break up NC terms: (A*B)**3 != A**3*B**3, it is A*B*A*B*A*B
+         cargs, nc = b.args_cnc(split_1=False)
+ 
++        # Special case for sqrt(n)**Rational(p, q)
++        # If all args are Pow objects with the same base and rational exponents,
++        # we can simplify by combining the exponents
++        if e.is_Rational and not nc:
++            # Check if all args are Pow objects with the same base and rational exponents
++            if all(arg.is_Pow and arg.exp.is_Rational for arg in cargs):
++                # Group by base
++                base_to_exp = {}
++                for arg in cargs:
++                    base = arg.base
++                    exp = arg.exp
++                    if base in base_to_exp:
++                        base_to_exp[base] += exp
++                    else:
++                        base_to_exp[base] = exp
++                
++                # If there's only one base, we can simplify
++                if len(base_to_exp) == 1:
++                    base, exp_sum = list(base_to_exp.items())[0]
++                    return base**(exp_sum * e)
++                
++                # If there are multiple bases, we can still try to simplify each one
++                result = S.One
++                for base, exp_sum in base_to_exp.items():
++                    result *= base**(exp_sum * e)
++                return result
++
+         if e.is_Integer:
+             return Mul(*[Pow(b, e, evaluate=False) for b in cargs]) * \
+                 Pow(Mul._from_args(nc), e, evaluate=False)
+diff --git a/sympy/core/power.py b/sympy/core/power.py
+index dcdbf63b8a..48d79477f0 100644
+--- a/sympy/core/power.py
++++ b/sympy/core/power.py
+@@ -316,6 +316,39 @@ def __new__(cls, b, e, evaluate=None):
+                                 log(-factor_terms(b, sign=False)) + s*S.ImaginaryUnit*S.Pi:
+                             return S.Exp1**(c*numer(ex))
+ 
++                # Special case for sqrt(n)**Rational(p, q)
++                # If b is a Mul with Pow terms that have the same base and rational exponents,
++                # we can simplify by combining the exponents
++                from sympy.core.mul import Mul
++                from sympy.functions.elementary.miscellaneous import sqrt
++                if e.is_Rational and isinstance(b, Mul):
++                    args = b.args
++                    
++                    # Special case for sqrt(n) which is a*sqrt(b)
++                    if len(args) == 2 and args[0].is_Number and isinstance(args[1], Pow) and args[1].exp == S.Half:
++                        # We have a*sqrt(b), which is a*b**(1/2)
++                        a = args[0]
++                        b_base = args[1].base
++                        # Compute (a*b**(1/2))**(p/q) = a**(p/q) * b**(p/2q)
++                        return a**e * b_base**(e/2)
++                    
++                    # Check if all args are Pow objects with the same base and rational exponents
++                    if all(isinstance(arg, Pow) and arg.exp.is_Rational for arg in args):
++                        # Group by base
++                        base_to_exp = {}
++                        for arg in args:
++                            base = arg.base
++                            exp = arg.exp
++                            if base in base_to_exp:
++                                base_to_exp[base] += exp
++                            else:
++                                base_to_exp[base] = exp
++                        
++                        # If there's only one base, we can simplify
++                        if len(base_to_exp) == 1:
++                            base, exp_sum = list(base_to_exp.items())[0]
++                            return base**(exp_sum * e)
++
+                 obj = b._eval_power(e)
+                 if obj is not None:
+                     return obj
+@@ -353,6 +386,10 @@ def _eval_power(self, other):
+         if b is S.NaN:
+             return (b**e)**other  # let __new__ handle it
+ 
++        # If both e and other are rational, we can simplify (b**e)**other to b**(e*other)
++        if e.is_Rational and other.is_Rational:
++            return b**(e*other)
++
+         s = None
+         if other.is_integer:
+             s = 1

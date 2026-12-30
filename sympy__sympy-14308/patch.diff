@@ -1,0 +1,86 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 09e2b00735..d9ed18e7e2 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -888,12 +888,46 @@ def _print_FunctionMatrix(self, X):
+ 
+     def _print_BasisDependent(self, expr):
+         from sympy.vector import Vector
++        from sympy import Pow
+ 
+         if not self._use_unicode:
+             raise NotImplementedError("ASCII pretty printing of BasisDependent is not implemented")
+ 
+         if expr == expr.zero:
+             return prettyForm(expr.zero._pretty_form)
++            
++        # For a vector with a single component that is a power expression
++        # we need special handling to avoid the duplication issue
++        if isinstance(expr, Vector) and len(expr.components) == 1:
++            k, v = list(expr.components.items())[0]
++            try:
++                # Try to get the pretty form of the coefficient
++                coeff_form = self._print(v)
++                
++                # For multi-line expressions, we need to center the vector component
++                coeff_height = len(coeff_form.picture)
++                if coeff_height > 1:
++                    # Calculate the center line of the coefficient expression
++                    coeff_center = coeff_height // 2
++                    
++                    # Insert the vector component at the center line
++                    coeff_lines = coeff_form.picture
++                    center_line = coeff_lines[coeff_center]
++                    coeff_lines[coeff_center] = center_line + ' ' + k._pretty_form
++                    
++                    # Create a new pretty form with the modified picture
++                    result = prettyForm('\n'.join(coeff_lines))
++                    result.baseline = coeff_form.baseline
++                    return result
++                else:
++                    # For single-line expressions, just append the vector component
++                    result = prettyForm(*coeff_form.right(' ' + k._pretty_form))
++                    return result
++            except Exception:
++                # If there's an error, fall back to the standard approach
++                pass
++        
++        # Standard handling for other cases
+         o1 = []
+         vectstrs = []
+         if isinstance(expr, Vector):
+@@ -917,9 +951,7 @@ def _print_BasisDependent(self, expr):
+                 else:
+                     #We always wrap the measure numbers in
+                     #parentheses
+-                    arg_str = self._print(
+-                        v).parens()[0]
+-
++                    arg_str = self._print(v).parens()[0]
+                     o1.append(arg_str + ' ' + k._pretty_form)
+                 vectstrs.append(k._pretty_form)
+ 
+diff --git a/sympy/printing/pretty/stringpict.py b/sympy/printing/pretty/stringpict.py
+index 82073c1284..e4daeed1b7 100644
+--- a/sympy/printing/pretty/stringpict.py
++++ b/sympy/printing/pretty/stringpict.py
+@@ -500,7 +500,18 @@ def __pow__(self, b):
+             top = stringPict(*b.left(' '*a.width()))
+             bot = stringPict(*a.right(' '*b.width()))
+ 
+-        return prettyForm(binding=prettyForm.POW, *bot.above(top))
++            # Calculate the proper baseline for the combined expression
++            # This ensures the power expression is properly centered
++            result = bot.above(top)
++            
++            # Adjust the baseline to center the expression if needed
++            if top.height() > 1:
++                # We need to adjust the baseline in the result
++                result_form = prettyForm(*result)
++                result_form.baseline = min(bot.baseline, bot.height() - 1)
++                return prettyForm(binding=prettyForm.POW, *result)
++            
++            return prettyForm(binding=prettyForm.POW, *result)
+ 
+     simpleFunctions = ["sin", "cos", "tan"]
+ 

@@ -1,0 +1,68 @@
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index 87f268fc4d..cf2ec990a0 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -441,7 +441,7 @@ def igcdex(a, b):
+ def mod_inverse(a, m):
+     """
+     Return the number c such that, ( a * c ) % m == 1 where
+-    c has the same sign as a. If no such value exists, a
++    c has the same sign as m. If no such value exists, a
+     ValueError is raised.
+ 
+     Examples
+@@ -459,7 +459,14 @@ def mod_inverse(a, m):
+     >>> mod_inverse(3, 11)
+     4
+     >>> mod_inverse(-3, 11)
+-    -4
++    2
++
++    The sign of the result is the same as the sign of m:
++
++    >>> mod_inverse(2, -5)
++    -2
++    >>> mod_inverse(-2, -5)
++    -3
+ 
+     When there is a common factor between the numerators of
+     ``a`` and ``m`` the inverse does not exist:
+@@ -480,12 +487,14 @@ def mod_inverse(a, m):
+     c = None
+     try:
+         a, m = as_int(a), as_int(m)
+-        if m > 1:
+-            x, y, g = igcdex(a, m)
++        if m != 0:
++            m_abs = abs(m)
++            x, y, g = igcdex(a, m_abs)
+             if g == 1:
+-                c = x % m
+-            if a < 0:
+-                c -= m
++                c = x % m_abs
++                # Make c have the same sign as m
++                if m < 0 and c > 0:
++                    c -= m_abs
+     except ValueError:
+         a, m = sympify(a), sympify(m)
+         if not (a.is_number and m.is_number):
+@@ -495,11 +504,13 @@ def mod_inverse(a, m):
+                 but symbolic expressions can be handled with the
+                 similar function,
+                 sympy.polys.polytools.invert'''))
+-        big = (m > 1)
+-        if not (big is S.true or big is S.false):
+-            raise ValueError('m > 1 did not evaluate; try to simplify %s' % m)
+-        elif big:
+-            c = 1/a
++        if m == 0:
++            raise ValueError('inverse of %s (mod %s) does not exist' % (a, m))
++        if a == 0:
++            raise ValueError('inverse of %s (mod %s) does not exist' % (a, m))
++        # For rational numbers, just return the reciprocal times the denominator
++        # of m over the numerator of m
++        c = 1/a
+     if c is None:
+         raise ValueError('inverse of %s (mod %s) does not exist' % (a, m))
+     return c

@@ -1,0 +1,50 @@
+diff --git a/sympy/printing/codeprinter.py b/sympy/printing/codeprinter.py
+index 89677d1be6..69c23705f6 100644
+--- a/sympy/printing/codeprinter.py
++++ b/sympy/printing/codeprinter.py
+@@ -410,6 +410,7 @@ def _print_Mul(self, expr):
+ 
+         prec = precedence(expr)
+ 
++        # Standard processing
+         c, e = expr.as_coeff_Mul()
+         if c < 0:
+             expr = _keep_coeff(-c, e)
+@@ -444,7 +445,11 @@ def _print_Mul(self, expr):
+         if len(b) == 0:
+             return sign + '*'.join(a_str)
+         elif len(b) == 1:
+-            return sign + '*'.join(a_str) + "/" + b_str[0]
++            # Check if the denominator is a multiplication of terms
++            if '*' in b_str[0] and not (b_str[0].startswith('(') and b_str[0].endswith(')')):
++                return sign + '*'.join(a_str) + "/(%s)" % b_str[0]
++            else:
++                return sign + '*'.join(a_str) + "/" + b_str[0]
+         else:
+             return sign + '*'.join(a_str) + "/(%s)" % '*'.join(b_str)
+ 
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 0baefe0f7f..85b687d777 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -260,6 +260,7 @@ def _print_Mul(self, expr):
+ 
+         prec = precedence(expr)
+ 
++        # Standard processing
+         c, e = expr.as_coeff_Mul()
+         if c < 0:
+             expr = _keep_coeff(-c, e)
+@@ -299,7 +300,11 @@ def _print_Mul(self, expr):
+         if len(b) == 0:
+             return sign + '*'.join(a_str)
+         elif len(b) == 1:
+-            return sign + '*'.join(a_str) + "/" + b_str[0]
++            # Check if the denominator is a multiplication of terms
++            if '*' in b_str[0] and not (b_str[0].startswith('(') and b_str[0].endswith(')')):
++                return sign + '*'.join(a_str) + "/(%s)" % b_str[0]
++            else:
++                return sign + '*'.join(a_str) + "/" + b_str[0]
+         else:
+             return sign + '*'.join(a_str) + "/(%s)" % '*'.join(b_str)
+ 

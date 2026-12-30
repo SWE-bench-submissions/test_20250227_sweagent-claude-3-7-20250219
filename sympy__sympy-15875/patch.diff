@@ -1,0 +1,42 @@
+diff --git a/sympy/core/add.py b/sympy/core/add.py
+index 83a5f2aedc..4629315179 100644
+--- a/sympy/core/add.py
++++ b/sympy/core/add.py
+@@ -534,10 +534,20 @@ def _eval_is_zero(self):
+             # issue 10528: there is no way to know if a nc symbol
+             # is zero or not
+             return
++            
++        # First, try a quick check with expansion
++        # This helps with expressions like -2*I + (1 + I)**2 which are zero when expanded
++        expanded = self.expand()
++        if expanded != self:  # Only check if expansion changed the expression
++            if expanded.is_zero:
++                return True
++                
+         nz = []
+         z = 0
+         im_or_z = False
+         im = False
++        has_complex = False
++        
+         for a in self.args:
+             if a.is_real:
+                 if a.is_zero:
+@@ -551,11 +561,15 @@ def _eval_is_zero(self):
+             elif (S.ImaginaryUnit*a).is_real:
+                 im_or_z = True
+             else:
+-                return
++                has_complex = True
++                return  # If we have a complex term that's not purely real or imaginary, we can't decide
++                
+         if z == len(self.args):
+             return True
++            
+         if len(nz) == len(self.args):
+             return None
++            
+         b = self.func(*nz)
+         if b.is_zero:
+             if not im_or_z and not im:

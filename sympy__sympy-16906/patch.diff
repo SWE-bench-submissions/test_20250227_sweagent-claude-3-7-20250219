@@ -1,0 +1,59 @@
+diff --git a/sympy/printing/mathml.py b/sympy/printing/mathml.py
+index e18955e7bc..2cc4c0adc9 100644
+--- a/sympy/printing/mathml.py
++++ b/sympy/printing/mathml.py
+@@ -1688,6 +1688,11 @@ def _print_Identity(self, I):
+         x = self.dom.createElement('mi')
+         x.appendChild(self.dom.createTextNode('&#x1D540;'))
+         return x
++        
++    def _print_OneMatrix(self, O):
++        x = self.dom.createElement('mn')
++        x.appendChild(self.dom.createTextNode('&#x1D7D9;'))
++        return x
+ 
+     def _print_floor(self, e):
+         mrow = self.dom.createElement('mrow')
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 6b9dd8c3f2..049bc19ca3 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -2440,6 +2440,24 @@ def _print_QuotientModuleElement(self, m):
+     def _print_QuotientModule(self, M):
+         return self._print(M.base) / self._print(M.killed_module)
+ 
++    def _print_ZeroMatrix(self, Z):
++        if self._use_unicode:
++            return prettyForm('𝟘')  # MATHEMATICAL DOUBLE-STRUCK DIGIT ZERO
++        else:
++            return prettyForm('0')
++
++    def _print_Identity(self, I):
++        if self._use_unicode:
++            return prettyForm('𝕀')  # MATHEMATICAL DOUBLE-STRUCK CAPITAL I
++        else:
++            return prettyForm('I')
++
++    def _print_OneMatrix(self, O):
++        if self._use_unicode:
++            return prettyForm('𝟙')  # MATHEMATICAL DOUBLE-STRUCK DIGIT ONE
++        else:
++            return prettyForm('1')
++
+     def _print_MatrixHomomorphism(self, h):
+         matrix = self._print(h._sympy_matrix())
+         matrix.baseline = matrix.height() // 2
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 81ae526050..ee560ca0a8 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -723,6 +723,9 @@ def _print_Identity(self, expr):
+     def _print_ZeroMatrix(self, expr):
+         return "0"
+ 
++    def _print_OneMatrix(self, expr):
++        return "1"
++
+     def _print_Predicate(self, expr):
+         return "Q.%s" % expr.name
+ 

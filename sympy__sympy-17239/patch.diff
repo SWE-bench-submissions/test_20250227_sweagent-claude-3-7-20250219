@@ -1,0 +1,113 @@
+diff --git a/sympy/printing/glsl.py b/sympy/printing/glsl.py
+index db8e6694cd..eebf582d08 100644
+--- a/sympy/printing/glsl.py
++++ b/sympy/printing/glsl.py
+@@ -280,6 +280,12 @@ def _print_int(self, expr):
+ 
+     def _print_Rational(self, expr):
+         return "%s.0/%s.0" % (expr.p, expr.q)
++        
++    def _print_Relational(self, expr):
++        lhs_code = self._print(expr.lhs)
++        rhs_code = self._print(expr.rhs)
++        op = expr.rel_op
++        return "{0} {1} {2}".format(lhs_code, op, rhs_code)
+ 
+     def _print_Add(self, expr, order=None):
+         if self._settings['use_operators']:
+diff --git a/sympy/printing/jscode.py b/sympy/printing/jscode.py
+index 6f456e45fd..a12bad042b 100644
+--- a/sympy/printing/jscode.py
++++ b/sympy/printing/jscode.py
+@@ -137,6 +137,12 @@ def _print_Infinity(self, expr):
+ 
+     def _print_NegativeInfinity(self, expr):
+         return 'Number.NEGATIVE_INFINITY'
++        
++    def _print_Relational(self, expr):
++        lhs_code = self._print(expr.lhs)
++        rhs_code = self._print(expr.rhs)
++        op = expr.rel_op
++        return "{0} {1} {2}".format(lhs_code, op, rhs_code)
+ 
+     def _print_Piecewise(self, expr):
+         if expr.args[-1].cond != True:
+diff --git a/sympy/printing/julia.py b/sympy/printing/julia.py
+index b0a75b94b3..0212dcf92f 100644
+--- a/sympy/printing/julia.py
++++ b/sympy/printing/julia.py
+@@ -401,6 +401,12 @@ def _print_Idx(self, expr):
+ 
+     def _print_Identity(self, expr):
+         return "eye(%s)" % self._print(expr.shape[0])
++        
++    def _print_Relational(self, expr):
++        lhs_code = self._print(expr.lhs)
++        rhs_code = self._print(expr.rhs)
++        op = expr.rel_op
++        return "{0} {1} {2}".format(lhs_code, op, rhs_code)
+ 
+ 
+     # Note: as of 2015, Julia doesn't have spherical Bessel functions
+diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py
+index 9ee83f13fd..8cc130815b 100644
+--- a/sympy/printing/mathematica.py
++++ b/sympy/printing/mathematica.py
+@@ -213,6 +213,12 @@ def _print_list(self, expr):
+         return '{' + ', '.join(self.doprint(a) for a in expr) + '}'
+     _print_tuple = _print_list
+     _print_Tuple = _print_list
++    
++    def _print_Relational(self, expr):
++        lhs_code = self._print(expr.lhs)
++        rhs_code = self._print(expr.rhs)
++        op = expr.rel_op
++        return "{0} {1} {2}".format(lhs_code, op, rhs_code)
+ 
+     def _print_ImmutableDenseMatrix(self, expr):
+         return self.doprint(expr.tolist())
+diff --git a/sympy/printing/octave.py b/sympy/printing/octave.py
+index 684431e19b..7e1e7da0c5 100644
+--- a/sympy/printing/octave.py
++++ b/sympy/printing/octave.py
+@@ -87,6 +87,10 @@ class OctaveCodePrinter(CodePrinter):
+     # Note: contract is for expressing tensors as loops (if True), or just
+     # assignment (if False).  FIXME: this should be looked a more carefully
+     # for Octave.
++    
++    _relationals = {
++        '!=': '~=',
++    }
+ 
+ 
+     def __init__(self, settings={}):
+@@ -490,6 +494,12 @@ def _nested_binary_math_func(self, expr):
+             )
+ 
+     _print_Max = _print_Min = _nested_binary_math_func
++    
++    def _print_Relational(self, expr):
++        lhs_code = self._print(expr.lhs)
++        rhs_code = self._print(expr.rhs)
++        op = self._relationals.get(expr.rel_op, expr.rel_op)
++        return "{0} {1} {2}".format(lhs_code, op, rhs_code)
+ 
+ 
+     def _print_Piecewise(self, expr):
+diff --git a/sympy/printing/rust.py b/sympy/printing/rust.py
+index 5ccb508191..8a58697014 100644
+--- a/sympy/printing/rust.py
++++ b/sympy/printing/rust.py
+@@ -454,6 +454,12 @@ def _print_MatrixElement(self, expr):
+         _print_ImmutableMatrix = \
+         _print_ImmutableDenseMatrix = \
+         _print_MatrixBase
++        
++    def _print_Relational(self, expr):
++        lhs_code = self._print(expr.lhs)
++        rhs_code = self._print(expr.rhs)
++        op = expr.rel_op
++        return "{0} {1} {2}".format(lhs_code, op, rhs_code)
+ 
+     def _print_Symbol(self, expr):
+ 

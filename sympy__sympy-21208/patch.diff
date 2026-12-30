@@ -1,0 +1,22 @@
+diff --git a/sympy/matrices/matrices.py b/sympy/matrices/matrices.py
+index f7b4aeebf3..f54d78fec3 100644
+--- a/sympy/matrices/matrices.py
++++ b/sympy/matrices/matrices.py
+@@ -459,8 +459,16 @@ def diff(self, *args, **kwargs):
+         integrate
+         limit
+         """
+-        # XXX this should be handled here rather than in Derivative
++        from sympy.core.function import Function, AppliedUndef
+         from sympy.tensor.array.array_derivatives import ArrayDerivative
++        
++        # If differentiating with respect to a function-like object, use _eval_derivative
++        # to ensure proper chain rule application
++        if len(args) == 1 and (isinstance(args[0], AppliedUndef) or 
++                              (hasattr(args[0], 'is_Function') and args[0].is_Function)):
++            return self._eval_derivative(args[0])
++        
++        # Otherwise use the standard ArrayDerivative approach
+         kwargs.setdefault('evaluate', True)
+         deriv = ArrayDerivative(self, *args, evaluate=True)
+         if not isinstance(self, Basic):

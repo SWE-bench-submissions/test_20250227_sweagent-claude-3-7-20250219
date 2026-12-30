@@ -1,0 +1,27 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index e818a83170..7d00bab495 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -2084,6 +2084,22 @@ def _print_GroebnerBasis(self, basis):
+ 
+         return pform
+ 
++    def _print_Indexed(self, expr):
++        # Print the base
++        base = self._print(expr.base)
++        
++        # Print the indices as a comma-separated sequence
++        indices = self._print_seq(expr.indices, delimiter=',')
++        
++        # Format as a subscript
++        pform = base
++        pform = prettyForm(*pform.right('_'))
++        pform = prettyForm(*pform.right('{'))
++        pform = prettyForm(*pform.right(indices))
++        pform = prettyForm(*pform.right('}'))
++        
++        return pform
++
+     def _print_Subs(self, e):
+         pform = self._print(e.expr)
+         pform = prettyForm(*pform.parens())

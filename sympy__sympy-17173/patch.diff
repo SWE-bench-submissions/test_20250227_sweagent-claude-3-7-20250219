@@ -1,0 +1,56 @@
+diff --git a/sympy/functions/combinatorial/factorials.py b/sympy/functions/combinatorial/factorials.py
+index bafc91a069..9503ec1e94 100644
+--- a/sympy/functions/combinatorial/factorials.py
++++ b/sympy/functions/combinatorial/factorials.py
+@@ -597,6 +597,18 @@ def _eval_is_integer(self):
+         return fuzzy_and((self.args[0].is_integer, self.args[1].is_integer,
+                           self.args[1].is_nonnegative))
+ 
++    def _eval_evalf(self, prec):
++        from sympy import N
++        from sympy.core import S
++        x, k = self.args
++        
++        # Handle the case where x is a negative integer and k is not an integer
++        if x.is_integer and x.is_negative and not k.is_integer:
++            return S.Zero
++        
++        # For other cases, use the gamma function representation
++        return N(self._eval_rewrite_as_gamma(x, k), prec)
++        
+     def _sage_(self):
+         import sage.all as sage
+         return sage.rising_factorial(self.args[0]._sage_(),
+diff --git a/sympy/functions/elementary/hyperbolic.py b/sympy/functions/elementary/hyperbolic.py
+index dde790eb55..bed8c58023 100644
+--- a/sympy/functions/elementary/hyperbolic.py
++++ b/sympy/functions/elementary/hyperbolic.py
+@@ -1281,7 +1281,7 @@ def eval(cls, arg):
+             elif arg is S.NegativeInfinity:
+                 return S.Pi*S.ImaginaryUnit / 2
+             elif arg is S.Zero:
+-                return S.Infinity
++                return S.ComplexInfinity
+             elif arg is S.One:
+                 return S.Zero
+             elif arg is S.NegativeOne:
+@@ -1350,6 +1350,19 @@ def inverse(self, argindex=1):
+ 
+     def _eval_rewrite_as_log(self, arg, **kwargs):
+         return log(1/arg + sqrt(1/arg - 1) * sqrt(1/arg + 1))
++        
++    def _eval_evalf(self, prec):
++        from sympy import N
++        from sympy.core import S
++        from sympy.functions.elementary.hyperbolic import acosh
++        arg = self.args[0]
++        
++        # Handle the case where arg is zero
++        if arg.is_zero:
++            return S.ComplexInfinity
++            
++        # For other cases, use the acosh representation
++        return N(acosh(1/arg), prec)
+ 
+ 
+ class acsch(InverseHyperbolicFunction):

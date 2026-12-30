@@ -1,0 +1,355 @@
+diff --git a/debug_logcombine.py b/debug_logcombine.py
+new file mode 100644
+index 0000000000..b771a0a8ad
+--- /dev/null
++++ b/debug_logcombine.py
+@@ -0,0 +1,32 @@
++from sympy import log, symbols, logcombine, S, Mul, Add
++from sympy.simplify.simplify import bottom_up
++
++# Create the expression log(3) - log(2)
++expr = log(3) - log(2)
++print("Original expression:", expr)
++print("Expression type:", type(expr))
++print("Expression args:", expr.args)
++
++# Check if the expression is an Add
++print("Is Add?", isinstance(expr, Add))
++
++# Check the structure of the expression
++for arg in expr.args:
++    print("Arg:", arg)
++    print("  Type:", type(arg))
++    if arg.is_Mul:
++        print("  Mul args:", arg.args)
++        for mul_arg in arg.args:
++            print("    Mul arg:", mul_arg)
++            print("    Mul arg type:", type(mul_arg))
++
++# Apply logcombine to the expression
++result = logcombine(expr)
++print("\nAfter logcombine:", result)
++
++# Expected result: log(3/2)
++expected = log(3/2)
++print("Expected result:", expected)
++
++# Check if they are equal
++print("Are they equal?", result == expected)
+\ No newline at end of file
+diff --git a/debug_logcombine_detailed.py b/debug_logcombine_detailed.py
+new file mode 100644
+index 0000000000..9bc071e976
+--- /dev/null
++++ b/debug_logcombine_detailed.py
+@@ -0,0 +1,140 @@
++from sympy import log, symbols, S, Mul, Add
++from collections import defaultdict
++from sympy.simplify.simplify import bottom_up
++
++# Create a modified version of the logcombine function with debug prints
++def debug_logcombine(expr, force=False):
++    def f(rv):
++        print(f"Processing: {rv}")
++        if not (rv.is_Add or rv.is_Mul):
++            print(f"Not Add or Mul, returning: {rv}")
++            return rv
++
++        def gooda(a):
++            # bool to tell whether the leading ``a`` in ``a*log(x)``
++            # could appear as log(x**a)
++            result = (a is not S.NegativeOne and  # -1 *could* go, but we disallow
++                (a.is_real or force and a.is_real is not False))
++            print(f"gooda({a}) = {result}")
++            return result
++
++        def goodlog(l):
++            # bool to tell whether log ``l``'s argument can combine with others
++            a = l.args[0]
++            result = a.is_positive or force and a.is_nonpositive is not False
++            print(f"goodlog({l}) = {result}")
++            return result
++
++        other = []
++        logs = []
++        log1 = defaultdict(list)
++        for a in Add.make_args(rv):
++            print(f"Processing Add arg: {a}")
++            if isinstance(a, log) and goodlog(a):
++                print(f"  Adding to log1[()]: {a}")
++                log1[()].append(([], a))
++            elif not a.is_Mul:
++                print(f"  Adding to other: {a}")
++                other.append(a)
++            else:
++                ot = []
++                co = []
++                lo = []
++                for ai in a.args:
++                    print(f"  Processing Mul arg: {ai}")
++                    if ai.is_Rational and ai < 0:
++                        print(f"    Adding to ot: {S.NegativeOne}")
++                        ot.append(S.NegativeOne)
++                        print(f"    Adding to co: {-ai}")
++                        co.append(-ai)
++                    elif isinstance(ai, log) and goodlog(ai):
++                        print(f"    Adding to lo: {ai}")
++                        lo.append(ai)
++                    elif gooda(ai):
++                        print(f"    Adding to co: {ai}")
++                        co.append(ai)
++                    else:
++                        print(f"    Adding to ot: {ai}")
++                        ot.append(ai)
++                if len(lo) > 1:
++                    print(f"  Multiple logs, adding to logs: {(ot, co, lo)}")
++                    logs.append((ot, co, lo))
++                elif lo:
++                    print(f"  Single log, adding to log1[{tuple(ot)}]: {(co, lo[0])}")
++                    log1[tuple(ot)].append((co, lo[0]))
++                else:
++                    print(f"  No logs, adding to other: {a}")
++                    other.append(a)
++
++        print(f"After processing args:")
++        print(f"  other = {other}")
++        print(f"  logs = {logs}")
++        print(f"  log1 keys = {list(log1.keys())}")
++        for k in log1:
++            print(f"  log1[{k}] = {log1[k]}")
++
++        # if there is only one log at each coefficient and none have
++        # an exponent to place inside the log then there is nothing to do
++        if not logs and all(len(log1[k]) == 1 and log1[k][0][0] == [] for k in log1):
++            print("Nothing to do, returning original expression")
++            return rv
++
++        print("Continuing with log combination...")
++        
++        # collapse multi-logs as far as possible in a canonical way
++        for o, e, l in logs:
++            print(f"Processing multi-log: {o}, {e}, {l}")
++            # ... (rest of the code)
++        
++        # logs that have the same coefficient can multiply
++        for k in list(log1.keys()):
++            print(f"Processing log1[{k}]")
++            # ... (rest of the code)
++        
++        # logs that have oppositely signed coefficients can divide
++        for k in list(log1.keys()):
++            print(f"Processing opposite sign for log1[{k}]")
++            # ... (rest of the code)
++        
++        # Handle the case of log(a) - log(b) = log(a/b)
++        print(f"Checking for log(a) - log(b) pattern:")
++        print(f"  len(other) = {len(other)}")
++        print(f"  len(log1) = {len(log1)}")
++        print(f"  () in log1 = {() in log1}")
++        print(f"  (S.NegativeOne,) in log1 = {(S.NegativeOne,) in log1}")
++        
++        if len(other) == 0 and len(log1) == 2 and () in log1 and (S.NegativeOne,) in log1:
++            print("Found log(a) - log(b) pattern!")
++            print(f"  log1[()] = {log1[()]}")
++            print(f"  log1[(S.NegativeOne,)] = {log1[(S.NegativeOne,)]}")
++            
++            if len(log1[()]) == 1 and len(log1[(S.NegativeOne,)]) == 1:
++                a = log1[()][0][1].args[0]
++                b = log1[(S.NegativeOne,)][0][1].args[0]
++                print(f"  a = {a}, b = {b}")
++                
++                if (a.is_positive or force and a.is_nonpositive is not False) and \
++                   (b.is_positive or force and b.is_nonpositive is not False):
++                    result = log(a/b)
++                    print(f"  Returning: {result}")
++                    return result
++        
++        print(f"Returning Add(*other) = {Add(*other)}")
++        return Add(*other)
++
++    return bottom_up(expr, f)
++
++# Create the expression log(3) - log(2)
++expr = log(3) - log(2)
++print("Original expression:", expr)
++
++# Apply our debug version of logcombine to the expression
++result = debug_logcombine(expr, force=True)
++print("\nFinal result:", result)
++
++# Expected result: log(3/2)
++expected = log(3/2)
++print("Expected result:", expected)
++
++# Check if they are equal
++print("Are they equal?", result == expected)
+\ No newline at end of file
+diff --git a/debug_logcombine_internal.py b/debug_logcombine_internal.py
+new file mode 100644
+index 0000000000..06979c9975
+--- /dev/null
++++ b/debug_logcombine_internal.py
+@@ -0,0 +1,115 @@
++from sympy import log, symbols, S, Mul, Add
++from sympy.simplify.simplify import logcombine, bottom_up
++
++# Create a modified version of the logcombine function with debug prints
++def debug_logcombine(expr, force=False):
++    def f(rv):
++        print(f"Processing: {rv}")
++        if not (rv.is_Add or rv.is_Mul):
++            print(f"Not Add or Mul, returning: {rv}")
++            return rv
++
++        def gooda(a):
++            # bool to tell whether the leading ``a`` in ``a*log(x)``
++            # could appear as log(x**a)
++            result = (a is not S.NegativeOne and  # -1 *could* go, but we disallow
++                (a.is_real or force and a.is_real is not False))
++            print(f"gooda({a}) = {result}")
++            return result
++
++        def goodlog(l):
++            # bool to tell whether log ``l``'s argument can combine with others
++            a = l.args[0]
++            result = a.is_positive or force and a.is_nonpositive is not False
++            print(f"goodlog({l}) = {result}")
++            return result
++
++        other = []
++        logs = []
++        log1 = {}
++        for a in Add.make_args(rv):
++            print(f"Processing Add arg: {a}")
++            if isinstance(a, log) and goodlog(a):
++                print(f"  Adding to log1[()]: {a}")
++                if () not in log1:
++                    log1[()] = []
++                log1[()].append(([], a))
++            elif not a.is_Mul:
++                print(f"  Adding to other: {a}")
++                other.append(a)
++            else:
++                ot = []
++                co = []
++                lo = []
++                for ai in a.args:
++                    print(f"  Processing Mul arg: {ai}")
++                    if ai.is_Rational and ai < 0:
++                        print(f"    Adding to ot: {S.NegativeOne}")
++                        ot.append(S.NegativeOne)
++                        print(f"    Adding to co: {-ai}")
++                        co.append(-ai)
++                    elif isinstance(ai, log) and goodlog(ai):
++                        print(f"    Adding to lo: {ai}")
++                        lo.append(ai)
++                    elif gooda(ai):
++                        print(f"    Adding to co: {ai}")
++                        co.append(ai)
++                    else:
++                        print(f"    Adding to ot: {ai}")
++                        ot.append(ai)
++                if len(lo) > 1:
++                    print(f"  Multiple logs, adding to logs: {(ot, co, lo)}")
++                    logs.append((ot, co, lo))
++                elif lo:
++                    print(f"  Single log, adding to log1[{tuple(ot)}]: {(co, lo[0])}")
++                    if tuple(ot) not in log1:
++                        log1[tuple(ot)] = []
++                    log1[tuple(ot)].append((co, lo[0]))
++                else:
++                    print(f"  No logs, adding to other: {a}")
++                    other.append(a)
++
++        print(f"After processing args:")
++        print(f"  other = {other}")
++        print(f"  logs = {logs}")
++        print(f"  log1 = {log1}")
++
++        # if there is only one log at each coefficient and none have
++        # an exponent to place inside the log then there is nothing to do
++        if not logs and all(len(log1.get(k, [])) == 1 and log1.get(k, [[]])[0][0] == [] for k in log1):
++            print("Nothing to do, returning original expression")
++            return rv
++
++        print("Continuing with log combination...")
++        
++        # Handle the case of log(a) - log(b) = log(a/b)
++        if len(other) == 0 and len(log1) == 2 and () in log1 and (S.NegativeOne,) in log1:
++            print("Found log(a) - log(b) pattern!")
++            if len(log1[()]) == 1 and len(log1[(S.NegativeOne,)]) == 1:
++                a = log1[()][0][1].args[0]
++                b = log1[(S.NegativeOne,)][0][1].args[0]
++                print(f"a = {a}, b = {b}")
++                if (a.is_positive or force and a.is_nonpositive is not False) and \
++                   (b.is_positive or force and b.is_nonpositive is not False):
++                    result = log(a/b)
++                    print(f"Returning: {result}")
++                    return result
++
++        return rv
++
++    return bottom_up(expr, f)
++
++# Create the expression log(3) - log(2)
++expr = log(3) - log(2)
++print("Original expression:", expr)
++
++# Apply our debug version of logcombine to the expression
++result = debug_logcombine(expr, force=True)
++print("\nFinal result:", result)
++
++# Expected result: log(3/2)
++expected = log(3/2)
++print("Expected result:", expected)
++
++# Check if they are equal
++print("Are they equal?", result == expected)
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..d830f4b8b2
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,16 @@
++from sympy import log, symbols, logcombine
++
++# Create the expression log(3) - log(2)
++expr = log(3) - log(2)
++print("Original expression:", expr)
++
++# Apply logcombine to the expression
++result = logcombine(expr)
++print("After logcombine:", result)
++
++# Expected result: log(3/2)
++expected = log(3/2)
++print("Expected result:", expected)
++
++# Check if they are equal
++print("Are they equal?", result == expected)
+\ No newline at end of file
+diff --git a/sympy/simplify/simplify.py b/sympy/simplify/simplify.py
+index 1acc00be3a..b486e096c0 100644
+--- a/sympy/simplify/simplify.py
++++ b/sympy/simplify/simplify.py
+@@ -997,6 +997,19 @@ def goodlog(l):
+                 other.append(num*log(log1.pop(num).args[0]/log1.pop(den).args[0]))
+             else:
+                 other.append(k*log1.pop(k))
++                
++        # Handle the case of log(a) - log(b) = log(a/b)
++        # Check if we have exactly two keys in log1: () and (S.NegativeOne,)
++        if len(other) == 0 and len(log1) == 2 and () in log1 and (S.NegativeOne,) in log1:
++            # Check if each key has exactly one log term
++            if len(log1[()]) == 1 and len(log1[(S.NegativeOne,)]) == 1:
++                # Get the arguments of the logs
++                a = log1[()][0][1].args[0]
++                b = log1[(S.NegativeOne,)][0][1].args[0]
++                # Check if the arguments are positive or can be assumed positive
++                if (a.is_positive or force and a.is_nonpositive is not False) and \
++                   (b.is_positive or force and b.is_nonpositive is not False):
++                    return log(a/b)
+ 
+         return Add(*other)
+ 

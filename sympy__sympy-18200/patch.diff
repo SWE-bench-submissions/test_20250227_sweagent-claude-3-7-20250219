@@ -1,0 +1,20 @@
+diff --git a/sympy/sets/handlers/intersection.py b/sympy/sets/handlers/intersection.py
+index 8710b6db17..d61d40b490 100644
+--- a/sympy/sets/handlers/intersection.py
++++ b/sympy/sets/handlers/intersection.py
+@@ -252,8 +252,13 @@ def intersection_sets(self, other): # noqa:F811
+                 return
+             else:
+                 soln, solm = solns[0]
+-                (t,) = soln.free_symbols
+-                expr = fn.subs(n, soln.subs(t, n))
++                # Handle case when soln is an integer (has no free_symbols)
++                if hasattr(soln, 'free_symbols') and soln.free_symbols:
++                    (t,) = soln.free_symbols
++                    expr = fn.subs(n, soln.subs(t, n))
++                else:
++                    # If soln is a constant (like 0), just substitute directly
++                    expr = fn.subs(n, soln)
+                 return imageset(Lambda(n, expr), S.Integers)
+ 
+     if other == S.Reals:

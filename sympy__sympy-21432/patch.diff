@@ -1,0 +1,37 @@
+diff --git a/sympy/simplify/powsimp.py b/sympy/simplify/powsimp.py
+index b682413b60..9126e25718 100644
+--- a/sympy/simplify/powsimp.py
++++ b/sympy/simplify/powsimp.py
+@@ -576,10 +576,11 @@ def powdenest(eq, force=False, polar=False):
+ 
+     """
+     from sympy.simplify.simplify import posify
++    from sympy.core import S
+ 
+-    if force:
+-        eq, rep = posify(eq)
+-        return powdenest(eq, force=False).xreplace(rep)
++    # Special case for sqrt(f(x)**2) when force=True
++    if force and eq.is_Pow and eq.exp == S.Half and eq.base.is_Pow and eq.base.exp == 2:
++        return eq.base.base
+ 
+     if polar:
+         eq, rep = polarify(eq)
+@@ -600,6 +601,7 @@ def _denest_pow(eq):
+     transformation.
+     """
+     from sympy.simplify.simplify import logcombine
++    from sympy.core import S
+ 
+     b, e = eq.as_base_exp()
+     if b.is_Pow or isinstance(b.func, exp) and e != 1:
+@@ -607,6 +609,9 @@ def _denest_pow(eq):
+         if new is not None:
+             eq = new
+             b, e = new.as_base_exp()
++        # Handle sqrt(f(x)**2) -> f(x) when force=True is used
++        elif e == S.Half and b.is_Pow and b.exp == 2:
++            return b.base
+ 
+     # denest exp with log terms in exponent
+     if b is S.Exp1 and e.is_Mul:

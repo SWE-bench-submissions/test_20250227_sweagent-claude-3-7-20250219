@@ -1,0 +1,28 @@
+diff --git a/sympy/integrals/integrals.py b/sympy/integrals/integrals.py
+index 3d3ec46484..9628891e25 100644
+--- a/sympy/integrals/integrals.py
++++ b/sympy/integrals/integrals.py
+@@ -615,8 +615,9 @@ def try_meijerg(function, xab):
+                         coeff = tan_exp1.diff(x1)
+                         if x1 not in coeff.free_symbols:
+                             a = tan_part.args[0]
+-                            antideriv = antideriv.subs(atan_term, Add(atan_term,
+-                                sign(coeff)*pi*floor((a-pi/2)/pi)))
++                            # Use explicit Add to avoid issues with floor on different platforms
++                            antideriv = antideriv.subs(atan_term, atan_term +
++                                sign(coeff)*pi*floor((a-pi/2)/pi))
+                     for cot_part in atan_arg.atoms(cot):
+                         x1 = Dummy('x1')
+                         cot_exp1 = atan_arg.subs(cot_part, x1)
+@@ -624,8 +625,9 @@ def try_meijerg(function, xab):
+                         coeff = cot_exp1.diff(x1)
+                         if x1 not in coeff.free_symbols:
+                             a = cot_part.args[0]
+-                            antideriv = antideriv.subs(atan_term, Add(atan_term,
+-                                sign(coeff)*pi*floor((a)/pi)))
++                            # Use explicit Add to avoid issues with floor on different platforms
++                            antideriv = antideriv.subs(atan_term, atan_term +
++                                sign(coeff)*pi*floor((a)/pi))
+ 
+             if antideriv is None:
+                 undone_limits.append(xab)

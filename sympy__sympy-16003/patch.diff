@@ -1,0 +1,147 @@
+diff --git a/sympy/printing/mathml.py b/sympy/printing/mathml.py
+index 3f8b8d49e0..670790c0a9 100644
+--- a/sympy/printing/mathml.py
++++ b/sympy/printing/mathml.py
+@@ -839,39 +839,112 @@ def _print_Number(self, e):
+         return x
+ 
+     def _print_Derivative(self, e):
+-        mrow = self.dom.createElement('mrow')
+-        x = self.dom.createElement('mo')
++        # Create the derivative symbol based on whether it requires partial or not
+         if requires_partial(e):
+-            x.appendChild(self.dom.createTextNode('&#x2202;'))
+-            y = self.dom.createElement('mo')
+-            y.appendChild(self.dom.createTextNode('&#x2202;'))
++            diff_symbol = '&#x2202;'
+         else:
+-            x.appendChild(self.dom.createTextNode(self.mathml_tag(e)))
+-            y = self.dom.createElement('mo')
+-            y.appendChild(self.dom.createTextNode(self.mathml_tag(e)))
+-
+-        brac = self.dom.createElement('mfenced')
+-        brac.appendChild(self._print(e.expr))
+-        mrow = self.dom.createElement('mrow')
+-        mrow.appendChild(x)
+-        mrow.appendChild(brac)
+-
+-        for sym in e.variables:
+-            frac = self.dom.createElement('mfrac')
+-            m = self.dom.createElement('mrow')
+-            x = self.dom.createElement('mo')
+-            if requires_partial(e):
+-                x.appendChild(self.dom.createTextNode('&#x2202;'))
++            diff_symbol = self.mathml_tag(e)
++            
++        # Create the numerator with the derivative symbol and power if needed
++        numerator = self.dom.createElement('mrow')
++        diff_op = self.dom.createElement('mo')
++        diff_op.appendChild(self.dom.createTextNode(diff_symbol))
++        numerator.appendChild(diff_op)
++        
++        # Count total derivatives
++        total_deriv = sum(n for _, n in e.variable_count)
++        
++        # Add the power if there's more than one derivative
++        if total_deriv > 1:
++            sup = self.dom.createElement('msup')
++            base = self.dom.createElement('mo')
++            base.appendChild(self.dom.createTextNode(diff_symbol))
++            power = self.dom.createElement('mn')
++            power.appendChild(self.dom.createTextNode(str(total_deriv)))
++            sup.appendChild(base)
++            sup.appendChild(power)
++            numerator = self.dom.createElement('mrow')
++            numerator.appendChild(sup)
++        
++        # Create the denominator with all variables
++        denominator = self.dom.createElement('mrow')
++        
++        # Process variables in reverse order, just like the LaTeX printer
++        variables = list(reversed(e.variable_count))
++        
++        # Add each variable to the denominator
++        first = True
++        for var, count in variables:
++            if not first:
++                # Add a space between variables
++                space = self.dom.createElement('mspace')
++                space.setAttribute('width', '0.167em')
++                denominator.appendChild(space)
++            else:
++                first = False
++                
++            # Add the differential symbol
++            diff_part = self.dom.createElement('mo')
++            diff_part.appendChild(self.dom.createTextNode(diff_symbol))
++            denominator.appendChild(diff_part)
++            
++            # Add the variable with power if needed
++            if count > 1:
++                # Create a superscript for the variable
++                var_elem = self._print(var)
++                sup = self.dom.createElement('msup')
++                sup.appendChild(var_elem)
++                power = self.dom.createElement('mn')
++                power.appendChild(self.dom.createTextNode(str(count)))
++                sup.appendChild(power)
++                denominator.appendChild(sup)
+             else:
+-                x.appendChild(self.dom.createTextNode(self.mathml_tag(e)))
+-            y = self._print(sym)
+-            m.appendChild(x)
+-            m.appendChild(y)
+-            frac.appendChild(mrow)
+-            frac.appendChild(m)
+-            mrow = frac
+-
+-        return frac
++                # Just add the variable
++                var_elem = self._print(var)
++                denominator.appendChild(var_elem)
++        
++        # Create the fraction
++        frac = self.dom.createElement('mfrac')
++        frac.appendChild(numerator)
++        frac.appendChild(denominator)
++        
++        # Create the function part
++        func = self.dom.createElement('mrow')
++        
++        # Determine if the function should be on a separate line
++        # For complex expressions or when there are many variables, put the function on a separate line
++        if total_deriv > 3 or len(str(e.expr)) > 20:
++            # Create a vertical stack with the fraction on top and the function below
++            mfrac_wrapper = self.dom.createElement('mrow')
++            mfrac_wrapper.appendChild(frac)
++            
++            # Add the function expression below
++            brac = self.dom.createElement('mfenced')
++            brac.appendChild(self._print(e.expr))
++            
++            # Create a vertical stack
++            mstack = self.dom.createElement('mrow')
++            mstack.appendChild(mfrac_wrapper)
++            
++            # Add some vertical space
++            mspace = self.dom.createElement('mspace')
++            mspace.setAttribute('height', '0.5ex')
++            mstack.appendChild(mspace)
++            
++            # Add the function
++            mstack.appendChild(brac)
++            
++            func.appendChild(mstack)
++        else:
++            # For simpler expressions, keep the function on the same line
++            func.appendChild(frac)
++            
++            # Add the function expression
++            brac = self.dom.createElement('mfenced')
++            brac.appendChild(self._print(e.expr))
++            func.appendChild(brac)
++        
++        return func
+ 
+     def _print_Function(self, e):
+         mrow = self.dom.createElement('mrow')

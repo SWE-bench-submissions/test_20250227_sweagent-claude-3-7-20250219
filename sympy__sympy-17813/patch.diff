@@ -1,0 +1,21 @@
+diff --git a/sympy/sets/handlers/intersection.py b/sympy/sets/handlers/intersection.py
+index 51bd413f99..f935276884 100644
+--- a/sympy/sets/handlers/intersection.py
++++ b/sympy/sets/handlers/intersection.py
+@@ -248,13 +248,9 @@ def intersection_sets(self, other):
+             nsol = solns[0][0]  # since 'a' < 'b', nsol is first
+             t = nsol.free_symbols.pop()  # diophantine supplied symbol
+             nsol = nsol.subs(t, n)
+-            if nsol != n:
+-                # if nsol == n and we know were are working with
+-                # a base_set of Integers then this was an unevaluated
+-                # ImageSet representation of Integers, otherwise
+-                # it is a new ImageSet intersection with a subset
+-                # of integers
+-                nsol = f.subs(n, nsol)
++            # Always substitute nsol into f, regardless of whether nsol == n
++            # This ensures we preserve the original ImageSet structure
++            nsol = f.subs(n, nsol)
+             return imageset(Lambda(n, nsol), S.Integers)
+ 
+     if other == S.Reals:

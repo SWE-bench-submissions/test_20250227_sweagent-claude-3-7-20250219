@@ -1,0 +1,69 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 05d22d0c8c..a38b5714f1 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -864,6 +864,31 @@ def _print_im(self, expr, exp=None):
+         tex = r"\Im{%s}" % self.parenthesize(expr.args[0], PRECEDENCE['Func'])
+ 
+         return self._do_exponent(tex, exp)
++        
++    def _print_log(self, expr, exp=None):
++        """
++        Handles the natural logarithm function correctly in LaTeX.
++        If there's only one argument, it's assumed to be the natural logarithm,
++        which should be rendered as \ln in LaTeX.
++        """
++        if len(expr.args) == 1:
++            # Natural logarithm case
++            tex = r"\ln"
++        else:
++            # Logarithm with base case
++            tex = r"\log"
++            
++        if exp is not None:
++            tex = r'%s^{%s}' % (tex, exp)
++            
++        if self._settings['fold_func_brackets'] and \
++            len(expr.args) == 1 and \
++            not self._needs_function_brackets(expr.args[0]):
++            tex += r" {%s}" % self._print(expr.args[0])
++        else:
++            tex += r"{\left (%s \right )}" % ",".join([self._print(arg) for arg in expr.args])
++            
++        return tex
+ 
+     def _print_Not(self, e):
+         from sympy import Equivalent, Implies
+diff --git a/sympy/printing/tests/test_latex.py b/sympy/printing/tests/test_latex.py
+index 97c00f7e4b..eb47f963d2 100644
+--- a/sympy/printing/tests/test_latex.py
++++ b/sympy/printing/tests/test_latex.py
+@@ -139,7 +139,7 @@ def test_latex_basic():
+         r"x_i \Rightarrow y_i"
+ 
+     p = Symbol('p', positive=True)
+-    assert latex(exp(-p)*log(p)) == r"e^{- p} \log{\left (p \right )}"
++    assert latex(exp(-p)*log(p)) == r"e^{- p} \ln{\left (p \right )}"
+ 
+ 
+ def test_latex_builtins():
+@@ -576,7 +576,7 @@ def test_latex_subs():
+ 
+ 
+ def test_latex_integrals():
+-    assert latex(Integral(log(x), x)) == r"\int \log{\left (x \right )}\, dx"
++    assert latex(Integral(log(x), x)) == r"\int \ln{\left (x \right )}\, dx"
+     assert latex(Integral(x**2, (x, 0, 1))) == r"\int_{0}^{1} x^{2}\, dx"
+     assert latex(Integral(x**2, (x, 10, 20))) == r"\int_{10}^{20} x^{2}\, dx"
+     assert latex(Integral(
+@@ -1023,8 +1023,8 @@ def test_latex_mul_symbol():
+ 
+ def test_latex_issue_4381():
+     y = 4*4**log(2)
+-    assert latex(y) == r'4 \cdot 4^{\log{\left (2 \right )}}'
+-    assert latex(1/y) == r'\frac{1}{4 \cdot 4^{\log{\left (2 \right )}}}'
++    assert latex(y) == r'4 \cdot 4^{\ln{\left (2 \right )}}'
++    assert latex(1/y) == r'\frac{1}{4 \cdot 4^{\ln{\left (2 \right )}}}'
+ 
+ 
+ def test_latex_issue_4576():

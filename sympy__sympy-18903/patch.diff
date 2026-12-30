@@ -1,0 +1,64 @@
+diff --git a/sympy/functions/elementary/integers.py b/sympy/functions/elementary/integers.py
+index 31a5d25105..4f112ca6fb 100644
+--- a/sympy/functions/elementary/integers.py
++++ b/sympy/functions/elementary/integers.py
+@@ -121,6 +121,7 @@ class floor(RoundFunction):
+ 
+     @classmethod
+     def _eval_number(cls, arg):
++        from sympy import Add
+         if arg.is_Number:
+             return arg.floor()
+         elif any(isinstance(i, j)
+@@ -128,6 +129,21 @@ def _eval_number(cls, arg):
+             return arg
+         if arg.is_NumberSymbol:
+             return arg.approximation_interval(Integer)[0]
++        
++        # Handle nested floor functions in expressions
++        if isinstance(arg, Add):
++            floorargs = []
++            nonfloorargs = []
++            for term in arg.args:
++                if isinstance(term, floor):
++                    floorargs.append(term)
++                else:
++                    nonfloorargs.append(term)
++            if floorargs:
++                if len(floorargs) == 1 and len(nonfloorargs) == 1 and nonfloorargs[0].is_Integer:
++                    # Special case for floor(floor(x) + n) where n is an integer
++                    return floorargs[0] + nonfloorargs[0]
++                return Add(*floorargs) + floor(Add(*nonfloorargs))
+ 
+     def _eval_nseries(self, x, n, logx):
+         r = self.subs(x, 0)
+@@ -256,6 +272,7 @@ class ceiling(RoundFunction):
+ 
+     @classmethod
+     def _eval_number(cls, arg):
++        from sympy import Add
+         if arg.is_Number:
+             return arg.ceiling()
+         elif any(isinstance(i, j)
+@@ -263,6 +280,21 @@ def _eval_number(cls, arg):
+             return arg
+         if arg.is_NumberSymbol:
+             return arg.approximation_interval(Integer)[1]
++            
++        # Handle nested ceiling functions in expressions
++        if isinstance(arg, Add):
++            ceilingargs = []
++            nonceilingargs = []
++            for term in arg.args:
++                if isinstance(term, ceiling):
++                    ceilingargs.append(term)
++                else:
++                    nonceilingargs.append(term)
++            if ceilingargs:
++                if len(ceilingargs) == 1 and len(nonceilingargs) == 1 and nonceilingargs[0].is_Integer:
++                    # Special case for ceiling(ceiling(x) + n) where n is an integer
++                    return ceilingargs[0] + nonceilingargs[0]
++                return Add(*ceilingargs) + ceiling(Add(*nonceilingargs))
+ 
+     def _eval_nseries(self, x, n, logx):
+         r = self.subs(x, 0)

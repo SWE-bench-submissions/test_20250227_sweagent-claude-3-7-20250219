@@ -1,0 +1,59 @@
+diff --git a/sympy/printing/lambdarepr.py b/sympy/printing/lambdarepr.py
+index 8f60434e89..be911a96e0 100644
+--- a/sympy/printing/lambdarepr.py
++++ b/sympy/printing/lambdarepr.py
+@@ -51,6 +51,9 @@ def _print_ITE(self, expr):
+         ]
+         return ''.join(result)
+ 
++    def _print_Identity(self, expr):
++        return "numpy.eye(%s)" % self._print(expr.args[0])
++
+     def _print_NumberSymbol(self, expr):
+         return str(expr)
+ 
+@@ -88,6 +91,10 @@ class NumExprPrinter(LambdaPrinter):
+         'complex' : 'complex',
+         'contains' : 'contains',
+     }
++    
++    def _print_Identity(self, expr):
++        # NumExpr doesn't have a direct identity function, so we'll raise an error
++        raise TypeError("numexpr does not support Identity matrices. Use a different module.")
+ 
+     def _print_ImaginaryUnit(self, expr):
+         return '1j'
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 0ce283b18b..c1d563149d 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -721,7 +721,7 @@ def _print_Symbol(self, expr):
+     _print_RandomSymbol = _print_Symbol
+ 
+     def _print_Identity(self, expr):
+-        return "I"
++        return "Identity(%s)" % self._print(expr.args[0])
+ 
+     def _print_ZeroMatrix(self, expr):
+         return "0"
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index a940509b47..69e7c59827 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -22,8 +22,14 @@
+ # by simple variable maps, like I => 1j
+ MATH_DEFAULT = {}
+ MPMATH_DEFAULT = {}
+-NUMPY_DEFAULT = {"I": 1j}
+-SCIPY_DEFAULT = {"I": 1j}
++NUMPY_DEFAULT = {
++    "I": 1j,  # Keep the original I definition for backward compatibility
++    "Identity": lambda n: __import__("numpy").eye(n) if isinstance(n, int) else __import__("numpy").eye(2)  # Default to 2x2 for symbolic dimensions
++}
++SCIPY_DEFAULT = {
++    "I": 1j,  # Keep the original I definition for backward compatibility
++    "Identity": lambda n: __import__("numpy").eye(n) if isinstance(n, int) else __import__("numpy").eye(2)  # Default to 2x2 for symbolic dimensions
++}
+ TENSORFLOW_DEFAULT = {}
+ SYMPY_DEFAULT = {}
+ NUMEXPR_DEFAULT = {}

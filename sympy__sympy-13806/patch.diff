@@ -1,0 +1,192 @@
+diff --git a/sympy/core/sympify.py b/sympy/core/sympify.py
+index cbc5cad3a7..ed13be8a98 100644
+--- a/sympy/core/sympify.py
++++ b/sympy/core/sympify.py
+@@ -88,6 +88,7 @@ def sympify(a, locals=None, convert_xor=True, strict=False, rational=False,
+        - strings (like "0.09" or "2e-19")
+        - booleans, including ``None`` (will leave ``None`` unchanged)
+        - lists, sets or tuples containing any of the above
++       - LaTeX degree notation like \[{90^^\circ }\] which is converted to radians
+ 
+     .. warning::
+         Note that this function uses ``eval``, and thus shouldn't be used on
+@@ -337,6 +338,98 @@ def sympify(a, locals=None, convert_xor=True, strict=False, rational=False,
+             # Not all iterables are rebuildable with their type.
+             pass
+ 
++    # Check for LaTeX degree notation like \[{90^^\circ }\]
++    import re
++    if isinstance(a, string_types):
++        # Special case for raw strings with backslashes
++        if isinstance(a, str) and '\\' in a:
++            # Try to directly match the pattern for degree notation
++            # with various formats
++            for pattern in [
++                r'\[{(\d+)\^\^\\circ\s*}\]',     # [{90^^\\circ }]
++                r'\\\[{(\d+)\^\^\\circ\s*}\\\]', # \[{90^^\\circ }\]
++                r'\[{(\d+)\^\^circ\s*}\]',       # [{90^^circ }]
++                r'\\\[{(\d+)\^\^circ\s*}\\\]'    # \[{90^^circ }\]
++            ]:
++                match = re.search(pattern, a)
++                if match:
++                    degrees = int(match.group(1))
++                    from sympy import pi
++                    
++                    # Convert to radians (pi/n)
++                    if degrees % 180 == 0:
++                        # For multiples of 180, use simpler form
++                        n = degrees // 180
++                        if n == 0:
++                            return 0
++                        elif n == 1:
++                            return pi
++                        else:
++                            return n * pi
++                    else:
++                        # For other angles, use pi/n or n*pi/d form
++                        if degrees % 90 == 0:
++                            n = degrees // 90
++                            if n == 1:
++                                return pi / 2
++                            else:
++                                return n * pi / 2
++                        else:
++                            # General case: degrees * pi / 180
++                            from sympy import Rational, S
++                            # For common angles, use exact values
++                            if degrees == 45:
++                                return pi / S(4)
++                            elif degrees == 30:
++                                return pi / S(6)
++                            elif degrees == 60:
++                                return pi / S(3)
++                            else:
++                                return Rational(degrees, 180) * pi
++        
++        # For non-raw strings or if the above didn't match
++        # Try to handle the string after it's been processed by Python
++        # This will catch cases where the backslashes have been interpreted
++        for pattern in [
++            r'\[{(\d+)\^+\\?circ\s*}\]',     # [{90^^circ }] or [{90^^\\circ }]
++            r'\\?\[{(\d+)\^+\\?circ\s*}\\?\]' # \[{90^^circ }\] or \[{90^^\\circ }\]
++        ]:
++            match = re.search(pattern, a)
++            if match:
++                degrees = int(match.group(1))
++                from sympy import pi
++                
++                # Convert to radians (pi/n)
++                if degrees % 180 == 0:
++                    # For multiples of 180, use simpler form
++                    n = degrees // 180
++                    if n == 0:
++                        return 0
++                    elif n == 1:
++                        return pi
++                    else:
++                        return n * pi
++                else:
++                    # For other angles, use pi/n or n*pi/d form
++                    if degrees % 90 == 0:
++                        n = degrees // 90
++                        if n == 1:
++                            return pi / 2
++                        else:
++                            return n * pi / 2
++                    else:
++                        # General case: degrees * pi / 180
++                        from sympy import Rational, S
++                        # For common angles, use exact values
++                        if degrees == 45:
++                            return pi / S(4)
++                        elif degrees == 30:
++                            return pi / S(6)
++                        elif degrees == 60:
++                            return pi / S(3)
++                        else:
++                            return Rational(degrees, 180) * pi
++
+     # At this point we were given an arbitrary expression
+     # which does not inherit from Basic and doesn't implement
+     # _sympy_ (which is a canonical and robust way to convert
+diff --git a/sympy/parsing/sympy_parser.py b/sympy/parsing/sympy_parser.py
+index 25a3b54146..3101e463b5 100644
+--- a/sympy/parsing/sympy_parser.py
++++ b/sympy/parsing/sympy_parser.py
+@@ -773,10 +773,75 @@ def convert_equals_signs(result, local_dict, global_dict):
+     return result
+ 
+ 
++def convert_latex_degrees(tokens, local_dict, global_dict):
++    """Converts LaTeX degree notation like \[{90^^\circ }\] to the equivalent in radians (pi/2 for 90 degrees)."""
++    import re
++    result = []
++    i = 0
++    
++    # First, let's preprocess the tokens to handle the raw string with backslashes
++    processed_tokens = []
++    for toknum, tokval in tokens:
++        if toknum == STRING:
++            # Remove quotes and handle raw string
++            if tokval.startswith('r"') or tokval.startswith("r'"):
++                tokval = tokval[2:-1]  # Remove r" and closing "
++            else:
++                tokval = tokval[1:-1]  # Remove opening and closing quotes
++            processed_tokens.append((NAME, tokval))
++        else:
++            processed_tokens.append((toknum, tokval))
++    
++    tokens = processed_tokens
++    
++    while i < len(tokens):
++        toknum, tokval = tokens[i]
++        
++        # Check if this is a string or name that might contain LaTeX degree notation
++        if toknum == STRING or toknum == NAME:
++            # Look for patterns like [{90^^\circ }] or \[{90^^\circ }\]
++            # with variations in the number of ^ and presence of backslashes
++            match = re.search(r'\\?\[{(\d+)(\^+)\\?circ\s*}\]', tokval)
++            if match:
++                # Extract the degree value
++                degrees = int(match.group(1))
++                # Convert to radians (pi/n)
++                if degrees % 180 == 0:
++                    # For multiples of 180, use simpler form
++                    n = degrees // 180
++                    if n == 0:
++                        result.extend([(NAME, 'Integer'), (OP, '('), (NUMBER, '0'), (OP, ')')])
++                    elif n == 1:
++                        result.extend([(NAME, 'pi')])
++                    else:
++                        result.extend([(NUMBER, str(n)), (OP, '*'), (NAME, 'pi')])
++                else:
++                    # For other angles, use pi/n or n*pi/d form
++                    if degrees % 90 == 0:
++                        n = degrees // 90
++                        if n == 1:
++                            result.extend([(NAME, 'pi'), (OP, '/'), (NUMBER, '2')])
++                        else:
++                            result.extend([(NUMBER, str(n)), (OP, '*'), (NAME, 'pi'), (OP, '/'), (NUMBER, '2')])
++                    else:
++                        # General case: degrees * pi / 180
++                        result.extend([
++                            (NAME, 'Rational'), (OP, '('), 
++                            (NUMBER, str(degrees)), (OP, '*'), (NAME, 'pi'), (OP, ','), 
++                            (NUMBER, '180'), (OP, ')')
++                        ])
++            else:
++                result.append((toknum, tokval))
++        else:
++            result.append((toknum, tokval))
++        i += 1
++    
++    return result
++
+ #: Standard transformations for :func:`parse_expr`.
+ #: Inserts calls to :class:`Symbol`, :class:`Integer`, and other SymPy
+ #: datatypes and allows the use of standard factorial notation (e.g. ``x!``).
+-standard_transformations = (lambda_notation, auto_symbol, auto_number, factorial_notation)
++standard_transformations = (lambda_notation, auto_symbol, auto_number, factorial_notation, convert_latex_degrees)
+ 
+ 
+ def stringify_expr(s, local_dict, global_dict, transformations):

@@ -1,0 +1,50 @@
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index f95680bba8..f215fd2409 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -749,6 +749,45 @@ def _print_Identity(self, expr):
+             return "%s(%s)" % (self._module_format('numpy.eye'), self._print(expr.shape[0]))
+         else:
+             raise NotImplementedError("Symbolic matrix dimensions are not yet supported for identity matrices")
++            
++    def _print_DiagonalMatrix(self, expr):
++        return "%s(%s)" % (self._module_format('numpy.diag'), self._print(expr.arg))
++        
++    def _print_DiagonalOf(self, expr):
++        return "%s(%s)" % (self._module_format('numpy.diag'), self._print(expr.arg))
++        
++    def _print_DiagMatrix(self, expr):
++        return "%s(%s)" % (self._module_format('numpy.diag'), self._print(expr._vector))
++        
++    def _print_ZeroMatrix(self, expr):
++        return "%s(%s)" % (self._module_format('numpy.zeros'), self._print(expr.shape))
++        
++    def _print_OneMatrix(self, expr):
++        return "%s(%s)" % (self._module_format('numpy.ones'), self._print(expr.shape))
++        
++    def _print_FunctionMatrix(self, expr):
++        # Create a numpy array using vectorize and meshgrid
++        i, j = expr.lamda.variables
++        rows, cols = expr.shape
++        return "{0}(lambda {1}, {2}: {3})(*{4}({5}({6}), {5}({7})))".format(
++            self._module_format('numpy.vectorize'),
++            i, j, self._print(expr.lamda.expr),
++            self._module_format('numpy.meshgrid'),
++            self._module_format('numpy.arange'),
++            self._print(rows),
++            self._print(cols)
++        )
++        
++    def _print_Adjoint(self, expr):
++        return "%s(%s).conj()" % (self._module_format('numpy.transpose'), self._print(expr.arg))
++        
++    def _print_HadamardProduct(self, expr):
++        args = [self._print(arg) for arg in expr.args]
++        return " * ".join(args)
++        
++    def _print_KroneckerProduct(self, expr):
++        args = [self._print(arg) for arg in expr.args]
++        return "%s(%s)" % (self._module_format('numpy.kron'), ", ".join(args))
+ 
+     def _print_BlockMatrix(self, expr):
+         return '{0}({1})'.format(self._module_format('numpy.block'),

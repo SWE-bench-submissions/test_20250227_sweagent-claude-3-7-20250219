@@ -1,0 +1,94 @@
+diff --git a/sympy/polys/domains/fractionfield.py b/sympy/polys/domains/fractionfield.py
+index 53b9e9b083..1d0a417ad3 100644
+--- a/sympy/polys/domains/fractionfield.py
++++ b/sympy/polys/domains/fractionfield.py
+@@ -75,7 +75,17 @@ def to_sympy(self, a):
+ 
+     def from_sympy(self, a):
+         """Convert SymPy's expression to `dtype`. """
+-        return self.field.from_expr(a)
++        try:
++            return self.field.from_expr(a)
++        except (CoercionFailed, GeneratorsError):
++            # Try to convert via the domain's polynomial ring if possible
++            if hasattr(self.domain, 'ring') and hasattr(self.domain.ring, 'from_expr'):
++                try:
++                    poly = self.domain.ring.from_expr(a)
++                    return self.field.field_new(poly)
++                except (CoercionFailed, GeneratorsError):
++                    pass
++            raise
+ 
+     def from_ZZ_python(K1, a, K0):
+         """Convert a Python `int` object to `dtype`. """
+@@ -115,7 +125,16 @@ def from_PolynomialRing(K1, a, K0):
+         try:
+             return K1.new(a)
+         except (CoercionFailed, GeneratorsError):
+-            return None
++            # Try to convert via the field's ring
++            try:
++                return K1.field.field_new(a)
++            except (CoercionFailed, GeneratorsError):
++                # If direct conversion fails, try via the expression
++                try:
++                    expr = a.as_expr()
++                    return K1.from_sympy(expr)
++                except (CoercionFailed, GeneratorsError):
++                    return None
+ 
+     def from_FractionField(K1, a, K0):
+         """Convert a rational function to ``dtype``. """
+diff --git a/sympy/polys/fields.py b/sympy/polys/fields.py
+index eefdd6b57c..3ef29704de 100644
+--- a/sympy/polys/fields.py
++++ b/sympy/polys/fields.py
+@@ -19,7 +19,7 @@
+ from sympy.polys.domains.polynomialring import PolynomialRing
+ from sympy.polys.constructor import construct_domain
+ from sympy.polys.orderings import lex
+-from sympy.polys.polyerrors import CoercionFailed
++from sympy.polys.polyerrors import CoercionFailed, GeneratorsError
+ from sympy.polys.polyoptions import build_options
+ from sympy.polys.polyutils import _parallel_dict_from_expr
+ from sympy.polys.rings import PolyElement
+@@ -193,17 +193,34 @@ def field_new(self, element):
+             else:
+                 raise NotImplementedError("conversion")
+         elif isinstance(element, PolyElement):
+-            denom, numer = element.clear_denoms()
+-            numer = numer.set_ring(self.ring)
+-            denom = self.ring.ground_new(denom)
+-            return self.raw_new(numer, denom)
++            try:
++                denom, numer = element.clear_denoms()
++                numer = numer.set_ring(self.ring)
++                denom = self.ring.ground_new(denom)
++                return self.raw_new(numer, denom)
++            except GeneratorsError:
++                # If we can't set the ring directly, try via the expression
++                try:
++                    expr = element.as_expr()
++                    # Use direct conversion to avoid recursion
++                    poly = self.ring.from_expr(expr)
++                    denom, numer = poly.clear_denoms()
++                    return self.raw_new(numer, denom)
++                except (CoercionFailed, GeneratorsError):
++                    raise GeneratorsError("unable to drop generators")
+         elif isinstance(element, tuple) and len(element) == 2:
+             numer, denom = list(map(self.ring.ring_new, element))
+             return self.new(numer, denom)
+         elif isinstance(element, str):
+             raise NotImplementedError("parsing")
+         elif isinstance(element, Expr):
+-            return self.from_expr(element)
++            try:
++                # Try to convert via the polynomial ring directly
++                poly = self.ring.from_expr(element)
++                denom, numer = poly.clear_denoms()
++                return self.raw_new(numer, denom)
++            except (CoercionFailed, GeneratorsError):
++                raise GeneratorsError("unable to drop generators")
+         else:
+             return self.ground_new(element)
+ 

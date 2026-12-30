@@ -1,0 +1,60 @@
+diff --git a/sympy/polys/rootoftools.py b/sympy/polys/rootoftools.py
+index 3368a3c3e5..02e1baf2d6 100644
+--- a/sympy/polys/rootoftools.py
++++ b/sympy/polys/rootoftools.py
+@@ -327,21 +327,50 @@ def __new__(cls, f, x, index=None, radicals=False, expand=True):
+         if roots is not None:
+             return roots[index]
+ 
+-        coeff, poly = preprocess_roots(poly)
+-        dom = poly.get_domain()
++        # Store the original generator
++        orig_gen = poly.gen
++        
++        coeff, poly_preprocessed = preprocess_roots(poly)
++        dom = poly_preprocessed.get_domain()
+ 
+         if not dom.is_ZZ:
+             raise NotImplementedError("CRootOf is not supported over %s" % dom)
+ 
+-        root = cls._indexed_root(poly, index)
+-        return coeff * cls._postprocess_root(root, radicals)
++        # Get the root using the preprocessed polynomial
++        root_poly, root_index = cls._indexed_root(poly_preprocessed, index)
++        
++        # If the generator changed during preprocessing, create a new polynomial with the original generator
++        if orig_gen != root_poly.gen:
++            # Create a new polynomial with the same expression but using the original generator
++            expr = root_poly.as_expr()
++            new_poly = PurePoly(expr.subs(root_poly.gen, orig_gen), orig_gen)
++            # Pass the tuple (new_poly, root_index) to _postprocess_root
++            root = (new_poly, root_index)
++        else:
++            # Pass the tuple (root_poly, root_index) to _postprocess_root
++            root = (root_poly, root_index)
++            
++        result = coeff * cls._postprocess_root(root, radicals)
++        
++        # If the result is a CRootOf, ensure it has the correct generator
++        if isinstance(result, cls) and result.poly.gen != orig_gen:
++            expr = result.poly.as_expr()
++            new_poly = PurePoly(expr.subs(result.poly.gen, orig_gen), orig_gen)
++            result = cls._new(new_poly, result.index)
++            
++        return result
+ 
+     @classmethod
+     def _new(cls, poly, index):
+         """Construct new ``CRootOf`` object from raw data. """
+         obj = Expr.__new__(cls)
+ 
+-        obj.poly = PurePoly(poly)
++        # Preserve the generator from the original polynomial
++        if isinstance(poly, PurePoly):
++            obj.poly = poly
++        else:
++            obj.poly = PurePoly(poly)
++
+         obj.index = index
+ 
+         try:

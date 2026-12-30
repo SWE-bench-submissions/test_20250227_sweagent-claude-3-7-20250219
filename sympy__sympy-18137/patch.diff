@@ -1,0 +1,36 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index f74693b470..f41e8224b9 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -668,6 +668,9 @@ def reversed(self):
+             self.stop - self.step, self.start - self.step, -self.step)
+ 
+     def _contains(self, other):
++        from sympy.core.logic import fuzzy_and
++        from sympy.core.relational import Eq
++        
+         if not self:
+             return S.false
+         if other.is_infinite:
+@@ -685,9 +688,19 @@ def _contains(self, other):
+             ref = self.stop
+         else:
+             return other.is_Integer
+-        if (ref - other) % self.step:  # off sequence
++            
++        # Handle symbolic values with step != 1
++        if other.has(Symbol) and self.step != 1:
++            # For symbolic values, we need to check if (ref - other) % step == 0
++            # We can't use Python's modulo operator directly as it will try to evaluate
++            # the truth value of the relational expression
++            mod_cond = Eq((ref - other) % self.step, 0)
++            return fuzzy_and([mod_cond, other >= self.inf, other <= self.sup])
++        elif (ref - other) % self.step:  # off sequence for concrete values
+             return S.false
+-        return _sympify(other >= self.inf and other <= self.sup)
++        
++        # Use fuzzy_and instead of Python's 'and' operator to handle symbolic expressions
++        return fuzzy_and([other >= self.inf, other <= self.sup])
+ 
+     def __iter__(self):
+         if self.has(Symbol):

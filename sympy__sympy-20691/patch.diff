@@ -1,0 +1,15 @@
+diff --git a/sympy/matrices/expressions/matexpr.py b/sympy/matrices/expressions/matexpr.py
+index e11946015c..3cc90d30e7 100644
+--- a/sympy/matrices/expressions/matexpr.py
++++ b/sympy/matrices/expressions/matexpr.py
+@@ -242,6 +242,10 @@ def adjoint(self):
+     def as_coeff_Mul(self, rational=False):
+         """Efficiently extract the coefficient of a product. """
+         return S.One, self
++        
++    def as_coeff_Add(self, rational=False):
++        """Efficiently extract the coefficient of a sum. """
++        return S.Zero, self
+ 
+     def conjugate(self):
+         return conjugate(self)

@@ -1,0 +1,30 @@
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index c965774780..12795097e8 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -3800,6 +3800,13 @@ class Catalan(with_metaclass(Singleton, NumberSymbol)):
+     >>> S.Catalan > 1
+     False
+ 
++    Catalan's constant can be rewritten in terms of a Sum:
++
++    >>> from sympy import Sum
++    >>> from sympy.abc import k
++    >>> S.Catalan.rewrite(Sum)
++    Sum((-1)**k/(2*k + 1)**2, (k, 0, oo))
++
+     References
+     ==========
+ 
+@@ -3823,6 +3830,11 @@ def _as_mpf_val(self, prec):
+         rv = mlib.from_man_exp(v, -prec - 10)
+         return mpf_norm(rv, prec)
+ 
++    def _eval_rewrite_as_Sum(self, **kwargs):
++        from sympy import Sum
++        from sympy.abc import k
++        return Sum((-1)**k / (2*k + 1)**2, (k, 0, S.Infinity))
++
+     def approximation_interval(self, number_cls):
+         if issubclass(number_cls, Integer):
+             return (S.Zero, S.One)

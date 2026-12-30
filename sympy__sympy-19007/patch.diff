@@ -1,0 +1,51 @@
+diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py
+index b821c42845..d65f15a55a 100644
+--- a/sympy/matrices/expressions/blockmatrix.py
++++ b/sympy/matrices/expressions/blockmatrix.py
+@@ -234,6 +234,46 @@ def transpose(self):
+ 
+     def _entry(self, i, j, **kwargs):
+         # Find row entry
++        from sympy.core.symbol import Symbol
++        from sympy.core.numbers import Integer
++        
++        # If indices are symbolic, we can't determine which block they belong to
++        if isinstance(i, Symbol) or isinstance(j, Symbol):
++            # Return an expression that preserves the block structure information
++            from sympy.core.expr import Expr
++            
++            class BlockMatrixElement(Expr):
++                def __new__(cls, matrix, i, j):
++                    return Expr.__new__(cls, matrix, i, j)
++                
++                @property
++                def matrix(self):
++                    return self.args[0]
++                
++                @property
++                def i(self):
++                    return self.args[1]
++                
++                @property
++                def j(self):
++                    return self.args[2]
++                
++                def _sympystr(self, printer):
++                    return f"{printer._print(self.matrix)}[{printer._print(self.i)}, {printer._print(self.j)}]"
++                
++                def _pretty(self, printer):
++                    from sympy.printing.pretty.stringpict import prettyForm
++                    pform = printer._print(self.matrix)
++                    i = printer._print(self.i)
++                    j = printer._print(self.j)
++                    subscript = prettyForm(*i.right(', '))
++                    subscript = prettyForm(*subscript.right(j))
++                    pform = prettyForm(*pform.below(subscript))
++                    return pform
++            
++            return BlockMatrixElement(self, i, j)
++        
++        # For numeric indices, proceed with the original logic
+         for row_block, numrows in enumerate(self.rowblocksizes):
+             if (i < numrows) != False:
+                 break

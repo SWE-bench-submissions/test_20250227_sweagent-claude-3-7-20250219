@@ -1,0 +1,15 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index 7b556d049a..d7ce17a5a8 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -253,8 +253,8 @@ def __new__(cls, flambda, *sets):
+ 
+         return Basic.__new__(cls, flambda, *sets)
+ 
+-    lamda = property(lambda self: self.args[0])
+-    base_set = property(lambda self: self.args[1])
++    lamda = property(lambda self: self.args[0] if self.args else None)
++    base_set = property(lambda self: self.args[1] if len(self.args) > 1 else None)
+ 
+     def __iter__(self):
+         already_seen = set()

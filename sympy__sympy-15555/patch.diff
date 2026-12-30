@@ -1,0 +1,33 @@
+diff --git a/sympy/ntheory/generate.py b/sympy/ntheory/generate.py
+index 0e544ab951..6f26ce9dec 100644
+--- a/sympy/ntheory/generate.py
++++ b/sympy/ntheory/generate.py
+@@ -442,7 +442,27 @@ def primepi(n):
+         primerange : Generate all primes in a given range
+         prime : Return the nth prime
+     """
+-    n = int(n)
++    from sympy.core.sympify import sympify
++    from sympy.core import Symbol, Expr
++    
++    # Sympify the input
++    n = sympify(n)
++    
++    # If n is a symbolic expression (not a number), return the unevaluated function
++    if isinstance(n, Expr) and not n.is_number:
++        from sympy.core.function import UndefinedFunction
++        # Just return the unevaluated function
++        # This will allow limit() to substitute the value and then evaluate
++        return UndefinedFunction('primepi')(n)
++    
++    # If n is a number but not an integer, use floor
++    if isinstance(n, Expr) and n.is_number and not n.is_Integer:
++        from sympy import floor
++        n = floor(n)
++    
++    # Convert to int and proceed
++    n = as_int(n)
++    
+     if n < 2:
+         return 0
+     if n <= sieve._list[-1]:

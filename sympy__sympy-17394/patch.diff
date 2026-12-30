@@ -1,0 +1,44 @@
+diff --git a/sympy/printing/lambdarepr.py b/sympy/printing/lambdarepr.py
+index 9304a573b0..81937c2e33 100644
+--- a/sympy/printing/lambdarepr.py
++++ b/sympy/printing/lambdarepr.py
+@@ -148,6 +148,26 @@ def doprint(self, expr):
+ for k in NumExprPrinter._numexpr_functions:
+     setattr(NumExprPrinter, '_print_%s' % k, NumExprPrinter._print_Function)
+ 
++class SciPyPrinter(LambdaPrinter):
++    """
++    Printer for SciPy-specific functions.
++    """
++    
++    def _print_lowergamma(self, expr):
++        """
++        Handles lowergamma(a, x) by converting to gamma(a) * gammainc(a, x)
++        """
++        a, x = expr.args
++        return f"gamma({self._print(a)}) * gammainc({self._print(a)}, {self._print(x)})"
++    
++    def _print_uppergamma(self, expr):
++        """
++        Handles uppergamma(a, x) by converting to gamma(a) * gammaincc(a, x)
++        """
++        a, x = expr.args
++        return f"gamma({self._print(a)}) * gammaincc({self._print(a)}, {self._print(x)})"
++
++
+ def lambdarepr(expr, **settings):
+     """
+     Returns a string usable for lambdifying.
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index bb0f51a6bd..ca19918ef7 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -711,7 +711,7 @@ def _lambdifygenerated(x):
+         if _module_present('mpmath', namespaces):
+             from sympy.printing.pycode import MpmathPrinter as Printer
+         elif _module_present('scipy', namespaces):
+-            from sympy.printing.pycode import SciPyPrinter as Printer
++            from sympy.printing.lambdarepr import SciPyPrinter as Printer
+         elif _module_present('numpy', namespaces):
+             from sympy.printing.pycode import NumPyPrinter as Printer
+         elif _module_present('numexpr', namespaces):

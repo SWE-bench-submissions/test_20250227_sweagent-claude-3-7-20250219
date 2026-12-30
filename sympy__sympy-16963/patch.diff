@@ -1,0 +1,32 @@
+diff --git a/sympy/core/evalf.py b/sympy/core/evalf.py
+index ef053d6cee..c98d474bcf 100644
+--- a/sympy/core/evalf.py
++++ b/sympy/core/evalf.py
+@@ -1536,4 +1536,13 @@ def N(x, n=15, **options):
+     1.291
+ 
+     """
++    from sympy.parsing.sympy_parser import parse_expr, standard_transformations
++    if isinstance(x, str):
++        try:
++            # Try to parse with evaluate=False first
++            parsed = parse_expr(x, evaluate=False)
++            return parsed.evalf(n, **options)
++        except (ValueError, SyntaxError):
++            # Fall back to regular sympify if parsing fails
++            pass
+     return sympify(x).evalf(n, **options)
+diff --git a/sympy/core/sympify.py b/sympy/core/sympify.py
+index 17e8508eef..e96b5011bd 100644
+--- a/sympy/core/sympify.py
++++ b/sympy/core/sympify.py
+@@ -347,7 +347,8 @@ def sympify(a, locals=None, convert_xor=True, strict=False, rational=False,
+             pass
+     if isinstance(a, dict):
+         try:
+-            return type(a)([sympify(x, locals=locals, convert_xor=convert_xor,
++            from sympy.core.containers import Dict
++            return Dict(*[sympify(x, locals=locals, convert_xor=convert_xor,
+                 rational=rational) for x in a.items()])
+         except TypeError:
+             # Not all iterables are rebuildable with their type.

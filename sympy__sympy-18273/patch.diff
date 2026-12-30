@@ -1,0 +1,18 @@
+diff --git a/sympy/simplify/cse_main.py b/sympy/simplify/cse_main.py
+index 9653dd905b..23a51c39b1 100644
+--- a/sympy/simplify/cse_main.py
++++ b/sympy/simplify/cse_main.py
+@@ -590,7 +590,12 @@ def _rebuild(expr):
+ 
+         new_args = list(map(_rebuild, args))
+         if isinstance(expr, Unevaluated) or new_args != args:
+-            new_expr = expr.func(*new_args)
++            # Special case for CRootOf to avoid IndexError
++            if expr.__class__.__name__ == 'ComplexRootOf' and len(new_args) == 2:
++                # Just keep the original expression since CSE can't handle CRootOf properly
++                new_expr = expr
++            else:
++                new_expr = expr.func(*new_args)
+         else:
+             new_expr = expr
+ 

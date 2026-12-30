@@ -1,0 +1,41 @@
+diff --git a/sympy/functions/elementary/complexes.py b/sympy/functions/elementary/complexes.py
+index b34ca3a7de..dc16286341 100644
+--- a/sympy/functions/elementary/complexes.py
++++ b/sympy/functions/elementary/complexes.py
+@@ -769,6 +769,36 @@ def _eval_rewrite_as_atan2(self, arg, **kwargs):
+         x, y = self.args[0].as_real_imag()
+         return atan2(y, x)
+ 
++    def _eval_refine(self, assumptions):
++        from sympy.assumptions import ask, Q
++        from sympy.functions.elementary.complexes import im
++        from sympy.core.numbers import I
++        arg = self.args[0]
++        if ask(Q.zero(arg), assumptions):
++            return S.NaN  # arg(0) is not defined
++        if ask(Q.real(arg), assumptions):
++            if ask(Q.positive(arg), assumptions):
++                return S.Zero
++            elif ask(Q.negative(arg), assumptions):
++                return S.Pi
++        if ask(Q.imaginary(arg), assumptions):
++            if ask(Q.positive(im(arg)), assumptions):
++                return S.Pi/2
++            elif ask(Q.negative(im(arg)), assumptions):
++                return -S.Pi/2
++        
++        # Handle special cases like I*a where a is real
++        if arg.is_Mul:
++            coeff, terms = arg.as_coeff_mul()
++            if I in terms and len(terms) == 2:  # Case of I*something
++                other = terms[0] if terms[1] == I else terms[1]
++                if ask(Q.real(other), assumptions):
++                    if ask(Q.positive(other), assumptions):
++                        return S.Pi/2
++                    elif ask(Q.negative(other), assumptions):
++                        return -S.Pi/2
++        return None
++
+ 
+ class conjugate(Function):
+     """

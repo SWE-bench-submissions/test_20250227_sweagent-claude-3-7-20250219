@@ -1,0 +1,54 @@
+diff --git a/sympy/matrices/expressions/matmul.py b/sympy/matrices/expressions/matmul.py
+index 15e81976d0..707800df16 100644
+--- a/sympy/matrices/expressions/matmul.py
++++ b/sympy/matrices/expressions/matmul.py
+@@ -97,6 +97,49 @@ def f():
+             expand = False
+         return result.doit() if expand else result
+ 
++    def matches(self, expr, repl_dict={}, old=False):
++        """
++        Pattern matching for MatMul respecting non-commutativity of matrix multiplication.
++        
++        When matching a commutative scalar times a matrix product, we need to ensure
++        that the order of matrices in the pattern matches the order in the expression.
++        """
++        from sympy import sympify, Wild
++        
++        expr = sympify(expr)
++        
++        # If we're not matching a MatMul, use the parent class method
++        if not isinstance(expr, MatMul):
++            return super(MatMul, self).matches(expr, repl_dict, old)
++            
++        # Extract coefficient and matrices from self and expr
++        self_coeff, self_matrices = self.as_coeff_matrices()
++        expr_coeff, expr_matrices = expr.as_coeff_matrices()
++        
++        # Check if the number of matrices match
++        if len(self_matrices) != len(expr_matrices):
++            return None
++            
++        # Check if the matrices themselves match in the same order
++        # This is the key difference from the parent class method - we don't allow reordering
++        # of matrices because matrix multiplication is not commutative
++        repl_dict = repl_dict.copy()
++        
++        # First match the coefficients
++        coeff_match = self_coeff.matches(expr_coeff, repl_dict, old)
++        if coeff_match is None:
++            return None
++        repl_dict.update(coeff_match)
++        
++        # Then match each matrix in order
++        for self_mat, expr_mat in zip(self_matrices, expr_matrices):
++            mat_match = self_mat.matches(expr_mat, repl_dict, old)
++            if mat_match is None:
++                return None
++            repl_dict.update(mat_match)
++            
++        return repl_dict
++        
+     def as_coeff_matrices(self):
+         scalars = [x for x in self.args if not x.is_Matrix]
+         matrices = [x for x in self.args if x.is_Matrix]

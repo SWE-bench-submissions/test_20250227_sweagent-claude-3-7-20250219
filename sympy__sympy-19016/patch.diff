@@ -1,0 +1,69 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index 34a35faed2..64b7886c17 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -878,12 +878,23 @@ def __getitem__(self, i):
+     def _inf(self):
+         if not self:
+             raise NotImplementedError
++        
++        # Handle special cases with infinite bounds
++        if self.start is S.NegativeInfinity and self.step > 0:
++            return S.NegativeInfinity
++            
++        # For symbolic ranges, we need to be careful
+         if self.has(Symbol):
+             if self.step.is_positive:
+-                return self[0]
++                # For positive step, the infimum is the start
++                return self.start
+             elif self.step.is_negative:
+-                return self[-1]
+-            _ = self.size  # validate
++                if self.stop is S.NegativeInfinity:
++                    return S.NegativeInfinity
++                # For finite stop, return stop - step
++                return self.stop - self.step
++                
++        # For concrete ranges
+         if self.step > 0:
+             return self.start
+         else:
+@@ -893,12 +904,23 @@ def _inf(self):
+     def _sup(self):
+         if not self:
+             raise NotImplementedError
++            
++        # Handle special cases with infinite bounds
++        if self.stop is S.Infinity and self.step > 0:
++            return S.Infinity
++            
++        # For symbolic ranges, we need to be careful
+         if self.has(Symbol):
+             if self.step.is_positive:
+-                return self[-1]
++                if self.stop is S.Infinity:
++                    return S.Infinity
++                # For finite stop, return stop - step
++                return self.stop - self.step
+             elif self.step.is_negative:
+-                return self[0]
+-            _ = self.size  # validate
++                # For negative step, the supremum is the start
++                return self.start
++                
++        # For concrete ranges
+         if self.step > 0:
+             return self.stop - self.step
+         else:
+@@ -907,6 +929,10 @@ def _sup(self):
+     @property
+     def _boundary(self):
+         return self
++        
++    @property
++    def is_finite_set(self):
++        return self.size.is_finite
+ 
+     def as_relational(self, x):
+         """Rewrite a Range in terms of equalities and logic operators. """

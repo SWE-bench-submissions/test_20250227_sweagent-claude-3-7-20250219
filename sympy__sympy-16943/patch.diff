@@ -1,0 +1,56 @@
+diff --git a/sympy/series/formal.py b/sympy/series/formal.py
+index d57960a2f3..b012f40a92 100644
+--- a/sympy/series/formal.py
++++ b/sympy/series/formal.py
+@@ -1244,13 +1244,50 @@ def fps(f, x=None, x0=0, dir=1, hyper=True, order=4, rational=True, full=False):
+         if len(free) == 1:
+             x = free.pop()
+         elif not free:
+-            return f
++            # For constants, create a FormalPowerSeries with just the constant term
++            from sympy import Dummy, sequence, S, Symbol, Piecewise, Eq
++            k = Dummy('k')
++            x_sym = Symbol('x')
++            
++            # Create sequences for the coefficients and powers
++            ak = sequence(Piecewise((f, Eq(k, 0)), (S.Zero, True)), (k, 0, 0))
++            xk = sequence(x_sym**k, (k, 0, 0))
++            
++            return FormalPowerSeries(f, x_sym, 0, 1, (ak, xk, S.Zero))
+         else:
+             raise NotImplementedError("multivariate formal power series")
+ 
+     result = compute_fps(f, x, x0, dir, hyper, order, rational, full)
+ 
+     if result is None:
++        # Handle polynomials and other cases where compute_fps returns None
++        if f.is_polynomial(x):
++            # For polynomials, create a custom sequence representation
++            from sympy import Dummy, sequence, S, Piecewise, Eq
++            k = Dummy('k')
++            
++            # Handle non-zero polynomials
++            poly = f.as_poly(x)
++            if poly:
++                # Get the degree and coefficients
++                degree = poly.degree()
++                
++                # Create a formula for the sequence using Piecewise
++                # We need to create a formula that returns the coefficient for each power
++                formula = S.Zero
++                for i in range(degree + 1):
++                    coef = poly.nth(i)
++                    if coef != 0:  # Only add non-zero terms
++                        formula += Piecewise((coef, Eq(k, i)), (S.Zero, True))
++                
++                # Create sequences for the coefficients and powers
++                ak = sequence(formula, (k, 0, degree))
++                xk = sequence(x**k, (k, 0, degree))
++                
++                # Create the FormalPowerSeries
++                return FormalPowerSeries(f, x, x0, dir, (ak, xk, S.Zero))
++            
++        # If not a polynomial or couldn't be handled, return f
+         return f
+ 
+     return FormalPowerSeries(f, x, x0, dir, result)

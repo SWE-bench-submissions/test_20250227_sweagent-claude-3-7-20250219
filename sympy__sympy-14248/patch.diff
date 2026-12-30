@@ -1,0 +1,134 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 8253b2f682..92f6e20cdf 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -312,6 +312,11 @@ def _print_Add(self, expr, order=None):
+             elif _coeff_isneg(term):
+                 tex += " - "
+                 term = -term
++            elif hasattr(term, 'args') and len(term.args) > 0 and term.args[0] == S.NegativeOne:
++                # Handle -1 * MatrixSymbol or -1 * (MatrixSymbol * MatrixSymbol)
++                tex += " - "
++                if len(term.args) > 1:
++                    term = type(term)(*term.args[1:])
+             else:
+                 tex += " + "
+             term_tex = self._print(term)
+@@ -1488,7 +1493,11 @@ def parens(x):
+             if isinstance(x, (Add, MatAdd, HadamardProduct)):
+                 return r"\left(%s\right)" % self._print(x)
+             return self._print(x)
+-        return ' '.join(map(parens, expr.args))
++            
++        if expr.args[0] == S.NegativeOne and len(expr.args) > 1:
++            return '-' + ' '.join(map(parens, expr.args[1:]))
++        else:
++            return ' '.join(map(parens, expr.args))
+ 
+     def _print_Mod(self, expr, exp=None):
+         if exp is not None:
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index db24f4c612..d10b74c708 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -824,14 +824,25 @@ def _print_MatAdd(self, expr):
+     def _print_MatMul(self, expr):
+         args = list(expr.args)
+         from sympy import Add, MatAdd, HadamardProduct
+-        for i, a in enumerate(args):
+-            if (isinstance(a, (Add, MatAdd, HadamardProduct))
+-                    and len(expr.args) > 1):
+-                args[i] = prettyForm(*self._print(a).parens())
+-            else:
+-                args[i] = self._print(a)
+-
+-        return prettyForm.__mul__(*args)
++        
++        if args[0] == S.NegativeOne and len(args) > 1:
++            args = args[1:]
++            for i, a in enumerate(args):
++                if (isinstance(a, (Add, MatAdd, HadamardProduct))
++                        and len(args) > 1):
++                    args[i] = prettyForm(*self._print(a).parens())
++                else:
++                    args[i] = self._print(a)
++            pform = prettyForm.__mul__(*args)
++            return prettyForm(binding=prettyForm.NEG, *stringPict.next('-', pform))
++        else:
++            for i, a in enumerate(args):
++                if (isinstance(a, (Add, MatAdd, HadamardProduct))
++                        and len(expr.args) > 1):
++                    args[i] = prettyForm(*self._print(a).parens())
++                else:
++                    args[i] = self._print(a)
++            return prettyForm.__mul__(*args)
+ 
+     def _print_DotProduct(self, expr):
+         args = list(expr.args)
+@@ -1447,6 +1458,13 @@ def pretty_negative(pform, index):
+             elif term.is_Number and term < 0:
+                 pform = self._print(-term)
+                 pforms.append(pretty_negative(pform, i))
++            elif hasattr(term, 'args') and len(term.args) > 0 and term.args[0] == S.NegativeOne:
++                # Handle -1 * MatrixSymbol or -1 * (MatrixSymbol * MatrixSymbol)
++                if len(term.args) > 1:
++                    pform = self._print(type(term)(*term.args[1:]))
++                    pforms.append(pretty_negative(pform, i))
++                else:
++                    pforms.append(self._print(term))
+             elif term.is_Relational:
+                 pforms.append(prettyForm(*self._print(term).parens()))
+             else:
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 0baefe0f7f..d22cdb8c2c 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -6,6 +6,7 @@
+ 
+ from sympy.core import S, Rational, Pow, Basic, Mul
+ from sympy.core.mul import _keep_coeff
++from sympy.core.function import _coeff_isneg
+ from .printer import Printer
+ from sympy.printing.precedence import precedence, PRECEDENCE
+ 
+@@ -55,12 +56,22 @@ def _print_Add(self, expr, order=None):
+         PREC = precedence(expr)
+         l = []
+         for term in terms:
+-            t = self._print(term)
+-            if t.startswith('-'):
++            if term.is_Mul and _coeff_isneg(term):
++                coeff, other = term.as_coeff_mul(rational=False)
++                term = Mul(-coeff, *other, evaluate=False)
++                sign = "-"
++            elif term.is_Number and term < 0:
++                term = -term
++                sign = "-"
++            elif hasattr(term, 'args') and len(term.args) > 0 and term.args[0] == S.NegativeOne:
++                # Handle -1 * MatrixSymbol or -1 * (MatrixSymbol * MatrixSymbol)
++                if len(term.args) > 1:
++                    term = type(term)(*term.args[1:])
+                 sign = "-"
+-                t = t[1:]
+             else:
+                 sign = "+"
++                
++            t = self._print(term)
+             if precedence(term) < PREC:
+                 l.extend([sign, "(%s)" % t])
+             else:
+@@ -304,8 +315,12 @@ def _print_Mul(self, expr):
+             return sign + '*'.join(a_str) + "/(%s)" % '*'.join(b_str)
+ 
+     def _print_MatMul(self, expr):
+-        return '*'.join([self.parenthesize(arg, precedence(expr))
+-            for arg in expr.args])
++        if expr.args[0] == S.NegativeOne and len(expr.args) > 1:
++            return '-' + '*'.join([self.parenthesize(arg, precedence(expr))
++                for arg in expr.args[1:]])
++        else:
++            return '*'.join([self.parenthesize(arg, precedence(expr))
++                for arg in expr.args])
+ 
+     def _print_HadamardProduct(self, expr):
+         return '.*'.join([self.parenthesize(arg, precedence(expr))

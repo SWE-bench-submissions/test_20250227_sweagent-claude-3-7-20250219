@@ -1,0 +1,37 @@
+diff --git a/sympy/physics/quantum/qubit.py b/sympy/physics/quantum/qubit.py
+index 555493ca1e..f9ec1f4410 100644
+--- a/sympy/physics/quantum/qubit.py
++++ b/sympy/physics/quantum/qubit.py
+@@ -540,8 +540,15 @@ def measure_all(qubit, format='sympy', normalize=True):
+         nqubits = int(math.log(size)/math.log(2))
+         for i in range(size):
+             if m[i] != 0.0:
++                # For a single qubit state, use IntQubit(i) to get the minimum representation
++                # For multi-qubit states, use IntQubit(i, nqubits) to preserve the number of qubits
++                if nqubits == 1:
++                    int_qubit = IntQubit(i)
++                else:
++                    int_qubit = IntQubit(i, nqubits)
++                # Convert to regular Qubit
+                 results.append(
+-                    (Qubit(IntQubit(i, nqubits)), m[i]*conjugate(m[i]))
++                    (Qubit(int_qubit), m[i]*conjugate(m[i]))
+                 )
+         return results
+     else:
+diff --git a/sympy/physics/quantum/tests/test_qubit.py b/sympy/physics/quantum/tests/test_qubit.py
+index cca880a5bd..8632c7065d 100644
+--- a/sympy/physics/quantum/tests/test_qubit.py
++++ b/sympy/physics/quantum/tests/test_qubit.py
+@@ -166,6 +166,11 @@ def test_measure_all():
+     state2 = Qubit('11')/sqrt(5) + 2*Qubit('00')/sqrt(5)
+     assert measure_all(state2) == \
+         [(Qubit('00'), Rational(4, 5)), (Qubit('11'), Rational(1, 5))]
++    # Test for the specific case mentioned in the PR description
++    assert measure_all(qapply(Qubit('0'))) == [(Qubit('0'), 1)]
++    # Test for multi-qubit states
++    assert measure_all(qapply(Qubit('00'))) == [(Qubit('00'), 1)]
++    assert measure_all(qapply(Qubit('01'))) == [(Qubit('01'), 1)]
+ 
+ 
+ def test_eval_trace():

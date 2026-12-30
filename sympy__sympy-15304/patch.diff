@@ -1,0 +1,808 @@
+diff --git a/direct_calculation.py b/direct_calculation.py
+new file mode 100644
+index 0000000000..cd9c4be3c7
+--- /dev/null
++++ b/direct_calculation.py
+@@ -0,0 +1,45 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_direct_calculation(length):
++    """
++    Directly calculate the reaction force for a beam with a parabolic load.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length
++    b.apply_load(1, 0, 2, end=length)
++    
++    # Print the load equation
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    
++    # Calculate the shear force
++    shear_force = b.shear_force()
++    print(f"Shear force: {shear_force}")
++    
++    # Calculate the shear force at the end of the beam
++    shear_at_end = shear_force.subs(x, length)
++    print(f"Shear force at x={length}: {shear_at_end}")
++    
++    # The reaction force is the negative of the shear force at the end
++    reaction_force = -shear_at_end
++    print(f"Reaction force needed: {reaction_force}")
++    print(f"Reaction force should be: 1/3")
++    print("-" * 80)
++    
++    return reaction_force
++
++# Test with different beam lengths
++print("Testing direct calculation for different lengths:")
++r1 = test_direct_calculation(1)
++r2 = test_direct_calculation(2)
++r3 = test_direct_calculation(3)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Are they all equal to 1/3? {r1 == S(1)/3 and r2 == S(1)/3 and r3 == S(1)/3}")
+\ No newline at end of file
+diff --git a/half_beam_calculation.py b/half_beam_calculation.py
+new file mode 100644
+index 0000000000..dbc436c310
+--- /dev/null
++++ b/half_beam_calculation.py
+@@ -0,0 +1,45 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_half_beam_calculation(length):
++    """
++    Directly calculate the reaction force for a beam with a parabolic load from x=0 to x=L/2.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length/2
++    b.apply_load(1, 0, 2, end=length/2)
++    
++    # Print the load equation
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    
++    # Calculate the shear force
++    shear_force = b.shear_force()
++    print(f"Shear force: {shear_force}")
++    
++    # Calculate the shear force at the end of the beam
++    shear_at_end = shear_force.subs(x, length)
++    print(f"Shear force at x={length}: {shear_at_end}")
++    
++    # The reaction force is the negative of the shear force at the end
++    reaction_force = -shear_at_end
++    print(f"Reaction force needed: {reaction_force}")
++    print(f"Reaction force should be: 1/3")
++    print("-" * 80)
++    
++    return reaction_force
++
++# Test with different beam lengths
++print("Testing half beam calculation for different lengths:")
++r1 = test_half_beam_calculation(2)
++r2 = test_half_beam_calculation(4)
++r3 = test_half_beam_calculation(6)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Are they all equal to 1/3? {r1 == S(1)/3 and r2 == S(1)/3 and r3 == S(1)/3}")
+\ No newline at end of file
+diff --git a/half_parabolic_load_with_two_reactions.py b/half_parabolic_load_with_two_reactions.py
+new file mode 100644
+index 0000000000..d63a74efb3
+--- /dev/null
++++ b/half_parabolic_load_with_two_reactions.py
+@@ -0,0 +1,55 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_half_parabolic_load_with_two_reactions(length):
++    """
++    Directly calculate the reaction forces for a beam with a parabolic load from x=0 to x=L/2,
++    and with reaction forces at both ends.
++    """
++    E, I = symbols('E, I')
++    R1, R2 = symbols('R1, R2')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length/2
++    b.apply_load(1, 0, 2, end=length/2)
++    
++    # Apply reaction forces at both ends
++    b.apply_load(R1, 0, -1)
++    b.apply_load(R2, length, -1)
++    
++    # Set boundary conditions: deflection at both ends is 0
++    b.bc_deflection = [(0, 0), (length, 0)]
++    
++    # Solve for the reaction forces
++    b.solve_for_reaction_loads(R1, R2)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    print(f"Shear force: {b.shear_force()}")
++    print(f"Bending moment: {b.bending_moment()}")
++    print(f"Reaction force R1: {b.reaction_loads[R1]}")
++    print(f"Reaction force R2: {b.reaction_loads[R2]}")
++    print(f"Sum of reaction forces: {b.reaction_loads[R1] + b.reaction_loads[R2]}")
++    print(f"Reaction forces should be: 2/3, 1/3")
++    print("-" * 80)
++    
++    return b.reaction_loads[R1], b.reaction_loads[R2]
++
++# Test with different beam lengths
++print("Testing half parabolic load with two reactions for different lengths:")
++try:
++    r1_1, r2_1 = test_half_parabolic_load_with_two_reactions(2)
++    r1_2, r2_2 = test_half_parabolic_load_with_two_reactions(4)
++    r1_3, r2_3 = test_half_parabolic_load_with_two_reactions(6)
++
++    print(f"Reaction forces R1: {r1_1}, {r1_2}, {r1_3}")
++    print(f"Reaction forces R2: {r2_1}, {r2_2}, {r2_3}")
++    print(f"Are all R1 equal to 2/3? {r1_1 == S(2)/3 and r1_2 == S(2)/3 and r1_3 == S(2)/3}")
++    print(f"Are all R2 equal to 1/3? {r2_1 == S(1)/3 and r2_2 == S(1)/3 and r2_3 == S(1)/3}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/mathematical_formulation.py b/mathematical_formulation.py
+new file mode 100644
+index 0000000000..1cb8a2d3cc
+--- /dev/null
++++ b/mathematical_formulation.py
+@@ -0,0 +1,51 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_mathematical_formulation(length):
++    """
++    Directly calculate the reaction force for a beam with a parabolic load from x=0 to x=L,
++    and with a reaction force at x=L, using the mathematical formulation.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length
++    b.apply_load(1, 0, 2, end=length)
++    
++    # Print the load equation
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    
++    # Calculate the shear force
++    shear_force = b.shear_force()
++    print(f"Shear force: {shear_force}")
++    
++    # Calculate the shear force at x=length
++    shear_at_end = shear_force.subs(x, length)
++    print(f"Shear force at x={length}: {shear_at_end}")
++    
++    # The reaction force is the negative of the shear force at x=length
++    reaction_force = -shear_at_end
++    print(f"Reaction force needed: {reaction_force}")
++    
++    # Calculate the reaction force using the mathematical formulation
++    # For a parabolic load (order=2) from x=0 to x=L, the reaction force at x=L is L^2/3
++    mathematical_reaction = length**2 / 3
++    print(f"Reaction force from mathematical formulation: {mathematical_reaction}")
++    print("-" * 80)
++    
++    return reaction_force, mathematical_reaction
++
++# Test with different beam lengths
++print("Testing mathematical formulation for different lengths:")
++r1, m1 = test_mathematical_formulation(1)
++r2, m2 = test_mathematical_formulation(2)
++r3, m3 = test_mathematical_formulation(3)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Mathematical reaction forces: {m1}, {m2}, {m3}")
++print(f"Are they equal? {r1 == m1}, {r2 == m2}, {r3 == m3}")
+\ No newline at end of file
+diff --git a/middle_point_load_calculation.py b/middle_point_load_calculation.py
+new file mode 100644
+index 0000000000..e694d767e4
+--- /dev/null
++++ b/middle_point_load_calculation.py
+@@ -0,0 +1,51 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_middle_point_load_calculation(length):
++    """
++    Directly calculate the reaction force for a beam with a point load at the middle.
++    """
++    E, I = symbols('E, I')
++    R1, R2 = symbols('R1, R2')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a point load (order = -1) at x=length/2
++    b.apply_load(1, length/2, -1)
++    
++    # Apply reaction forces at the ends
++    b.apply_load(R1, 0, -1)
++    b.apply_load(R2, length, -1)
++    
++    # Set boundary conditions: deflection at both ends is 0
++    b.bc_deflection = [(0, 0), (length, 0)]
++    
++    # Solve for the reaction forces
++    b.solve_for_reaction_loads(R1, R2)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    print(f"Shear force: {b.shear_force()}")
++    print(f"Bending moment: {b.bending_moment()}")
++    print(f"Reaction force R1: {b.reaction_loads[R1]}")
++    print(f"Reaction force R2: {b.reaction_loads[R2]}")
++    print(f"Sum of reaction forces: {b.reaction_loads[R1] + b.reaction_loads[R2]}")
++    print(f"Reaction forces should be: 1/2, 1/2")
++    print("-" * 80)
++    
++    return b.reaction_loads[R1], b.reaction_loads[R2]
++
++# Test with different beam lengths
++print("Testing middle point load calculation for different lengths:")
++r1_1, r2_1 = test_middle_point_load_calculation(2)
++r1_2, r2_2 = test_middle_point_load_calculation(4)
++r1_3, r2_3 = test_middle_point_load_calculation(6)
++
++print(f"Reaction forces R1: {r1_1}, {r1_2}, {r1_3}")
++print(f"Reaction forces R2: {r2_1}, {r2_2}, {r2_3}")
++print(f"Are all R1 equal to 1/2? {r1_1 == S(1)/2 and r1_2 == S(1)/2 and r1_3 == S(1)/2}")
++print(f"Are all R2 equal to 1/2? {r2_1 == S(1)/2 and r2_2 == S(1)/2 and r2_3 == S(1)/2}")
+\ No newline at end of file
+diff --git a/parabolic_load_with_reaction.py b/parabolic_load_with_reaction.py
+new file mode 100644
+index 0000000000..8f99a3ec80
+--- /dev/null
++++ b/parabolic_load_with_reaction.py
+@@ -0,0 +1,50 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_parabolic_load_with_reaction(length):
++    """
++    Directly calculate the reaction force for a beam with a parabolic load from x=0 to x=L,
++    and with a reaction force at x=L.
++    """
++    E, I = symbols('E, I')
++    R = symbols('R')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length
++    b.apply_load(1, 0, 2, end=length)
++    
++    # Apply a reaction force at x=length
++    b.apply_load(R, length, -1)
++    
++    # Set boundary conditions: deflection at both ends is 0
++    b.bc_deflection = [(0, 0), (length, 0)]
++    
++    # Solve for the reaction force
++    b.solve_for_reaction_loads(R)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    print(f"Shear force: {b.shear_force()}")
++    print(f"Bending moment: {b.bending_moment()}")
++    print(f"Reaction force R: {b.reaction_loads[R]}")
++    print(f"Reaction force should be: 1/3")
++    print("-" * 80)
++    
++    return b.reaction_loads[R]
++
++# Test with different beam lengths
++print("Testing parabolic load with reaction for different lengths:")
++try:
++    r1 = test_parabolic_load_with_reaction(1)
++    r2 = test_parabolic_load_with_reaction(2)
++    r3 = test_parabolic_load_with_reaction(3)
++
++    print(f"Reaction forces: {r1}, {r2}, {r3}")
++    print(f"Are they all equal to 1/3? {r1 == S(1)/3 and r2 == S(1)/3 and r3 == S(1)/3}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/parabolic_load_with_two_reactions.py b/parabolic_load_with_two_reactions.py
+new file mode 100644
+index 0000000000..74e392fbce
+--- /dev/null
++++ b/parabolic_load_with_two_reactions.py
+@@ -0,0 +1,55 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_parabolic_load_with_two_reactions(length):
++    """
++    Directly calculate the reaction forces for a beam with a parabolic load from x=0 to x=L,
++    and with reaction forces at both ends.
++    """
++    E, I = symbols('E, I')
++    R1, R2 = symbols('R1, R2')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length
++    b.apply_load(1, 0, 2, end=length)
++    
++    # Apply reaction forces at both ends
++    b.apply_load(R1, 0, -1)
++    b.apply_load(R2, length, -1)
++    
++    # Set boundary conditions: deflection at both ends is 0
++    b.bc_deflection = [(0, 0), (length, 0)]
++    
++    # Solve for the reaction forces
++    b.solve_for_reaction_loads(R1, R2)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    print(f"Shear force: {b.shear_force()}")
++    print(f"Bending moment: {b.bending_moment()}")
++    print(f"Reaction force R1: {b.reaction_loads[R1]}")
++    print(f"Reaction force R2: {b.reaction_loads[R2]}")
++    print(f"Sum of reaction forces: {b.reaction_loads[R1] + b.reaction_loads[R2]}")
++    print(f"Reaction forces should be: 2/3, 1/3")
++    print("-" * 80)
++    
++    return b.reaction_loads[R1], b.reaction_loads[R2]
++
++# Test with different beam lengths
++print("Testing parabolic load with two reactions for different lengths:")
++try:
++    r1_1, r2_1 = test_parabolic_load_with_two_reactions(1)
++    r1_2, r2_2 = test_parabolic_load_with_two_reactions(2)
++    r1_3, r2_3 = test_parabolic_load_with_two_reactions(3)
++
++    print(f"Reaction forces R1: {r1_1}, {r1_2}, {r1_3}")
++    print(f"Reaction forces R2: {r2_1}, {r2_2}, {r2_3}")
++    print(f"Are all R1 equal to 2/3? {r1_1 == S(2)/3 and r1_2 == S(2)/3 and r1_3 == S(2)/3}")
++    print(f"Are all R2 equal to 1/3? {r2_1 == S(1)/3 and r2_2 == S(1)/3 and r2_3 == S(1)/3}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file
+diff --git a/point_load_calculation.py b/point_load_calculation.py
+new file mode 100644
+index 0000000000..ed738834fb
+--- /dev/null
++++ b/point_load_calculation.py
+@@ -0,0 +1,45 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_point_load_calculation(length):
++    """
++    Directly calculate the reaction force for a beam with a point load at the end.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a point load (order = -1) at x=length
++    b.apply_load(1, length, -1)
++    
++    # Print the load equation
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    
++    # Calculate the shear force
++    shear_force = b.shear_force()
++    print(f"Shear force: {shear_force}")
++    
++    # Calculate the shear force at x=0
++    shear_at_start = shear_force.subs(x, 0)
++    print(f"Shear force at x=0: {shear_at_start}")
++    
++    # The reaction force at x=0 is the negative of the shear force at x=0
++    reaction_force = -shear_at_start
++    print(f"Reaction force needed at x=0: {reaction_force}")
++    print(f"Reaction force should be: 1")
++    print("-" * 80)
++    
++    return reaction_force
++
++# Test with different beam lengths
++print("Testing point load calculation for different lengths:")
++r1 = test_point_load_calculation(1)
++r2 = test_point_load_calculation(2)
++r3 = test_point_load_calculation(3)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Are they all equal to 1? {r1 == 1 and r2 == 1 and r3 == 1}")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..61073e8159
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,63 @@
++from sympy import symbols, S, Symbol, integrate
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++# Create a script to reproduce the issue mentioned in the PR description
++# The PR mentions that R should be 1/3 and should remain constant when changing the length of the beam
++
++def test_beam_with_higher_order_force(length):
++    """
++    Test a beam with a higher order force (order > 1).
++    According to the PR, R should be 1/3 and should remain constant when changing the length of the beam.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a higher order force (order = 2) at x=0
++    b.apply_load(1, 0, 2)
++    
++    # Calculate the reaction force at the end manually
++    # We'll integrate the load to get the shear force
++    load = b.load
++    shear_force = b.shear_force()
++    
++    # The reaction force should be the negative of the shear force at x=length
++    # to make the total shear force zero
++    reaction_force = -shear_force.subs(x, length)
++    
++    # Let's manually integrate the load to verify
++    manual_shear_force = integrate(load, x)
++    manual_reaction_force = -manual_shear_force.subs(x, length)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {load}")
++    print(f"Shear force (from beam): {shear_force}")
++    print(f"Shear force (manual integration): {manual_shear_force}")
++    print(f"Shear force at x={length} (from beam): {shear_force.subs(x, length)}")
++    print(f"Shear force at x={length} (manual): {manual_shear_force.subs(x, length)}")
++    print(f"Reaction force needed at end (from beam): {reaction_force}")
++    print(f"Reaction force needed at end (manual): {manual_reaction_force}")
++    print(f"Reaction force should be: 1/3")
++    print("-" * 80)
++    
++    return reaction_force
++
++# Test with different beam lengths
++print("Testing beam with higher order force for different lengths:")
++test_beam_with_higher_order_force(1)
++test_beam_with_higher_order_force(2)
++test_beam_with_higher_order_force(3)
++
++# Let's also test with a direct SingularityFunction
++print("\nTesting with direct SingularityFunction:")
++x = Symbol('x')
++sf = SingularityFunction(x, 0, 2)
++print(f"SingularityFunction: {sf}")
++print(f"Integrated: {integrate(sf, x)}")
++print(f"Evaluated at x=1: {integrate(sf, x).subs(x, 1)}")
++print(f"Evaluated at x=2: {integrate(sf, x).subs(x, 2)}")
++print(f"Evaluated at x=3: {integrate(sf, x).subs(x, 3)}")
+\ No newline at end of file
+diff --git a/reproduce_pr_example.py b/reproduce_pr_example.py
+new file mode 100644
+index 0000000000..66c24c13df
+--- /dev/null
++++ b/reproduce_pr_example.py
+@@ -0,0 +1,45 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_pr_example(length):
++    """
++    Reproduce the example from the PR description.
++    """
++    E, I = symbols('E, I')
++    R = symbols('R')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=length
++    b.apply_load(1, 0, 2, end=length)
++    
++    # Apply a reaction force at the end of the beam
++    b.apply_load(R, length, -1)
++    
++    # Set boundary conditions: deflection at both ends is 0
++    b.bc_deflection = [(0, 0), (length, 0)]
++    
++    # Solve for the reaction force
++    b.solve_for_reaction_loads(R)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    print(f"Shear force: {b.shear_force()}")
++    print(f"Bending moment: {b.bending_moment()}")
++    print(f"Reaction force R: {b.reaction_loads[R]}")
++    print("-" * 80)
++    
++    return b.reaction_loads[R]
++
++# Test with different beam lengths
++print("Testing PR example for different lengths:")
++r1 = test_pr_example(1)
++r2 = test_pr_example(2)
++r3 = test_pr_example(3)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Are they all equal to 1/3? {r1 == S(1)/3 and r2 == S(1)/3 and r3 == S(1)/3}")
+\ No newline at end of file
+diff --git a/sympy/physics/continuum_mechanics/beam.py b/sympy/physics/continuum_mechanics/beam.py
+index 387c105d1f..40a4c34d8d 100644
+--- a/sympy/physics/continuum_mechanics/beam.py
++++ b/sympy/physics/continuum_mechanics/beam.py
+@@ -394,7 +394,34 @@ def apply_load(self, value, start, order, end=None):
+             if order == 0:
+                 self._load -= value*SingularityFunction(x, end, order)
+             elif order.is_positive:
+-                self._load -= value*SingularityFunction(x, end, order) + value*SingularityFunction(x, end, 0)
++                # For higher order loads, we need to add compensation terms
++                # to ensure the shear force is continuous
++                
++                # First, remove the original load at the end point
++                self._load -= value*SingularityFunction(x, end, order)
++                
++                # For a load of order n, we need to add a constant term at the end point
++                # that makes the shear force constant after the end point
++                
++                # For a parabolic load (order=2), the shear force is x^3/3 for 0<=x<=a
++                # and should be a^3/3 for x>a. To achieve this, we need to add a term
++                # that cancels out the x^3/3 term at x=a and adds a constant a^3/3.
++                
++                # For a general load of order n, the shear force is x^(n+1)/(n+1) for 0<=x<=a
++                # and should be a^(n+1)/(n+1) for x>a.
++                
++                # We can achieve this by adding a term of the form:
++                # -SingularityFunction(x, a, n+1)/(n+1) + a^(n+1)/(n+1) * SingularityFunction(x, a, 0)
++                
++                # This term is 0 for x<a, and for x>=a it's -x^(n+1)/(n+1) + a^(n+1)/(n+1),
++                # which gives us the constant value a^(n+1)/(n+1) for the shear force when x>=a.
++                
++                # Calculate the value of the shear force at the end point
++                shear_at_end = value * (end - start)**(order + 1) / (order + 1)
++                
++                # Add the compensation term
++                self._load -= value * SingularityFunction(x, end, order + 1) / (order + 1)
++                self._load += shear_at_end * SingularityFunction(x, end, 0)
+             else:
+                 raise ValueError("""Order of the load should be positive.""")
+ 
+@@ -453,6 +480,19 @@ def remove_load(self, value, start, order, end=None):
+ 
+         if (value, start, order, end) in self._applied_loads:
+             self._load -= value*SingularityFunction(x, start, order)
++            
++            if end:
++                if order == 0:
++                    self._load += value*SingularityFunction(x, end, order)
++                elif order.is_positive:
++                    # Remove the compensation terms that were added in apply_load
++                    self._load += value*SingularityFunction(x, end, order)
++                    
++                    # Remove the compensation term for the shear force
++                    shear_at_end = value * (end - start)**(order + 1) / (order + 1)
++                    self._load += value * SingularityFunction(x, end, order + 1) / (order + 1)
++                    self._load -= shear_at_end * SingularityFunction(x, end, 0)
++            
+             self._applied_loads.remove((value, start, order, end))
+         else:
+             raise ValueError("""No such load distribution exists on the beam object.""")
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..f771b025be
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,45 @@
++from sympy import symbols, S, Symbol, integrate
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_beam_with_higher_order_force_and_end_point(length):
++    """
++    Test a beam with a higher order force (order > 1) that has an end point.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a higher order force (order = 2) from x=0 to x=length/2
++    b.apply_load(1, 0, 2, end=length/2)
++    
++    # Calculate the reaction force at the end manually
++    # We'll integrate the load to get the shear force
++    load = b.load
++    shear_force = b.shear_force()
++    
++    # The reaction force should be the negative of the shear force at x=length
++    # to make the total shear force zero
++    reaction_force = -shear_force.subs(x, length)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {load}")
++    print(f"Shear force: {shear_force}")
++    print(f"Shear force at x={length}: {shear_force.subs(x, length)}")
++    print(f"Reaction force needed at end: {reaction_force}")
++    print(f"Reaction force should be: 1/3")
++    print("-" * 80)
++    
++    return reaction_force
++
++# Test with different beam lengths
++print("Testing beam with higher order force and end point for different lengths:")
++r1 = test_beam_with_higher_order_force_and_end_point(2)
++r2 = test_beam_with_higher_order_force_and_end_point(4)
++r3 = test_beam_with_higher_order_force_and_end_point(6)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Are they all equal to 1/3? {r1 == S(1)/3 and r2 == S(1)/3 and r3 == S(1)/3}")
+\ No newline at end of file
+diff --git a/unit_parabolic_load.py b/unit_parabolic_load.py
+new file mode 100644
+index 0000000000..aeffe7524a
+--- /dev/null
++++ b/unit_parabolic_load.py
+@@ -0,0 +1,52 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_unit_parabolic_load(length):
++    """
++    Directly calculate the reaction force for a beam with a parabolic load from x=0 to x=1,
++    and with a reaction force at x=L.
++    """
++    E, I = symbols('E, I')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=1
++    b.apply_load(1, 0, 2, end=1)
++    
++    # Print the load equation
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    
++    # Calculate the shear force
++    shear_force = b.shear_force()
++    print(f"Shear force: {shear_force}")
++    
++    # Calculate the shear force at x=length
++    shear_at_end = shear_force.subs(x, length)
++    print(f"Shear force at x={length}: {shear_at_end}")
++    
++    # The reaction force is the negative of the shear force at x=length
++    reaction_force = -shear_at_end
++    print(f"Reaction force needed: {reaction_force}")
++    
++    # Calculate the reaction force using the mathematical formulation
++    # For a parabolic load (order=2) from x=0 to x=1, the reaction force at x=L is 1/3
++    mathematical_reaction = S(1)/3
++    print(f"Reaction force from mathematical formulation: {mathematical_reaction}")
++    print("-" * 80)
++    
++    return reaction_force, mathematical_reaction
++
++# Test with different beam lengths
++print("Testing unit parabolic load for different lengths:")
++r1, m1 = test_unit_parabolic_load(1)
++r2, m2 = test_unit_parabolic_load(2)
++r3, m3 = test_unit_parabolic_load(3)
++
++print(f"Reaction forces: {r1}, {r2}, {r3}")
++print(f"Mathematical reaction forces: {m1}, {m2}, {m3}")
++print(f"Are they equal? {r1 == m1}, {r2 == m2}, {r3 == m3}")
++print(f"Are they all equal to 1/3? {r1 == S(1)/3 and r2 == S(1)/3 and r3 == S(1)/3}")
+\ No newline at end of file
+diff --git a/unit_parabolic_load_with_two_reactions.py b/unit_parabolic_load_with_two_reactions.py
+new file mode 100644
+index 0000000000..5442752151
+--- /dev/null
++++ b/unit_parabolic_load_with_two_reactions.py
+@@ -0,0 +1,55 @@
++from sympy import symbols, S, Symbol, integrate, sympify
++from sympy.physics.continuum_mechanics.beam import Beam
++from sympy.functions import SingularityFunction
++
++def test_unit_parabolic_load_with_two_reactions(length):
++    """
++    Directly calculate the reaction forces for a beam with a parabolic load from x=0 to x=1,
++    and with reaction forces at both ends.
++    """
++    E, I = symbols('E, I')
++    R1, R2 = symbols('R1, R2')
++    x = Symbol('x')
++    
++    # Create a beam with the given length
++    b = Beam(length, E, I)
++    
++    # Apply a parabolic load (order = 2) from x=0 to x=1
++    b.apply_load(1, 0, 2, end=1)
++    
++    # Apply reaction forces at both ends
++    b.apply_load(R1, 0, -1)
++    b.apply_load(R2, length, -1)
++    
++    # Set boundary conditions: deflection at both ends is 0
++    b.bc_deflection = [(0, 0), (length, 0)]
++    
++    # Solve for the reaction forces
++    b.solve_for_reaction_loads(R1, R2)
++    
++    # Print the results
++    print(f"Beam length: {length}")
++    print(f"Load equation: {b.load}")
++    print(f"Shear force: {b.shear_force()}")
++    print(f"Bending moment: {b.bending_moment()}")
++    print(f"Reaction force R1: {b.reaction_loads[R1]}")
++    print(f"Reaction force R2: {b.reaction_loads[R2]}")
++    print(f"Sum of reaction forces: {b.reaction_loads[R1] + b.reaction_loads[R2]}")
++    print(f"Reaction forces should be: 2/3, 1/3")
++    print("-" * 80)
++    
++    return b.reaction_loads[R1], b.reaction_loads[R2]
++
++# Test with different beam lengths
++print("Testing unit parabolic load with two reactions for different lengths:")
++try:
++    r1_1, r2_1 = test_unit_parabolic_load_with_two_reactions(1)
++    r1_2, r2_2 = test_unit_parabolic_load_with_two_reactions(2)
++    r1_3, r2_3 = test_unit_parabolic_load_with_two_reactions(3)
++
++    print(f"Reaction forces R1: {r1_1}, {r1_2}, {r1_3}")
++    print(f"Reaction forces R2: {r2_1}, {r2_2}, {r2_3}")
++    print(f"Are all R1 equal to 2/3? {r1_1 == S(2)/3 and r1_2 == S(2)/3 and r1_3 == S(2)/3}")
++    print(f"Are all R2 equal to 1/3? {r2_1 == S(1)/3 and r2_2 == S(1)/3 and r2_3 == S(1)/3}")
++except Exception as e:
++    print(f"Error: {e}")
+\ No newline at end of file

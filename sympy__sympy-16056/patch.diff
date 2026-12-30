@@ -1,0 +1,111 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 0113d85b7c..a46508c19d 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -139,11 +139,12 @@ class LatexPrinter(Printer):
+         "root_notation": True,
+         "mat_symbol_style": "plain",
+         "imaginary_unit": "i",
++        "latex_text_command": "mathrm",  # Command used for text in LaTeX: "mathrm" or "text"
+     }
+ 
+     def __init__(self, settings=None):
+         Printer.__init__(self, settings)
+-
++        
+         if 'mode' in self._settings:
+             valid_modes = ['inline', 'plain', 'equation',
+                            'equation*']
+@@ -184,11 +185,11 @@ def __init__(self, settings=None):
+         imaginary_unit_table = {
+             None: r"i",
+             "i": r"i",
+-            "ri": r"\mathrm{i}",
+-            "ti": r"\text{i}",
++            "ri": self._print_text("i"),
++            "ti": r"\text{i}",  # Keep this for backward compatibility
+             "j": r"j",
+-            "rj": r"\mathrm{j}",
+-            "tj": r"\text{j}",
++            "rj": self._print_text("j"),
++            "tj": r"\text{j}",  # Keep this for backward compatibility
+         }
+         try:
+             self._settings['imaginary_unit_latex'] = \
+@@ -196,6 +197,28 @@ def __init__(self, settings=None):
+         except KeyError:
+             self._settings['imaginary_unit_latex'] = \
+                 self._settings['imaginary_unit']
++                
++    def _print_text(self, text):
++        """Helper function to handle text printing with the configured command.
++        
++        This function uses the "latex_text_command" setting to determine whether
++        to use \mathrm or \text for printing text in LaTeX.
++        
++        Parameters
++        ==========
++        text : str
++            The text to be printed
++            
++        Returns
++        =======
++        str
++            The LaTeX formatted text string
++        """
++        command = self._settings["latex_text_command"]
++        if command == "text":
++            return r"\text{%s}" % text
++        else:  # default to mathrm
++            return r"\mathrm{%s}" % text
+ 
+     def parenthesize(self, item, level, strict=False):
+         prec_val = precedence_traditional(item)
+@@ -314,13 +337,13 @@ def _print_Basic(self, expr):
+             r"\left(%s\right)" % ", ".join(ls)
+ 
+     def _print_bool(self, e):
+-        return r"\mathrm{%s}" % e
++        return self._print_text(str(e))
+ 
+     _print_BooleanTrue = _print_bool
+     _print_BooleanFalse = _print_bool
+ 
+     def _print_NoneType(self, e):
+-        return r"\mathrm{%s}" % e
++        return self._print_text(str(e))
+ 
+     def _print_Add(self, expr, order=None):
+         if self.order == 'none':
+@@ -1505,7 +1528,7 @@ def _print_Transpose(self, expr):
+ 
+     def _print_Trace(self, expr):
+         mat = expr.arg
+-        return r"\mathrm{tr}\left(%s \right)" % self._print(mat)
++        return r"%s\left(%s \right)" % (self._print_text("tr"), self._print(mat))
+ 
+     def _print_Adjoint(self, expr):
+         mat = expr.arg
+@@ -2246,7 +2269,7 @@ def _print_MatrixHomomorphism(self, h):
+ 
+     def _print_BaseScalarField(self, field):
+         string = field._coord_sys._names[field._index]
+-        return r'\boldsymbol{\mathrm{%s}}' % self._print(Symbol(string))
++        return r'\boldsymbol{%s}' % self._print_text(self._print(Symbol(string)))
+ 
+     def _print_BaseVectorField(self, field):
+         string = field._coord_sys._names[field._index]
+@@ -2256,11 +2279,10 @@ def _print_Differential(self, diff):
+         field = diff._form_field
+         if hasattr(field, '_coord_sys'):
+             string = field._coord_sys._names[field._index]
+-            return r'\mathrm{d}%s' % self._print(Symbol(string))
++            return r'%s%s' % (self._print_text("d"), self._print(Symbol(string)))
+         else:
+-            return 'd(%s)' % self._print(field)
+             string = self._print(field)
+-            return r'\mathrm{d}\left(%s\right)' % string
++            return r'%s\left(%s\right)' % (self._print_text("d"), string)
+ 
+     def _print_Tr(self, p):
+         # TODO: Handle indices

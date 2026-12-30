@@ -1,0 +1,15 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 43f9e6ad8d..00e5bd82c4 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -114,8 +114,8 @@
+ greek_letters_set = frozenset(greeks)
+ 
+ _between_two_numbers_p = (
+-    re.compile(r'[0-9][} ]*$'),  # search
+-    re.compile(r'[{ ]*[-+0-9]'),  # match
++    re.compile(r'[0-9][} ]*$|\\frac{[^}]*}{[^}]*}$'),  # search - match numbers or fractions
++    re.compile(r'[{ ]*[-+0-9\\]'),  # match - includes \ to catch \frac
+ )
+ 
+ 

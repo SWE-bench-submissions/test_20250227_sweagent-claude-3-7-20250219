@@ -1,0 +1,97 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 737e16cc74..b853c8b6ba 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -6,7 +6,7 @@
+ 
+ import itertools
+ 
+-from sympy.core import S, Add, Symbol, Mod
++from sympy.core import S, Add, Symbol, Mod, Mul
+ from sympy.core.function import _coeff_isneg
+ from sympy.core.sympify import SympifyError
+ from sympy.core.alphabets import greeks
+@@ -1854,16 +1854,77 @@ def _print_PolynomialRingBase(self, expr):
+ 
+     def _print_Poly(self, poly):
+         cls = poly.__class__.__name__
+-        expr = self._print(poly.as_expr())
+-        gens = list(map(self._print, poly.gens))
+-        domain = "domain=%s" % self._print(poly.get_domain())
+-
+-        args = ", ".join([expr] + gens + [domain])
++        
++        # Build the expression term by term in the same order as terms()
++        terms_latex = []
++        
++        # Get the terms in the order they appear in the polynomial
++        for monom, coeff in poly.terms():
++            # For each term, we need to build the monomial part and the coefficient part
++            
++            # Build the monomial part
++            monom_latex = ""
++            for i, exp in enumerate(monom):
++                if exp > 0:
++                    gen = poly.gens[i]
++                    gen_latex = self._print(gen)
++                    if exp == 1:
++                        if monom_latex:
++                            monom_latex += " " + gen_latex
++                        else:
++                            monom_latex = gen_latex
++                    else:
++                        if monom_latex:
++                            monom_latex += " " + gen_latex + "^{" + str(exp) + "}"
++                        else:
++                            monom_latex = gen_latex + "^{" + str(exp) + "}"
++            
++            # Build the coefficient part
++            if coeff == 1 and monom_latex:
++                # Coefficient of 1 is implicit when there's a monomial
++                term_latex = monom_latex
++            elif coeff == -1 and monom_latex:
++                # Coefficient of -1 is just a minus sign when there's a monomial
++                term_latex = "-" + monom_latex
++            else:
++                coeff_latex = self._print(coeff)
++                if monom_latex:
++                    # Combine coefficient and monomial
++                    term_latex = coeff_latex + " " + monom_latex
++                else:
++                    # Just the coefficient if there's no monomial (constant term)
++                    term_latex = coeff_latex
++            
++            # Add the term to our list
++            terms_latex.append(term_latex)
++        
++        # Join all terms with + signs
++        if not terms_latex:
++            expr_latex = "0"
++        else:
++            # Start with the first term
++            expr_latex = terms_latex[0]
++            
++            # Add the rest of the terms with appropriate signs
++            for term in terms_latex[1:]:
++                if term.startswith("-"):
++                    expr_latex += " " + term
++                else:
++                    expr_latex += " + " + term
++        
++        # Format the domain
++        domain_latex = "domain=%s" % self._print(poly.get_domain())
++        
++        # Format the generators
++        gens_latex = list(map(self._print, poly.gens))
++        
++        # Put it all together
++        args = ", ".join([expr_latex] + gens_latex + [domain_latex])
+         if cls in accepted_latex_functions:
+             tex = r"\%s {\left (%s \right )}" % (cls, args)
+         else:
+             tex = r"\operatorname{%s}{\left( %s \right)}" % (cls, args)
+-
++        
+         return tex
+ 
+     def _print_ComplexRootOf(self, root):

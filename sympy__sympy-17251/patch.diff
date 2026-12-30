@@ -1,0 +1,211 @@
+diff --git a/sympy/functions/elementary/exponential.py b/sympy/functions/elementary/exponential.py
+index 047e2d52ea..d1a3045ef8 100644
+--- a/sympy/functions/elementary/exponential.py
++++ b/sympy/functions/elementary/exponential.py
+@@ -249,19 +249,61 @@ def eval(cls, arg):
+             return AccumBounds(exp(arg.min), exp(arg.max))
+         elif isinstance(arg, SetExpr):
+             return arg._eval_func(cls)
+-        elif arg.is_Mul:
+-            if arg.is_number or arg.is_Symbol:
+-                coeff = arg.coeff(S.Pi*S.ImaginaryUnit)
+-                if coeff:
+-                    if ask(Q.integer(2*coeff)):
+-                        if ask(Q.even(coeff)):
+-                            return S.One
+-                        elif ask(Q.odd(coeff)):
+-                            return S.NegativeOne
+-                        elif ask(Q.even(coeff + S.Half)):
+-                            return -S.ImaginaryUnit
+-                        elif ask(Q.odd(coeff + S.Half)):
+-                            return S.ImaginaryUnit
++        
++        # Handle periodicity for complex arguments
++        # exp(a + b*I) where b = 2*pi*n for integer n
++        # can be simplified to exp(a)
++        if arg.is_Add:
++            # Extract real and imaginary parts
++            real_part, imag_part = S.Zero, S.Zero
++            for term in arg.args:
++                if term.is_real:
++                    real_part += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_part += term
++                else:
++                    # If we can't separate cleanly, don't simplify
++                    imag_part = None
++                    break
++            
++            if imag_part is not None:
++                # Check if imaginary part is a multiple of 2*pi*I
++                coeff = imag_part.coeff(S.ImaginaryUnit)
++                if coeff is not None:
++                    pi_coeff = coeff.coeff(S.Pi)
++                    if pi_coeff is not None and pi_coeff.is_number:
++                        # Reduce modulo 2
++                        from sympy import Mod
++                        reduced_pi_coeff = Mod(pi_coeff, 2)
++                        if reduced_pi_coeff != pi_coeff:
++                            # Reconstruct with reduced coefficient
++                            new_imag = reduced_pi_coeff*S.Pi*S.ImaginaryUnit
++                            return cls(real_part + new_imag)
++        
++        # Handle the case where arg is just I*pi*coeff
++        if arg.is_Mul:
++            coeff = arg.coeff(S.Pi*S.ImaginaryUnit)
++            if coeff:
++                # First, handle the special cases where we know the exact value
++                if ask(Q.integer(2*coeff)):
++                    if ask(Q.even(coeff)):
++                        return S.One
++                    elif ask(Q.odd(coeff)):
++                        return S.NegativeOne
++                    elif ask(Q.even(coeff + S.Half)):
++                        return -S.ImaginaryUnit
++                    elif ask(Q.odd(coeff + S.Half)):
++                        return S.ImaginaryUnit
++                
++                # Now handle general periodicity for numerical coefficients
++                if coeff.is_number:
++                    # Reduce the coefficient modulo 2
++                    from sympy import Mod
++                    reduced_coeff = Mod(coeff, 2)
++                    if reduced_coeff != coeff:
++                        # If there are other terms, preserve them
++                        other_terms = arg - coeff*S.Pi*S.ImaginaryUnit
++                        return cls(reduced_coeff*S.Pi*S.ImaginaryUnit + other_terms)
+ 
+             # Warning: code in risch.py will be very sensitive to changes
+             # in this (see DifferentialExtension).
+@@ -403,6 +445,81 @@ def _eval_is_extended_positive(self):
+         elif self.args[0].is_imaginary:
+             arg2 = -S.ImaginaryUnit * self.args[0] / S.Pi
+             return arg2.is_even
++            
++    def _eval_equals(self, other):
++        """
++        Compare two exponential expressions with respect to periodicity.
++        
++        For complex arguments, exp(a + b*I) = exp(a + (b + 2*pi*n)*I) for any integer n.
++        """
++        if not isinstance(other, exp):
++            return None
++            
++        # Get the arguments
++        arg_self = self.args[0]
++        arg_other = other.args[0]
++        
++        # If both arguments are purely imaginary
++        if arg_self.has(S.ImaginaryUnit) and arg_other.has(S.ImaginaryUnit):
++            # Try to extract real and imaginary parts
++            from sympy import re, im
++            real_self = re(arg_self)
++            imag_self = im(arg_self)
++            real_other = re(arg_other)
++            imag_other = im(arg_other)
++            
++            # If real parts are equal, check if imaginary parts differ by a multiple of 2*pi
++            if real_self == real_other:
++                from sympy import Mod, Rational
++                # Check if they differ by a multiple of 2*pi
++                diff = imag_self - imag_other
++                if diff.is_number:
++                    return Mod(diff, 2*S.Pi) == 0
++                
++        # Special case for purely imaginary arguments
++        if arg_self.is_imaginary and arg_other.is_imaginary:
++            # Extract the coefficients of I
++            coeff_self = arg_self.coeff(S.ImaginaryUnit)
++            coeff_other = arg_other.coeff(S.ImaginaryUnit)
++            
++            if coeff_self is not None and coeff_other is not None:
++                # Check if they differ by a multiple of 2*pi
++                from sympy import Mod
++                diff = coeff_self - coeff_other
++                if diff.is_number:
++                    return Mod(diff, 2*S.Pi) == 0
++                
++        # If both arguments have real and imaginary parts as a sum
++        if arg_self.is_Add and arg_other.is_Add:
++            # Extract real and imaginary parts
++            real_self, imag_self = S.Zero, S.Zero
++            real_other, imag_other = S.Zero, S.Zero
++            
++            for term in arg_self.args:
++                if term.is_real:
++                    real_self += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_self += term
++                    
++            for term in arg_other.args:
++                if term.is_real:
++                    real_other += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_other += term
++            
++            # If real parts are equal and imaginary parts differ by 2*pi*n
++            if real_self == real_other and imag_self.has(S.ImaginaryUnit) and imag_other.has(S.ImaginaryUnit):
++                coeff_self = imag_self.coeff(S.ImaginaryUnit)
++                coeff_other = imag_other.coeff(S.ImaginaryUnit)
++                
++                if coeff_self is not None and coeff_other is not None:
++                    # Check if they differ by a multiple of 2*pi
++                    from sympy import Mod
++                    diff = coeff_self - coeff_other
++                    if diff.is_number:
++                        return Mod(diff, 2*S.Pi) == 0
++                    
++        return None
+ 
+     def _eval_nseries(self, x, n, logx):
+         # NOTE Please see the comment at the beginning of this file, labelled
+@@ -666,6 +783,49 @@ def _eval_simplify(self, **kwargs):
+         if len(self.args) == 2:  # it's unevaluated
+             return simplify(self.func(*self.args), **kwargs)
+ 
++        # First, try to simplify based on periodicity
++        arg = self.args[0]
++        
++        # Handle the case where arg is a sum with an imaginary part
++        if arg.is_Add:
++            real_part, imag_part = S.Zero, S.Zero
++            for term in arg.args:
++                if term.is_real:
++                    real_part += term
++                elif term.has(S.ImaginaryUnit):
++                    imag_part += term
++                else:
++                    # If we can't separate cleanly, don't simplify
++                    imag_part = None
++                    break
++            
++            if imag_part is not None:
++                # Check if imaginary part is a multiple of 2*pi*I
++                coeff = imag_part.coeff(S.ImaginaryUnit)
++                if coeff is not None:
++                    pi_coeff = coeff.coeff(S.Pi)
++                    if pi_coeff is not None and pi_coeff.is_number:
++                        # Reduce modulo 2
++                        from sympy import Mod
++                        reduced_pi_coeff = Mod(pi_coeff, 2)
++                        if reduced_pi_coeff != pi_coeff:
++                            # Reconstruct with reduced coefficient
++                            new_imag = reduced_pi_coeff*S.Pi*S.ImaginaryUnit
++                            new_arg = real_part + new_imag
++                            return self.func(simplify(new_arg, **kwargs))
++        
++        # Handle the case where arg is just I*pi*coeff
++        if arg.is_Mul:
++            coeff = arg.coeff(S.Pi*S.ImaginaryUnit)
++            if coeff and coeff.is_number:
++                # Reduce the coefficient modulo 2
++                from sympy import Mod
++                reduced_coeff = Mod(coeff, 2)
++                if reduced_coeff != coeff:
++                    other_terms = arg - coeff*S.Pi*S.ImaginaryUnit
++                    new_arg = reduced_coeff*S.Pi*S.ImaginaryUnit + other_terms
++                    return self.func(simplify(new_arg, **kwargs))
++
+         expr = self.func(simplify(self.args[0], **kwargs))
+         if kwargs['inverse']:
+             expr = inversecombine(expr)

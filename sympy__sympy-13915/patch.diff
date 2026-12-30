@@ -1,0 +1,568 @@
+diff --git a/analyze_expression.py b/analyze_expression.py
+new file mode 100644
+index 0000000000..ab36893ab2
+--- /dev/null
++++ b/analyze_expression.py
+@@ -0,0 +1,50 @@
++from sympy import symbols, init_printing, simplify, expand, factor
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's simplify the expression
++r_simplified = simplify(r)
++print("\nSimplified expression:")
++print(r_simplified)
++
++# Let's look at the numerator and denominator separately
++numerator = 1/(a+b) + 1/(a-b)
++denominator = 1/(a+b) - 1/(a-b)
++
++print("\nNumerator:")
++print(numerator)
++print("Simplified numerator:")
++print(simplify(numerator))
++
++print("\nDenominator:")
++print(denominator)
++print("Simplified denominator:")
++print(simplify(denominator))
++
++# Let's substitute b=a in each part
++print("\nSubstituting b=a in numerator:")
++try:
++    print(numerator.subs(b, a))
++except Exception as e:
++    print(f"Error: {e}")
++
++print("\nSubstituting b=a in denominator:")
++try:
++    print(denominator.subs(b, a))
++except Exception as e:
++    print(f"Error: {e}")
++
++# Let's check the limit of each part
++print("\nLimit of numerator as b approaches a:")
++print(numerator.limit(b, a))
++
++print("\nLimit of denominator as b approaches a:")
++print(denominator.limit(b, a))
+\ No newline at end of file
+diff --git a/detailed_analysis.py b/detailed_analysis.py
+new file mode 100644
+index 0000000000..ac57765fbd
+--- /dev/null
++++ b/detailed_analysis.py
+@@ -0,0 +1,78 @@
++from sympy import symbols, init_printing, simplify, S, zoo
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's simplify the expression
++r_simplified = simplify(r)
++print("\nSimplified expression:")
++print(r_simplified)
++
++# Let's substitute b=a and see what happens
++print("\nSubstituting b=a in the original expression:")
++try:
++    result = r.subs(b, a)
++    print(result)
++except Exception as e:
++    print(f"Error: {e}")
++
++# Let's substitute b=a in the simplified expression
++print("\nSubstituting b=a in the simplified expression:")
++try:
++    result = r_simplified.subs(b, a)
++    print(result)
++except Exception as e:
++    print(f"Error: {e}")
++
++# Let's check the limit
++print("\nLimit of the original expression as b approaches a:")
++print(r.limit(b, a))
++
++print("\nLimit of the simplified expression as b approaches a:")
++print(r_simplified.limit(b, a))
++
++# Let's look at the numerator and denominator separately
++numerator = 1/(a+b) + 1/(a-b)
++denominator = 1/(a+b) - 1/(a-b)
++
++print("\nNumerator:")
++print(numerator)
++print("Simplified numerator:")
++print(simplify(numerator))
++
++print("\nDenominator:")
++print(denominator)
++print("Simplified denominator:")
++print(simplify(denominator))
++
++# Let's substitute b=a in each part
++print("\nSubstituting b=a in numerator:")
++try:
++    print(numerator.subs(b, a))
++except Exception as e:
++    print(f"Error: {e}")
++
++print("\nSubstituting b=a in denominator:")
++try:
++    print(denominator.subs(b, a))
++except Exception as e:
++    print(f"Error: {e}")
++
++# Let's check the limit of each part
++print("\nLimit of numerator as b approaches a:")
++print(numerator.limit(b, a))
++
++print("\nLimit of denominator as b approaches a:")
++print(denominator.limit(b, a))
++
++# Let's check if the result is undefined (zoo)
++print("\nIs the result of substitution undefined?")
++print(numerator.subs(b, a) is S.ComplexInfinity)
++print(denominator.subs(b, a) is S.ComplexInfinity)
+\ No newline at end of file
+diff --git a/fix_basic_subs.py b/fix_basic_subs.py
+new file mode 100644
+index 0000000000..9be1e269c8
+--- /dev/null
++++ b/fix_basic_subs.py
+@@ -0,0 +1,76 @@
++from sympy.core.basic import Basic
++from sympy.core.singleton import S
++from sympy import Symbol, symbols, Mul, Pow, limit
++
++# Original expression from the PR description
++a, b = symbols('a,b')
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++# The issue is that when we substitute b=a in the expression, both the numerator and denominator
++# become undefined (zoo), but the substitution still returns a value (1) instead of using the limit.
++
++# Let's modify the subs method in the Basic class to handle cases where the substitution leads to
++# an undefined expression.
++
++# Save the original subs method
++original_subs = Basic.subs
++
++def new_subs(self, *args, **kwargs):
++    """
++    Modified subs method that handles cases where the substitution leads to an undefined expression.
++    """
++    # Call the original subs method
++    result = original_subs(self, *args, **kwargs)
++    
++    # If the result is undefined or contains undefined expressions, use the limit
++    if result is S.ComplexInfinity or (hasattr(result, 'has') and result.has(S.ComplexInfinity)):
++        # Extract the arguments
++        if len(args) == 1:
++            if isinstance(args[0], dict):
++                # If the argument is a dictionary, we need to handle each key-value pair
++                for old, new in args[0].items():
++                    # Try to use the limit for this substitution
++                    try:
++                        limit_result = self.limit(old, new)
++                        if limit_result is not S.ComplexInfinity and not limit_result.has(S.ComplexInfinity):
++                            return limit_result
++                    except:
++                        pass
++            elif hasattr(args[0], '__iter__'):
++                # If the argument is an iterable, we need to handle each pair
++                for old, new in args[0]:
++                    # Try to use the limit for this substitution
++                    try:
++                        limit_result = self.limit(old, new)
++                        if limit_result is not S.ComplexInfinity and not limit_result.has(S.ComplexInfinity):
++                            return limit_result
++                    except:
++                        pass
++        elif len(args) == 2:
++            # If there are two arguments, they are old and new
++            old, new = args
++            # Try to use the limit for this substitution
++            try:
++                limit_result = self.limit(old, new)
++                if limit_result is not S.ComplexInfinity and not limit_result.has(S.ComplexInfinity):
++                    return limit_result
++            except:
++                pass
++    
++    return result
++
++# Replace the original subs method with our modified version
++Basic.subs = new_subs
++
++# Test the modified subs method
++print("Original expression:")
++print(r)
++
++print("\nSubstituting b=a in the original expression:")
++print(r.subs(b, a))
++
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
++
++# Restore the original subs method
++Basic.subs = original_subs
+\ No newline at end of file
+diff --git a/fix_implementation.py b/fix_implementation.py
+new file mode 100644
+index 0000000000..de35d6fc22
+--- /dev/null
++++ b/fix_implementation.py
+@@ -0,0 +1,44 @@
++from sympy import symbols, init_printing, S, zoo, Mul, Add, Pow, Symbol
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's check if the expression is a division
++print("\nIs the expression a division?")
++print(isinstance(r, Mul) and any(isinstance(arg, Pow) and arg.exp == -1 for arg in r.args))
++
++# Let's check the numerator and denominator
++if isinstance(r, Mul) and any(isinstance(arg, Pow) and arg.exp == -1 for arg in r.args):
++    num = []
++    denom = []
++    for arg in r.args:
++        if isinstance(arg, Pow) and arg.exp == -1:
++            denom.append(arg.base)
++        else:
++            num.append(arg)
++    numerator = Mul(*num)
++    denominator = Mul(*denom)
++    print("\nNumerator:", numerator)
++    print("Denominator:", denominator)
++
++    # Let's check if the substitution leads to an undefined expression
++    print("\nSubstituting b=a in numerator:")
++    num_subbed = numerator.subs(b, a)
++    print(num_subbed)
++    print("Is it undefined?", num_subbed is S.ComplexInfinity or num_subbed.has(S.ComplexInfinity))
++
++    print("\nSubstituting b=a in denominator:")
++    denom_subbed = denominator.subs(b, a)
++    print(denom_subbed)
++    print("Is it undefined?", denom_subbed is S.ComplexInfinity or denom_subbed.has(S.ComplexInfinity))
++
++    # Let's check the limit
++    print("\nLimit of the expression as b approaches a:")
++    print(r.limit(b, a))
+\ No newline at end of file
+diff --git a/fix_implementation_final.py b/fix_implementation_final.py
+new file mode 100644
+index 0000000000..465d9f48d3
+--- /dev/null
++++ b/fix_implementation_final.py
+@@ -0,0 +1,30 @@
++from sympy import symbols, init_printing, S, zoo, Mul, Add, Pow, Symbol, limit, sympify
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's simplify the expression
++r_simplified = r.simplify()
++print("\nSimplified expression:")
++print(r_simplified)
++
++# Let's check the substitution
++print("\nSubstituting b=a in the original expression:")
++print(r.subs(b, a))
++
++print("\nSubstituting b=a in the simplified expression:")
++print(r_simplified.subs(b, a))
++
++# Let's check the limit
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
++
++print("\nLimit of the simplified expression as b approaches a:")
++print(r_simplified.limit(b, a))
+\ No newline at end of file
+diff --git a/fix_implementation_new.py b/fix_implementation_new.py
+new file mode 100644
+index 0000000000..2bdf049a1d
+--- /dev/null
++++ b/fix_implementation_new.py
+@@ -0,0 +1,82 @@
++from sympy import symbols, init_printing, S, zoo, Mul, Add, Pow, Symbol, limit, sympify
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's check if the expression is a division
++print("\nIs the expression a division?")
++print(isinstance(r, Mul) and any(isinstance(arg, Pow) and arg.exp == -1 for arg in r.args))
++
++# Let's extract the numerator and denominator
++def extract_num_denom(expr):
++    if isinstance(expr, Mul):
++        num = []
++        denom = []
++        for arg in expr.args:
++            if isinstance(arg, Pow) and arg.exp == -1:
++                denom.append(arg.base)
++            else:
++                num.append(arg)
++        return Mul(*num), Mul(*denom)
++    return expr, S.One
++
++numerator, denominator = extract_num_denom(r)
++print("\nNumerator:", numerator)
++print("Denominator:", denominator)
++
++# Let's check if the substitution leads to an undefined expression
++print("\nSubstituting b=a in numerator:")
++num_subbed = numerator.subs(b, a)
++print(num_subbed)
++print("Is it undefined?", num_subbed is S.ComplexInfinity or num_subbed.has(S.ComplexInfinity))
++
++print("\nSubstituting b=a in denominator:")
++denom_subbed = denominator.subs(b, a)
++print(denom_subbed)
++print("Is it undefined?", denom_subbed is S.ComplexInfinity or denom_subbed.has(S.ComplexInfinity))
++
++# Let's check the limit
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
++
++# Let's implement a modified subs method that handles undefined expressions
++def safe_subs(expr, old, new):
++    """
++    A modified subs method that handles undefined expressions by using limits.
++    """
++    old = sympify(old)
++    new = sympify(new)
++    
++    # First, try the regular substitution
++    result = expr.subs(old, new)
++    
++    # If the result is undefined or contains undefined expressions, use the limit
++    if result is S.ComplexInfinity or result.has(S.ComplexInfinity):
++        # Extract the numerator and denominator
++        num, denom = extract_num_denom(expr)
++        
++        # Check if both numerator and denominator become undefined
++        num_subbed = num.subs(old, new)
++        denom_subbed = denom.subs(old, new)
++        
++        if ((num_subbed is S.ComplexInfinity or num_subbed.has(S.ComplexInfinity)) and
++            (denom_subbed is S.ComplexInfinity or denom_subbed.has(S.ComplexInfinity))):
++            # Use the limit instead
++            try:
++                return expr.limit(old, new)
++            except:
++                # If the limit fails, return the original result
++                return result
++    
++    return result
++
++# Let's test our modified subs method
++print("\nUsing our modified subs method:")
++print(safe_subs(r, b, a))
+\ No newline at end of file
+diff --git a/fix_mul_subs.py b/fix_mul_subs.py
+new file mode 100644
+index 0000000000..92d7a453de
+--- /dev/null
++++ b/fix_mul_subs.py
+@@ -0,0 +1,47 @@
++from sympy import symbols, init_printing, S, zoo, Mul, Add, Pow, Symbol, limit
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's check if the expression is a division
++print("\nIs the expression a division?")
++print(isinstance(r, Mul) and any(isinstance(arg, Pow) and arg.exp == -1 for arg in r.args))
++
++# Let's extract the numerator and denominator
++def extract_num_denom(expr):
++    if isinstance(expr, Mul):
++        num = []
++        denom = []
++        for arg in expr.args:
++            if isinstance(arg, Pow) and arg.exp == -1:
++                denom.append(arg.base)
++            else:
++                num.append(arg)
++        return Mul(*num), Mul(*denom)
++    return expr, S.One
++
++numerator, denominator = extract_num_denom(r)
++print("\nNumerator:", numerator)
++print("Denominator:", denominator)
++
++# Let's check if the substitution leads to an undefined expression
++print("\nSubstituting b=a in numerator:")
++num_subbed = numerator.subs(b, a)
++print(num_subbed)
++print("Is it undefined?", num_subbed is S.ComplexInfinity or num_subbed.has(S.ComplexInfinity))
++
++print("\nSubstituting b=a in denominator:")
++denom_subbed = denominator.subs(b, a)
++print(denom_subbed)
++print("Is it undefined?", denom_subbed is S.ComplexInfinity or denom_subbed.has(S.ComplexInfinity))
++
++# Let's check the limit
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
+\ No newline at end of file
+diff --git a/fix_subs.py b/fix_subs.py
+new file mode 100644
+index 0000000000..0f788ab2a7
+--- /dev/null
++++ b/fix_subs.py
+@@ -0,0 +1,19 @@
++from sympy import symbols, init_printing, S, zoo
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's check the substitution
++print("\nSubstituting b=a in the original expression:")
++print(r.subs(b, a))
++
++# Let's check the limit
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
+\ No newline at end of file
+diff --git a/fix_test.py b/fix_test.py
+new file mode 100644
+index 0000000000..99e3b690cc
+--- /dev/null
++++ b/fix_test.py
+@@ -0,0 +1,29 @@
++from sympy import symbols, init_printing, S, zoo
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's check if the numerator or denominator becomes undefined
++numerator = 1/(a+b) + 1/(a-b)
++denominator = 1/(a+b) - 1/(a-b)
++
++print("\nSubstituting b=a in numerator:")
++num_subbed = numerator.subs(b, a)
++print(num_subbed)
++print("Is it undefined?", num_subbed is S.ComplexInfinity or num_subbed.has(S.ComplexInfinity))
++
++print("\nSubstituting b=a in denominator:")
++denom_subbed = denominator.subs(b, a)
++print(denom_subbed)
++print("Is it undefined?", denom_subbed is S.ComplexInfinity or denom_subbed.has(S.ComplexInfinity))
++
++# Let's check the limit
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
+\ No newline at end of file
+diff --git a/patch.py b/patch.py
+new file mode 100644
+index 0000000000..71c89cdce3
+--- /dev/null
++++ b/patch.py
+@@ -0,0 +1,19 @@
++from sympy import symbols, init_printing, S, zoo, Mul, Add, Pow, Symbol, limit
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++# Let's check the substitution
++print("\nSubstituting b=a in the original expression:")
++print(r.subs(b, a))
++
++# Let's check the limit
++print("\nLimit of the expression as b approaches a:")
++print(r.limit(b, a))
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..41b12f2749
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,17 @@
++from sympy import symbols, init_printing
++
++init_printing()
++
++a, b = symbols('a,b')
++
++# The expression from the PR description
++r = (1/(a+b) + 1/(a-b))/(1/(a+b) - 1/(a-b))
++
++print("Original expression:")
++print(r)
++
++print("\nSubstituting b with a:")
++print(r.subs(b, a))
++
++print("\nCalculating the limit as b approaches a:")
++print(r.limit(b, a))
+\ No newline at end of file

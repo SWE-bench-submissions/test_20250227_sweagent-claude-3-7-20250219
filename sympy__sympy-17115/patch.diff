@@ -1,0 +1,24 @@
+diff --git a/sympy/functions/elementary/piecewise.py b/sympy/functions/elementary/piecewise.py
+index ae5a6048ba..942c5edd86 100644
+--- a/sympy/functions/elementary/piecewise.py
++++ b/sympy/functions/elementary/piecewise.py
+@@ -176,7 +176,7 @@ def eval(cls, *_args):
+         # make conditions canonical
+         args = []
+         for e, c in _args:
+-            if not c.is_Atom and not isinstance(c, Relational):
++            if not c.is_Atom and not isinstance(c, Relational) and not isinstance(c, Boolean):
+                 free = c.free_symbols
+                 if len(free) == 1:
+                     funcs = [i for i in c.atoms(Function)
+@@ -192,6 +192,10 @@ def eval(cls, *_args):
+                         c = c.as_set().as_relational(x)
+                     except NotImplementedError:
+                         pass
++                    except TypeError:
++                        # This can happen when c.as_set() raises TypeError
++                        # e.g., when dealing with S.Integers.contains(x)
++                        pass
+                     else:
+                         reps = {}
+                         for i in c.atoms(Relational):

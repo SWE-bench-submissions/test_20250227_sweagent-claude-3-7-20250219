@@ -1,0 +1,179 @@
+diff --git a/sympy/physics/vector/frame.py b/sympy/physics/vector/frame.py
+index 619d4f9139..b22fe3e689 100644
+--- a/sympy/physics/vector/frame.py
++++ b/sympy/physics/vector/frame.py
+@@ -90,6 +90,114 @@ class ReferenceFrame(object):
+ 
+     """
+     _count = 0
++    _default_indices = ['x', 'y', 'z']
++    _default_latexs = None
++    _default_variables = None
++
++    @classmethod
++    def set_default_indices(cls, indices):
++        """Sets the default indices for all ReferenceFrames.
++
++        Parameters
++        ==========
++        indices : list (of strings)
++            A list of three strings that will be used as the indices for all
++            ReferenceFrames that don't specify indices.
++
++        Examples
++        ========
++
++        >>> from sympy.physics.vector import ReferenceFrame
++        >>> ReferenceFrame.set_default_indices(['a', 'b', 'c'])
++        >>> N = ReferenceFrame('N')
++        >>> N.indices
++        ('a', 'b', 'c')
++        >>> N.x
++        N['a']
++        >>> ReferenceFrame.set_default_indices(['x', 'y', 'z'])
++        >>> M = ReferenceFrame('M')
++        >>> M.indices
++        ['x', 'y', 'z']
++        >>> M.x
++        M.x
++
++        """
++        if not isinstance(indices, (tuple, list)):
++            raise TypeError('Supply the indices as a list')
++        if len(indices) != 3:
++            raise ValueError('Supply 3 indices')
++        for i in indices:
++            if not isinstance(i, string_types):
++                raise TypeError('Indices must be strings')
++        cls._default_indices = indices
++
++    @classmethod
++    def set_default_latexs(cls, latexs):
++        """Sets the default latex symbols for all ReferenceFrames.
++
++        Parameters
++        ==========
++        latexs : list (of strings)
++            A list of three strings that will be used as the latex symbols for
++            all ReferenceFrames that don't specify latexs.
++
++        Examples
++        ========
++
++        >>> from sympy.physics.vector import ReferenceFrame, vlatex
++        >>> ReferenceFrame.set_default_latexs(['A_1', 'A_2', 'A_3'])
++        >>> N = ReferenceFrame('N')
++        >>> vlatex(N.x)
++        'A_1'
++        >>> ReferenceFrame.set_default_latexs(None)
++        >>> M = ReferenceFrame('M')
++        >>> vlatex(M.x)
++        '\\mathbf{\\hat{m}_x}'
++
++        """
++        if latexs is not None:
++            if not isinstance(latexs, (tuple, list)):
++                raise TypeError('Supply the indices as a list')
++            if len(latexs) != 3:
++                raise ValueError('Supply 3 indices')
++            for i in latexs:
++                if not isinstance(i, string_types):
++                    raise TypeError('Latex symbols must be strings')
++        cls._default_latexs = latexs
++
++    @classmethod
++    def set_default_variables(cls, variables):
++        """Sets the default coordinate variable names for all ReferenceFrames.
++
++        Parameters
++        ==========
++        variables : list (of strings)
++            A list of three strings that will be used as the coordinate variable
++            names for all ReferenceFrames that don't specify variables.
++
++        Examples
++        ========
++
++        >>> from sympy.physics.vector import ReferenceFrame
++        >>> ReferenceFrame.set_default_variables(['a1', 'a2', 'a3'])
++        >>> N = ReferenceFrame('N')
++        >>> N.varlist[0]
++        a1
++        >>> ReferenceFrame.set_default_variables(None)
++        >>> M = ReferenceFrame('M')
++        >>> M.varlist[0]
++        M_x
++
++        """
++        if variables is not None:
++            if not isinstance(variables, (tuple, list)):
++                raise TypeError('Supply the variable names as a list')
++            if len(variables) != 3:
++                raise ValueError('Supply 3 variable names')
++            for i in variables:
++                if not isinstance(i, string_types):
++                    raise TypeError('Variable names must be strings')
++        cls._default_variables = variables
+ 
+     def __init__(self, name, indices=None, latexs=None, variables=None):
+         """ReferenceFrame initialization method.
+@@ -108,6 +216,9 @@ def __init__(self, name, indices=None, latexs=None, variables=None):
+         latexs : list (of strings)
+             If custom names are desired for LaTeX printing of each basis
+             vector, supply the names here in a list.
++        variables : list (of strings)
++            If custom variable names are desired for each coordinate, supply
++            the names here in a list.
+ 
+         Examples
+         ========
+@@ -129,6 +240,19 @@ def __init__(self, name, indices=None, latexs=None, variables=None):
+ 
+         if not isinstance(name, string_types):
+             raise TypeError('Need to supply a valid name')
++        
++        # Use default indices if none are supplied
++        if indices is None:
++            indices = self.__class__._default_indices
++            
++        # Use default latexs if none are supplied
++        if latexs is None and self.__class__._default_latexs is not None:
++            latexs = self.__class__._default_latexs
++            
++        # Use default variables if none are supplied
++        if variables is None and self.__class__._default_variables is not None:
++            variables = self.__class__._default_variables
++            
+         # The if statements below are for custom printing of basis-vectors for
+         # each frame.
+         # First case, when custom indices are supplied
+@@ -653,6 +777,12 @@ def orientnew(self, newname, rot_type, amounts, rot_order='',
+             The quantities that the orientation matrix will be defined by.
+         rot_order : str
+             If applicable, the order of a series of rotations.
++        variables : list
++            List of variable names for the coordinate symbols.
++        indices : list
++            List of index names for the coordinate symbols.
++        latexs : list
++            List of latex names for the coordinate symbols.
+ 
+         Examples
+         ========
+@@ -695,9 +825,15 @@ def orientnew(self, newname, rot_type, amounts, rot_order='',
+ 
+         >>> A = N.orientnew('A', 'Axis', [q1, N.x])
+ 
++        You can also specify indices for a new reference frame.
++
++        >>> A = N.orientnew('A', 'Axis', [q1, N.x], indices=('1', '2', '3'))
++        >>> A.x
++        A['1']
++
+         """
+ 
+-        newframe = self.__class__(newname, variables, indices, latexs)
++        newframe = self.__class__(newname, indices, latexs, variables)
+         newframe.orient(self, rot_type, amounts, rot_order)
+         return newframe
+ 

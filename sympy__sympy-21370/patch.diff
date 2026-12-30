@@ -1,0 +1,85 @@
+diff --git a/sympy/polys/numberfields.py b/sympy/polys/numberfields.py
+index 79f60d3e89..bf3b48a0f4 100644
+--- a/sympy/polys/numberfields.py
++++ b/sympy/polys/numberfields.py
+@@ -43,7 +43,7 @@
+ 
+ 
+ 
+-def _choose_factor(factors, x, v, dom=QQ, prec=200, bound=5):
++def _choose_factor(factors, x, v, dom=QQ, prec=400, bound=5, max_prec=10000):
+     """
+     Return a factor having root ``v``
+     It is assumed that one of the factors has root ``v``.
+@@ -57,6 +57,7 @@ def _choose_factor(factors, x, v, dom=QQ, prec=200, bound=5):
+     symbols = dom.symbols if hasattr(dom, 'symbols') else []
+     t = QQ(1, 10)
+ 
++    # Try with different symbol values
+     for n in range(bound**len(symbols)):
+         prec1 = 10
+         n_temp = n
+@@ -64,20 +65,62 @@ def _choose_factor(factors, x, v, dom=QQ, prec=200, bound=5):
+             points[s] = n_temp % bound
+             n_temp = n_temp // bound
+ 
++        # Gradually increase precision until we find a unique factor or reach max_prec
+         while True:
+             candidates = []
+             eps = t**(prec1 // 2)
++            
++            # Evaluate all factors at the given point
++            evals = []
+             for f in factors:
+-                if abs(f.as_expr().evalf(prec1, points)) < eps:
++                val = abs(f.as_expr().evalf(prec1, points))
++                evals.append((f, val))
++            
++            # Sort by evaluation value (smallest first)
++            evals.sort(key=lambda x: x[1])
++            
++            # If there's a clear winner (significantly smaller than others)
++            if len(evals) > 1 and evals[0][1] < eps and evals[0][1] * 1000 < evals[1][1]:
++                return evals[0][0]
++                
++            # Otherwise collect all candidates below epsilon
++            for f, val in evals:
++                if val < eps:
+                     candidates.append(f)
++                    
+             if candidates:
+                 factors = candidates
++                
+             if len(factors) == 1:
+                 return factors[0]
++                
+             if prec1 > prec:
++                # If we've reached the initial precision limit but still have multiple candidates,
++                # continue with higher precision for complex expressions
++                if prec1 <= max_prec:
++                    prec1 *= 2
++                    continue
+                 break
++                
+             prec1 *= 2
+ 
++    # If we have exactly two factors left and one is clearly simpler, choose it
++    if len(factors) == 2:
++        deg1 = degree(factors[0], x)
++        deg2 = degree(factors[1], x)
++        if deg1 < deg2:
++            return factors[0]
++        elif deg2 < deg1:
++            return factors[1]
++        
++        # If same degree, choose the one with fewer terms
++        terms1 = len(factors[0].as_expr().as_ordered_terms())
++        terms2 = len(factors[1].as_expr().as_ordered_terms())
++        if terms1 < terms2:
++            return factors[0]
++        elif terms2 < terms1:
++            return factors[1]
++
+     raise NotImplementedError("multiple candidates for the minimal polynomial of %s" % v)
+ 
+ 

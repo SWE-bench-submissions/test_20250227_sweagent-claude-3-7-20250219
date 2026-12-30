@@ -1,0 +1,43 @@
+diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py
+index d96e76263b..5d92105c84 100644
+--- a/sympy/utilities/iterables.py
++++ b/sympy/utilities/iterables.py
+@@ -2109,15 +2109,37 @@ def uniq(seq, result=None):
+     try:
+         seen = set()
+         result = result or []
++        
++        # Check if seq is a list-like object and record its initial size
++        initial_size = len(seq) if hasattr(seq, '__len__') else None
++        
+         for i, s in enumerate(seq):
++            # Check if the list size has changed during iteration
++            if initial_size is not None and hasattr(seq, '__len__'):
++                current_size = len(seq)
++                if current_size != initial_size:
++                    raise RuntimeError("list changed size during iteration")
++                
+             if not (s in seen or seen.add(s)):
+                 yield s
++                
++                # Check again after yielding in case the list was modified
++                if initial_size is not None and hasattr(seq, '__len__'):
++                    if len(seq) != initial_size:
++                        raise RuntimeError("list changed size during iteration")
+     except TypeError:
+         if s not in result:
+             yield s
+             result.append(s)
+         if hasattr(seq, '__getitem__'):
+-            for s in uniq(seq[i + 1:], result):
++            # For recursive calls, we need to check if the list has been modified
++            seq_slice = seq[i + 1:]
++            if hasattr(seq, '__len__') and hasattr(seq_slice, '__len__'):
++                expected_size = len(seq) - (i + 1)
++                if len(seq_slice) != expected_size:
++                    raise RuntimeError("list changed size during iteration")
++            
++            for s in uniq(seq_slice, result):
+                 yield s
+         else:
+             for s in uniq(seq, result):

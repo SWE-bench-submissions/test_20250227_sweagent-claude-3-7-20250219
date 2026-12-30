@@ -1,0 +1,535 @@
+diff --git a/debug.py b/debug.py
+new file mode 100644
+index 0000000000..26e4b53f88
+--- /dev/null
++++ b/debug.py
+@@ -0,0 +1,28 @@
++from sympy import symbols, cosh, Abs
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Debug cosh properties
++print("cosh(r):", cosh(r))
++print("cosh(r).is_positive:", cosh(r).is_positive)
++print("cosh(r).is_real:", cosh(r).is_real)
++print("cosh(r).is_extended_real:", cosh(r).is_extended_real)
++
++print("\ncosh(x):", cosh(x))
++print("cosh(x).is_positive:", cosh(x).is_positive)
++print("cosh(x).is_real:", cosh(x).is_real)
++print("cosh(x).is_extended_real:", cosh(x).is_extended_real)
++
++# Test abs(cosh)
++print("\nabs(cosh(r)):", Abs(cosh(r)))
++print("abs(cosh(x)):", Abs(cosh(x)))
++
++# Test equality
++print("\nabs(cosh(r)) == cosh(r):", Abs(cosh(r)) == cosh(r))
++print("abs(cosh(x)) == cosh(x):", Abs(cosh(x)) == cosh(x))
++
++# Test simplification
++print("\n(cosh(r) - abs(cosh(r))).simplify():", (cosh(r) - Abs(cosh(r))).simplify())
++print("(cosh(r) + abs(cosh(r))).simplify():", (cosh(r) + Abs(cosh(r))).simplify())
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..5ad33ef692
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,21 @@
++from sympy import symbols, cosh, Abs
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test cosh.is_positive
++print("cosh(r).is_positive:", cosh(r).is_positive)
++print("cosh(x).is_positive:", cosh(x).is_positive)
++
++# Test abs(cosh)
++print("abs(cosh(r)):", Abs(cosh(r)))
++print("abs(cosh(x)):", Abs(cosh(x)))
++
++# Test equality
++print("abs(cosh(r)) == cosh(r):", Abs(cosh(r)) == cosh(r))
++print("abs(cosh(x)) == cosh(x):", Abs(cosh(x)) == cosh(x))
++
++# Test simplification
++print("(cosh(r) - abs(cosh(r))).simplify():", (cosh(r) - Abs(cosh(r))).simplify())
++print("(cosh(r) + abs(cosh(r))).simplify():", (cosh(r) + Abs(cosh(r))).simplify())
+\ No newline at end of file
+diff --git a/sympy/assumptions/handlers/order.py b/sympy/assumptions/handlers/order.py
+index 4b3366bd20..8483091744 100644
+--- a/sympy/assumptions/handlers/order.py
++++ b/sympy/assumptions/handlers/order.py
+@@ -363,3 +363,8 @@ def acos(expr, assumptions):
+     @staticmethod
+     def acot(expr, assumptions):
+         return ask(Q.real(expr.args[0]), assumptions)
++        
++    @staticmethod
++    def cosh(expr, assumptions):
++        # cosh(x) is always positive for real x
++        return ask(Q.real(expr.args[0]), assumptions)
+diff --git a/sympy/assumptions/refine.py b/sympy/assumptions/refine.py
+index efc753ee4d..35cb212f7b 100644
+--- a/sympy/assumptions/refine.py
++++ b/sympy/assumptions/refine.py
+@@ -63,7 +63,14 @@ def refine_abs(expr, assumptions):
+     """
+     from sympy.core.logic import fuzzy_not
+     from sympy import Abs
++    from sympy.functions.elementary.hyperbolic import cosh
++    
+     arg = expr.args[0]
++    
++    # Special case for cosh
++    if isinstance(arg, cosh) and ask(Q.real(arg.args[0]), assumptions):
++        return arg
++        
+     if ask(Q.real(arg), assumptions) and \
+             fuzzy_not(ask(Q.negative(arg), assumptions)):
+         # if it's nonnegative
+diff --git a/sympy/functions/elementary/complexes.py b/sympy/functions/elementary/complexes.py
+index 95904e33d1..a72d97d899 100644
+--- a/sympy/functions/elementary/complexes.py
++++ b/sympy/functions/elementary/complexes.py
+@@ -530,6 +530,16 @@ def eval(cls, arg):
+             return arg
+         if arg.is_extended_nonpositive:
+             return -arg
++        if arg.is_positive:
++            return arg
++        if arg.is_negative:
++            return -arg
++        # Special case for cosh
++        from sympy.functions.elementary.hyperbolic import cosh
++        if isinstance(arg, cosh):
++            from sympy.assumptions import Q, ask
++            if ask(Q.real(arg.args[0])):
++                return arg
+         if arg.is_imaginary:
+             arg2 = -S.ImaginaryUnit * arg
+             if arg2.is_extended_nonnegative:
+diff --git a/sympy/functions/elementary/hyperbolic.py b/sympy/functions/elementary/hyperbolic.py
+index be58291b9b..4615136be8 100644
+--- a/sympy/functions/elementary/hyperbolic.py
++++ b/sympy/functions/elementary/hyperbolic.py
+@@ -423,10 +423,20 @@ def _eval_is_real(self):
+     def _eval_is_positive(self):
+         if self.args[0].is_extended_real:
+             return True
++        if self.args[0].is_real:
++            return True
++        from sympy.assumptions import Q, ask
++        if ask(Q.real(self.args[0])):
++            return True
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+         return arg.is_finite
++        
++    def _eval_Abs(self):
++        from sympy.assumptions import Q, ask
++        if ask(Q.real(self.args[0])):
++            return self
+ 
+ 
+ class tanh(HyperbolicFunction):
+diff --git a/test_ask.py b/test_ask.py
+new file mode 100644
+index 0000000000..404859b038
+--- /dev/null
++++ b/test_ask.py
+@@ -0,0 +1,16 @@
++from sympy import symbols, cosh, Abs, Q, ask
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Check if x is real
++print("ask(Q.real(x)):", ask(Q.real(x)))
++print("ask(Q.real(r)):", ask(Q.real(r)))
++
++# Check if cosh(x) is positive
++print("ask(Q.positive(cosh(x))):", ask(Q.positive(cosh(x))))
++print("ask(Q.positive(cosh(r))):", ask(Q.positive(cosh(r))))
++
++# Check with assumption that x is real
++print("ask(Q.positive(cosh(x)), Q.real(x)):", ask(Q.positive(cosh(x)), Q.real(x)))
+\ No newline at end of file
+diff --git a/test_ask_cosh.py b/test_ask_cosh.py
+new file mode 100644
+index 0000000000..a42fbc7a44
+--- /dev/null
++++ b/test_ask_cosh.py
+@@ -0,0 +1,11 @@
++from sympy import symbols, cosh, Q, ask
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++y = symbols('y', real=True)
++
++# Test ask with cosh
++print("ask(Q.positive(cosh(r))):", ask(Q.positive(cosh(r))))
++print("ask(Q.positive(cosh(x))):", ask(Q.positive(cosh(x))))
++print("ask(Q.positive(cosh(x)), Q.real(x)):", ask(Q.positive(cosh(x)), Q.real(x)))
+\ No newline at end of file
+diff --git a/test_assume.py b/test_assume.py
+new file mode 100644
+index 0000000000..49d4018d2b
+--- /dev/null
++++ b/test_assume.py
+@@ -0,0 +1,11 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.assumptions.assume import assume, global_assumptions
++
++# Test with real and complex symbols
++x = symbols('x')
++
++# Test with assumptions
++assume(Q.real(x))
++print("global_assumptions:", global_assumptions)
++print("Abs(cosh(x)):", Abs(cosh(x)))
++print("cosh(x).is_positive:", cosh(x).is_positive)
+\ No newline at end of file
+diff --git a/test_custom_refine.py b/test_custom_refine.py
+new file mode 100644
+index 0000000000..6c23e9e786
+--- /dev/null
++++ b/test_custom_refine.py
+@@ -0,0 +1,21 @@
++from sympy import symbols, cosh, Abs, Q, ask, refine
++from sympy.assumptions.refine import refine_Abs
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Define a custom refine handler for Abs(cosh(x))
++def refine_Abs_cosh(expr, assumptions):
++    arg = expr.args[0]
++    if isinstance(arg, cosh):
++        if ask(Q.real(arg.args[0]), assumptions):
++            return arg
++    return expr
++
++# Test refine
++print("refine(Abs(cosh(r))):", refine(Abs(cosh(r))))
++print("refine(Abs(cosh(x))):", refine(Abs(cosh(x))))
++
++# Test with custom handler
++print("refine(Abs(cosh(x)), Q.real(x), handlers=[refine_Abs_cosh]):", refine(Abs(cosh(x)), Q.real(x), handlers=[refine_Abs_cosh]))
+\ No newline at end of file
+diff --git a/test_real.py b/test_real.py
+new file mode 100644
+index 0000000000..1e99cd98f6
+--- /dev/null
++++ b/test_real.py
+@@ -0,0 +1,17 @@
++from sympy import symbols, cosh, Abs
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Check if x is real
++print("x.is_real:", x.is_real)
++print("x.is_extended_real:", x.is_extended_real)
++
++# Check if cosh(x) is real
++print("cosh(x).is_real:", cosh(x).is_real)
++print("cosh(x).is_extended_real:", cosh(x).is_extended_real)
++
++# Check if cosh(r) is real
++print("cosh(r).is_real:", cosh(r).is_real)
++print("cosh(r).is_extended_real:", cosh(r).is_extended_real)
+\ No newline at end of file
+diff --git a/test_refine.py b/test_refine.py
+new file mode 100644
+index 0000000000..79d3aa359d
+--- /dev/null
++++ b/test_refine.py
+@@ -0,0 +1,12 @@
++from sympy import symbols, cosh, Abs, refine, Q
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test refine
++print("refine(Abs(cosh(r))):", refine(Abs(cosh(r))))
++print("refine(Abs(cosh(x))):", refine(Abs(cosh(x))))
++
++# Test with assumptions
++print("refine(Abs(cosh(x)), Q.real(x)):", refine(Abs(cosh(x)), Q.real(x)))
+\ No newline at end of file
+diff --git a/test_refine2.py b/test_refine2.py
+new file mode 100644
+index 0000000000..8a952cb483
+--- /dev/null
++++ b/test_refine2.py
+@@ -0,0 +1,13 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test refine
++print("refine(Abs(cosh(r))):", refine(Abs(cosh(r))))
++print("refine(Abs(cosh(x))):", refine(Abs(cosh(x))))
++
++# Test with assumptions
++print("refine(Abs(cosh(x)), Q.real(x)):", refine(Abs(cosh(x)), Q.real(x)))
+\ No newline at end of file
+diff --git a/test_refine3.py b/test_refine3.py
+new file mode 100644
+index 0000000000..138bf6e4fb
+--- /dev/null
++++ b/test_refine3.py
+@@ -0,0 +1,16 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test refine
++print("refine(Abs(cosh(r))):", refine(Abs(cosh(r))))
++print("refine(Abs(cosh(x))):", refine(Abs(cosh(x))))
++
++# Test with assumptions
++print("refine(Abs(cosh(x)), Q.real(x)):", refine(Abs(cosh(x)), Q.real(x)))
++
++# Test with simplify
++print("refine(Abs(cosh(x)), Q.real(x)).simplify():", refine(Abs(cosh(x)), Q.real(x)).simplify())
+\ No newline at end of file
+diff --git a/test_refine4.py b/test_refine4.py
+new file mode 100644
+index 0000000000..435cf9fd16
+--- /dev/null
++++ b/test_refine4.py
+@@ -0,0 +1,13 @@
++from sympy import symbols, cosh, Abs, Q, Eq
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test refine
++print("refine(Eq(Abs(cosh(r)), cosh(r))):", refine(Eq(Abs(cosh(r)), cosh(r))))
++print("refine(Eq(Abs(cosh(x)), cosh(x))):", refine(Eq(Abs(cosh(x)), cosh(x))))
++
++# Test with assumptions
++print("refine(Eq(Abs(cosh(x)), cosh(x)), Q.real(x)):", refine(Eq(Abs(cosh(x)), cosh(x)), Q.real(x)))
+\ No newline at end of file
+diff --git a/test_refine5.py b/test_refine5.py
+new file mode 100644
+index 0000000000..843b5759ba
+--- /dev/null
++++ b/test_refine5.py
+@@ -0,0 +1,13 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test refine
++print("(cosh(r) - Abs(cosh(r))).simplify():", (cosh(r) - Abs(cosh(r))).simplify())
++print("(cosh(x) - Abs(cosh(x))).simplify():", (cosh(x) - Abs(cosh(x))).simplify())
++
++# Test with assumptions
++print("(cosh(x) - refine(Abs(cosh(x)), Q.real(x))).simplify():", (cosh(x) - refine(Abs(cosh(x)), Q.real(x))).simplify())
+\ No newline at end of file
+diff --git a/test_refine6.py b/test_refine6.py
+new file mode 100644
+index 0000000000..da3db665a1
+--- /dev/null
++++ b/test_refine6.py
+@@ -0,0 +1,13 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test refine
++print("(cosh(r) + Abs(cosh(r))).simplify():", (cosh(r) + Abs(cosh(r))).simplify())
++print("(cosh(x) + Abs(cosh(x))).simplify():", (cosh(x) + Abs(cosh(x))).simplify())
++
++# Test with assumptions
++print("(cosh(x) + refine(Abs(cosh(x)), Q.real(x))).simplify():", (cosh(x) + refine(Abs(cosh(x)), Q.real(x))).simplify())
+\ No newline at end of file
+diff --git a/test_simplify.py b/test_simplify.py
+new file mode 100644
+index 0000000000..7133c1f6d1
+--- /dev/null
++++ b/test_simplify.py
+@@ -0,0 +1,13 @@
++from sympy import symbols, cosh, Abs, simplify
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplification
++print("simplify(Abs(cosh(r))):", simplify(Abs(cosh(r))))
++print("simplify(Abs(cosh(x))):", simplify(Abs(cosh(x))))
++
++# Test with assumptions
++print("simplify(Abs(cosh(x))).subs(x, r):", simplify(Abs(cosh(x))).subs(x, r))
++print("simplify(Abs(cosh(x)), real=True):", simplify(Abs(cosh(x)), real=True))
+\ No newline at end of file
+diff --git a/test_simplify2.py b/test_simplify2.py
+new file mode 100644
+index 0000000000..d7339263b1
+--- /dev/null
++++ b/test_simplify2.py
+@@ -0,0 +1,12 @@
++from sympy import symbols, cosh, Abs, simplify, Q
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplification
++print("simplify(Abs(cosh(r))):", simplify(Abs(cosh(r))))
++print("simplify(Abs(cosh(x))):", simplify(Abs(cosh(x))))
++
++# Test with assumptions
++print("simplify(Abs(cosh(x)), assumptions=Q.real(x)):", simplify(Abs(cosh(x)), assumptions=Q.real(x)))
+\ No newline at end of file
+diff --git a/test_simplify3.py b/test_simplify3.py
+new file mode 100644
+index 0000000000..b8ff8b12ca
+--- /dev/null
++++ b/test_simplify3.py
+@@ -0,0 +1,13 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.simplify import simplify
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplification
++print("simplify(Abs(cosh(r))):", simplify(Abs(cosh(r))))
++print("simplify(Abs(cosh(x))):", simplify(Abs(cosh(x))))
++
++# Test with assumptions
++print("simplify(Abs(cosh(x)), assumptions=Q.real(x)):", simplify(Abs(cosh(x)), assumptions=Q.real(x)))
+\ No newline at end of file
+diff --git a/test_simplify4.py b/test_simplify4.py
+new file mode 100644
+index 0000000000..5e20aab4be
+--- /dev/null
++++ b/test_simplify4.py
+@@ -0,0 +1,14 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.simplify import simplify
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplify with refine
++print("simplify(refine(Abs(cosh(r)))):", simplify(refine(Abs(cosh(r)))))
++print("simplify(refine(Abs(cosh(x)))):", simplify(refine(Abs(cosh(x)))))
++
++# Test with assumptions
++print("simplify(refine(Abs(cosh(x)), Q.real(x))):", simplify(refine(Abs(cosh(x)), Q.real(x))))
+\ No newline at end of file
+diff --git a/test_simplify5.py b/test_simplify5.py
+new file mode 100644
+index 0000000000..3d7d9b3ed2
+--- /dev/null
++++ b/test_simplify5.py
+@@ -0,0 +1,14 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.simplify import simplify
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplify with refine
++print("simplify(cosh(r) - Abs(cosh(r))):", simplify(cosh(r) - Abs(cosh(r))))
++print("simplify(cosh(x) - Abs(cosh(x))):", simplify(cosh(x) - Abs(cosh(x))))
++
++# Test with assumptions
++print("simplify(cosh(x) - refine(Abs(cosh(x)), Q.real(x))):", simplify(cosh(x) - refine(Abs(cosh(x)), Q.real(x))))
+\ No newline at end of file
+diff --git a/test_simplify6.py b/test_simplify6.py
+new file mode 100644
+index 0000000000..b734aecbde
+--- /dev/null
++++ b/test_simplify6.py
+@@ -0,0 +1,14 @@
++from sympy import symbols, cosh, Abs, Q
++from sympy.simplify import simplify
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplify with refine
++print("simplify(cosh(r) + Abs(cosh(r))):", simplify(cosh(r) + Abs(cosh(r))))
++print("simplify(cosh(x) + Abs(cosh(x))):", simplify(cosh(x) + Abs(cosh(x))))
++
++# Test with assumptions
++print("simplify(cosh(x) + refine(Abs(cosh(x)), Q.real(x))):", simplify(cosh(x) + refine(Abs(cosh(x)), Q.real(x))))
+\ No newline at end of file
+diff --git a/test_simplify7.py b/test_simplify7.py
+new file mode 100644
+index 0000000000..91d6711f55
+--- /dev/null
++++ b/test_simplify7.py
+@@ -0,0 +1,14 @@
++from sympy import symbols, cosh, Abs, Q, Eq
++from sympy.simplify import simplify
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++r = symbols('r', real=True)
++x = symbols('x')
++
++# Test simplify with refine
++print("simplify(Eq(Abs(cosh(r)), cosh(r))):", simplify(Eq(Abs(cosh(r)), cosh(r))))
++print("simplify(Eq(Abs(cosh(x)), cosh(x))):", simplify(Eq(Abs(cosh(x)), cosh(x))))
++
++# Test with assumptions
++print("simplify(Eq(refine(Abs(cosh(x)), Q.real(x)), cosh(x))):", simplify(Eq(refine(Abs(cosh(x)), Q.real(x)), cosh(x))))
+\ No newline at end of file
+diff --git a/test_with.py b/test_with.py
+new file mode 100644
+index 0000000000..39704fcefd
+--- /dev/null
++++ b/test_with.py
+@@ -0,0 +1,11 @@
++from sympy import symbols, cosh, Abs, Q, Symbol
++from sympy.assumptions.refine import refine
++
++# Test with real and complex symbols
++x = Symbol('x')
++
++# Test with assumptions
++with x.assume(Q.real):
++    print("Abs(cosh(x)):", Abs(cosh(x)))
++    print("cosh(x).is_positive:", cosh(x).is_positive)
++    print("refine(Abs(cosh(x))):", refine(Abs(cosh(x))))
+\ No newline at end of file

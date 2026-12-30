@@ -1,0 +1,60 @@
+diff --git a/sympy/simplify/fu.py b/sympy/simplify/fu.py
+index 612bc0bb69..41587bf8ec 100644
+--- a/sympy/simplify/fu.py
++++ b/sympy/simplify/fu.py
+@@ -1936,6 +1936,13 @@ def pow_cos_sin(a, two):
+             elif isinstance(a, sin):
+                 s = a
+             elif a.is_Pow and a.exp is S.Half:  # autoeval doesn't allow -1/2
++                # Check if this is sqrt(sin(x)**2) or sqrt(cos(x)**2)
++                if a.base.is_Pow and a.base.exp == 2:
++                    if isinstance(a.base.base, (sin, cos)):
++                        # For complex x, sqrt(sin(x)**2) != sin(x)
++                        # Only simplify if the argument is known to be real
++                        if not a.base.base.args[0].is_real:
++                            return None
+                 co *= a
+             else:
+                 return None
+@@ -1952,6 +1959,13 @@ def pow_cos_sin(a, two):
+                     else:
+                         s = b
+                 elif b.is_Pow and b.exp is S.Half:
++                    # Check if this is sqrt(sin(x)**2) or sqrt(cos(x)**2)
++                    if b.base.is_Pow and b.base.exp == 2:
++                        if isinstance(b.base.base, (sin, cos)):
++                            # For complex x, sqrt(sin(x)**2) != sin(x)
++                            # Only simplify if the argument is known to be real
++                            if not b.base.base.args[0].is_real:
++                                return None
+                     co *= b
+                 else:
+                     return None
+diff --git a/sympy/simplify/trigsimp.py b/sympy/simplify/trigsimp.py
+index 7ca05f0304..40aaaef9cb 100644
+--- a/sympy/simplify/trigsimp.py
++++ b/sympy/simplify/trigsimp.py
+@@ -468,9 +468,23 @@ def trigsimp(expr, **opts):
+ 
+     """
+     from sympy.simplify.fu import fu
++    from sympy.functions import sqrt, sin, cos, Abs
+ 
+     expr = sympify(expr)
+ 
++    # Special case: handle sqrt(sin(x)**2) and sqrt(cos(x)**2) correctly for complex x
++    # For complex x, sqrt(sin(x)**2) != sin(x) and sqrt(cos(x)**2) != cos(x)
++    if expr.is_Add:
++        terms = list(expr.args)
++        for i, term in enumerate(terms):
++            if (term.is_Pow and term.exp == S.Half and 
++                term.base.is_Pow and term.base.exp == 2 and 
++                isinstance(term.base.base, (sin, cos))):
++                arg = term.base.base.args[0]
++                if not arg.is_real:
++                    # Don't simplify sqrt(sin(x)**2) or sqrt(cos(x)**2) for complex x
++                    return expr
++
+     _eval_trigsimp = getattr(expr, '_eval_trigsimp', None)
+     if _eval_trigsimp is not None:
+         return _eval_trigsimp(**opts)

@@ -1,0 +1,16 @@
+diff --git a/sympy/functions/elementary/integers.py b/sympy/functions/elementary/integers.py
+index baa342eb32..a59de02d9a 100644
+--- a/sympy/functions/elementary/integers.py
++++ b/sympy/functions/elementary/integers.py
+@@ -330,6 +330,11 @@ def _eval(arg):
+ 
+         real = _eval(real)
+         imag = _eval(imag)
++        
++        # Handle the case when either real or imag is None (ComplexInfinity case)
++        if real is None or imag is None:
++            return S.NaN
++            
+         return real + S.ImaginaryUnit*imag
+ 
+     def _eval_rewrite_as_floor(self, arg, **kwargs):

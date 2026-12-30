@@ -1,0 +1,42 @@
+diff --git a/sympy/physics/vector/frame.py b/sympy/physics/vector/frame.py
+index 0b70f102ba..bae9c13a90 100644
+--- a/sympy/physics/vector/frame.py
++++ b/sympy/physics/vector/frame.py
+@@ -524,6 +524,8 @@ def dcm(self, otherframe):
+             outdcm = outdcm * flist[i]._dcm_dict[flist[i + 1]]
+         # After calculation, store the dcm in dcm cache for faster future
+         # retrieval
++        # Apply trigsimp to simplify complex expressions in the DCM matrix
++        outdcm = trigsimp(outdcm)
+         self._dcm_cache[otherframe] = outdcm
+         otherframe._dcm_cache[self] = outdcm.T
+         return outdcm
+@@ -822,6 +824,9 @@ def orient_body_fixed(self, parent, angles, rotation_order):
+                               self._rot(a2, amounts[1]) *
+                               self._rot(a3, amounts[2]))
+ 
++        # Apply trigsimp to the DCM to simplify complex expressions
++        parent_orient_body = trigsimp(parent_orient_body)
++
+         self._dcm(parent, parent_orient_body)
+ 
+         try:
+@@ -887,7 +892,7 @@ def orient_space_fixed(self, parent, angles, rotation_order):
+         >>> B1.orient_axis(N, N.z, q1)
+         >>> B2.orient_axis(B1, N.x, q2)
+         >>> B.orient_axis(B2, N.y, q3)
+-        >>> B.dcm(N).simplify() # doctest: +SKIP
++        >>> B.dcm(N).simplify()
+         Matrix([
+         [ sin(q1)*sin(q2)*sin(q3) + cos(q1)*cos(q3), sin(q1)*cos(q2), sin(q1)*sin(q2)*cos(q3) - sin(q3)*cos(q1)],
+         [-sin(q1)*cos(q3) + sin(q2)*sin(q3)*cos(q1), cos(q1)*cos(q2), sin(q1)*sin(q3) + sin(q2)*cos(q1)*cos(q3)],
+@@ -937,6 +942,9 @@ def orient_space_fixed(self, parent, angles, rotation_order):
+                                self._rot(a2, amounts[1]) *
+                                self._rot(a1, amounts[0]))
+ 
++        # Apply trigsimp to the DCM to simplify complex expressions
++        parent_orient_space = trigsimp(parent_orient_space)
++
+         self._dcm(parent, parent_orient_space)
+ 
+         try:

@@ -1,0 +1,28 @@
+diff --git a/sympy/printing/fcode.py b/sympy/printing/fcode.py
+index e8fe6cc881..2d25e743a8 100644
+--- a/sympy/printing/fcode.py
++++ b/sympy/printing/fcode.py
+@@ -50,7 +50,9 @@
+     "exp": "exp",
+     "erf": "erf",
+     "Abs": "abs",
+-    "conjugate": "conjg"
++    "conjugate": "conjg",
++    "Max": "max",
++    "Min": "min"
+ }
+ 
+ 
+diff --git a/sympy/printing/octave.py b/sympy/printing/octave.py
+index 0237b4d940..b846052855 100644
+--- a/sympy/printing/octave.py
++++ b/sympy/printing/octave.py
+@@ -43,6 +43,8 @@
+     "laguerre": "laguerreL",
+     "li": "logint",
+     "loggamma": "gammaln",
++    "Max": "max",
++    "Min": "min",
+     "polygamma": "psi",
+     "Shi": "sinhint",
+     "Si": "sinint",

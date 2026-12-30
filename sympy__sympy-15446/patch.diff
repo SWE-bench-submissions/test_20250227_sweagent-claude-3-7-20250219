@@ -1,0 +1,17 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index dda0e364d9..1855d5ba72 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -1499,6 +1499,12 @@ def _print_MatMul(self, expr):
+         def parens(x):
+             if isinstance(x, (Add, MatAdd, HadamardProduct)):
+                 return r"\left(%s\right)" % self._print(x)
++            # Add parentheses for negative expressions to avoid ambiguity
++            if getattr(x, 'is_Mul', False) and _coeff_isneg(x):
++                return r"\left(%s\right)" % self._print(x)
++            # Also add parentheses for negative matrix symbols
++            if hasattr(x, 'is_Matrix') and x.is_Matrix and _coeff_isneg(x):
++                return r"\left(%s\right)" % self._print(x)
+             return self._print(x)
+ 
+         if isinstance(expr, MatMul) and expr.args[0].is_Number and expr.args[0]<0:

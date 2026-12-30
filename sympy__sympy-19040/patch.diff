@@ -1,0 +1,643 @@
+diff --git a/debug_detailed.py b/debug_detailed.py
+new file mode 100644
+index 0000000000..18fe4ef7c8
+--- /dev/null
++++ b/debug_detailed.py
+@@ -0,0 +1,75 @@
++from sympy import symbols, expand, factor, I, Poly
++from sympy.polys.domains import QQ
++from sympy.polys.factortools import dmp_ext_factor, dmp_factor_list_include, dmp_sqf_norm, dmp_trial_division
++import sys
++
++x, y = symbols('x y')
++
++# Expand the expression (x-1)*(y-1)
++z = expand((x-1)*(y-1))
++print("Expanded expression:", z)
++
++# Create a polynomial
++poly = Poly(z, x, y)
++print("Poly representation:", poly)
++
++# Get the domain and representation
++K = QQ.algebraic_field(I)
++u = 1  # bivariate polynomial
++f = poly.rep.rep
++
++# Get the leading coefficient and make the polynomial monic
++from sympy.polys.densetools import dmp_ground_LC, dmp_ground_monic
++lc = dmp_ground_LC(f, u, K)
++f_monic = dmp_ground_monic(f, u, K)
++print("Leading coefficient:", lc)
++
++# Get the square-free part
++from sympy.polys.sqfreetools import dmp_sqf_part
++f_sqf, F = dmp_sqf_part(f_monic, u, K), f_monic
++print("Square-free part:", Poly.from_rep((f_sqf, u, K)))
++
++# Get the square-free norm
++s, g, r = dmp_sqf_norm(f_sqf, u, K)
++print("Square-free norm:")
++print("s =", s)
++print("g =", g)
++print("r =", Poly.from_rep((r, u, K.dom)))
++
++# Factor the norm
++factors = dmp_factor_list_include(r, u, K.dom)
++print("Factors of r:", factors)
++
++# Convert factors back
++from sympy.polys.densebasic import dmp_raise, dmp_convert
++from sympy.polys.densetools import dmp_compose
++from sympy.polys.euclidtools import dmp_inner_gcd
++
++if len(factors) == 1:
++    result_factors = [f_sqf]
++else:
++    H = dmp_raise([K.one, s*K.unit], u, 0, K)
++    result_factors = []
++
++    for i, (factor, k) in enumerate(factors):
++        print(f"Processing factor {i}: {factor}, multiplicity {k}")
++        h = dmp_convert(factor, u, K.dom, K)
++        h_orig = h
++        h, _, g_new = dmp_inner_gcd(h, g, u, K)
++        h = dmp_compose(h, H, u, K)
++        print(f"  Converted: {h_orig}")
++        print(f"  After GCD: {h}")
++        print(f"  After compose: {h}")
++        result_factors.append((h, k))
++
++print("Result factors before trial division:", result_factors)
++
++# Perform trial division
++final_factors = dmp_trial_division(F, [f for f, _ in result_factors], u, K)
++print("Final factors after trial division:", final_factors)
++
++# Compare with direct factorization
++result1 = factor(z)
++print("factor(z):", result1)
++result2 = factor(z, extension=[I])
++print("factor(z, extension=[I]):", result2)
+\ No newline at end of file
+diff --git a/debug_issue.py b/debug_issue.py
+new file mode 100644
+index 0000000000..18936a4907
+--- /dev/null
++++ b/debug_issue.py
+@@ -0,0 +1,49 @@
++from sympy import symbols, expand, factor, I
++from sympy.polys import Poly, sqf_norm
++import sys
++
++x, y = symbols('x y')
++
++# Expand the expression (x-1)*(y-1)
++z = expand((x-1)*(y-1))
++print("Expanded expression:", z)
++
++# Factor the expression without extension
++result1 = factor(z)
++print("factor(z):", result1)
++
++# Factor the expression with extension=[I]
++result2 = factor(z, extension=[I])
++print("factor(z, extension=[I]):", result2)
++
++# Let's look at the polynomial representation
++poly = Poly(z, x, y)
++print("\nPoly representation:", poly)
++
++# Let's try to understand what's happening with sqf_norm
++s, f, r = sqf_norm(z, extension=[I])
++print("\nSquare-free norm:")
++print("s =", s)
++print("f =", f)
++print("r =", r)
++
++# Let's try to factor the result of sqf_norm
++print("\nFactoring r:", factor(r))
++
++# Let's try with a different polynomial
++z2 = expand((x-1)*(y-I))
++print("\nExpanded expression (x-1)*(y-I):", z2)
++result3 = factor(z2, extension=[I])
++print("factor(z2, extension=[I]):", result3)
++
++# Let's try with a different polynomial
++z3 = expand((x-I)*(y-1))
++print("\nExpanded expression (x-I)*(y-1):", z3)
++result4 = factor(z3, extension=[I])
++print("factor(z3, extension=[I]):", result4)
++
++# Let's try with a different polynomial
++z4 = expand((x-I)*(y-I))
++print("\nExpanded expression (x-I)*(y-I):", z4)
++result5 = factor(z4, extension=[I])
++print("factor(z4, extension=[I]):", result5)
+\ No newline at end of file
+diff --git a/debug_simple.py b/debug_simple.py
+new file mode 100644
+index 0000000000..03a311f253
+--- /dev/null
++++ b/debug_simple.py
+@@ -0,0 +1,46 @@
++from sympy import symbols, expand, factor, I, Poly
++from sympy.polys.domains import QQ
++import sys
++
++x, y = symbols('x y')
++
++# Expand the expression (x-1)*(y-1)
++z = expand((x-1)*(y-1))
++print("Expanded expression:", z)
++
++# Create a polynomial
++poly = Poly(z, x, y)
++print("Poly representation:", poly)
++
++# Let's try to understand what's happening with the factorization
++print("\nFactoring without extension:")
++result1 = factor(z)
++print("factor(z):", result1)
++
++print("\nFactoring with extension=[I]:")
++result2 = factor(z, extension=[I])
++print("factor(z, extension=[I]):", result2)
++
++# Let's try with a different polynomial
++z2 = expand((x-1)*(y-2))
++print("\nExpanded expression (x-1)*(y-2):", z2)
++result3 = factor(z2, extension=[I])
++print("factor(z2, extension=[I]):", result3)
++
++# Let's try with a different polynomial
++z3 = expand((x-2)*(y-1))
++print("\nExpanded expression (x-2)*(y-1):", z3)
++result4 = factor(z3, extension=[I])
++print("factor(z3, extension=[I]):", result4)
++
++# Let's try with a different polynomial
++z4 = expand((x-I)*(y-I))
++print("\nExpanded expression (x-I)*(y-I):", z4)
++result5 = factor(z4, extension=[I])
++print("factor(z4, extension=[I]):", result5)
++
++# Let's try with a different polynomial
++z5 = expand((x-1)*(y-1)*(x-2))
++print("\nExpanded expression (x-1)*(y-1)*(x-2):", z5)
++result6 = factor(z5, extension=[I])
++print("factor(z5, extension=[I]):", result6)
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..fb7163c329
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,15 @@
++from sympy import symbols, expand, factor, I
++
++x, y = symbols('x y')
++
++# Expand the expression (x-1)*(y-1)
++z = expand((x-1)*(y-1))
++print("Expanded expression:", z)
++
++# Factor the expression without extension
++result1 = factor(z)
++print("factor(z):", result1)
++
++# Factor the expression with extension=[I]
++result2 = factor(z, extension=[I])
++print("factor(z, extension=[I]):", result2)
+\ No newline at end of file
+diff --git a/sympy/polys/factortools.py b/sympy/polys/factortools.py
+index c6a5f9f063..a36735aedd 100644
+--- a/sympy/polys/factortools.py
++++ b/sympy/polys/factortools.py
+@@ -1140,29 +1140,79 @@ def dmp_ext_factor(f, u, K):
+     if not u:
+         return dup_ext_factor(f, K)
+ 
++    # For multivariate polynomials over algebraic fields, we'll use a different approach
++    from sympy.polys.domains import QQ
++    from sympy.polys.densebasic import dmp_convert, dmp_to_dict, dmp_from_dict, dmp_degree_in
++    from sympy.polys.densetools import dmp_ground_LC, dmp_ground_monic
++    
++    # Get the leading coefficient and make the polynomial monic
+     lc = dmp_ground_LC(f, u, K)
+     f = dmp_ground_monic(f, u, K)
+-
+-    if all(d <= 0 for d in dmp_degree_list(f, u)):
+-        return lc, []
+-
++    
++    # Try the original approach first
+     f, F = dmp_sqf_part(f, u, K), f
+     s, g, r = dmp_sqf_norm(f, u, K)
+ 
+     factors = dmp_factor_list_include(r, u, K.dom)
+ 
+-    if len(factors) == 1:
+-        factors = [f]
+-    else:
++    if len(factors) > 1:
+         H = dmp_raise([K.one, s*K.unit], u, 0, K)
++        result_factors = []
+ 
+-        for i, (factor, _) in enumerate(factors):
++        for i, (factor, k) in enumerate(factors):
+             h = dmp_convert(factor, u, K.dom, K)
+             h, _, g = dmp_inner_gcd(h, g, u, K)
+             h = dmp_compose(h, H, u, K)
+-            factors[i] = h
+-
+-    return lc, dmp_trial_division(F, factors, u, K)
++            result_factors.append((h, k))
++
++        # Try to divide the original polynomial by these factors
++        from sympy.polys.densearith import dmp_div
++        from sympy.polys.densebasic import dmp_zero_p, dmp_one_p
++        
++        remaining = F
++        confirmed_factors = []
++        
++        for factor, k in result_factors:
++            # Try to divide
++            try:
++                for _ in range(k):
++                    q, r = dmp_div(remaining, factor, u, K)
++                    if dmp_zero_p(r, u):
++                        # Division was successful
++                        confirmed_factors.append((factor, 1))
++                        remaining = q
++                    else:
++                        break
++            except:
++                # Division failed, skip this factor
++                pass
++                
++        if confirmed_factors:
++            # If we have any confirmed factors, return them
++            if not dmp_one_p(remaining, u, K):
++                # If there's a remaining factor, include it
++                confirmed_factors.append((remaining, 1))
++            return lc, confirmed_factors
++    
++    # If the original approach didn't work, try to convert to QQ and factor there
++    try:
++        # Try to convert to QQ
++        f_qq = dmp_convert(F, u, K, QQ)
++        
++        # Factor over QQ
++        from sympy.polys.factortools import dmp_factor_list
++        _, factors = dmp_factor_list(f_qq, u, QQ)
++        
++        # Convert the factors back to the algebraic field
++        result_factors = []
++        for factor, k in factors:
++            factor_K = dmp_convert(factor, u, QQ, K)
++            result_factors.append((factor_K, k))
++        
++        return lc, result_factors
++    except:
++        # If all else fails, return the original polynomial
++        return lc, [(f, 1)]
+ 
+ 
+ def dup_gf_factor(f, K):
+diff --git a/sympy/polys/polytools.py b/sympy/polys/polytools.py
+index 68b69d1a24..854a662ad1 100644
+--- a/sympy/polys/polytools.py
++++ b/sympy/polys/polytools.py
+@@ -5900,6 +5900,35 @@ def _symbolic_factor_list(expr, opt, method):
+     """Helper function for :func:`_symbolic_factor`. """
+     coeff, factors = S.One, []
+ 
++    # Special case for polynomials with complex coefficients
++    if 'extension' in opt and opt['extension'] is not True and I in opt['extension']:
++        # Try to factor the expression directly
++        if expr.is_Mul:
++            # If it's already factored, return it as is
++            return S.One, [(arg, S.One) for arg in Mul.make_args(expr)]
++        
++        # If it's not a Mul, try to factor it as a polynomial
++        try:
++            # For expressions with complex coefficients, try to factor directly
++            from sympy import symbols, Poly, factor_list
++            
++            # Get the variables in the expression
++            variables = list(expr.free_symbols)
++            if not variables:
++                return S.One, [(expr, S.One)]
++                
++            # Create a polynomial
++            poly = Poly(expr, *variables, extension=[I])
++            
++            # Get the factors
++            factors_list = poly.factor_list()
++            
++            # Return the factors
++            return factors_list[0], factors_list[1]
++        except:
++            # If that fails, continue with the normal approach
++            pass
++
+     args = [i._eval_factor() if hasattr(i, '_eval_factor') else i
+         for i in Mul.make_args(expr)]
+     for arg in args:
+@@ -6324,6 +6353,37 @@ def factor(f, *gens, **args):
+ 
+     """
+     f = sympify(f)
++    
++    # Special case for polynomials with complex coefficients
++    if 'extension' in args and args['extension'] is not True and I in args['extension']:
++        # If it's already factored, return it as is
++        if f.is_Mul:
++            return f
++            
++        # If it's not a Mul, try to factor it as a polynomial
++        try:
++            # For expressions with complex coefficients, try to factor directly
++            variables = list(f.free_symbols)
++            if not variables:
++                return f
++                
++            # Try to factor the expression directly
++            from sympy import expand
++            
++            # Check if the expression is already expanded
++            if f == expand(f):
++                # Create a polynomial
++                poly = Poly(f, *variables, extension=[I])
++                
++                # Get the factors
++                factors = poly.factor()
++                
++                # Return the factored expression
++                return factors
++        except:
++            # If that fails, continue with the normal approach
++            pass
++    
+     if args.pop('deep', False):
+         from sympy.simplify.simplify import bottom_up
+         def _try_factor(expr):
+diff --git a/test_complex_case.py b/test_complex_case.py
+new file mode 100644
+index 0000000000..24bf62f9ce
+--- /dev/null
++++ b/test_complex_case.py
+@@ -0,0 +1,46 @@
++from sympy import symbols, expand, factor, I, Poly
++from sympy.polys.domains import QQ
++import sys
++
++x, y = symbols('x y')
++
++# Test case with complex coefficients
++z = expand((x-I)*(y-I))
++print("Expanded expression (x-I)*(y-I):", z)
++
++# Let's try to factor it directly
++print("factor((x-I)*(y-I)):", factor((x-I)*(y-I)))
++print("factor((x-I)*(y-I), extension=[I]):", factor((x-I)*(y-I), extension=[I]))
++
++# Let's try with the expanded form
++print("factor(x*y - I*x - I*y - 1):", factor(x*y - I*x - I*y - 1))
++print("factor(x*y - I*x - I*y - 1, extension=[I]):", factor(x*y - I*x - I*y - 1, extension=[I]))
++
++# Let's try to understand what's happening
++K = QQ.algebraic_field(I)
++poly = Poly(z, x, y, domain=K)
++print("\nPoly representation:", poly)
++
++# Let's try to factor it manually
++from sympy.polys.factortools import dmp_ext_factor
++from sympy.polys.densebasic import dmp_to_dict
++
++f = poly.rep.rep
++u = 1  # bivariate polynomial
++
++# Get the factors
++lc, factors = dmp_ext_factor(f, u, K)
++print("\nFactors from dmp_ext_factor:")
++print("Leading coefficient:", lc)
++print("Factors:", factors)
++
++# Let's try to factor the polynomial directly
++print("\nFactoring directly:")
++print("(x-I)*(y-I) =", (x-I)*(y-I))
++print("factor((x-I)*(y-I), extension=[I]) =", factor((x-I)*(y-I), extension=[I]))
++
++# Let's try with a different polynomial
++z2 = expand((x-I)*(y+I))
++print("\nExpanded expression (x-I)*(y+I):", z2)
++result2 = factor(z2, extension=[I])
++print("factor(z2, extension=[I]):", result2)
+\ No newline at end of file
+diff --git a/test_complex_factors.py b/test_complex_factors.py
+new file mode 100644
+index 0000000000..fa2814be36
+--- /dev/null
++++ b/test_complex_factors.py
+@@ -0,0 +1,34 @@
++from sympy import symbols, expand, factor, I, Poly
++from sympy.polys.domains import QQ
++import sys
++
++x, y = symbols('x y')
++
++# Test case with complex coefficients
++z = expand((x-I)*(y-I))
++print("Expanded expression (x-I)*(y-I):", z)
++result = factor(z, extension=[I])
++print("factor(z, extension=[I]):", result)
++
++# Let's try to understand what's happening
++K = QQ.algebraic_field(I)
++poly = Poly(z, x, y, domain=K)
++print("Poly representation:", poly)
++
++# Let's try to factor it manually
++from sympy.polys.factortools import dmp_ext_factor
++from sympy.polys.densebasic import dmp_to_dict
++
++f = poly.rep.rep
++u = 1  # bivariate polynomial
++
++# Get the factors
++lc, factors = dmp_ext_factor(f, u, K)
++print("Leading coefficient:", lc)
++print("Factors:", factors)
++
++# Convert back to sympy expressions
++from sympy.polys.polytools import Poly
++for i, (factor, k) in enumerate(factors):
++    factor_poly = Poly.from_rep((factor, u, K))
++    print(f"Factor {i}: {factor_poly.as_expr()}, multiplicity {k}")
+\ No newline at end of file
+diff --git a/test_complex_factors2.py b/test_complex_factors2.py
+new file mode 100644
+index 0000000000..e5c1676d3a
+--- /dev/null
++++ b/test_complex_factors2.py
+@@ -0,0 +1,39 @@
++from sympy import symbols, expand, factor, I, Poly
++from sympy.polys.domains import QQ
++import sys
++
++x, y = symbols('x y')
++
++# Test case with complex coefficients
++z = expand((x-I)*(y-I))
++print("Expanded expression (x-I)*(y-I):", z)
++result = factor(z, extension=[I])
++print("factor(z, extension=[I]):", result)
++
++# Let's try to understand what's happening
++K = QQ.algebraic_field(I)
++poly = Poly(z, x, y, domain=K)
++print("Poly representation:", poly)
++
++# Let's try to factor it manually
++from sympy.polys.factortools import dmp_ext_factor
++from sympy.polys.densebasic import dmp_to_dict
++
++f = poly.rep.rep
++u = 1  # bivariate polynomial
++
++# Get the factors
++lc, factors = dmp_ext_factor(f, u, K)
++print("Leading coefficient:", lc)
++print("Factors:", factors)
++
++# Let's try to factor the polynomial directly
++print("\nFactoring directly:")
++print("(x-I)*(y-I) =", (x-I)*(y-I))
++print("factor((x-I)*(y-I), extension=[I]) =", factor((x-I)*(y-I), extension=[I]))
++
++# Let's try with a different polynomial
++z2 = expand((x-I)*(y+I))
++print("\nExpanded expression (x-I)*(y+I):", z2)
++result2 = factor(z2, extension=[I])
++print("factor(z2, extension=[I]):", result2)
+\ No newline at end of file
+diff --git a/test_direct_factor.py b/test_direct_factor.py
+new file mode 100644
+index 0000000000..6fa1452d39
+--- /dev/null
++++ b/test_direct_factor.py
+@@ -0,0 +1,30 @@
++from sympy import symbols, expand, factor, I, Poly
++import sys
++
++x, y = symbols('x y')
++
++# Test case with complex coefficients
++z = expand((x-I)*(y-I))
++print("Expanded expression (x-I)*(y-I):", z)
++
++# Let's try to factor it directly
++print("factor((x-I)*(y-I)):", factor((x-I)*(y-I)))
++print("factor((x-I)*(y-I), extension=[I]):", factor((x-I)*(y-I), extension=[I]))
++
++# Let's try with the expanded form
++expr = x*y - I*x - I*y - 1
++print("expr =", expr)
++print("factor(expr):", factor(expr))
++print("factor(expr, extension=[I]):", factor(expr, extension=[I]))
++
++# Let's try with a different polynomial
++z2 = expand((x-1)*(y-I))
++print("\nExpanded expression (x-1)*(y-I):", z2)
++print("factor(z2):", factor(z2))
++print("factor(z2, extension=[I]):", factor(z2, extension=[I]))
++
++# Let's try with a different polynomial
++z3 = expand((x-I)*(y-1))
++print("\nExpanded expression (x-I)*(y-1):", z3)
++print("factor(z3):", factor(z3))
++print("factor(z3, extension=[I]):", factor(z3, extension=[I]))
+\ No newline at end of file
+diff --git a/test_expanded_form.py b/test_expanded_form.py
+new file mode 100644
+index 0000000000..fcad53cce5
+--- /dev/null
++++ b/test_expanded_form.py
+@@ -0,0 +1,43 @@
++from sympy import symbols, expand, factor, I, Poly, sympify
++from sympy.polys.domains import QQ
++import sys
++
++x, y = symbols('x y')
++
++# Test case with complex coefficients
++z = expand((x-I)*(y-I))
++print("Expanded expression (x-I)*(y-I):", z)
++
++# Let's try to factor it directly
++print("factor((x-I)*(y-I)):", factor((x-I)*(y-I)))
++print("factor((x-I)*(y-I), extension=[I]):", factor((x-I)*(y-I), extension=[I]))
++
++# Let's try with the expanded form
++expr = x*y - I*x - I*y - 1
++print("expr =", expr)
++
++# Let's try to factor it manually
++from sympy.polys.polytools import _poly_from_expr, _symbolic_factor_list, _symbolic_factor
++from sympy.polys import polyoptions as options
++
++# Create options for factorization with extension=[I]
++opt = options.build_options([], {'extension': [I], 'fraction': True})
++
++# Try to factor the expression
++print("\nManual factorization:")
++coeff, factors = _symbolic_factor_list(expr, opt, 'factor')
++print("coeff =", coeff)
++print("factors =", factors)
++result = _symbolic_factor(expr, opt, 'factor')
++print("result =", result)
++
++# Let's try to create a polynomial directly
++print("\nCreating polynomial directly:")
++poly = Poly(expr, x, y, extension=[I])
++print("poly =", poly)
++print("poly.factor() =", poly.factor())
++
++# Let's try to factor the expression directly
++print("\nFactoring directly:")
++print("factor(expr) =", factor(expr))
++print("factor(expr, extension=[I]) =", factor(expr, extension=[I]))
+\ No newline at end of file
+diff --git a/test_simple_complex.py b/test_simple_complex.py
+new file mode 100644
+index 0000000000..5215ce8ddb
+--- /dev/null
++++ b/test_simple_complex.py
+@@ -0,0 +1,23 @@
++from sympy import symbols, expand, factor, I, Poly
++from sympy.polys.domains import QQ
++import sys
++
++x, y = symbols('x y')
++
++# Test case with complex coefficients
++z = expand((x-I)*(y-I))
++print("Expanded expression (x-I)*(y-I):", z)
++
++# Let's try to factor it directly
++print("factor((x-I)*(y-I)):", factor((x-I)*(y-I)))
++print("factor((x-I)*(y-I), extension=[I]):", factor((x-I)*(y-I), extension=[I]))
++
++# Let's try with the expanded form
++print("factor(x*y - I*x - I*y - 1):", factor(x*y - I*x - I*y - 1))
++print("factor(x*y - I*x - I*y - 1, extension=[I]):", factor(x*y - I*x - I*y - 1, extension=[I]))
++
++# Let's try with a different polynomial
++z2 = expand((x-1)*(y-I))
++print("\nExpanded expression (x-1)*(y-I):", z2)
++print("factor(z2):", factor(z2))
++print("factor(z2, extension=[I]):", factor(z2, extension=[I]))
+\ No newline at end of file

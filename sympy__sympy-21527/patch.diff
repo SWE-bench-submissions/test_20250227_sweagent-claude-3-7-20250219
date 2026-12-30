@@ -1,0 +1,55 @@
+diff --git a/sympy/polys/matrices/linsolve.py b/sympy/polys/matrices/linsolve.py
+index 62e6d90aae..da3ab4c5b2 100644
+--- a/sympy/polys/matrices/linsolve.py
++++ b/sympy/polys/matrices/linsolve.py
+@@ -31,6 +31,7 @@
+ from sympy.core.add import Add
+ from sympy.core.mul import Mul
+ from sympy.core.singleton import S
++from sympy.core.numbers import Float, Rational
+ 
+ from sympy.polys.constructor import construct_domain
+ from sympy.polys.solvers import PolyNonlinearError
+@@ -198,6 +199,9 @@ def _lin_eq2dict(a, symset):
+     elif a.is_Equality:
+         return _lin_eq2dict(a.lhs - a.rhs, symset)
+     elif not a.free_symbols & symset:
++        # Convert Float to Rational for better precision
++        if isinstance(a, Float):
++            return Rational(a), {}
+         return a, {}
+     else:
+         raise PolyNonlinearError
+diff --git a/sympy/polys/matrices/tests/test_linsolve.py b/sympy/polys/matrices/tests/test_linsolve.py
+index eda4cdbdf3..487970e700 100644
+--- a/sympy/polys/matrices/tests/test_linsolve.py
++++ b/sympy/polys/matrices/tests/test_linsolve.py
+@@ -27,3 +27,11 @@ def test__linsolve_deprecated():
+     assert _linsolve([Eq(x**2, x**2+y)], [x, y]) == {x:x, y:S.Zero}
+     assert _linsolve([(x+y)**2-x**2], [x]) == {x:-y/2}
+     assert _linsolve([Eq((x+y)**2, x**2)], [x]) == {x:-y/2}
++
++
++def test__linsolve_float_precision():
++    """Test that linsolve handles floating-point precision issues correctly."""
++    # These systems should all have the solution (0, 0)
++    assert _linsolve([Eq(y, x), Eq(y, 0.0215 * x)], [x, y]) == {x:0, y:0}
++    assert _linsolve([Eq(y, x), Eq(y, 0.0216 * x)], [x, y]) == {x:0, y:0}
++    assert _linsolve([Eq(y, x), Eq(y, 0.0217 * x)], [x, y]) == {x:0, y:0}
+diff --git a/sympy/solvers/tests/test_solveset.py b/sympy/solvers/tests/test_solveset.py
+index 68755df40e..0103bf885d 100644
+--- a/sympy/solvers/tests/test_solveset.py
++++ b/sympy/solvers/tests/test_solveset.py
+@@ -1498,6 +1498,12 @@ def test_linsolve():
+     assert linsolve([0], [x]) == {(x,)}
+     assert linsolve([x], [x, y]) == {(0, y)}
+     assert linsolve([x, 0], [x, y]) == {(0, y)}
++    
++    # Test floating-point precision issues
++    # These systems should all have the solution (0, 0)
++    assert linsolve([Eq(y, x), Eq(y, 0.0215 * x)], [x, y]) == FiniteSet((0, 0))
++    assert linsolve([Eq(y, x), Eq(y, 0.0216 * x)], [x, y]) == FiniteSet((0, 0))
++    assert linsolve([Eq(y, x), Eq(y, 0.0217 * x)], [x, y]) == FiniteSet((0, 0))
+ 
+ 
+ def test_linsolve_large_sparse():

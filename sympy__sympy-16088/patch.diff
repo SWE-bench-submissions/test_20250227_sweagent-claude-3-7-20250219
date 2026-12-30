@@ -1,0 +1,36 @@
+diff --git a/sympy/integrals/integrals.py b/sympy/integrals/integrals.py
+index 48bbc8042d..ee4269c5dd 100644
+--- a/sympy/integrals/integrals.py
++++ b/sympy/integrals/integrals.py
+@@ -34,6 +34,31 @@ class Integral(AddWithLimits):
+     """Represents unevaluated integral."""
+ 
+     __slots__ = ['is_commutative']
++    
++    def _eval_simplify(self, ratio=1.7, measure=None, rational=False, inverse=False):
++        """Simplify the integrand and pull out independent factors."""
++        from sympy.core.function import expand
++        from sympy.core.add import Add
++
++        # Get the integration variables
++        int_vars = set([limit[0] for limit in self.limits])
++        
++        # Expand the function to handle sums
++        function = expand(self.function)
++        
++        if isinstance(function, Add):
++            # For a sum, simplify each term separately
++            terms = Add.make_args(function)
++            result = 0
++            for term in terms:
++                # For each term, factor out parts independent of integration variables
++                i, d = term.as_independent(*int_vars)
++                result += i * Integral(d, *self.limits)
++            return result
++        else:
++            # For non-Add expressions, factor out independent parts
++            i, d = function.as_independent(*int_vars)
++            return i * Integral(d, *self.limits)
+ 
+     def __new__(cls, function, *symbols, **assumptions):
+         """Create an unevaluated integral.

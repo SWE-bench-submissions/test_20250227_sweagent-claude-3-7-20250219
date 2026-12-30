@@ -1,0 +1,63 @@
+diff --git a/sympy/tensor/tensor.py b/sympy/tensor/tensor.py
+index b671310207..9050cc0e07 100644
+--- a/sympy/tensor/tensor.py
++++ b/sympy/tensor/tensor.py
+@@ -2110,7 +2110,7 @@ def contract_and_permute(metric, array, pos):
+ 
+         return free_ind2, array
+ 
+-    def replace_with_arrays(self, replacement_dict, indices):
++    def replace_with_arrays(self, replacement_dict, indices=None):
+         """
+         Replace the tensorial expressions with arrays. The final array will
+         correspond to the N-dimensional array with indices arranged according
+@@ -2123,6 +2123,7 @@ def replace_with_arrays(self, replacement_dict, indices):
+             dictionary containing the replacement rules for tensors.
+         indices
+             the index order with respect to which the array is read.
++            If ``None``, the indices will be automatically detected from the expression.
+ 
+         Examples
+         ========
+@@ -2187,6 +2188,10 @@ def replace_with_arrays(self, replacement_dict, indices):
+ 
+         ret_indices, array = self._extract_data(replacement_dict)
+ 
++        # If indices is None, use the free indices of the tensor expression
++        if indices is None:
++            indices = self.get_free_indices()
++
+         last_indices, array = self._match_indices_with_other_tensor(array, indices, ret_indices, replacement_dict)
+         #permutation = self._get_indices_permutation(indices, ret_indices)
+         #if not hasattr(array, "rank"):
+@@ -2543,6 +2548,30 @@ def _print(self):
+         s = ' + '.join(a)
+         s = s.replace('+ -', '- ')
+         return s
++        
++    def get_free_indices(self):
++        """
++        Get a list of free indices of the tensor expression.
++        
++        Returns
++        =======
++        
++        list of TensorIndex
++            The list of free indices.
++            
++        Examples
++        ========
++        
++        >>> from sympy.tensor.tensor import TensorIndexType, tensor_indices, tensorhead
++        >>> Lorentz = TensorIndexType('Lorentz', dummy_fmt='L')
++        >>> i, j, k = tensor_indices('i j k', Lorentz)
++        >>> A, B = tensorhead('A B', [Lorentz]*2, [[1]*2])
++        >>> t = A(i, k)*B(-k, -j) + A(i, -j)
++        >>> t.get_free_indices()
++        [i, -j]
++        """
++        free_indices_set = self._get_free_indices_set()
++        return sorted(free_indices_set, key=lambda x: x.name)
+ 
+     def _extract_data(self, replacement_dict):
+         from sympy.tensor.array import Array, permutedims

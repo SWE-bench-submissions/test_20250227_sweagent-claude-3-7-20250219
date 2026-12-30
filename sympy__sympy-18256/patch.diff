@@ -1,0 +1,69 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index cf533f7928..7af68ff258 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -594,11 +594,19 @@ def _print_Pow(self, expr):
+         elif self._settings['fold_frac_powers'] \
+             and expr.exp.is_Rational \
+                 and expr.exp.q != 1:
+-            base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
++            # Check if the base is a power with a superscript
++            if expr.base.is_Pow:
++                inner_base = self._print(expr.base.base)
++                inner_exp = self._print(expr.base.exp)
++                
++                # Only use embed_super for symbols and functions with superscripts
++                if expr.base.base.is_Symbol or expr.base.base.is_Function:
++                    base = self.embed_super(f"{inner_base}^{{{inner_exp}}}")
++                else:
++                    base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
++            else:
++                base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
+             p, q = expr.exp.p, expr.exp.q
+-            # issue #12886: add parentheses for superscripts raised to powers
+-            if '^' in base and expr.base.is_Symbol:
+-                base = r"\left(%s\right)" % base
+             if expr.base.is_Function:
+                 return self._print(expr.base, exp="%s/%s" % (p, q))
+             return r"%s^{%s/%s}" % (base, p, q)
+@@ -618,17 +626,29 @@ def _print_Pow(self, expr):
+ 
+     def _helper_print_standard_power(self, expr, template):
+         exp = self._print(expr.exp)
+-        # issue #12886: add parentheses around superscripts raised
+-        # to powers
+-        base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
+-        if '^' in base and expr.base.is_Symbol:
+-            base = r"\left(%s\right)" % base
+-        elif (isinstance(expr.base, Derivative)
+-            and base.startswith(r'\left(')
+-            and re.match(r'\\left\(\\d?d?dot', base)
+-            and base.endswith(r'\right)')):
+-            # don't use parentheses around dotted derivative
+-            base = base[6: -7]  # remove outermost added parens
++        # Check if the base is a power with a superscript
++        if expr.base.is_Pow:
++            inner_base = self._print(expr.base.base)
++            inner_exp = self._print(expr.base.exp)
++            
++            # Only use embed_super for symbols with superscripts
++            if expr.base.base.is_Symbol:
++                base = self.embed_super(f"{inner_base}^{{{inner_exp}}}")
++            elif expr.base.base.is_Function:
++                # For functions with superscripts, also use embed_super
++                base = self.embed_super(f"{inner_base}^{{{inner_exp}}}")
++            else:
++                # For other expressions with superscripts, use regular parenthesizing
++                base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
++        else:
++            # Regular parenthesizing for other cases
++            base = self.parenthesize(expr.base, PRECEDENCE['Pow'])
++            if (isinstance(expr.base, Derivative)
++                and base.startswith(r'\left(')
++                and re.match(r'\\left\(\\d?d?dot', base)
++                and base.endswith(r'\right)')):
++                # don't use parentheses around dotted derivative
++                base = base[6: -7]  # remove outermost added parens
+         return template % (base, exp)
+ 
+     def _print_UnevaluatedExpr(self, expr):

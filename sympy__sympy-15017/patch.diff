@@ -1,0 +1,23 @@
+diff --git a/sympy/tensor/array/ndim_array.py b/sympy/tensor/array/ndim_array.py
+index 099b291167..222a6a4bbf 100644
+--- a/sympy/tensor/array/ndim_array.py
++++ b/sympy/tensor/array/ndim_array.py
+@@ -174,7 +174,18 @@ def __len__(self):
+         >>> len(a)
+         9
+ 
++        For rank-0 arrays (scalars), the length is 1:
++
++        >>> from sympy import Array
++        >>> a = Array(3)
++        >>> len(a)
++        1
++        >>> len(list(a))
++        1
++
+         """
++        if self._rank == 0:
++            return 1
+         return self._loop_size
+ 
+     @property

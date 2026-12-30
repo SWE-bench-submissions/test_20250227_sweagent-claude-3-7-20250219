@@ -1,0 +1,15 @@
+diff --git a/sympy/geometry/plane.py b/sympy/geometry/plane.py
+index f99fa39c94..0319974ef0 100644
+--- a/sympy/geometry/plane.py
++++ b/sympy/geometry/plane.py
+@@ -417,6 +417,10 @@ def intersection(self, o):
+                     p = a.subs(t, c[0])
+                     if p not in self:
+                         return []  # e.g. a segment might not intersect a plane
++                    # Check if the point is actually on the linear entity
++                    # This is important for segments and rays which are bounded
++                    if p not in o:
++                        return []
+                     return [p]
+         if isinstance(o, Plane):
+             if self.equals(o):

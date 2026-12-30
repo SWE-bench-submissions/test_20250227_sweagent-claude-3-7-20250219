@@ -1,0 +1,28 @@
+diff --git a/sympy/simplify/fu.py b/sympy/simplify/fu.py
+index cd7b3c5902..20009cad8a 100644
+--- a/sympy/simplify/fu.py
++++ b/sympy/simplify/fu.py
+@@ -317,6 +317,23 @@ def f(rv):
+         if n.is_Atom or d.is_Atom:
+             return rv
+ 
++        # Handle expressions of the form cos(a)*cos(b)/sin(2*b)
++        if (d.func == sin and d.args[0].is_Mul and d.args[0].args[0] == 2 and 
++                n.is_Mul and any(arg.func == cos and arg.args[0] == d.args[0].args[1] for arg in n.args)):
++            # Extract cos(b) from the numerator
++            cos_b = None
++            new_n = []
++            for arg in n.args:
++                if arg.func == cos and arg.args[0] == d.args[0].args[1]:
++                    cos_b = arg
++                else:
++                    new_n.append(arg)
++            
++            if cos_b is not None:
++                # Apply the identity sin(2*b) = 2*sin(b)*cos(b)
++                # This transforms cos(a)*cos(b)/sin(2*b) to cos(a)/(2*sin(b))
++                return Mul(*new_n) / (2 * sin(d.args[0].args[1]))
++
+         def ok(k, e):
+             # initial filtering of factors
+             return (

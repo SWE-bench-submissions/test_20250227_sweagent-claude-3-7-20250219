@@ -1,0 +1,57 @@
+diff --git a/sympy/parsing/sympy_parser.py b/sympy/parsing/sympy_parser.py
+index fead6497b8..a5f0e13704 100644
+--- a/sympy/parsing/sympy_parser.py
++++ b/sympy/parsing/sympy_parser.py
+@@ -881,6 +881,37 @@ def eval_expr(code, local_dict, global_dict):
+     return expr
+ 
+ 
++def fix_power_multiplication(expr):
++    """
++    Fix expressions with powers that are multiplied together.
++    For example, convert 2**n * 3**n to (2*3)**n
++
++    This is used to ensure that expressions like 2**n * 3**n and 2**n3**n
++    (with implicit multiplication) evaluate to the same result.
++    """
++    from sympy import Mul, Pow
++    
++    if isinstance(expr, Mul):
++        # Check if all factors are powers with the same exponent
++        powers = [arg for arg in expr.args if isinstance(arg, Pow)]
++        non_powers = [arg for arg in expr.args if not isinstance(arg, Pow)]
++        
++        if powers and all(p.exp == powers[0].exp for p in powers):
++            # All powers have the same exponent, combine them
++            common_exp = powers[0].exp
++            bases = [p.base for p in powers]
++            # Multiply the bases together
++            combined_base = Mul(*bases)
++            # Create a new power with the combined base and common exponent
++            result = Pow(combined_base, common_exp)
++            # Multiply by any non-power factors
++            if non_powers:
++                result = Mul(result, *non_powers)
++            return result
++    
++    # If no fix needed or not a Mul, return the original expression
++    return expr
++
+ def parse_expr(s, local_dict=None, transformations=standard_transformations,
+                global_dict=None, evaluate=True):
+     """Converts the string ``s`` to a SymPy expression, in ``local_dict``
+@@ -963,7 +994,13 @@ def parse_expr(s, local_dict=None, transformations=standard_transformations,
+     if not evaluate:
+         code = compile(evaluateFalse(code), '<string>', 'eval')
+ 
+-    return eval_expr(code, local_dict, global_dict)
++    expr = eval_expr(code, local_dict, global_dict)
++    
++    # Apply the power multiplication fix if implicit_multiplication_application is used
++    if implicit_multiplication_application in transformations:
++        expr = fix_power_multiplication(expr)
++        
++    return expr
+ 
+ 
+ def evaluateFalse(s):

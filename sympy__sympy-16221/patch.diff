@@ -1,0 +1,49 @@
+diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py
+index ca6ab2f556..bb1b2cc153 100644
+--- a/sympy/printing/mathematica.py
++++ b/sympy/printing/mathematica.py
+@@ -159,6 +159,44 @@ def print_dims():
+             return self.doprint(expr.shape)
+ 
+         return 'SparseArray[{}, {}]'.format(print_data(), print_dims())
++        
++    def _print_ImmutableDenseNDimArray(self, expr):
++        return self.doprint(expr.tolist())
++        
++    def _print_ImmutableSparseNDimArray(self, expr):
++        from sympy.core.compatibility import default_sort_key
++
++        def print_rule(pos, val):
++            # Get the tuple index directly from the position
++            if isinstance(pos, int):
++                # For 1D arrays, we need to wrap the index in a tuple
++                if len(expr.shape) == 1:
++                    index = (pos,)
++                else:
++                    # For multi-dimensional arrays, convert flat index to tuple
++                    index = expr._get_tuple_index(pos)
++            else:
++                # If pos is already a tuple, use it directly
++                index = pos
++                
++            return '{} -> {}'.format(self.doprint(index), self.doprint(val))
++
++        def print_data():
++            items = sorted(expr._sparse_array.items(), key=default_sort_key)
++            return '{' + \
++                ', '.join(print_rule(k, v) for k, v in items) + \
++                '}'
++
++        def print_dims():
++            return self.doprint(expr.shape)
++
++        return 'SparseArray[{}, {}]'.format(print_data(), print_dims())
++        
++    def _print_MutableDenseNDimArray(self, expr):
++        return self._print_ImmutableDenseNDimArray(expr)
++        
++    def _print_MutableSparseNDimArray(self, expr):
++        return self._print_ImmutableSparseNDimArray(expr)
+ 
+     def _print_Function(self, expr):
+         if expr.func.__name__ in self.known_functions:

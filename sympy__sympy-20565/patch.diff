@@ -1,0 +1,18 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index 844c9ee9c1..74e46e5321 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -43,6 +43,13 @@ def _contains(self, other):
+         if not isinstance(other, Expr):
+             return False
+         if other.is_Number:
++            # Check if it's a Float (Python float)
++            if other.is_Float:
++                # All finite floating-point numbers are rational because they can be
++                # expressed as a fraction with a finite number of digits.
++                # Even when representing irrational numbers like π, the floating-point
++                # representation is a rational approximation.
++                return other.is_finite
+             return other.is_Rational
+         return other.is_rational
+ 

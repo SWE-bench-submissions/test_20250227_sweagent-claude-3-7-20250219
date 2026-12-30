@@ -1,0 +1,167 @@
+diff --git a/sympy/integrals/integrals.py b/sympy/integrals/integrals.py
+index ea787ea94b..d0df6bb7a6 100644
+--- a/sympy/integrals/integrals.py
++++ b/sympy/integrals/integrals.py
+@@ -1047,11 +1047,12 @@ def _eval_as_leading_term(self, x):
+                 break
+         return integrate(leading_term, *self.args[1:])
+ 
+-    def as_sum(self, n, method="midpoint"):
++    def as_sum(self, n, method="midpoint", evaluate=True):
+         """
+         Approximates the definite integral by a sum.
+ 
+         method ... one of: left, right, midpoint, trapezoid
++        evaluate ... if set to False, return an unevaluated Sum object
+ 
+         These are all basically the rectangle method [1], the only difference
+         is where the function value is taken in each interval to define the
+@@ -1118,11 +1119,21 @@ def as_sum(self, n, method="midpoint"):
+         >>> e.as_sum(5, 'trapezoid')
+         oo
+ 
++        To get an unevaluated Sum object, use evaluate=False:
++
++        >>> from sympy import Sum
++        >>> e = Integral(sin(x), (x, 3, 7))
++        >>> e.as_sum(4, 'midpoint', evaluate=False)
++        Sum(sin(3.5 + i), (i, 0, 3))*1.0
++
+         See Also
+         ========
+ 
+         Integral.doit : Perform the integration using any hints
++        as_unevaluated_sum : Return the summation as an unevaluated Sum
+         """
++        from sympy.concrete.summations import Sum
++        from sympy.core.symbol import Dummy
+ 
+         limits = self.limits
+         if len(limits) > 1:
+@@ -1142,30 +1153,105 @@ def as_sum(self, n, method="midpoint"):
+         if method == 'trapezoid':
+             l = self.function.limit(sym, lower_limit)
+             r = self.function.limit(sym, upper_limit, "-")
+-            result = (l + r)/2
+-            for i in range(1, n):
+-                x = lower_limit + i*dx
+-                result += self.function.subs(sym, x)
+-            return result*dx
++            
++            if evaluate:
++                result = (l + r)/2
++                for i in range(1, n):
++                    x = lower_limit + i*dx
++                    result += self.function.subs(sym, x)
++                return result*dx
++            else:
++                i = Dummy('i', integer=True)
++                # Create a Sum for the interior points
++                interior_term = self.function.subs(sym, lower_limit + i*dx)
++                interior_sum = Sum(interior_term, (i, 1, n-1))
++                # Add the endpoints with weight 1/2
++                result = (l + r)/2 + interior_sum
++                return result*dx
+         elif method not in ('left', 'right', 'midpoint'):
+             raise NotImplementedError("Unknown method %s" % method)
+ 
+-        result = 0
+-        for i in range(n):
+-            if method == "midpoint":
+-                xi = lower_limit + i*dx + dx/2
+-            elif method == "left":
+-                xi = lower_limit + i*dx
+-                if i == 0:
+-                    result = self.function.limit(sym, lower_limit)
+-                    continue
+-            elif method == "right":
+-                xi = lower_limit + i*dx + dx
+-                if i == n:
+-                    result += self.function.limit(sym, upper_limit, "-")
+-                    continue
+-            result += self.function.subs(sym, xi)
+-        return result*dx
++        i = Dummy('i', integer=True)
++        
++        if method == "midpoint":
++            if evaluate:
++                result = 0
++                for j in range(n):
++                    xj = lower_limit + j*dx + dx/2
++                    result += self.function.subs(sym, xj)
++                return result*dx
++            else:
++                term = self.function.subs(sym, lower_limit + i*dx + dx/2)
++                return Sum(term, (i, 0, n-1)) * dx
++        elif method == "left":
++            if evaluate:
++                result = 0
++                for j in range(n):
++                    xj = lower_limit + j*dx
++                    if j == 0:
++                        result = self.function.limit(sym, lower_limit)
++                        continue
++                    result += self.function.subs(sym, xj)
++                return result*dx
++            else:
++                # For left rule, we need to handle the first point (j=0) specially
++                first_term = self.function.limit(sym, lower_limit)
++                if n > 1:
++                    # Add the remaining points
++                    term = self.function.subs(sym, lower_limit + i*dx)
++                    return (first_term + Sum(term, (i, 1, n-1))) * dx
++                else:
++                    return first_term * dx
++        elif method == "right":
++            if evaluate:
++                result = 0
++                for j in range(n):
++                    if j == n-1:
++                        result += self.function.limit(sym, upper_limit, "-")
++                    else:
++                        xj = lower_limit + (j+1)*dx
++                        result += self.function.subs(sym, xj)
++                return result*dx
++            else:
++                # For right rule, we need to handle the last point specially
++                last_term = self.function.limit(sym, upper_limit, "-")
++                if n > 1:
++                    # Add the remaining points
++                    term = self.function.subs(sym, lower_limit + (i+1)*dx)
++                    return (Sum(term, (i, 0, n-2)) + last_term) * dx
++                else:
++                    return last_term * dx
++                
++    def as_unevaluated_sum(self, n, method="midpoint"):
++        """
++        Return the summation approximating the definite integral as an
++        unevaluated Sum object.
++
++        method ... one of: left, right, midpoint, trapezoid
++
++        These are all basically the rectangle method [1], the only difference
++        is where the function value is taken in each interval to define the
++        rectangle.
++
++        [1] http://en.wikipedia.org/wiki/Rectangle_method
++
++        Examples
++        ========
++
++        >>> from sympy import sin, Sum
++        >>> from sympy.abc import x
++        >>> from sympy.integrals import Integral
++        >>> e = Integral(sin(x), (x, 3, 7))
++        >>> e.as_unevaluated_sum(4, 'midpoint')
++        Sum(sin(3.5 + i), (i, 0, 3))*1.0
++
++        See Also
++        ========
++
++        Integral.as_sum : Approximates the definite integral by a sum
++        Integral.doit : Perform the integration using any hints
++        """
++        return self.as_sum(n, method, evaluate=False)
+ 
+     def _sage_(self):
+         import sage.all as sage

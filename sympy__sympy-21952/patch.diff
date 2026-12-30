@@ -1,0 +1,114 @@
+diff --git a/sympy/core/mul.py b/sympy/core/mul.py
+index 2c1d3b1ec8..6297b11866 100644
+--- a/sympy/core/mul.py
++++ b/sympy/core/mul.py
+@@ -1548,21 +1548,45 @@ def _eval_is_odd(self):
+         is_integer = self.is_integer
+ 
+         if is_integer:
+-            r, acc = True, 1
++            # Separate the arguments into numerator and denominator parts
++            numerators = []
++            denominators = []
++            
+             for t in self.args:
+-                if not t.is_integer:
++                if t.is_integer:
++                    numerators.append(t)
++                elif t.is_Rational:
++                    n, d = t.as_numer_denom()
++                    numerators.append(n)
++                    denominators.append(d)
++                elif hasattr(t, 'as_numer_denom'):
++                    n, d = t.as_numer_denom()
++                    if n.is_integer and d.is_integer:
++                        numerators.append(n)
++                        denominators.append(d)
++                    else:
++                        return None
++                else:
+                     return None
+-                elif t.is_even:
+-                    r = False
+-                elif t.is_integer:
+-                    if r is False:
+-                        pass
+-                    elif acc != 1 and (acc + t).is_odd:
+-                        r = False
+-                    elif t.is_odd is None:
+-                        r = None
+-                acc = t
+-            return r
++            
++            # Check if any numerator is even
++            if any(t.is_even for t in numerators):
++                # If we have an even numerator, the result is even (not odd)
++                return False
++            
++            # Check if any denominator is 2 or has a factor of 2
++            if any(d == 2 or (d.is_integer and d.is_even) for d in denominators):
++                # If we have a denominator of 2 and all numerators are odd,
++                # the result is not an odd integer
++                return False
++            
++            # If all numerators are odd and no denominator has a factor of 2,
++            # the result is odd
++            if all(t.is_odd for t in numerators):
++                return True
++            
++            # If we can't determine, return None
++            return None
+ 
+         # !integer -> !odd
+         elif is_integer is False:
+@@ -1572,7 +1596,49 @@ def _eval_is_even(self):
+         is_integer = self.is_integer
+ 
+         if is_integer:
+-            return fuzzy_not(self.is_odd)
++            # First try to determine using is_odd
++            is_odd = self.is_odd
++            if is_odd is not None:
++                return not is_odd
++            
++            # If is_odd couldn't determine, try direct calculation
++            # Separate the arguments into numerator and denominator parts
++            numerators = []
++            denominators = []
++            
++            for t in self.args:
++                if t.is_integer:
++                    numerators.append(t)
++                elif t.is_Rational:
++                    n, d = t.as_numer_denom()
++                    numerators.append(n)
++                    denominators.append(d)
++                elif hasattr(t, 'as_numer_denom'):
++                    n, d = t.as_numer_denom()
++                    if n.is_integer and d.is_integer:
++                        numerators.append(n)
++                        denominators.append(d)
++                    else:
++                        return None
++                else:
++                    return None
++            
++            # If any numerator is even, the result is even
++            if any(t.is_even for t in numerators):
++                return True
++                
++            # If all numerators are odd and any denominator is 2 or has a factor of 2,
++            # the result is even (since odd/2 = even/1)
++            if all(t.is_odd for t in numerators) and any(d == 2 or (d.is_integer and d.is_even) for d in denominators):
++                return True
++                
++            # If all numerators are odd and no denominator has a factor of 2,
++            # the result is odd (not even)
++            if all(t.is_odd for t in numerators):
++                return False
++                
++            # If we can't determine, return None
++            return None
+ 
+         elif is_integer is False:
+             return False

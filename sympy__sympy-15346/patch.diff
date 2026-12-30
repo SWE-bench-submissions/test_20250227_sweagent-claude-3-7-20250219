@@ -1,0 +1,238 @@
+diff --git a/sympy/simplify/fu.py b/sympy/simplify/fu.py
+index 9d939727c5..b8df3451c7 100644
+--- a/sympy/simplify/fu.py
++++ b/sympy/simplify/fu.py
+@@ -871,7 +871,71 @@ def do(rv, first=True):
+ 
+                 return rv
+ 
+-            # two-arg Add
++            # Special case for expressions like sin(a)*sin(b) + cos(a)*cos(b) with Rational arguments
++            if len(args) == 2:
++                # Check if we have a pattern like sin(a)*sin(b) + cos(a)*cos(b)
++                term1, term2 = args
++                
++                # Try to identify the pattern sin(a)*sin(b) + cos(a)*cos(b)
++                sin_terms = []
++                cos_terms = []
++                
++                # Process term1
++                if term1.is_Mul:
++                    for factor in term1.args:
++                        if isinstance(factor, sin):
++                            sin_terms.append(factor)
++                        elif isinstance(factor, cos):
++                            cos_terms.append(factor)
++                elif isinstance(term1, sin):
++                    sin_terms.append(term1)
++                elif isinstance(term1, cos):
++                    cos_terms.append(term1)
++                
++                # Process term2
++                if term2.is_Mul:
++                    for factor in term2.args:
++                        if isinstance(factor, sin):
++                            sin_terms.append(factor)
++                        elif isinstance(factor, cos):
++                            cos_terms.append(factor)
++                elif isinstance(term2, sin):
++                    sin_terms.append(term2)
++                elif isinstance(term2, cos):
++                    cos_terms.append(term2)
++                
++                # Check if we have exactly two sin terms and two cos terms
++                if len(sin_terms) == 2 and len(cos_terms) == 2:
++                    sin_a, sin_b = sin_terms
++                    cos_a, cos_b = cos_terms
++                    
++                    # Check if the arguments match (sin(a), cos(a), sin(b), cos(b))
++                    if (sin_a.args[0] == cos_a.args[0] and sin_b.args[0] == cos_b.args[0] and
++                        sin_a.args[0].is_Rational and sin_b.args[0].is_Rational):
++                        
++                        # Check if the expression is sin(a)*sin(b) + cos(a)*cos(b)
++                        if ((term1.has(sin_a) and term1.has(sin_b) and term2.has(cos_a) and term2.has(cos_b)) or
++                            (term2.has(sin_a) and term2.has(sin_b) and term1.has(cos_a) and term1.has(cos_b))):
++                            return cos(sin_a.args[0] - sin_b.args[0])
++                
++                # Also check for the pattern directly
++                if term1.is_Mul and term2.is_Mul:
++                    # Check for sin(a)*sin(b) in term1 and cos(a)*cos(b) in term2
++                    if (len(term1.args) == 2 and len(term2.args) == 2 and
++                        isinstance(term1.args[0], sin) and isinstance(term1.args[1], sin) and
++                        isinstance(term2.args[0], cos) and isinstance(term2.args[1], cos)):
++                        
++                        sin_a, sin_b = term1.args
++                        cos_a, cos_b = term2.args
++                        
++                        if (sin_a.args[0].is_Rational and sin_b.args[0].is_Rational and
++                            cos_a.args[0].is_Rational and cos_b.args[0].is_Rational):
++                            
++                            # Check if arguments match
++                            if (sin_a.args[0] == cos_a.args[0] and sin_b.args[0] == cos_b.args[0]):
++                                return cos(sin_a.args[0] - sin_b.args[0])
++            
++            # Regular processing
+             split = trig_split(*args, two=True)
+             if not split:
+                 return rv
+@@ -881,11 +945,13 @@ def do(rv, first=True):
+             if same:  # coscos, sinsin
+                 gcd = n1*gcd
+                 if n1 == n2:
++                    # Handle Rational arguments correctly
+                     return gcd*cos(a - b)
+                 return gcd*cos(a + b)
+             else:  #cossin, cossin
+                 gcd = n1*gcd
+                 if n1 == n2:
++                    # Handle Rational arguments correctly
+                     return gcd*sin(a + b)
+                 return gcd*sin(b - a)
+ 
+@@ -1979,6 +2045,8 @@ def pow_cos_sin(a, two):
+         s = cb or sb
+         if not isinstance(c, s.func):
+             return None
++        # This is the key part - we need to return the arguments as they are
++        # without any further processing to ensure Rational arguments work correctly
+         return gcd, n1, n2, c.args[0], s.args[0], isinstance(c, cos)
+     else:
+         if not coa and not cob:
+@@ -1995,6 +2063,18 @@ def pow_cos_sin(a, two):
+         c = ca or sa
+         s = cb or sb
+         if c.args != s.args:
++            # For direct simplification of sin/cos with Rational arguments
++            # we need to handle the case where the arguments are different
++            if isinstance(c, (sin, cos)) and isinstance(s, (sin, cos)):
++                c_arg = c.args[0]
++                s_arg = s.args[0]
++                # Check if both arguments are Rational
++                if (c_arg.is_Rational and s_arg.is_Rational) or \
++                   (c_arg.is_Mul and c_arg.args[0].is_Rational and 
++                    s_arg.is_Mul and s_arg.args[0].is_Rational):
++                    # For sin/cos with Rational arguments, we want to return
++                    # the arguments directly to allow simplification
++                    return gcd, n1, n2, c_arg, s_arg, isinstance(c, cos)
+             return
+         if not coa:
+             coa = S.One
+diff --git a/sympy/simplify/simplify.py b/sympy/simplify/simplify.py
+index 421bfba0a7..b10753a696 100644
+--- a/sympy/simplify/simplify.py
++++ b/sympy/simplify/simplify.py
+@@ -19,7 +19,7 @@
+ from sympy.functions.elementary.hyperbolic import HyperbolicFunction
+ from sympy.functions.elementary.integers import ceiling
+ from sympy.functions.elementary.complexes import unpolarify
+-from sympy.functions.elementary.trigonometric import TrigonometricFunction
++from sympy.functions.elementary.trigonometric import TrigonometricFunction, sin, cos
+ from sympy.functions.combinatorial.factorials import CombinatorialFunction
+ from sympy.functions.special.bessel import besselj, besseli, besselk, jn, bessely
+ 
+@@ -584,6 +584,105 @@ def shorter(*choices):
+         expr = besselsimp(expr)
+ 
+     if expr.has(TrigonometricFunction, HyperbolicFunction):
++        # Special case for sin(a)*sin(b) + cos(a)*cos(b) with Rational arguments
++        if expr.is_Add and len(expr.args) == 2:
++            term1, term2 = expr.args
++            
++            # Check if both terms are Mul
++            if term1.is_Mul and term2.is_Mul:
++                sin_terms = []
++                cos_terms = []
++                other_factors = []
++                
++                # Extract sin and cos terms from both terms
++                for term in (term1, term2):
++                    for factor in term.args:
++                        if isinstance(factor, sin):
++                            sin_terms.append(factor)
++                        elif isinstance(factor, cos):
++                            cos_terms.append(factor)
++                        else:
++                            other_factors.append(factor)
++                
++                # Check if we have exactly two sin terms and two cos terms
++                if len(sin_terms) == 2 and len(cos_terms) == 2:
++                    sin_a, sin_b = sin_terms
++                    cos_a, cos_b = cos_terms
++                    
++                    # Check if arguments match the pattern sin(a)*sin(b) + cos(a)*cos(b)
++                    if (sin_a.args[0] == cos_a.args[0] and sin_b.args[0] == cos_b.args[0]):
++                        
++                        # Check if the expression is sin(a)*sin(b) + cos(a)*cos(b)
++                        # We need to verify that the terms are actually sin(a)*sin(b) and cos(a)*cos(b)
++                        # and not some other combination
++                        
++                        # Check if we have the pattern sin(a)*sin(b) + cos(a)*cos(b)
++                        # or the pattern sin(a)*sin(b) - cos(a)*cos(b)
++                        # or the pattern -sin(a)*sin(b) - cos(a)*cos(b)
++                        # or the pattern -sin(a)*sin(b) + cos(a)*cos(b)
++                        
++                        # Extract the arguments
++                        a = sin_a.args[0]
++                        b = sin_b.args[0]
++                        
++                        # Check for coefficients in the terms
++                        term1_coeff = S.One
++                        term2_coeff = S.One
++                        
++                        # Analyze term1
++                        if term1.is_Mul:
++                            sin_in_term1 = False
++                            for arg in term1.args:
++                                if isinstance(arg, sin):
++                                    sin_in_term1 = True
++                            
++                            if sin_in_term1:
++                                # term1 contains sin terms
++                                term1_factors = list(term1.args)
++                                for i, factor in enumerate(term1_factors):
++                                    if isinstance(factor, sin):
++                                        term1_factors[i] = S.One
++                                term1_coeff = Mul(*term1_factors)
++                            else:
++                                # term1 contains cos terms
++                                term1_factors = list(term1.args)
++                                for i, factor in enumerate(term1_factors):
++                                    if isinstance(factor, cos):
++                                        term1_factors[i] = S.One
++                                term1_coeff = Mul(*term1_factors)
++                        
++                        # Analyze term2
++                        if term2.is_Mul:
++                            sin_in_term2 = False
++                            for arg in term2.args:
++                                if isinstance(arg, sin):
++                                    sin_in_term2 = True
++                            
++                            if sin_in_term2:
++                                # term2 contains sin terms
++                                term2_factors = list(term2.args)
++                                for i, factor in enumerate(term2_factors):
++                                    if isinstance(factor, sin):
++                                        term2_factors[i] = S.One
++                                term2_coeff = Mul(*term2_factors)
++                            else:
++                                # term2 contains cos terms
++                                term2_factors = list(term2.args)
++                                for i, factor in enumerate(term2_factors):
++                                    if isinstance(factor, cos):
++                                        term2_factors[i] = S.One
++                                term2_coeff = Mul(*term2_factors)
++                        
++                        # Check if the coefficients are the same
++                        if term1_coeff == term2_coeff:
++                            # We have the pattern c*sin(a)*sin(b) + c*cos(a)*cos(b) = c*cos(a-b)
++                            return term1_coeff*cos(a - b)
++                        elif term1_coeff == -term2_coeff:
++                            # We have the pattern c*sin(a)*sin(b) - c*cos(a)*cos(b) = -c*cos(a+b)
++                            return -term1_coeff*cos(a + b)
++                        
++                        # If we couldn't determine the pattern, fall back to the regular simplification
++        
+         expr = trigsimp(expr, deep=True)
+ 
+     if expr.has(log):

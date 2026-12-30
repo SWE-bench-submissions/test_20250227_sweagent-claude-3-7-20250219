@@ -1,0 +1,36 @@
+diff --git a/sympy/sets/handlers/functions.py b/sympy/sets/handlers/functions.py
+index d492bb9655..173ab7fa2a 100644
+--- a/sympy/sets/handlers/functions.py
++++ b/sympy/sets/handlers/functions.py
+@@ -1,4 +1,4 @@
+-from sympy import Set, symbols, exp, log, S, Wild, Dummy, oo, Float
++from sympy import Set, symbols, exp, log, S, Wild, Dummy, oo, Float, Symbol
+ from sympy.core import Expr, Add
+ from sympy.core.function import Lambda, _coeff_isneg, FunctionClass
+ from sympy.logic.boolalg import true
+@@ -148,10 +148,24 @@ def _set_function(f, x): # noqa:F811
+ @dispatch(FunctionUnion, Range)  # type: ignore # noqa:F811
+ def _set_function(f, self): # noqa:F811
+     from sympy.core.function import expand_mul
+-    if not self:
++    
++    # Check if the range is definitely empty
++    if self.start == self.stop:
+         return S.EmptySet
++        
+     if not isinstance(f.expr, Expr):
+         return
++        
++    # For symbolic ranges, we can't determine the size reliably
++    # so we'll skip the size check and return an ImageSet
++    if self.has(Symbol):
++        x = f.variables[0]
++        expr = f.expr
++        # handle f that is linear in f's variable
++        if x not in expr.free_symbols or x in expr.diff(x).free_symbols:
++            return
++        return ImageSet(Lambda(x, f.expr), self)
++        
+     if self.size == 1:
+         return FiniteSet(f(self[0]))
+     if f is S.IdentityFunction:

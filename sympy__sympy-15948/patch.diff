@@ -1,0 +1,114 @@
+diff --git a/sympy/core/mul.py b/sympy/core/mul.py
+index f600710149..dc8cb28489 100644
+--- a/sympy/core/mul.py
++++ b/sympy/core/mul.py
+@@ -93,6 +93,31 @@ class Mul(Expr, AssocOp):
+     __slots__ = []
+ 
+     is_Mul = True
++    
++    @cacheit
++    def __new__(cls, *args, **options):
++        # Handle the case where we have matrix expressions
++        # If we have a scalar * MatrixExpr, we should return a MatMul
++        
++        # First, check if we have any matrix expressions
++        from sympy.matrices.expressions import MatrixExpr
++        
++        # Only do this check if we're actually a Mul, not a subclass like MatMul
++        if cls is Mul and len(args) > 0:
++            has_matrix = any(isinstance(arg, MatrixExpr) for arg in args)
++            has_matmul = any(getattr(arg, 'is_MatMul', False) for arg in args)
++            
++            # If we have a matrix expression, we need to check if we should return a MatMul
++            if has_matrix:
++                # If we have a MatMul in the arguments, or if we have a scalar and a MatrixExpr,
++                # we should return a MatMul
++                if has_matmul or len(args) > 1:
++                    # We should return a MatMul
++                    from sympy.matrices.expressions.matmul import MatMul
++                    return MatMul(*args, **options)
++        
++        # Otherwise, use the standard AssocOp.__new__
++        return AssocOp.__new__(cls, *args, **options)
+ 
+     @classmethod
+     def flatten(cls, seq):
+@@ -623,6 +648,35 @@ def _handle_for_oo(c_part, coeff_sign):
+             coeff = c_part[0]
+             c_part = [Add(*[coeff*f for f in c_part[1].args])]
+ 
++        # We are done with the standard Mul.flatten processing
++        # Now we need to check if we have any matrix expressions
++        # If we do, we need to make sure we return the right type
++        
++        # Import here to avoid circular imports
++        from sympy.matrices.expressions import MatrixExpr
++        from sympy.matrices.expressions.matmul import MatMul
++        
++        # Check if any of the arguments are matrix expressions
++        if any(isinstance(arg, MatrixExpr) for arg in c_part + nc_part):
++            # If we have a matrix expression, we need to make sure we return the right type
++            
++            # Check if any of the arguments are MatMul
++            has_matmul = any(getattr(arg, 'is_MatMul', False) for arg in c_part + nc_part)
++            
++            # If we have a MatMul in the arguments, we should return a MatMul
++            if has_matmul:
++                # We need to return a MatMul
++                # This will be handled by the MatMul.__new__ method
++                return c_part, nc_part, order_symbols
++            
++            # Check if we have a scalar * MatrixExpr
++            matrix_c = [arg for arg in c_part if isinstance(arg, MatrixExpr)]
++            if matrix_c and len(matrix_c) < len(c_part):
++                # We have a scalar * MatrixExpr
++                # We need to return a MatMul
++                # This will be handled by the MatMul.__new__ method
++                return c_part, nc_part, order_symbols
++        
+         return c_part, nc_part, order_symbols
+ 
+     def _eval_power(b, e):
+diff --git a/sympy/matrices/expressions/matmul.py b/sympy/matrices/expressions/matmul.py
+index cff91f73f7..cd53811799 100644
+--- a/sympy/matrices/expressions/matmul.py
++++ b/sympy/matrices/expressions/matmul.py
+@@ -2,6 +2,7 @@
+ 
+ from sympy import Number
+ from sympy.core import Mul, Basic, sympify, Add
++from sympy.core.singleton import S
+ from sympy.core.compatibility import range
+ from sympy.functions import adjoint
+ from sympy.matrices.expressions.transpose import transpose
+@@ -144,6 +145,29 @@ def args_cnc(self, **kwargs):
+         coeff_c, coeff_nc = coeff.args_cnc(**kwargs)
+ 
+         return coeff_c, coeff_nc + matrices
++        
++    @classmethod
++    def _handle_scalar_matrices(cls, c_part, nc_part):
++        """
++        Handle scalar * matrix multiplication appropriately.
++        This is a helper method for sympy.core.mul.Mul.flatten.
++        
++        When we multiply a scalar by a MatMul object, we want to preserve
++        the MatMul type, not convert it to a Mul.
++        """
++        # Extract any scalar coefficients
++        scalar_c = [arg for arg in c_part if not isinstance(arg, MatrixExpr)]
++        matrix_c = [arg for arg in c_part if isinstance(arg, MatrixExpr)]
++        
++        # Combine scalar coefficients
++        from sympy.core.mul import Mul
++        coeff = Mul(*scalar_c) if scalar_c else S.One
++        
++        # Create a new MatMul with the scalar coefficient and matrix parts
++        if coeff is not S.One:
++            return [coeff] + matrix_c, nc_part, None
++        else:
++            return matrix_c, nc_part, None
+ 
+     def _eval_derivative_matrix_lines(self, x):
+         from .transpose import Transpose

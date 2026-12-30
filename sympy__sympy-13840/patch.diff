@@ -1,0 +1,85 @@
+diff --git a/sympy/printing/fcode.py b/sympy/printing/fcode.py
+index e8fe6cc881..2d25e743a8 100644
+--- a/sympy/printing/fcode.py
++++ b/sympy/printing/fcode.py
+@@ -50,7 +50,9 @@
+     "exp": "exp",
+     "erf": "erf",
+     "Abs": "abs",
+-    "conjugate": "conjg"
++    "conjugate": "conjg",
++    "Max": "max",
++    "Min": "min"
+ }
+ 
+ 
+diff --git a/sympy/printing/glsl.py b/sympy/printing/glsl.py
+index a47702911d..cb275c50f7 100644
+--- a/sympy/printing/glsl.py
++++ b/sympy/printing/glsl.py
+@@ -24,7 +24,9 @@
+     'add': 'add',
+     'sub': 'sub',
+     'mul': 'mul',
+-    'pow': 'pow'
++    'pow': 'pow',
++    'Max': 'max',
++    'Min': 'min'
+ }
+ 
+ class GLSLPrinter(CodePrinter):
+diff --git a/sympy/printing/julia.py b/sympy/printing/julia.py
+index f973b5f96b..da9ec095ad 100644
+--- a/sympy/printing/julia.py
++++ b/sympy/printing/julia.py
+@@ -39,7 +39,9 @@
+     "hankel1": "hankelh1",
+     "hankel2": "hankelh2",
+     "im": "imag",
+-    "re": "real"
++    "re": "real",
++    "Max": "max",
++    "Min": "min"
+ }
+ 
+ 
+diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py
+index 5b1813f947..6f60a008ab 100644
+--- a/sympy/printing/mathematica.py
++++ b/sympy/printing/mathematica.py
+@@ -30,7 +30,8 @@
+     "acoth": [(lambda x: True, "ArcCoth")],
+     "asech": [(lambda x: True, "ArcSech")],
+     "acsch": [(lambda x: True, "ArcCsch")],
+-
++    "Max": [(lambda *x: True, "Max")],
++    "Min": [(lambda *x: True, "Min")],
+ }
+ 
+ 
+diff --git a/sympy/printing/octave.py b/sympy/printing/octave.py
+index 0237b4d940..da36dd9ce2 100644
+--- a/sympy/printing/octave.py
++++ b/sympy/printing/octave.py
+@@ -46,6 +46,8 @@
+     "polygamma": "psi",
+     "Shi": "sinhint",
+     "Si": "sinint",
++    "Max": "max",
++    "Min": "min",
+ }
+ 
+ 
+diff --git a/sympy/printing/rcode.py b/sympy/printing/rcode.py
+index 0e56f1b108..396977feee 100644
+--- a/sympy/printing/rcode.py
++++ b/sympy/printing/rcode.py
+@@ -42,6 +42,8 @@
+     "floor": "floor",
+     "ceiling": "ceiling",
+     "sign": "sign",
++    "Max": "pmax",
++    "Min": "pmin",
+ }
+ 
+ # These are the core reserved words in the R language. Taken from:

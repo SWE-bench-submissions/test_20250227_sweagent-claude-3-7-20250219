@@ -1,0 +1,58 @@
+diff --git a/sympy/printing/mathml.py b/sympy/printing/mathml.py
+index 1aa0ee01a2..223dcd7210 100644
+--- a/sympy/printing/mathml.py
++++ b/sympy/printing/mathml.py
+@@ -122,6 +122,23 @@ class MathMLContentPrinter(MathMLPrinterBase):
+     References: https://www.w3.org/TR/MathML2/chapter4.html
+     """
+     printmethod = "_mathml_content"
++    
++    def _print_IndexedBase(self, expr):
++        x = self.dom.createElement('indexedbase')
++        x.appendChild(self._print(expr.label))
++        return x
++        
++    def _print_Idx(self, expr):
++        x = self.dom.createElement('idx')
++        x.appendChild(self._print(expr.label))
++        return x
++        
++    def _print_Indexed(self, expr):
++        x = self.dom.createElement('indexed')
++        x.appendChild(self._print(expr.base))
++        for i in expr.indices:
++            x.appendChild(self._print(i))
++        return x
+ 
+     def mathml_tag(self, e):
+         """Returns the MathML tag for an expression."""
+@@ -484,6 +501,29 @@ class MathMLPresentationPrinter(MathMLPrinterBase):
+     References: https://www.w3.org/TR/MathML2/chapter3.html
+     """
+     printmethod = "_mathml_presentation"
++    
++    def _print_IndexedBase(self, expr):
++        # Handle the case where the label is not a Symbol
++        return self._print(expr.label)
++        
++    def _print_Idx(self, expr):
++        # Just print the label of the Idx object
++        return self._print(expr.label)
++        
++    def _print_Indexed(self, expr):
++        mrow = self.dom.createElement('mrow')
++        
++        # Print the base
++        base = self._print(expr.base)
++        mrow.appendChild(base)
++        
++        # Create a fence for the indices
++        mfenced = self.dom.createElement('mfenced')
++        for i in expr.indices:
++            mfenced.appendChild(self._print(i))
++        
++        mrow.appendChild(mfenced)
++        return mrow
+ 
+     def mathml_tag(self, e):
+         """Returns the MathML tag for an expression."""

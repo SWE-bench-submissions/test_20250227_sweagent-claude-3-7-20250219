@@ -1,0 +1,123 @@
+diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py
+index 95302a05ca..d60c6988b5 100644
+--- a/sympy/matrices/expressions/blockmatrix.py
++++ b/sympy/matrices/expressions/blockmatrix.py
+@@ -148,11 +148,31 @@ def blocks(self):
+ 
+     @property
+     def rowblocksizes(self):
+-        return [self.blocks[i, 0].rows for i in range(self.blockshape[0])]
++        result = []
++        for i in range(self.blockshape[0]):
++            block = self.blocks[i, 0]
++            if hasattr(block, 'rows'):
++                result.append(block.rows)
++            elif block == 0:  # Handle Zero objects
++                # Use the corresponding size from the shape
++                result.append(self.blocks.shape[0] // self.blockshape[0])
++            else:
++                raise AttributeError(f"Block {block} of type {type(block)} has no attribute 'rows'")
++        return result
+ 
+     @property
+     def colblocksizes(self):
+-        return [self.blocks[0, i].cols for i in range(self.blockshape[1])]
++        result = []
++        for i in range(self.blockshape[1]):
++            block = self.blocks[0, i]
++            if hasattr(block, 'cols'):
++                result.append(block.cols)
++            elif block == 0:  # Handle Zero objects
++                # Use the corresponding size from the shape
++                result.append(self.blocks.shape[1] // self.blockshape[1])
++            else:
++                raise AttributeError(f"Block {block} of type {type(block)} has no attribute 'cols'")
++        return result
+ 
+     def structurally_equal(self, other):
+         return (isinstance(other, BlockMatrix)
+@@ -164,7 +184,29 @@ def structurally_equal(self, other):
+     def _blockmul(self, other):
+         if (isinstance(other, BlockMatrix) and
+                 self.colblocksizes == other.rowblocksizes):
+-            return BlockMatrix(self.blocks*other.blocks)
++            result_blocks = self.blocks*other.blocks
++            
++            # Convert any Zero objects back to ZeroMatrix objects with appropriate dimensions
++            from sympy.core.numbers import Zero
++            from sympy.matrices.expressions.matexpr import ZeroMatrix
++            from sympy import Matrix
++            
++            # Get the dimensions for each block
++            row_sizes = self.rowblocksizes
++            col_sizes = other.colblocksizes
++            
++            # Create a new matrix with ZeroMatrix objects instead of Zero objects
++            new_blocks = []
++            for i in range(result_blocks.rows):
++                row = []
++                for j in range(result_blocks.cols):
++                    if isinstance(result_blocks[i, j], Zero):
++                        row.append(ZeroMatrix(row_sizes[i], col_sizes[j]))
++                    else:
++                        row.append(result_blocks[i, j])
++                new_blocks.append(row)
++            
++            return BlockMatrix(Matrix(new_blocks))
+ 
+         return self * other
+ 
+@@ -316,11 +358,31 @@ def blockshape(self):
+ 
+     @property
+     def rowblocksizes(self):
+-        return [block.rows for block in self.args]
++        result = []
++        for block in self.args:
++            if hasattr(block, 'rows'):
++                result.append(block.rows)
++            elif block == 0:  # Handle Zero objects
++                # For BlockDiagMatrix, we can't easily determine the size
++                # from the shape, so we'll raise an error
++                raise AttributeError(f"Block {block} of type {type(block)} has no attribute 'rows'")
++            else:
++                raise AttributeError(f"Block {block} of type {type(block)} has no attribute 'rows'")
++        return result
+ 
+     @property
+     def colblocksizes(self):
+-        return [block.cols for block in self.args]
++        result = []
++        for block in self.args:
++            if hasattr(block, 'cols'):
++                result.append(block.cols)
++            elif block == 0:  # Handle Zero objects
++                # For BlockDiagMatrix, we can't easily determine the size
++                # from the shape, so we'll raise an error
++                raise AttributeError(f"Block {block} of type {type(block)} has no attribute 'cols'")
++            else:
++                raise AttributeError(f"Block {block} of type {type(block)} has no attribute 'cols'")
++        return result
+ 
+     def _eval_inverse(self, expand='ignored'):
+         return BlockDiagMatrix(*[mat.inverse() for mat in self.args])
+@@ -331,7 +393,18 @@ def _eval_transpose(self):
+     def _blockmul(self, other):
+         if (isinstance(other, BlockDiagMatrix) and
+                 self.colblocksizes == other.rowblocksizes):
+-            return BlockDiagMatrix(*[a*b for a, b in zip(self.args, other.args)])
++            # Multiply the diagonal blocks
++            result = []
++            for a, b in zip(self.args, other.args):
++                product = a * b
++                # If the product is a Zero object, convert it back to ZeroMatrix
++                if product == 0:
++                    from sympy.core.numbers import Zero
++                    if isinstance(product, Zero):
++                        from sympy.matrices.expressions.matexpr import ZeroMatrix
++                        product = ZeroMatrix(a.rows, b.cols)
++                result.append(product)
++            return BlockDiagMatrix(*result)
+         else:
+             return BlockMatrix._blockmul(self, other)
+ 

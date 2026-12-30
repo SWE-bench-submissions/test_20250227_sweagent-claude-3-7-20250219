@@ -1,0 +1,43 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 0a8b96f38b..74c79de22d 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -668,10 +668,36 @@ def _print_Derivative(self, expr):
+         dim = 0
+         for x, num in reversed(expr.variable_count):
+             dim += num
++            x_str = self._print(x)
+             if num == 1:
+-                tex += r"%s %s" % (diff_symbol, self._print(x))
++                tex += r"%s %s" % (diff_symbol, x_str)
+             else:
+-                tex += r"%s %s^{%s}" % (diff_symbol, self._print(x), num)
++                # Check if the variable already has a superscript (contains ^)
++                if '^' in x_str:
++                    # Find the position of the superscript
++                    superscript_pos = x_str.find('^')
++                    # Find the closing brace of the superscript
++                    brace_level = 0
++                    closing_brace_pos = -1
++                    
++                    for i in range(superscript_pos + 1, len(x_str)):
++                        if x_str[i] == '{':
++                            brace_level += 1
++                        elif x_str[i] == '}':
++                            brace_level -= 1
++                            if brace_level == 0:
++                                closing_brace_pos = i
++                                break
++                    
++                    if closing_brace_pos != -1:
++                        # Insert the exponent before the closing brace of the superscript
++                        x_str = x_str[:closing_brace_pos] + str(num) + x_str[closing_brace_pos:]
++                        tex += r"%s %s" % (diff_symbol, x_str)
++                    else:
++                        # Fallback if no closing brace is found
++                        tex += r"%s %s^{%s}" % (diff_symbol, x_str, num)
++                else:
++                    tex += r"%s %s^{%s}" % (diff_symbol, x_str, num)
+ 
+         if dim == 1:
+             tex = r"\frac{%s}{%s}" % (diff_symbol, tex)

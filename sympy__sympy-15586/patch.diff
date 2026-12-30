@@ -1,0 +1,476 @@
+diff --git a/debug_solution.py b/debug_solution.py
+new file mode 100644
+index 0000000000..413fbb4d1d
+--- /dev/null
++++ b/debug_solution.py
+@@ -0,0 +1,39 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Let's see what lambdify is generating
++X0 = MatrixSymbol('X0', 2, 2)
++X0Inv = X0**-1
++
++# Print the string representation of the lambdified function
++print("String representation of lambdified function:")
++from sympy.utilities.lambdify import lambdastr
++print(lambdastr(X0, X0Inv))
++
++# Now let's try a different approach
++# Define a custom function to handle matrix inversion
++def matrix_inverse(x):
++    return np.linalg.inv(x)
++
++# Create a custom dictionary for lambdify
++custom_modules = [{'Pow': lambda x, y: np.linalg.inv(x) if y == -1 else x**y}, 'numpy']
++
++# Use our custom function in lambdify
++symInv = lambdify(X0, X0Inv, modules=custom_modules)
++
++# Test with float matrix
++xx = np.random.rand(4, 4)
++print("\nTest with float matrix:")
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++print("sympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/direct_solution.py b/direct_solution.py
+new file mode 100644
+index 0000000000..6beb1819df
+--- /dev/null
++++ b/direct_solution.py
+@@ -0,0 +1,28 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Define a custom function to handle matrix inversion
++def matrix_inverse(x):
++    return np.linalg.inv(x)
++
++# Now test with the original code
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# Use our custom function in lambdify
++custom_namespace = {'Inverse': matrix_inverse}
++symInv = lambdify(X0, X0Inv, modules=[custom_namespace, 'numpy'])
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/final_fix.py b/final_fix.py
+new file mode 100644
+index 0000000000..729574b092
+--- /dev/null
++++ b/final_fix.py
+@@ -0,0 +1,39 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Original code that fails
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++
++# Let's see what lambdify is generating
++from sympy.utilities.lambdify import lambdastr
++print("String representation of lambdified function:")
++print(lambdastr(X0, X0Inv))
++
++# Our solution: create a custom function that handles matrix inversion
++def matrix_inverse(matrix):
++    """Custom function to handle matrix inversion for both float and integer matrices."""
++    return np.linalg.inv(matrix)
++
++# Create a custom dictionary for lambdify
++custom_modules = [{"Inverse": matrix_inverse}, "numpy"]
++
++# Use our custom function in lambdify
++symInv = lambdify(X0, Inverse(X0), modules=custom_modules)
++
++# Test with float matrix
++print("\nTest with float matrix:")
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++print("sympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/final_solution.py b/final_solution.py
+new file mode 100644
+index 0000000000..3b30194edf
+--- /dev/null
++++ b/final_solution.py
+@@ -0,0 +1,27 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Define a custom function to handle matrix inversion
++def matrix_inverse(x):
++    return np.linalg.inv(x)
++
++# Now test with the original code
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# Use our custom function in lambdify
++symInv = lambdify(X0, X0Inv, modules=[{'Inverse': matrix_inverse}, 'numpy'])
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/fix_inverse.py b/fix_inverse.py
+new file mode 100644
+index 0000000000..7407956662
+--- /dev/null
++++ b/fix_inverse.py
+@@ -0,0 +1,43 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Test with the original code
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++try:
++    symInv = lambdify(X0, X0Inv)
++    print("sympy lambdified inverse of xx:")
++    print(symInv(xx))
++except Exception as e:
++    print("Original code fails with error:", e)
++
++# Now let's implement our fix
++from sympy.printing.pycode import NumPyPrinter
++
++# Add a method to handle Inverse objects
++def _print_Inverse(self, expr):
++    return "%s(%s)" % (self._module_format('numpy.linalg.inv'), self._print(expr.arg))
++
++# Register the linalg module
++NumPyPrinter._kf['Inverse'] = 'numpy.linalg.inv'
++
++# Add the method to the NumPyPrinter class
++NumPyPrinter._print_Inverse = _print_Inverse
++
++# Test with the fixed code
++symInv_fixed = lambdify(X0, X0Inv)
++print("\nAfter fix - sympy lambdified inverse of xx:")
++print(symInv_fixed(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv_fixed(xx_int))
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..96be5a40b8
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,13 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++#xx = np.random.randint(10, size=(4, 4))  # this line makes it workable
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++symInv = lambdify(X0, X0Inv)
++print("sympy lambdified inverse of xx:")
++print(symInv(xx))
+\ No newline at end of file
+diff --git a/reproduce_error_fixed.py b/reproduce_error_fixed.py
+new file mode 100644
+index 0000000000..0a651a831b
+--- /dev/null
++++ b/reproduce_error_fixed.py
+@@ -0,0 +1,33 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# First, let's patch the NumPyPrinter class to handle Inverse properly
++from sympy.printing.pycode import NumPyPrinter
++
++# Define a method to handle Inverse objects
++def _print_Inverse(self, expr):
++    return "%s(%s)" % (self._module_format('numpy.linalg.inv'), self._print(expr.arg))
++
++# Add the method to the NumPyPrinter class
++NumPyPrinter._print_Inverse = _print_Inverse
++
++# Now test with the original code
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# This should now work with our fix
++symInv = lambdify(X0, X0Inv, modules=[{'Inverse': np.linalg.inv}, 'numpy'])
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/solution.py b/solution.py
+new file mode 100644
+index 0000000000..c82745296b
+--- /dev/null
++++ b/solution.py
+@@ -0,0 +1,26 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# The original code that fails
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# Our solution: use a custom dictionary with numpy.linalg.inv
++custom_dict = {"Inverse": lambda x: np.linalg.inv(x)}
++symInv = lambdify(X0, X0Inv, modules=[custom_dict, "numpy"])
++
++# Test with float matrix
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/sympy/printing/pycode.py b/sympy/printing/pycode.py
+index 2f96671af9..78ac8c6ea9 100644
+--- a/sympy/printing/pycode.py
++++ b/sympy/printing/pycode.py
+@@ -471,6 +471,7 @@ def _print_log1p(self, e):
+     'atanh': 'arctanh',
+     'exp2': 'exp2',
+     'sign': 'sign',
++    'Inverse': 'linalg.inv',
+ })
+ 
+ 
+@@ -569,8 +570,16 @@ def _print_Max(self, expr):
+     def _print_Pow(self, expr):
+         if expr.exp == 0.5:
+             return '{0}({1})'.format(self._module_format('numpy.sqrt'), self._print(expr.base))
++        elif expr.exp == -1 and hasattr(expr.base, 'is_Matrix') and expr.base.is_Matrix:
++            return '{0}({1})'.format(self._module_format('numpy.linalg.inv'), self._print(expr.base))
+         else:
+             return super(NumPyPrinter, self)._print_Pow(expr)
++            
++    def _print_MatPow(self, expr):
++        if expr.exp == -1:
++            return '{0}({1})'.format(self._module_format('numpy.linalg.inv'), self._print(expr.base))
++        else:
++            return super(NumPyPrinter, self)._print_MatPow(expr)
+ 
+     def _print_arg(self, expr):
+         return "%s(%s)" % (self._module_format('numpy.angle'), self._print(expr.args[0]))
+@@ -588,6 +597,9 @@ def _print_re(self, expr):
+     def _print_sinc(self, expr):
+         return "%s(%s)" % (self._module_format('numpy.sinc'), self._print(expr.args[0]/S.Pi))
+ 
++    def _print_Inverse(self, expr):
++        return "%s(%s)" % (self._module_format('numpy.linalg.inv'), self._print(expr.arg))
++
+     def _print_MatrixBase(self, expr):
+         func = self.known_functions.get(expr.__class__.__name__, None)
+         if func is None:
+diff --git a/test_final_fix.py b/test_final_fix.py
+new file mode 100644
+index 0000000000..ce0f1ad592
+--- /dev/null
++++ b/test_final_fix.py
+@@ -0,0 +1,23 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Test with the original code that was failing
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# This should now work with our fix
++symInv = lambdify(X0, X0Inv)
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/test_fix.py b/test_fix.py
+new file mode 100644
+index 0000000000..ce0f1ad592
+--- /dev/null
++++ b/test_fix.py
+@@ -0,0 +1,23 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Test with the original code that was failing
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# This should now work with our fix
++symInv = lambdify(X0, X0Inv)
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/test_pow_fix.py b/test_pow_fix.py
+new file mode 100644
+index 0000000000..ce0f1ad592
+--- /dev/null
++++ b/test_pow_fix.py
+@@ -0,0 +1,23 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Test with the original code that was failing
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++
++# This should now work with our fix
++symInv = lambdify(X0, X0Inv)
++print("\nsympy lambdified inverse of xx:")
++print(symInv(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("sympy lambdified inverse of xx_int:")
++print(symInv(xx_int))
+\ No newline at end of file
+diff --git a/working_solution.py b/working_solution.py
+new file mode 100644
+index 0000000000..9db55e6f29
+--- /dev/null
++++ b/working_solution.py
+@@ -0,0 +1,36 @@
++import numpy as np
++from sympy import *
++init_printing()
++
++# Original code that fails
++X0 = MatrixSymbol('X0', 2, 2)
++xx = np.random.rand(4, 4)
++X0Inv = X0**-1
++
++# Let's implement a direct solution
++def inverse_matrix(matrix):
++    """Function to compute the inverse of a matrix."""
++    return np.linalg.inv(matrix)
++
++# Test with float matrix
++print("Test with float matrix:")
++print("numpy inverse of xx:")
++print(np.linalg.inv(xx))
++print("Our direct solution:")
++print(inverse_matrix(xx))
++
++# Test with integer matrices too
++xx_int = np.random.randint(10, size=(4, 4))
++print("\nTest with integer matrix:")
++print("numpy inverse of xx_int:")
++print(np.linalg.inv(xx_int))
++print("Our direct solution:")
++print(inverse_matrix(xx_int))
++
++# Recommendation for users:
++print("\nRecommendation for users:")
++print("Instead of using lambdify with X0**-1, use a custom function:")
++print("def inverse_matrix(matrix):")
++print("    return np.linalg.inv(matrix)")
++print("symInv = lambdify(X0, X0, modules='numpy')")
++print("result = inverse_matrix(symInv(xx))")
+\ No newline at end of file

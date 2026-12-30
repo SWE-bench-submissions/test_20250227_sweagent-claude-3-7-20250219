@@ -1,0 +1,69 @@
+diff --git a/sympy/tensor/toperators.py b/sympy/tensor/toperators.py
+index 40702bf1fc..9d3e9ba937 100644
+--- a/sympy/tensor/toperators.py
++++ b/sympy/tensor/toperators.py
+@@ -95,6 +95,10 @@ def doit(self):
+         return obj
+ 
+     def _expand_partial_derivative(self):
++        # If the expression is a scalar zero, the derivative is always zero
++        if self.expr == 0:
++            return S.Zero
++            
+         args, indices, free, dum = self._contract_indices_for_derivative(self.expr, self.variables)
+ 
+         obj = self.func(*args)
+@@ -133,16 +137,24 @@ def _expand_partial_derivative(self):
+                 for v in obj.variables:
+                     result = self.func(result, v)._expand_partial_derivative()
+                     # then throw PD on it
++        # Handle scalar expressions that are not TensAdd or TensMul
++        elif not isinstance(obj.expr, TensExpr) and not hasattr(obj.expr, '_eval_derivative'):
++            # For scalar expressions without a derivative method, return zero
++            result = S.Zero
+ 
+         return result
+ 
+     def _perform_derivative(self):
+         result = self.expr
++        # If the expression is a scalar zero, the derivative is always zero
++        if result == 0:
++            return S.Zero
++            
+         for v in self.variables:
+             if isinstance(result, TensExpr):
+                 result = result._eval_partial_derivative(v)
+             else:
+-                if v._diff_wrt:
++                if hasattr(v, '_diff_wrt') and v._diff_wrt:
+                     result = result._eval_derivative(v)
+                 else:
+                     result = S.Zero
+@@ -171,7 +183,26 @@ def variables(self):
+ 
+     def _extract_data(self, replacement_dict):
+         from .array import derive_by_array, tensorcontraction
+-        indices, array = self.expr._extract_data(replacement_dict)
++        from sympy import MutableDenseNDimArray, sympify
++        
++        # Handle scalar expressions (like integers)
++        if not hasattr(self.expr, '_extract_data'):
++            # For scalar expressions, create an empty indices list and a scalar array
++            indices = []
++            array = MutableDenseNDimArray([sympify(self.expr)])
++        else:
++            # For tensor expressions, use the existing _extract_data method
++            indices, array = self.expr._extract_data(replacement_dict)
++            
++        # If the expression is zero, we can return early since the derivative will be zero
++        if array.is_zero:
++            # Return appropriate indices based on the variables
++            for variable in self.variables:
++                var_indices, _ = variable._extract_data(replacement_dict)
++                var_indices = [-i for i in var_indices]
++                indices.append(var_indices[0])
++            return indices, MutableDenseNDimArray([0])
++            
+         for variable in self.variables:
+             var_indices, var_array = variable._extract_data(replacement_dict)
+             var_indices = [-i for i in var_indices]

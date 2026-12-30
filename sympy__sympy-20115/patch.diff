@@ -1,0 +1,31 @@
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index 98bedcc745..3e147d7c72 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -9,6 +9,7 @@
+ import keyword
+ import textwrap
+ import linecache
++import numpy
+ 
+ from sympy.utilities.exceptions import SymPyDeprecationWarning
+ from sympy.core.compatibility import (exec_, is_sequence, iterable,
+@@ -40,6 +41,18 @@
+ SYMPY = SYMPY_DEFAULT.copy()
+ NUMEXPR = NUMEXPR_DEFAULT.copy()
+ 
++# Define a frac function for numpy and scipy
++# This implements the fractional part function as defined in SymPy:
++# frac(x) = x - floor(x)
++# This works for both positive and negative numbers, and for arrays too
++def _frac(x):
++    return x - numpy.floor(x)
++
++NUMPY["frac"] = _frac
++SCIPY["frac"] = _frac
++TENSORFLOW["frac"] = _frac
++MATH["frac"] = _frac
++
+ 
+ # Mappings between sympy and other modules function names.
+ MATH_TRANSLATIONS = {

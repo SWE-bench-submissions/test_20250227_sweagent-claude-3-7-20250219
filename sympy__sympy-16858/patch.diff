@@ -1,0 +1,301 @@
+diff --git a/sympy/stats/crv_types.py b/sympy/stats/crv_types.py
+index cb28935cca..2ccb35cf91 100644
+--- a/sympy/stats/crv_types.py
++++ b/sympy/stats/crv_types.py
+@@ -162,7 +162,15 @@ def rv(symbol, cls, args):
+ 
+ class ArcsinDistribution(SingleContinuousDistribution):
+     _argnames = ('a', 'b')
+-
++    
++    @property
++    def set(self):
++        return Interval(self.a, self.b)
++    
++    @staticmethod
++    def check(a, b):
++        _value_check(a < b, "Left bound must be less than right bound.")
++    
+     def pdf(self, x):
+         return 1/(pi*sqrt((x - self.a)*(self.b - x)))
+ 
+@@ -1204,7 +1212,14 @@ def FDistribution(name, d1, d2):
+ 
+ class FisherZDistribution(SingleContinuousDistribution):
+     _argnames = ('d1', 'd2')
+-
++    
++    set = Interval(-oo, oo)
++    
++    @staticmethod
++    def check(d1, d2):
++        _value_check(d1 > 0, "Degree of freedom d1 must be positive")
++        _value_check(d2 > 0, "Degree of freedom d2 must be positive")
++    
+     def pdf(self, x):
+         d1, d2 = self.d1, self.d2
+         return (2*d1**(d1/2)*d2**(d2/2) / beta_fn(d1/2, d2/2) *
+@@ -1275,6 +1290,11 @@ class FrechetDistribution(SingleContinuousDistribution):
+     _argnames = ('a', 's', 'm')
+ 
+     set = Interval(0, oo)
++    
++    @staticmethod
++    def check(a, s, m):
++        _value_check(a > 0, "Shape parameter a must be positive")
++        _value_check(s > 0, "Scale parameter s must be positive")
+ 
+     def __new__(cls, a, s=1, m=0):
+         a, s, m = list(map(sympify, (a, s, m)))
+@@ -1550,6 +1570,10 @@ class GumbelDistribution(SingleContinuousDistribution):
+     _argnames = ('beta', 'mu')
+ 
+     set = Interval(-oo, oo)
++    
++    @staticmethod
++    def check(beta, mu):
++        _value_check(beta > 0, "Scale parameter beta must be positive")
+ 
+     def pdf(self, x):
+         beta, mu = self.beta, self.mu
+@@ -1764,7 +1788,13 @@ def Kumaraswamy(name, a, b):
+ 
+ class LaplaceDistribution(SingleContinuousDistribution):
+     _argnames = ('mu', 'b')
+-
++    
++    set = Interval(-oo, oo)
++    
++    @staticmethod
++    def check(mu, b):
++        _value_check(b > 0, "Scale parameter b must be positive")
++    
+     def pdf(self, x):
+         mu, b = self.mu, self.b
+         return 1/(2*b)*exp(-Abs(x - mu)/b)
+@@ -1851,7 +1881,13 @@ def Laplace(name, mu, b):
+ 
+ class LogisticDistribution(SingleContinuousDistribution):
+     _argnames = ('mu', 's')
+-
++    
++    set = Interval(-oo, oo)
++    
++    @staticmethod
++    def check(mu, s):
++        _value_check(s > 0, "Scale parameter s must be positive")
++    
+     def pdf(self, x):
+         mu, s = self.mu, self.s
+         return exp(-(x - mu)/s)/(s*(1 + exp(-(x - mu)/s))**2)
+@@ -1925,6 +1961,10 @@ class LogNormalDistribution(SingleContinuousDistribution):
+     _argnames = ('mean', 'std')
+ 
+     set = Interval(0, oo)
++    
++    @staticmethod
++    def check(mean, std):
++        _value_check(std > 0, "Standard deviation must be positive")
+ 
+     def pdf(self, x):
+         mean, std = self.mean, self.std
+@@ -2014,6 +2054,10 @@ class MaxwellDistribution(SingleContinuousDistribution):
+     _argnames = ('a',)
+ 
+     set = Interval(0, oo)
++    
++    @staticmethod
++    def check(a):
++        _value_check(a > 0, "Parameter a must be positive")
+ 
+     def pdf(self, x):
+         a = self.a
+@@ -2084,6 +2128,11 @@ class NakagamiDistribution(SingleContinuousDistribution):
+     _argnames = ('mu', 'omega')
+ 
+     set = Interval(0, oo)
++    
++    @staticmethod
++    def check(mu, omega):
++        _value_check(mu >= S.Half, "Shape parameter mu must be greater than or equal to 1/2")
++        _value_check(omega > 0, "Scale parameter omega must be positive")
+ 
+     def pdf(self, x):
+         mu, omega = self.mu, self.omega
+@@ -2170,7 +2219,9 @@ def Nakagami(name, mu, omega):
+ 
+ class NormalDistribution(SingleContinuousDistribution):
+     _argnames = ('mean', 'std')
+-
++    
++    set = Interval(-oo, oo)
++    
+     @staticmethod
+     def check(mean, std):
+         _value_check(std > 0, "Standard deviation must be positive")
+@@ -2384,6 +2435,10 @@ class QuadraticUDistribution(SingleContinuousDistribution):
+     @property
+     def set(self):
+         return Interval(self.a, self.b)
++    
++    @staticmethod
++    def check(a, b):
++        _value_check(a < b, "Lower bound a must be less than upper bound b")
+ 
+     def pdf(self, x):
+         a, b = self.a, self.b
+@@ -2552,6 +2607,10 @@ class RayleighDistribution(SingleContinuousDistribution):
+     _argnames = ('sigma',)
+ 
+     set = Interval(0, oo)
++    
++    @staticmethod
++    def check(sigma):
++        _value_check(sigma > 0, "Scale parameter sigma must be positive")
+ 
+     def pdf(self, x):
+         sigma = self.sigma
+@@ -2689,7 +2748,13 @@ def ShiftedGompertz(name, b, eta):
+ 
+ class StudentTDistribution(SingleContinuousDistribution):
+     _argnames = ('nu',)
+-
++    
++    set = Interval(-oo, oo)
++    
++    @staticmethod
++    def check(nu):
++        _value_check(nu > 0, "Degrees of freedom must be positive")
++    
+     def pdf(self, x):
+         nu = self.nu
+         return 1/(sqrt(nu)*beta_fn(S(1)/2, nu/2))*(1 + x**2/nu)**(-(nu + 1)/2)
+@@ -2769,7 +2834,17 @@ def StudentT(name, nu):
+ 
+ class TrapezoidalDistribution(SingleContinuousDistribution):
+     _argnames = ('a', 'b', 'c', 'd')
+-
++    
++    @property
++    def set(self):
++        return Interval(self.a, self.d)
++    
++    @staticmethod
++    def check(a, b, c, d):
++        _value_check(a <= b, "Lower bound a must be less than or equal to b")
++        _value_check(b < c, "Parameter b must be less than c")
++        _value_check(c <= d, "Parameter c must be less than or equal to upper bound d")
++    
+     def pdf(self, x):
+         a, b, c, d = self.a, self.b, self.c, self.d
+         return Piecewise(
+@@ -2849,7 +2924,17 @@ def Trapezoidal(name, a, b, c, d):
+ 
+ class TriangularDistribution(SingleContinuousDistribution):
+     _argnames = ('a', 'b', 'c')
+-
++    
++    @property
++    def set(self):
++        return Interval(self.a, self.b)
++    
++    @staticmethod
++    def check(a, b, c):
++        _value_check(a <= c, "Lower bound must be less than or equal to peak point")
++        _value_check(c <= b, "Peak point must be less than or equal to upper bound")
++        _value_check(a < b, "Lower bound must be less than upper bound")
++    
+     def pdf(self, x):
+         a, b, c = self.a, self.b, self.c
+         return Piecewise(
+@@ -2939,7 +3024,15 @@ def Triangular(name, a, b, c):
+ 
+ class UniformDistribution(SingleContinuousDistribution):
+     _argnames = ('left', 'right')
+-
++    
++    @property
++    def set(self):
++        return Interval(self.left, self.right)
++    
++    @staticmethod
++    def check(left, right):
++        _value_check(left < right, "Left bound must be less than right bound.")
++    
+     def pdf(self, x):
+         left, right = self.left, self.right
+         return Piecewise(
+diff --git a/sympy/stats/frv_types.py b/sympy/stats/frv_types.py
+index 7563868e0f..e3a8e044f1 100644
+--- a/sympy/stats/frv_types.py
++++ b/sympy/stats/frv_types.py
+@@ -74,6 +74,10 @@ def FiniteRV(name, density):
+     return rv(name, FiniteDistributionHandmade, density)
+ 
+ class DiscreteUniformDistribution(SingleFiniteDistribution):
++    @staticmethod
++    def check(*args):
++        _value_check(len(args) > 0, "Set must be non-empty")
++    
+     @property
+     def p(self):
+         return Rational(1, len(self.args))
+@@ -187,6 +191,10 @@ def check(p, succ, fail):
+         _value_check((p >= 0, p <= 1),
+                     "p should be in range [0, 1].")
+ 
++    @property
++    def set(self):
++        return {self.succ, self.fail}
++
+     @property
+     @cacheit
+     def dict(self):
+@@ -270,6 +278,12 @@ def check(n, p, succ, fail):
+         _value_check((p <= 1, p >= 0),
+                     "p should be in range [0, 1].")
+ 
++    @property
++    def set(self):
++        n, succ, fail = self.n, self.succ, self.fail
++        n = as_int(n)
++        return {k*succ + (n - k)*fail for k in range(0, n + 1)}
++
+     @property
+     @cacheit
+     def dict(self):
+@@ -308,6 +322,19 @@ def Binomial(name, n, p, succ=1, fail=0):
+ 
+ class HypergeometricDistribution(SingleFiniteDistribution):
+     _argnames = ('N', 'm', 'n')
++    
++    @staticmethod
++    def check(N, m, n):
++        _value_check(N >= 0, "Total population must be non-negative")
++        _value_check(m >= 0, "Number of success states must be non-negative")
++        _value_check(n >= 0, "Number of draws must be non-negative")
++        _value_check(m <= N, "Number of success states must be less than or equal to total population")
++        _value_check(n <= N, "Number of draws must be less than or equal to total population")
++    
++    @property
++    def set(self):
++        N, m, n = self.N, self.m, self.n
++        return {sympify(k) for k in range(max(0, n + m - N), min(m, n) + 1)}
+ 
+     @property
+     @cacheit
+@@ -348,6 +375,14 @@ def Hypergeometric(name, N, m, n):
+ 
+ 
+ class RademacherDistribution(SingleFiniteDistribution):
++    @staticmethod
++    def check():
++        pass
++    
++    @property
++    def set(self):
++        return {-1, 1}
++    
+     @property
+     @cacheit
+     def dict(self):

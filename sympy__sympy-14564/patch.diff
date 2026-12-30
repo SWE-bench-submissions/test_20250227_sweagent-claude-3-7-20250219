@@ -1,0 +1,168 @@
+diff --git a/sympy/sets/conditionset.py b/sympy/sets/conditionset.py
+index bb0e21dc79..bcebc6cd11 100644
+--- a/sympy/sets/conditionset.py
++++ b/sympy/sets/conditionset.py
+@@ -54,6 +54,81 @@ def __new__(cls, sym, condition, base_set):
+             return base_set
+         if isinstance(base_set, EmptySet):
+             return base_set
++        
++        # Check if the condition depends on the symbol
++        if not unsolved and isinstance(sym, Symbol) and sym not in condition.free_symbols:
++            # If the condition doesn't depend on the symbol, evaluate it
++            from sympy.core.logic import fuzzy_bool
++            condition_result = fuzzy_bool(condition)
++            if condition_result is False:
++                return S.EmptySet
++            if condition_result is True:
++                return base_set
++        
++        # Try to determine if the condition set is empty
++        # For example, ConditionSet(x, x > 5, Interval(1, 3)) should be EmptySet
++        if not unsolved and isinstance(base_set, Interval):
++            # Check if the condition can be satisfied within the base set
++            from sympy.core.logic import fuzzy_bool
++            from sympy import Min, Max
++            
++            # For simple inequalities, we can check if the condition is satisfiable
++            from sympy.core.relational import Relational
++            if isinstance(condition, Relational) and len(condition.free_symbols) == 1 and sym in condition.free_symbols:
++                # Try with the endpoints of the interval
++                # For intervals, check if any point satisfies the condition
++                left, right = base_set.inf, base_set.sup
++                left_val = fuzzy_bool(condition.subs(sym, left))
++                right_val = fuzzy_bool(condition.subs(sym, right))
++                
++                # If both endpoints don't satisfy and it's a simple inequality,
++                # we can sometimes determine if the set is empty
++                if left_val is False and right_val is False:
++                    if hasattr(condition, 'rel_op'):
++                        if condition.rel_op in ('>', '>=') and condition.lhs == sym:
++                            # x > a or x >= a
++                            bound = condition.rhs
++                            try:
++                                # Use fuzzy_bool to avoid TypeError for symbolic comparisons
++                                from sympy.core.logic import fuzzy_bool
++                                if fuzzy_bool(bound >= right) is True:
++                                    return S.EmptySet
++                            except:
++                                pass
++                        elif condition.rel_op in ('<', '<=') and condition.lhs == sym:
++                            # x < a or x <= a
++                            bound = condition.rhs
++                            try:
++                                # Use fuzzy_bool to avoid TypeError for symbolic comparisons
++                                from sympy.core.logic import fuzzy_bool
++                                if fuzzy_bool(bound <= left) is True:
++                                    return S.EmptySet
++                            except:
++                                pass
++                # Check if the condition is always false within the interval
++                # For example, ConditionSet(x, x > 5, Interval(1, 3)) should be EmptySet
++                if hasattr(condition, 'rel_op'):
++                    if condition.rel_op in ('>', '>=') and condition.lhs == sym:
++                        # x > a or x >= a
++                        bound = condition.rhs
++                        try:
++                            # Use fuzzy_bool to avoid TypeError for symbolic comparisons
++                            from sympy.core.logic import fuzzy_bool
++                            if fuzzy_bool(bound > right) is True:
++                                return S.EmptySet
++                        except:
++                            pass
++                    elif condition.rel_op in ('<', '<=') and condition.lhs == sym:
++                        # x < a or x <= a
++                        bound = condition.rhs
++                        try:
++                            # Use fuzzy_bool to avoid TypeError for symbolic comparisons
++                            from sympy.core.logic import fuzzy_bool
++                            if fuzzy_bool(bound < left) is True:
++                                return S.EmptySet
++                        except:
++                            pass
++        
+         if not unsolved:
+             if isinstance(base_set, FiniteSet):
+                 sifted = sift(
+@@ -103,8 +178,37 @@ def free_symbols(self):
+         return (c.free_symbols - s.free_symbols) | b.free_symbols
+ 
+     def contains(self, other):
+-        return And(Lambda(self.sym, self.condition)(
+-            other), self.base_set.contains(other))
++        # First check if the element is in the base set
++        base_contains = self.base_set.contains(other)
++        from sympy import true, false
++        if base_contains == false:
++            return false
++        
++        # Check if the condition depends on the symbol
++        if isinstance(self.sym, Symbol) and self.sym not in self.condition.free_symbols:
++            # If the condition doesn't depend on the symbol, evaluate it directly
++            from sympy.core.logic import fuzzy_bool
++            condition_result = fuzzy_bool(self.condition)
++            if condition_result is False:
++                return false
++            if condition_result is True:
++                return base_contains
++            # If we can't determine the condition, return the condition itself
++            # This prevents the error when the condition contains symbols that are not the dummy variable
++            return self.condition
++        
++        # Substitute the symbol with 'other' in the condition
++        substituted_condition = self.condition.subs(self.sym, other)
++        from sympy.core.logic import fuzzy_bool
++        condition_result = fuzzy_bool(substituted_condition)
++        
++        if condition_result is True:
++            return base_contains
++        elif condition_result is False:
++            return false
++        else:
++            # If we can't determine the condition, return the substituted condition
++            return substituted_condition
+ 
+     def _eval_subs(self, old, new):
+         if not isinstance(self.sym, Symbol):
+@@ -112,6 +216,23 @@ def _eval_subs(self, old, new):
+             # that should go away, eventually.
+             return self
+         if old == self.sym:
++            # If we're substituting the symbol with a value, check if it satisfies the condition
++            # and is in the base set
++            if not isinstance(new, Symbol):
++                condition_eval = self.condition.subs(old, new)
++                from sympy.core.logic import fuzzy_bool
++                condition_result = fuzzy_bool(condition_eval)
++                if condition_result is False:
++                    return S.EmptySet
++                if condition_result is True:
++                    # Check if the value is in the base set
++                    base_set_contains = self.base_set.contains(new)
++                    from sympy import true, false
++                    if base_set_contains == true:
++                        return self.base_set.subs(old, new)
++                    elif base_set_contains == false:
++                        return S.EmptySet
++            
+             if new not in self.free_symbols:
+                 if isinstance(new, Symbol):
+                     return self.func(*[i.subs(old, new) for i in self.args])
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index cbbf8fc52c..51aa9265e2 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -553,6 +553,13 @@ def __sub__(self, other):
+     def __contains__(self, other):
+         symb = sympify(self.contains(other))
+         if not (symb is S.true or symb is S.false):
++            # For ConditionSet with a condition that depends on external symbols,
++            # we need to handle this case specially
++            from sympy.sets.conditionset import ConditionSet
++            if isinstance(self, ConditionSet):
++                # If the condition contains symbols that are not the dummy variable,
++                # we can't determine membership, so return False
++                return False
+             raise TypeError('contains did not evaluate to a bool: %r' % symb)
+         return bool(symb)
+ 

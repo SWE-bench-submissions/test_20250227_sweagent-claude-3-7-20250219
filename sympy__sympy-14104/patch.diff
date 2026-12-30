@@ -1,0 +1,13 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index a4e89035e4..73730333d6 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -1320,6 +1320,8 @@ def _print_DiracDelta(self, e):
+                 pform = a**b
+                 pform = stringPict(*pform.right(' '))
+                 pform = stringPict(*pform.right(c))
++                pform = prettyForm(*pform.parens())
++                pform.binding = prettyForm.ATOM
+                 return pform
+             pform = self._print(e.args[0])
+             pform = prettyForm(*pform.parens())

@@ -1,0 +1,37 @@
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index 070181d1d5..62d264d844 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -100,7 +100,10 @@
+     "mpmath": (MPMATH, MPMATH_DEFAULT, MPMATH_TRANSLATIONS, ("from mpmath import *",)),
+     "numpy": (NUMPY, NUMPY_DEFAULT, NUMPY_TRANSLATIONS, ("import numpy; from numpy import *; from numpy.linalg import *",)),
+     "scipy": (SCIPY, SCIPY_DEFAULT, SCIPY_TRANSLATIONS, ("import numpy; import scipy; from scipy import *; from scipy.special import *",)),
+-    "tensorflow": (TENSORFLOW, TENSORFLOW_DEFAULT, TENSORFLOW_TRANSLATIONS, ("from tensorflow import *",)),
++    "tensorflow": (TENSORFLOW, TENSORFLOW_DEFAULT, TENSORFLOW_TRANSLATIONS, (
++        "from tensorflow import *", 
++        "from tensorflow.math import *",
++    )),
+     "sympy": (SYMPY, SYMPY_DEFAULT, {}, (
+         "from sympy.functions import *",
+         "from sympy.matrices import *",
+@@ -157,6 +160,20 @@ def _import(module, reload=False):
+     # Add translated names to namespace
+     for sympyname, translation in translations.items():
+         namespace[sympyname] = namespace[translation]
++        
++    # Handle TensorFlow compatibility
++    if module == "tensorflow":
++        import tensorflow as tf
++        # Add TensorFlow v1 compatibility functions
++        namespace["Session"] = tf.compat.v1.Session
++        namespace["placeholder"] = tf.compat.v1.placeholder
++        namespace["global_variables_initializer"] = tf.compat.v1.global_variables_initializer
++        namespace["initialize_all_variables"] = tf.compat.v1.initialize_all_variables
++        # Disable eager execution for TensorFlow v1 compatibility
++        try:
++            tf.compat.v1.disable_eager_execution()
++        except:
++            pass
+ 
+     # For computing the modulus of a sympy expression we use the builtin abs
+     # function, instead of the previously used fabs function for all

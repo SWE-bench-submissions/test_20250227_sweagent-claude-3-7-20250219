@@ -1,0 +1,107 @@
+diff --git a/sympy/functions/elementary/hyperbolic.py b/sympy/functions/elementary/hyperbolic.py
+index fef5464c91..b82d31552b 100644
+--- a/sympy/functions/elementary/hyperbolic.py
++++ b/sympy/functions/elementary/hyperbolic.py
+@@ -230,8 +230,16 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_extended_real(self):
+-        if self.args[0].is_extended_real:
++        arg = self.args[0]
++        if arg.is_extended_real:
+             return True
++        elif arg.is_imaginary:
++            i_coeff = arg.as_coefficient(S.ImaginaryUnit)
++            if i_coeff is not None and (i_coeff/S.Pi).is_rational:
++                q = (i_coeff/S.Pi) % 2
++                if q == 0 or q == 1:
++                    return True
++        return None
+ 
+     def _eval_is_positive(self):
+         if self.args[0].is_extended_real:
+@@ -243,8 +251,10 @@ def _eval_is_negative(self):
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+-        if arg.is_imaginary:
++        if arg.is_finite:
+             return True
++        if arg.is_infinite and arg.is_extended_real:
++            return False
+ 
+     def _eval_is_zero(self):
+         arg = self.args[0]
+@@ -404,8 +414,12 @@ def _eval_is_positive(self):
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+-        if arg.is_imaginary:
++        if arg.is_finite:
++            return True
++        if arg.is_imaginary and arg.is_finite:
+             return True
++        if arg.is_infinite and arg.is_extended_real:
++            return False
+ 
+ 
+ class tanh(HyperbolicFunction):
+@@ -549,8 +563,16 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_extended_real(self):
+-        if self.args[0].is_extended_real:
++        arg = self.args[0]
++        if arg.is_extended_real:
+             return True
++        elif arg.is_imaginary:
++            i_coeff = arg.as_coefficient(S.ImaginaryUnit)
++            if i_coeff is not None and (i_coeff/S.Pi).is_rational:
++                q = (i_coeff/S.Pi) % 1
++                if q == 0:
++                    return True
++        return None
+ 
+     def _eval_is_positive(self):
+         if self.args[0].is_extended_real:
+@@ -562,8 +584,21 @@ def _eval_is_negative(self):
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+-        if arg.is_extended_real:
++        if arg.is_finite:
++            return True
++        if arg.is_infinite and arg.is_extended_real:
+             return True
++        if arg.is_imaginary:
++            i_coeff = arg.as_coefficient(S.ImaginaryUnit)
++            if i_coeff is not None:
++                if (i_coeff/S.Pi).is_rational:
++                    q = (i_coeff/S.Pi) % 1
++                    if q == S.Half:
++                        return False
++                    return True
++                if i_coeff.is_finite:
++                    return True
++        return None
+ 
+     def _eval_is_zero(self):
+         arg = self.args[0]
+@@ -780,10 +815,16 @@ def _eval_as_leading_term(self, x):
+         return (1/self._reciprocal_of(self.args[0]))._eval_as_leading_term(x)
+ 
+     def _eval_is_extended_real(self):
++        # For the reciprocal, use the same logic as the original function
+         return self._reciprocal_of(self.args[0]).is_extended_real
+ 
+     def _eval_is_finite(self):
+-        return (1/self._reciprocal_of(self.args[0])).is_finite
++        arg = self.args[0]
++        # Check if the reciprocal function is zero
++        if self._reciprocal_of(arg).is_zero:
++            return False
++        # Otherwise, use the same logic as the original function
++        return (1/self._reciprocal_of(arg)).is_finite
+ 
+ 
+ class csch(ReciprocalHyperbolicFunction):

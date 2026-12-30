@@ -1,0 +1,24 @@
+diff --git a/sympy/matrices/matrices.py b/sympy/matrices/matrices.py
+index 97cde62e26..ef800e37cf 100644
+--- a/sympy/matrices/matrices.py
++++ b/sympy/matrices/matrices.py
+@@ -173,7 +173,6 @@ def _eval_det_bareiss(self):
+         TODO: Implement algorithm for sparse matrices (SFF),
+         http://www.eecis.udel.edu/~saunders/papers/sffge/it5.ps.
+         """
+-
+         # XXX included as a workaround for issue #12362.  Should use `_find_reasonable_pivot` instead
+         def _find_pivot(l):
+             for pos,val in enumerate(l):
+@@ -422,6 +421,11 @@ def det(self, method="bareiss"):
+                    - self[0, 0] * self[1, 2] * self[2, 1]
+                    - self[0, 1] * self[1, 0] * self[2, 2])
+ 
++        # For matrices with symbolic entries, use the Berkowitz algorithm
++        # which is more robust for symbolic matrices
++        if any(not i.is_number for i in self.flat()):
++            return self._eval_det_berkowitz()
++
+         if method == "bareiss":
+             return self._eval_det_bareiss()
+         elif method == "berkowitz":

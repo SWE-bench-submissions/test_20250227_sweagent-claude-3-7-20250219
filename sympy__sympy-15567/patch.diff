@@ -1,0 +1,24 @@
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index a63a315484..48cb7c628f 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -574,10 +574,15 @@ def __divmod__(self, other):
+         if self.is_Integer and other.is_Integer:
+             return Tuple(*divmod(self.p, other.p))
+         else:
+-            rat = self/other
+-        w = sign(rat)*int(abs(rat))  # = rat.floor()
+-        r = self - other*w
+-        return Tuple(w, r)
++            # Calculate the quotient by floor division
++            q = (self / other).floor()
++            # Calculate the remainder
++            r = self - other * q
++            # Ensure the remainder has the same sign as the divisor
++            if (r != 0) and (sign(r) != sign(other)):
++                q = q - sign(other)
++                r = self - other * q
++            return Tuple(q, r)
+ 
+     def __rdivmod__(self, other):
+         try:

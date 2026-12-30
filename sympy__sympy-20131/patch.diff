@@ -1,0 +1,358 @@
+diff --git a/sympy/physics/vector/frame.py b/sympy/physics/vector/frame.py
+index f991b8c05f..96fdaea074 100644
+--- a/sympy/physics/vector/frame.py
++++ b/sympy/physics/vector/frame.py
+@@ -385,6 +385,39 @@ def ang_vel_in(self, otherframe):
+         """
+ 
+         _check_frame(otherframe)
++        
++        # Check for multiple paths between frames which could lead to inconsistent angular velocities
++        from sympy.physics.vector.graph_utils import check_consistency, build_graph_from_dict
++        
++        # Build a graph from the dcm dictionary
++        graph = {}
++        for frame in [self] + list(self._dcm_dict.keys()) + [otherframe]:
++            if hasattr(frame, '_dcm_dict'):
++                graph[frame] = list(frame._dcm_dict.keys())
++        
++        # Find all paths from self to otherframe
++        paths = check_consistency(graph, self, otherframe)
++        
++        # If multiple paths exist, check if they give consistent angular velocities
++        if len(paths) > 1:
++            # Calculate angular velocities using each path
++            ang_vels = []
++            for path in paths:
++                path_vec = Vector(0)
++                for i in range(len(path) - 1):
++                    if path[i+1] in path[i]._ang_vel_dict:
++                        path_vec += path[i]._ang_vel_dict[path[i+1]]
++                    elif path[i] in path[i+1]._ang_vel_dict:
++                        path_vec -= path[i+1]._ang_vel_dict[path[i]]
++                ang_vels.append(path_vec)
++            
++            # Check if all angular velocities are the same
++            if not all(v == ang_vels[0] for v in ang_vels):
++                import warnings
++                warnings.warn(f"Inconsistent angular velocity calculations for {self} in frame {otherframe}. "
++                              f"Multiple paths in the frame graph lead to different angular velocities.", RuntimeWarning)
++        
++        # Use the original algorithm to calculate the angular velocity
+         flist = self._dict_list(otherframe, 1)
+         outvec = Vector(0)
+         for i in range(len(flist) - 1):
+@@ -689,6 +722,37 @@ def orient(self, parent, rot_type, amounts, rot_order=''):
+ 
+         from sympy.physics.vector.functions import dynamicsymbols
+         _check_frame(parent)
++        
++        # Check if this would create a cycle in the orientation graph
++        if parent in self._dcm_dict:
++            import warnings
++            warnings.warn(f"Redefining orientation of {self} relative to {parent}. "
++                          f"Previous definition will be overwritten.", RuntimeWarning)
++        
++        # Check if this would create inconsistent orientations
++        from sympy.physics.vector.graph_utils import build_graph_from_dict, has_cycle
++        
++        # Build a graph from the dcm dictionary
++        graph = {}
++        for frame in [self] + list(self._dcm_dict.keys()) + [parent]:
++            if hasattr(frame, '_dcm_dict'):
++                graph[frame] = list(frame._dcm_dict.keys())
++        
++        # Add the new connection
++        if parent not in graph:
++            graph[parent] = []
++        if self not in graph[parent]:
++            graph[parent].append(self)
++        if self not in graph:
++            graph[self] = []
++        if parent not in graph[self]:
++            graph[self].append(parent)
++            
++        # Check for cycles
++        if has_cycle(graph, self, set(), set()):
++            import warnings
++            warnings.warn(f"Setting orientation of {self} relative to {parent} creates a cycle in the frame graph. "
++                          f"This may lead to inconsistent orientation calculations.", RuntimeWarning)
+ 
+         # Allow passing a rotation matrix manually.
+         if rot_type == 'DCM':
+@@ -992,6 +1056,37 @@ def set_ang_vel(self, otherframe, value):
+             value = Vector(0)
+         value = _check_vector(value)
+         _check_frame(otherframe)
++        
++        # Check if this would create inconsistent angular velocities
++        if otherframe in self._ang_vel_dict:
++            import warnings
++            warnings.warn(f"Redefining angular velocity of {self} relative to {otherframe}. "
++                          f"Previous definition will be overwritten.", RuntimeWarning)
++        
++        # Check for potential inconsistencies in the angular velocity graph
++        from sympy.physics.vector.graph_utils import build_graph_from_dict, check_consistency
++        
++        # Build a graph from the dcm dictionary to find all connected frames
++        graph = {}
++        for frame in [self] + list(self._dcm_dict.keys()) + [otherframe]:
++            if hasattr(frame, '_dcm_dict'):
++                graph[frame] = list(frame._dcm_dict.keys())
++        
++        # Find all paths between frames that have angular velocities defined
++        for frame1 in list(self._ang_vel_dict.keys()) + [otherframe]:
++            for frame2 in self._ang_vel_dict.keys():
++                if frame1 != frame2:
++                    paths = check_consistency(graph, frame1, frame2)
++                    if len(paths) > 1:
++                        import warnings
++                        warnings.warn(f"Setting angular velocity between {self} and {otherframe} may create "
++                                      f"inconsistencies with existing angular velocity definitions. "
++                                      f"Multiple paths exist between connected frames.", RuntimeWarning)
++                        break
++            else:
++                continue
++            break
++        
+         self._ang_vel_dict.update({otherframe: value})
+         otherframe._ang_vel_dict.update({self: -value})
+ 
+diff --git a/sympy/physics/vector/graph_utils.py b/sympy/physics/vector/graph_utils.py
+new file mode 100644
+index 0000000000..1ced32ddf6
+--- /dev/null
++++ b/sympy/physics/vector/graph_utils.py
+@@ -0,0 +1,101 @@
++"""Utility functions for graph operations in vector mechanics."""
++
++def has_cycle(graph, start, visited=None, path=None):
++    """
++    Check if a graph has a cycle starting from a given node.
++    
++    Parameters
++    ==========
++    graph : dict
++        A dictionary representing the graph where keys are nodes and values are
++        lists of adjacent nodes.
++    start : object
++        The starting node for cycle detection.
++    visited : set, optional
++        Set of visited nodes (used in recursion).
++    path : set, optional
++        Set of nodes in the current path (used in recursion).
++        
++    Returns
++    =======
++    bool
++        True if a cycle is detected, False otherwise.
++    """
++    if visited is None:
++        visited = set()
++    if path is None:
++        path = set()
++        
++    visited.add(start)
++    path.add(start)
++    
++    for neighbor in graph.get(start, []):
++        if neighbor not in visited:
++            if has_cycle(graph, neighbor, visited, path):
++                return True
++        elif neighbor in path:
++            return True
++            
++    path.remove(start)
++    return False
++
++def check_consistency(graph, start, end, path=None):
++    """
++    Check if there are multiple paths between two nodes in a graph.
++    
++    Parameters
++    ==========
++    graph : dict
++        A dictionary representing the graph where keys are nodes and values are
++        lists of adjacent nodes.
++    start : object
++        The starting node.
++    end : object
++        The ending node.
++    path : list, optional
++        Current path being explored (used in recursion).
++        
++    Returns
++    =======
++    list
++        List of all paths from start to end.
++    """
++    if path is None:
++        path = []
++        
++    path = path + [start]
++    
++    if start == end:
++        return [path]
++        
++    paths = []
++    for neighbor in graph.get(start, []):
++        if neighbor not in path:
++            new_paths = check_consistency(graph, neighbor, end, path)
++            paths.extend(new_paths)
++            
++    return paths
++
++def build_graph_from_dict(dict_obj):
++    """
++    Build a graph from a dictionary of dictionaries.
++    
++    Parameters
++    ==========
++    dict_obj : dict
++        A dictionary where keys are nodes and values are dictionaries of connected nodes.
++        
++    Returns
++    =======
++    dict
++        A graph represented as an adjacency list.
++    """
++    graph = {}
++    for node, connections in dict_obj.items():
++        if node not in graph:
++            graph[node] = []
++        for connected_node in connections:
++            if connected_node not in graph:
++                graph[connected_node] = []
++            graph[node].append(connected_node)
++    return graph
+\ No newline at end of file
+diff --git a/sympy/physics/vector/point.py b/sympy/physics/vector/point.py
+index e49a978839..c4fa48cc37 100644
+--- a/sympy/physics/vector/point.py
++++ b/sympy/physics/vector/point.py
+@@ -364,6 +364,42 @@ def set_pos(self, otherpoint, value):
+             value = Vector(0)
+         value = _check_vector(value)
+         self._check_point(otherpoint)
++        
++        # Check if this would create a cycle in the position graph
++        from sympy.physics.vector.graph_utils import build_graph_from_dict, has_cycle
++        
++        # Create a temporary copy of the position dictionary
++        temp_pos_dict = {}
++        for point, pos in self._pos_dict.items():
++            temp_pos_dict[point] = pos
++        temp_pos_dict[otherpoint] = value
++        
++        # Build a graph from the position dictionary
++        graph = {}
++        for point in [self] + list(self._pos_dict.keys()) + [otherpoint]:
++            graph[point] = list(point._pos_dict.keys())
++        # Add the new connection
++        if otherpoint not in graph:
++            graph[otherpoint] = []
++        if self not in graph[otherpoint]:
++            graph[otherpoint].append(self)
++        if self not in graph:
++            graph[self] = []
++        if otherpoint not in graph[self]:
++            graph[self].append(otherpoint)
++            
++        # Check for cycles
++        if has_cycle(graph, self, set(), set()):
++            import warnings
++            warnings.warn(f"Setting position of {self} relative to {otherpoint} creates a cycle in the position graph. "
++                          f"This may lead to inconsistent position calculations.", RuntimeWarning)
++        
++        # Check for existing position definitions that might conflict
++        if otherpoint in self._pos_dict:
++            import warnings
++            warnings.warn(f"Redefining position of {self} relative to {otherpoint}. "
++                          f"Previous definition will be overwritten.", RuntimeWarning)
++        
+         self._pos_dict.update({otherpoint: value})
+         otherpoint._pos_dict.update({self: -value})
+ 
+@@ -529,19 +565,78 @@ def vel(self, frame):
+ 
+         _check_frame(frame)
+         if not (frame in self._vel_dict):
++            # First, check if there are multiple paths to points with defined velocities
++            # This could lead to inconsistent velocity calculations
+             visited = []
+             queue = [self]
+-            while queue: #BFS to find nearest point
++            paths_to_velocity = []
++            
++            # BFS to find all points with defined velocities
++            while queue:
+                 node = queue.pop(0)
+                 if node not in visited:
+                     visited.append(node)
++                    
++                    # If this node has velocity defined in the requested frame, record the path
++                    if frame in node._vel_dict and node != self:
++                        # Reconstruct path from self to node
++                        path = []
++                        current = node
++                        while current != self:
++                            for prev_node in visited:
++                                if current in prev_node._pos_dict:
++                                    path.insert(0, (prev_node, current))
++                                    current = prev_node
++                                    break
++                        paths_to_velocity.append((node, path))
++                    
++                    # Continue BFS
+                     for neighbor, neighbor_pos in node._pos_dict.items():
+                         try:
+-                            neighbor_pos.express(frame) #Checks if pos vector is valid
++                            neighbor_pos.express(frame)  # Checks if pos vector is valid
+                         except ValueError:
+                             continue
+-                        try :
+-                            neighbor_velocity = neighbor._vel_dict[frame] #Checks if point has its vel defined in req frame
++                        if neighbor not in visited:
++                            queue.append(neighbor)
++            
++            # If multiple paths exist, check if they give consistent velocities
++            if len(paths_to_velocity) > 1:
++                # Calculate velocities using each path
++                velocities = []
++                for end_point, path in paths_to_velocity:
++                    # Calculate velocity along this path
++                    vel = end_point._vel_dict[frame]
++                    current = end_point
++                    
++                    for start, end in reversed(path):
++                        if end == current:
++                            # Moving from start to end
++                            pos_vector = end.pos_from(start)
++                            vel = vel - pos_vector.dt(frame)
++                            current = start
++                    
++                    velocities.append(vel)
++                
++                # Check if all velocities are the same
++                if not all(v == velocities[0] for v in velocities):
++                    import warnings
++                    warnings.warn(f"Inconsistent velocity calculations for {self} in frame {frame}. "
++                                  f"Multiple paths in the point graph lead to different velocities.", RuntimeWarning)
++            
++            # Now proceed with the original algorithm to set the velocity
++            visited = []
++            queue = [self]
++            while queue:  # BFS to find nearest point
++                node = queue.pop(0)
++                if node not in visited:
++                    visited.append(node)
++                    for neighbor, neighbor_pos in node._pos_dict.items():
++                        try:
++                            neighbor_pos.express(frame)  # Checks if pos vector is valid
++                        except ValueError:
++                            continue
++                        try:
++                            neighbor_velocity = neighbor._vel_dict[frame]  # Checks if point has its vel defined in req frame
+                         except KeyError:
+                             queue.append(neighbor)
+                             continue

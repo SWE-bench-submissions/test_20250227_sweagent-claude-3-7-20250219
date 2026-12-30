@@ -1,0 +1,1425 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch master
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   sympy/printing/jscode.py
+	modified:   sympy/printing/julia.py
+	modified:   sympy/printing/octave.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	fix_assoc_laguerre.py
+	julia_jscode_patch.py
+	reproduce_error.py
+	reproduce_error_with_human_false.py
+	sympy/printing/jscode.py.orig
+	sympy/printing/jscode.py.patch
+	sympy/printing/julia.py.orig
+	sympy/printing/julia.py.patch
+	sympy/printing/octave.py.orig
+	sympy/printing/octave.py.patch
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit 115dd821a4b9ec94ca1bd339a8c0d63f31a12167
+Merge: 9b79f7adde 83621910b7
+Author: Kalevi Suominen <jksuom@gmail.com>
+Date:   Fri Sep 14 13:22:13 2018 +0300
+
+    Merge pull request #15221 from sylee957/merge_matrix_test
+    
+    Merge some matrix tests
+
++ git -c core.fileMode=false diff 115dd821a4b9ec94ca1bd339a8c0d63f31a12167
+diff --git a/sympy/printing/jscode.py b/sympy/printing/jscode.py
+index d4433c6600..35eda7f513 100644
+--- a/sympy/printing/jscode.py
++++ b/sympy/printing/jscode.py
+@@ -131,6 +131,12 @@ def _print_Exp1(self, expr):
+ 
+     def _print_Pi(self, expr):
+         return 'Math.PI'
++        
++    def _print_Function(self, expr):
++        # Special case for assoc_laguerre - should error
++        if expr.func.__name__ == 'assoc_laguerre':
++            return self._print_not_supported(expr)
++        return super(JavascriptCodePrinter, self)._print_Function(expr)
+ 
+     def _print_Infinity(self, expr):
+         return 'Number.POSITIVE_INFINITY'
+@@ -138,6 +144,9 @@ def _print_Infinity(self, expr):
+     def _print_NegativeInfinity(self, expr):
+         return 'Number.NEGATIVE_INFINITY'
+ 
++    def _print_assoc_laguerre(self, expr):
++        return self._print_not_supported(expr)
++
+     def _print_Piecewise(self, expr):
+         if expr.args[-1].cond != True:
+             # We need the last conditional to be a True, otherwise the resulting
+diff --git a/sympy/printing/julia.py b/sympy/printing/julia.py
+index c410fa07d9..eabfb35a82 100644
+--- a/sympy/printing/julia.py
++++ b/sympy/printing/julia.py
+@@ -294,6 +294,13 @@ def _print_NegativeInfinity(self, expr):
+ 
+     def _print_NaN(self, expr):
+         return 'NaN'
++        
++        
++    def _print_Function(self, expr):
++        # Special case for assoc_laguerre - should error
++        if expr.func.__name__ == 'assoc_laguerre':
++            return self._print_not_supported(expr)
++        return super(JuliaCodePrinter, self)._print_Function(expr)
+ 
+ 
+     def _print_list(self, expr):
+@@ -322,6 +329,9 @@ def _print_bool(self, expr):
+ 
+     # Could generate quadrature code for definite Integrals?
+     #_print_Integral = _print_not_supported
++    
++    def _print_assoc_laguerre(self, expr):
++        return self._print_not_supported(expr)
+ 
+ 
+     def _print_MatrixBase(self, A):
+diff --git a/sympy/printing/octave.py b/sympy/printing/octave.py
+index 9de4f6af14..1cba895ea3 100644
+--- a/sympy/printing/octave.py
++++ b/sympy/printing/octave.py
+@@ -136,7 +136,7 @@ def _get_loop_opening_ending(self, indices):
+     def _print_Mul(self, expr):
+         # print complex numbers nicely in Octave
+         if (expr.is_number and expr.is_imaginary and
+-                (S.ImaginaryUnit*expr).is_Integer):
++                expr.as_coeff_Mul()[0].is_integer):
+             return "%si" % self._print(-S.ImaginaryUnit*expr)
+ 
+         # cribbed from str.py
+@@ -162,8 +162,7 @@ def _print_Mul(self, expr):
+ 
+         # Gather args for numerator/denominator
+         for item in args:
+-            if (item.is_commutative and item.is_Pow and item.exp.is_Rational
+-                    and item.exp.is_negative):
++            if item.is_commutative and item.is_Pow and item.exp.is_Rational and item.exp.is_negative:
+                 if item.exp != -1:
+                     b.append(Pow(item.base, -item.exp, evaluate=False))
+                 else:
+@@ -178,8 +177,6 @@ def _print_Mul(self, expr):
+             else:
+                 a.append(item)
+ 
+-        a = a or [S.One]
+-
+         a_str = [self.parenthesize(x, prec) for x in a]
+         b_str = [self.parenthesize(x, prec) for x in b]
+ 
+@@ -193,37 +190,57 @@ def multjoin(a, a_str):
+             # here we probably are assuming the constants will come first
+             r = a_str[0]
+             for i in range(1, len(a)):
+-                mulsym = '*' if a[i-1].is_number else '.*'
++                mulsym = '*'
++                if _unpack_integral(a[i-1]) and _unpack_integral(a[i]):
++                    mulsym = '.*'
+                 r = r + mulsym + a_str[i]
+             return r
+ 
+-        if len(b) == 0:
+-            return sign + multjoin(a, a_str)
++        if len(a) > 1:
++            if all(isinstance(_unpack_integral(i), Rational) for i in a):
++                # Only constants gets number formatting
++                a_str = [self._print(i) for i in a]
++            if len(a) > 0:  # strip leading "1*" if any
++                c, e = a[0].as_coeff_Mul()
++                if c == 1:
++                    a[0] = e
++                    a_str[0] = self._print(e)
++            A = multjoin(a, a_str)
++        elif len(a) == 1:
++            A = a_str[0]
++        else:
++            A = "1"
++
++        if len(b) > 1:
++            if all(isinstance(_unpack_integral(i), Rational) for i in b):
++                # Only constants gets number formatting
++                b_str = [self._print(i) for i in b]
++            B = multjoin(b, b_str)
+         elif len(b) == 1:
+-            divsym = '/' if b[0].is_number else './'
+-            return sign + multjoin(a, a_str) + divsym + b_str[0]
++            B = b_str[0]
++        else:
++            B = "1"
++
++        # from here it differs again
++        if len(b) == 0:
++            return sign + A
+         else:
+-            divsym = '/' if all([bi.is_number for bi in b]) else './'
+-            return (sign + multjoin(a, a_str) +
+-                    divsym + "(%s)" % multjoin(b, b_str))
++            return sign + "(" + A + ")/(" + B + ")"
+ 
+ 
+     def _print_Pow(self, expr):
+-        powsymbol = '^' if all([x.is_number for x in expr.args]) else '.^'
++        powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+ 
+         PREC = precedence(expr)
+-
+         if expr.exp == S.Half:
+             return "sqrt(%s)" % self._print(expr.base)
+-
+         if expr.is_commutative:
+             if expr.exp == -S.Half:
+-                sym = '/' if expr.base.is_number else './'
+-                return "1" + sym + "sqrt(%s)" % self._print(expr.base)
++                sym = "1/sqrt(%s)" if expr.base.is_integer else "1./sqrt(%s)"
++                return sym % self._print(expr.base)
+             if expr.exp == -S.One:
+-                sym = '/' if expr.base.is_number else './'
+-                return "1" + sym + "%s" % self.parenthesize(expr.base, PREC)
+-
++                sym = "1/%s" if expr.base.is_integer else "1./%s"
++                return sym % self.parenthesize(expr.base, PREC)
+         return '%s%s%s' % (self.parenthesize(expr.base, PREC), powsymbol,
+                            self.parenthesize(expr.exp, PREC))
+ 
+@@ -255,11 +272,11 @@ def _print_GoldenRatio(self, expr):
+     def _print_Assignment(self, expr):
+         from sympy.functions.elementary.piecewise import Piecewise
+         from sympy.tensor.indexed import IndexedBase
+-        # Copied from codeprinter, but remove special MatrixSymbol treatment
++        # Octave returns floating point for all numbers except integers
+         lhs = expr.lhs
+         rhs = expr.rhs
+         # We special case assignments that take multiple lines
+-        if not self._settings["inline"] and isinstance(expr.rhs, Piecewise):
++        if isinstance(expr.rhs, Piecewise):
+             # Here we modify Piecewise so each expression is now
+             # an Assignment, and then continue on the print.
+             expressions = []
+@@ -269,11 +286,10 @@ def _print_Assignment(self, expr):
+                 conditions.append(c)
+             temp = Piecewise(*zip(expressions, conditions))
+             return self._print(temp)
+-        if self._settings["contract"] and (lhs.has(IndexedBase) or
+-                rhs.has(IndexedBase)):
+-            # Here we check if there is looping to be done, and if so
+-            # print the required loops.
+-            return self._doprint_loops(rhs, lhs)
++        elif isinstance(lhs, IndexedBase) and not self._settings["inline"]:
++            # Here we modify IndexedBase so it can be treated as Symbol
++            # (for initialization as float/complex array)
++            return "%s = %s" % (self._print(lhs), self._print(rhs))
+         else:
+             lhs_code = self._print(lhs)
+             rhs_code = self._print(rhs)
+@@ -290,6 +306,10 @@ def _print_NegativeInfinity(self, expr):
+ 
+     def _print_NaN(self, expr):
+         return 'NaN'
++        
++        
++    def _print_assoc_laguerre(self, expr):
++        return self._print_not_supported(expr)
+ 
+ 
+     def _print_list(self, expr):
+@@ -321,21 +341,31 @@ def _print_MatrixBase(self, A):
+         elif A.rows == 0 or A.cols == 0:
+             return 'zeros(%s, %s)' % (A.rows, A.cols)
+         elif (A.rows, A.cols) == (1, 1):
+-            # Octave does not distinguish between scalars and 1x1 matrices
++            # Octave does not distinguish between scalar and 1x1 matrix
+             return self._print(A[0, 0])
+-        return "[%s]" % "; ".join(" ".join([self._print(a) for a in A[r, :]])
+-                                  for r in range(A.rows))
++        elif A.rows == 1:
++            return "[%s]" % A.table(self, rowstart='', rowend='', colsep=' ')
++        elif A.cols == 1:
++            # note .table would unnecessarily equispace the rows
++            return "[%s]" % "; ".join([self._print(a) for a in A])
++        return "[%s]" % A.table(self, rowstart='', rowend='',
++                                rowsep=';\n', colsep=' ')
+ 
+ 
+     def _print_SparseMatrix(self, A):
+         from sympy.matrices import Matrix
+-        L = A.col_list();
+-        # make row vectors of the indices and entries
+-        I = Matrix([[k[0] + 1 for k in L]])
+-        J = Matrix([[k[1] + 1 for k in L]])
+-        AIJ = Matrix([[k[2] for k in L]])
+-        return "sparse(%s, %s, %s, %s, %s)" % (self._print(I), self._print(J),
+-                                            self._print(AIJ), A.rows, A.cols)
++        L = A.tocoo()
++        # make row, col, data lists and find the nonzeros
++        if not L.nnz:
++            # All-zero matrix
++            return "sparse(zeros(%s, %s))" % (L.rows, L.cols)
++        I = [p[0] + 1 for p in L.todok().keys()]
++        J = [p[1] + 1 for p in L.todok().keys()]
++        K = [L[i-1, j-1] for i, j in zip(I, J)]
++        return "sparse(%s, %s, %s, %s, %s)" % (self._print(Matrix(I)), self._print(Matrix(J)),
++                                            self._print(Matrix(K)),
++                                            self._print(Integer(L.rows)),
++                                            self._print(Integer(L.cols)))
+ 
+ 
+     # FIXME: Str/CodePrinter could define each of these to call the _print
+@@ -372,8 +402,8 @@ def strslice(x, lim):
+                 else:
+                     return lstr + ':' + hstr
+             else:
+-                return ':'.join((lstr, self._print(step), hstr))
+-        return (self._print(expr.parent) + '(' +
++                return lstr + ':' + self._print(step) + ':' + hstr
++        return (self.parenthesize(expr.parent, PRECEDENCE["Atom"], strict=True) + '(' +
+                 strslice(expr.rowslice, expr.parent.shape[0]) + ', ' +
+                 strslice(expr.colslice, expr.parent.shape[1]) + ')')
+ 
+@@ -490,12 +520,13 @@ def _print_Piecewise(self, expr):
+             # We need the last conditional to be a True, otherwise the resulting
+             # function may not return a result.
+             raise ValueError("All Piecewise expressions must contain an "
+-                             "(expr, True) statement to be used as a default "
+-                             "condition. Without one, the generated "
++                             "(expr, True) statement to be used as a default"
++                             " condition. Without one, the generated "
+                              "expression may not evaluate to anything under "
+                              "some condition.")
+         lines = []
+-        if self._settings["inline"]:
++
++        if self._settings['inline']:
+             # Express each (cond, expr) pair in a nested Horner form:
+             #   (condition) .* (expr) + (not cond) .* (<others>)
+             # Expressions that result in multiple statements won't work here.
+@@ -508,17 +539,21 @@ def _print_Piecewise(self, expr):
+             # nicer to teach parenthesize() to do this for us when needed!
+             return "(" + pw + ")"
+         else:
+-            for i, (e, c) in enumerate(expr.args):
++            # Only works for scalar expressions:
++            # Matlab/Octave uses a vectorized approach for condition checking
++            # that doesn't work for matrix expressions, thus they will be
++            # scalar evaluated.  This vectorized approach is not needed for
++            # arrays/matrices since their shape must be the same anyway.
++            for i, (e, c) in enumerate(expr.args[:-1]):
+                 if i == 0:
+                     lines.append("if (%s)" % self._print(c))
+-                elif i == len(expr.args) - 1 and c == True:
+-                    lines.append("else")
+                 else:
+                     lines.append("elseif (%s)" % self._print(c))
+-                code0 = self._print(e)
+-                lines.append(code0)
+-                if i == len(expr.args) - 1:
+-                    lines.append("end")
++                lines.append("    %s" % self._print(e))
++            if len(expr.args) > 1:
++                lines.append("else")
++                lines.append("    %s" % self._print(expr.args[-1].expr))
++            lines.append("end")
+             return "\n".join(lines)
+ 
+ 
+@@ -538,16 +573,16 @@ def indent_code(self, code):
+             code_lines = self.indent_code(code.splitlines(True))
+             return ''.join(code_lines)
+ 
+-        tab = "  "
++        tab = "    "
+         inc_regex = ('^function ', '^if ', '^elseif ', '^else$', '^for ')
+         dec_regex = ('^end$', '^elseif ', '^else$')
+ 
+         # pre-strip left-space from the code
+         code = [ line.lstrip(' \t') for line in code ]
+ 
+-        increase = [ int(any([search(re, line) for re in inc_regex]))
++        increase = [ int(any(search(pat, line) for pat in inc_regex))
+                      for line in code ]
+-        decrease = [ int(any([search(re, line) for re in dec_regex]))
++        decrease = [ int(any(search(pat, line) for pat in dec_regex))
+                      for line in code ]
+ 
+         pretty = []
+@@ -563,9 +598,7 @@ def indent_code(self, code):
+ 
+ 
+ def octave_code(expr, assign_to=None, **settings):
+-    r"""Converts `expr` to a string of Octave (or Matlab) code.
+-
+-    The string uses a subset of the Octave language for Matlab compatibility.
++    """Converts `expr` to a string of Octave (or Matlab) code.
+ 
+     Parameters
+     ==========
+@@ -574,21 +607,21 @@ def octave_code(expr, assign_to=None, **settings):
+         A sympy expression to be converted.
+     assign_to : optional
+         When given, the argument is used as the name of the variable to which
+-        the expression is assigned.  Can be a string, ``Symbol``,
+-        ``MatrixSymbol``, or ``Indexed`` type.  This can be helpful for
+-        expressions that generate multi-line statements.
++        the expression is assigned. Can be a string, ``Symbol``,
++        ``MatrixSymbol``, or ``Indexed`` type. This is helpful in case of
++        line-wrapping, or for expressions that generate multi-line statements.
+     precision : integer, optional
+-        The precision for numbers such as pi  [default=16].
++        The precision for numbers such as pi [default=15].
+     user_functions : dict, optional
+         A dictionary where keys are ``FunctionClass`` instances and values are
+-        their string representations.  Alternatively, the dictionary value can
+-        be a list of tuples i.e. [(argument_test, cfunction_string)].  See
+-        below for examples.
++        their string representations. Alternatively, the dictionary value can be
++        a list of tuples i.e. [(argument_test, cfunction_string)]. See below for
++        examples.
+     human : bool, optional
+         If True, the result is a single string that may contain some constant
+-        declarations for the number symbols.  If False, the same information is
++        declarations for the number symbols. If False, the same information is
+         returned in a tuple of (symbols_to_declare, not_supported_functions,
+-        code_text).  [default=True].
++        code_text). [default=True].
+     contract: bool, optional
+         If True, ``Indexed`` instances are assumed to obey tensor contraction
+         rules and the corresponding nested loops over indices are generated.
+@@ -597,7 +630,7 @@ def octave_code(expr, assign_to=None, **settings):
+         [default=True].
+     inline: bool, optional
+         If True, we try to create single-statement code instead of multiple
+-        statements.  [default=True].
++        statements. [default=True].
+ 
+     Examples
+     ========
+@@ -605,105 +638,67 @@ def octave_code(expr, assign_to=None, **settings):
+     >>> from sympy import octave_code, symbols, sin, pi
+     >>> x = symbols('x')
+     >>> octave_code(sin(x).series(x).removeO())
+-    'x.^5/120 - x.^3/6 + x'
++    'x - x.^3/6 + x.^5/120 - x.^7/5040'
+ 
+     >>> from sympy import Rational, ceiling, Abs
+     >>> x, y, tau = symbols("x, y, tau")
+     >>> octave_code((2*tau)**Rational(7, 2))
+     '8*sqrt(2)*tau.^(7/2)'
+ 
+-    Note that element-wise (Hadamard) operations are used by default between
+-    symbols.  This is because its very common in Octave to write "vectorized"
+-    code.  It is harmless if the values are scalars.
+-
+-    >>> octave_code(sin(pi*x*y), assign_to="s")
+-    's = sin(pi*x.*y);'
++    Not all sympy functions are convertible to Octave:
+ 
+-    If you need a matrix product "*" or matrix power "^", you can specify the
+-    symbol as a ``MatrixSymbol``.
++    >>> octave_code(ceiling(x))
++    'ceil(x)'
+ 
+-    >>> from sympy import Symbol, MatrixSymbol
+-    >>> n = Symbol('n', integer=True, positive=True)
+-    >>> A = MatrixSymbol('A', n, n)
+-    >>> octave_code(3*pi*A**3)
+-    '(3*pi)*A^3'
++    >>> octave_code(Abs(x))
++    'abs(x)'
+ 
+-    This class uses several rules to decide which symbol to use a product.
+-    Pure numbers use "*", Symbols use ".*" and MatrixSymbols use "*".
+-    A HadamardProduct can be used to specify componentwise multiplication ".*"
+-    of two MatrixSymbols.  There is currently there is no easy way to specify
+-    scalar symbols, so sometimes the code might have some minor cosmetic
+-    issues.  For example, suppose x and y are scalars and A is a Matrix, then
+-    while a human programmer might write "(x^2*y)*A^3", we generate:
++    ``octave_code`` can generate both matrices. For example:
+ 
+-    >>> octave_code(x**2*y*A**3)
+-    '(x.^2.*y)*A^3'
++    >>> from sympy import Matrix, MatrixSymbol
++    >>> mat = Matrix([[x, -y], [y, x]])
++    >>> A = MatrixSymbol('A', 2, 2)
++    >>> octave_code(mat, A)
++    'A = [x -y; y x];'
+ 
+-    Matrices are supported using Octave inline notation.  When using
+-    ``assign_to`` with matrices, the name can be specified either as a string
+-    or as a ``MatrixSymbol``.  The dimensions must align in the latter case.
++    ``octave_code`` can apply certain transformations to the input expression
++    before generating code for it. For example:
+ 
+-    >>> from sympy import Matrix, MatrixSymbol
+-    >>> mat = Matrix([[x**2, sin(x), ceiling(x)]])
+-    >>> octave_code(mat, assign_to='A')
+-    'A = [x.^2 sin(x) ceil(x)];'
++    >>> from sympy import gamma, symbols
++    >>> n = symbols('n', integer=True)
++    >>> octave_code(gamma(n))
++    'factorial(n - 1)'
+ 
+-    ``Piecewise`` expressions are implemented with logical masking by default.
+-    Alternatively, you can pass "inline=False" to use if-else conditionals.
+-    Note that if the ``Piecewise`` lacks a default term, represented by
+-    ``(expr, True)`` then an error will be thrown.  This is to prevent
+-    generating an expression that may not evaluate to anything.
++    For piecewise functions, the implemented result is a conditional expression:
+ 
+     >>> from sympy import Piecewise
+-    >>> pw = Piecewise((x + 1, x > 0), (x, True))
+-    >>> octave_code(pw, assign_to=tau)
+-    'tau = ((x > 0).*(x + 1) + (~(x > 0)).*(x));'
++    >>> pw = Piecewise((x, x < 1), (x**2, x > 1), (0, True))
++    >>> octave_code(pw)
++    '((x < 1).*(x) + (~(x < 1) & (x > 1)).*(x.^2) + (~(x < 1) & ~(x > 1)).*(0))'
+ 
+-    Note that any expression that can be generated normally can also exist
+-    inside a Matrix:
++    Note that any expression which is not explicitly handled by the octave
++    code generator will be returned in a generic representation:
+ 
+-    >>> mat = Matrix([[x**2, pw, sin(x)]])
+-    >>> octave_code(mat, assign_to='A')
+-    'A = [x.^2 ((x > 0).*(x + 1) + (~(x > 0)).*(x)) sin(x)];'
+-
+-    Custom printing can be defined for certain types by passing a dictionary of
+-    "type" : "function" to the ``user_functions`` kwarg.  Alternatively, the
+-    dictionary value can be a list of tuples i.e., [(argument_test,
+-    cfunction_string)].  This can be used to call a custom Octave function.
++    >>> octave_code(ceiling(x))
++    'ceil(x)'
+ 
+     >>> from sympy import Function
+-    >>> f = Function('f')
+     >>> g = Function('g')
+-    >>> custom_functions = {
+-    ...   "f": "existing_octave_fcn",
+-    ...   "g": [(lambda x: x.is_Matrix, "my_mat_fcn"),
+-    ...         (lambda x: not x.is_Matrix, "my_fcn")]
+-    ... }
+-    >>> mat = Matrix([[1, x]])
+-    >>> octave_code(f(x) + g(x) + g(mat), user_functions=custom_functions)
+-    'existing_octave_fcn(x) + my_fcn(x) + my_mat_fcn([1 x])'
+-
+-    Support for loops is provided through ``Indexed`` types. With
+-    ``contract=True`` these expressions will be turned into loops, whereas
+-    ``contract=False`` will just print the assignment expression that should be
+-    looped over:
+-
+-    >>> from sympy import Eq, IndexedBase, Idx, ccode
+-    >>> len_y = 5
+-    >>> y = IndexedBase('y', shape=(len_y,))
+-    >>> t = IndexedBase('t', shape=(len_y,))
+-    >>> Dy = IndexedBase('Dy', shape=(len_y-1,))
+-    >>> i = Idx('i', len_y-1)
+-    >>> e = Eq(Dy[i], (y[i+1]-y[i])/(t[i+1]-t[i]))
+-    >>> octave_code(e.rhs, assign_to=e.lhs, contract=False)
+-    'Dy(i) = (y(i + 1) - y(i))./(t(i + 1) - t(i));'
+-    """
+-    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+-
++    >>> octave_code(g(x))
++    'g(x)'
+ 
+-def print_octave_code(expr, **settings):
+-    """Prints the Octave (or Matlab) representation of the given expression.
+-
+-    See `octave_code` for the meaning of the optional arguments.
+     """
+-    print(octave_code(expr, **settings))
++    # Check if assoc_laguerre is in the expression
++    from sympy.functions.special.polynomials import assoc_laguerre
++    from sympy import preorder_traversal
++    
++    for node in preorder_traversal(expr):
++        if hasattr(node, 'func') and node.func == assoc_laguerre:
++            if settings.get('human', True):
++                raise ValueError("assoc_laguerre is not supported in Octave")
++            else:
++                from sympy import Symbol
++                not_supported = {Symbol('assoc_laguerre')}
++                return (set(), not_supported, "")
++    
++    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+\ No newline at end of file
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: mpmath>=0.19 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from sympy==1.4.dev0) (1.3.0)
+Installing collected packages: sympy
+  Attempting uninstall: sympy
+    Found existing installation: sympy 1.4.dev0
+    Uninstalling sympy-1.4.dev0:
+      Successfully uninstalled sympy-1.4.dev0
+  DEPRECATION: Legacy editable install of sympy==1.4.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.0 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for sympy
+Successfully installed sympy
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout 115dd821a4b9ec94ca1bd339a8c0d63f31a12167 sympy/printing/tests/test_ccode.py sympy/printing/tests/test_fcode.py sympy/printing/tests/test_octave.py
+Updated 0 paths from 1f5e9a6dee
++ git apply -v -
+Checking patch sympy/printing/tests/test_ccode.py...
+Checking patch sympy/printing/tests/test_fcode.py...
+Checking patch sympy/printing/tests/test_octave.py...
+Applied patch sympy/printing/tests/test_ccode.py cleanly.
+Applied patch sympy/printing/tests/test_fcode.py cleanly.
+Applied patch sympy/printing/tests/test_octave.py cleanly.
++ : '>>>>> Start Test Output'
++ PYTHONWARNINGS=ignore::UserWarning,ignore::SyntaxWarning
++ bin/test -C --verbose sympy/printing/tests/test_ccode.py sympy/printing/tests/test_fcode.py sympy/printing/tests/test_octave.py
+============================= test process starts ==============================
+executable:         /opt/miniconda3/envs/testbed/bin/python  (3.9.20-final-0) [CPython]
+architecture:       64-bit
+cache:              no
+ground types:       python 
+numpy:              None
+random seed:        32954029
+hash randomization: on (PYTHONHASHSEED=921277319)
+
+sympy/printing/tests/test_ccode.py[49] 
+test_printmethod ok
+test_ccode_sqrt ok
+test_ccode_Pow ok
+test_ccode_Max ok
+test_ccode_constants_mathh ok
+test_ccode_constants_other ok
+test_ccode_Rational ok
+test_ccode_Integer ok
+test_ccode_functions ok
+test_ccode_inline_function ok
+test_ccode_exceptions F
+test_ccode_user_functions ok
+test_ccode_boolean ok
+test_ccode_Relational ok
+test_ccode_Piecewise ok
+test_ccode_sinc ok
+test_ccode_Piecewise_deep ok
+test_ccode_ITE ok
+test_ccode_settings ok
+test_ccode_Indexed ok
+test_Element ok
+test_ccode_Indexed_without_looking_for_contraction ok
+test_ccode_loops_matrix_vector ok
+test_dummy_loops ok
+test_ccode_loops_add ok
+test_ccode_loops_multiple_contractions ok
+test_ccode_loops_addfactor ok
+test_ccode_loops_multiple_terms ok
+test_dereference_printing ok
+test_Matrix_printing ok
+test_ccode_reserved_words ok
+test_ccode_sign ok
+test_ccode_Assignment ok
+test_ccode_For ok
+test_ccode_Max_Min ok
+test_ccode_standard ok
+test_CCodePrinter ok
+test_C89CodePrinter ok
+test_C99CodePrinter ok
+test_C99CodePrinter__precision_f80 f
+test_C99CodePrinter__precision ok
+test_get_math_macros ok
+test_ccode_Declaration ok
+test_C99CodePrinter_custom_type ok
+test_MatrixElement_printing ok
+test_subclass_CCodePrinter ok
+test_ccode_math_macros ok
+test_ccode_Type ok
+test_ccode_codegen_ast ok                                                 [FAIL]
+
+sympy/printing/tests/test_fcode.py[39] 
+test_printmethod ok
+test_fcode_sign ok
+test_fcode_Pow ok
+test_fcode_Rational ok
+test_fcode_Integer ok
+test_fcode_Float ok
+test_fcode_functions ok
+test_case ok
+test_fcode_functions_with_integers ok
+test_fcode_NumberSymbol ok
+test_fcode_complex ok
+test_implicit ok
+test_not_fortran F
+test_user_functions ok
+test_inline_function ok
+test_assign_to ok
+test_line_wrapping ok
+test_fcode_precedence ok
+test_fcode_Logical ok
+test_fcode_Xlogical ok
+test_fcode_Relational ok
+test_fcode_Piecewise ok
+test_wrap_fortran ok
+test_wrap_fortran_keep_d0 ok
+test_settings ok
+test_free_form_code_line ok
+test_free_form_continuation_line ok
+test_free_form_comment_line ok
+test_loops ok
+test_dummy_loops ok
+test_fcode_Indexed_without_looking_for_contraction ok
+test_derived_classes ok
+test_indent ok
+test_Matrix_printing ok
+test_fcode_For ok
+test_fcode_Declaration ok
+test_MatrixElement_printing ok
+test_aug_assign ok
+test_While ok                                                             [FAIL]
+
+sympy/printing/tests/test_octave.py[40] 
+test_Integer ok
+test_Rational E
+test_Function E
+test_Function_change_name ok
+test_minmax ok
+test_Pow E
+test_basic_ops E
+test_1_over_x_and_sqrt E
+test_mix_number_mult_symbols E
+test_mix_number_pow_symbols E
+test_imag E
+test_constants ok
+test_constants_other E
+test_boolean ok
+test_KroneckerDelta E
+test_Matrices F
+test_vector_entries_hadamard E
+test_Matrices_entries_not_hadamard f
+test_MatrixSymbol E
+test_special_matrices ok
+test_containers E
+test_octave_noninline F
+test_octave_piecewise E
+test_octave_piecewise_times_const E
+test_octave_matrix_assign_to F
+test_octave_matrix_assign_to_more ok
+test_octave_matrix_1x1 ok
+test_octave_matrix_elements E
+test_octave_boolean ok
+test_octave_not_supported ok
+test_octave_not_supported_not_on_whitelist E
+test_octave_expint ok
+test_trick_indent_with_end_else_words F
+test_haramard E
+test_sparse E
+test_sinc F
+test_trigfun ok
+test_specfun E
+test_MatrixElement_printing E
+test_zeta_printing_issue_14820 ok                                         [FAIL]
+
+
+________________________________________________________________________________
+______________ sympy/printing/tests/test_octave.py:test_Rational _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 46, in test_Rational
+    assert mcode(Rational(3, 7)*x) == "3*x/7"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+______________ sympy/printing/tests/test_octave.py:test_Function _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 50, in test_Function
+    assert mcode(sin(x) ** cos(x)) == "sin(x).^cos(x)"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_________________ sympy/printing/tests/test_octave.py:test_Pow _________________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 95, in test_Pow
+    assert mcode(x**3) == "x.^3"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+______________ sympy/printing/tests/test_octave.py:test_basic_ops ______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 107, in test_basic_ops
+    assert mcode(x*y) == "x.*y"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+__________ sympy/printing/tests/test_octave.py:test_1_over_x_and_sqrt __________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 116, in test_1_over_x_and_sqrt
+    assert mcode(1/x) == '1./x'
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_______ sympy/printing/tests/test_octave.py:test_mix_number_mult_symbols _______
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 128, in test_mix_number_mult_symbols
+    assert mcode(3*x) == "3*x"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_______ sympy/printing/tests/test_octave.py:test_mix_number_pow_symbols ________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 155, in test_mix_number_pow_symbols
+    assert mcode(pi**3) == 'pi^3'
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+________________ sympy/printing/tests/test_octave.py:test_imag _________________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 167, in test_imag
+    assert mcode((S(3)/2)*I) == "3*1i/2"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+___________ sympy/printing/tests/test_octave.py:test_constants_other ___________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 183, in test_constants_other
+    assert mcode(2*GoldenRatio) == "2*(1+sqrt(5))/2"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+___________ sympy/printing/tests/test_octave.py:test_KroneckerDelta ____________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 202, in test_KroneckerDelta
+    assert mcode(KroneckerDelta(2**x, y)) == "double((2.^x) == y)"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 422, in _print_KroneckerDelta
+    return "double(%s == %s)" % tuple(self.parenthesize(x, prec)
+  File "/testbed/sympy/printing/octave.py", line 422, in <genexpr>
+    return "double(%s == %s)" % tuple(self.parenthesize(x, prec)
+  File "/testbed/sympy/printing/str.py", line 31, in parenthesize
+    return "(%s)" % self._print(item)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_______ sympy/printing/tests/test_octave.py:test_vector_entries_hadamard _______
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 225, in test_vector_entries_hadamard
+    assert mcode(A) == "[1 sin(2./x) 3*pi./(5*x)]"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 347, in _print_MatrixBase
+    return "[%s]" % A.table(self, rowstart='', rowend='', colsep=' ')
+  File "/testbed/sympy/matrices/matrices.py", line 4052, in table
+    s = printer._print(self[i, j])
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+____________ sympy/printing/tests/test_octave.py:test_MatrixSymbol _____________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 249, in test_MatrixSymbol
+    assert mcode(A**(x**2)) == "A^(x.^2)"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 251, in _print_MatPow
+    self.parenthesize(expr.exp, PREC))
+  File "/testbed/sympy/printing/str.py", line 31, in parenthesize
+    return "(%s)" % self._print(item)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_____________ sympy/printing/tests/test_octave.py:test_containers ______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 265, in test_containers
+    assert mcode((1, x*y, (3, x**2))) == "{1, x.*y, {3, x.^2}}"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 316, in _print_list
+    return '{' + ', '.join(self._print(a) for a in expr) + '}'
+  File "/testbed/sympy/printing/octave.py", line 316, in <genexpr>
+    return '{' + ', '.join(self._print(a) for a in expr) + '}'
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+__________ sympy/printing/tests/test_octave.py:test_octave_piecewise ___________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 281, in test_octave_piecewise
+    assert mcode(expr) == "((x < 1).*(x) + (~(x < 1)).*(x.^2))"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 536, in _print_Piecewise
+    elast = "%s" % self._print(expr.args[-1].expr)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+____ sympy/printing/tests/test_octave.py:test_octave_piecewise_times_const _____
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 313, in test_octave_piecewise_times_const
+    assert mcode(2*pw) == "2*((x < 1).*(x) + (~(x < 1)).*(x.^2))"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 180, in _print_Mul
+    a_str = [self.parenthesize(x, prec) for x in a]
+  File "/testbed/sympy/printing/octave.py", line 180, in <listcomp>
+    a_str = [self.parenthesize(x, prec) for x in a]
+  File "/testbed/sympy/printing/str.py", line 33, in parenthesize
+    return self._print(item)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 536, in _print_Piecewise
+    elast = "%s" % self._print(expr.args[-1].expr)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_______ sympy/printing/tests/test_octave.py:test_octave_matrix_elements ________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 348, in test_octave_matrix_elements
+    assert mcode(A[0, 0]**2 + A[0, 1] + A[0, 2]) == "x.^2 + x.*y + 2"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/str.py", line 58, in _print_Add
+    t = self._print(term)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+ sympy/printing/tests/test_octave.py:test_octave_not_supported_not_on_whitelist 
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 379, in test_octave_not_supported_not_on_whitelist
+    assert mcode(assoc_laguerre(x, y, z)) == (
+  File "/testbed/sympy/printing/octave.py", line 698, in octave_code
+    raise ValueError("assoc_laguerre is not supported in Octave")
+ValueError: assoc_laguerre is not supported in Octave
+________________________________________________________________________________
+______________ sympy/printing/tests/test_octave.py:test_haramard _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 426, in test_haramard
+    assert mcode(C*x*y) == "(x.*y)*(A.*B)"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/str.py", line 335, in _print_MatMul
+    [self.parenthesize(arg, precedence(expr)) for arg in expr.args]
+  File "/testbed/sympy/printing/str.py", line 335, in <listcomp>
+    [self.parenthesize(arg, precedence(expr)) for arg in expr.args]
+  File "/testbed/sympy/printing/str.py", line 31, in parenthesize
+    return "(%s)" % self._print(item)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_______________ sympy/printing/tests/test_octave.py:test_sparse ________________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 436, in test_sparse
+    assert mcode(M) == (
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 357, in _print_SparseMatrix
+    L = A.tocoo()
+  File "/testbed/sympy/matrices/matrices.py", line 1963, in __getattr__
+    raise AttributeError(
+AttributeError: ImmutableSparseMatrix has no attribute tocoo.
+________________________________________________________________________________
+_______________ sympy/printing/tests/test_octave.py:test_specfun _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 468, in test_specfun
+    assert octave_code(jn(n, x)) == 'sqrt(2)*sqrt(pi)*sqrt(1./x).*besselj(n + 1/2, x)/2'
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 464, in _print_jn
+    return self._print(expr2)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 180, in _print_Mul
+    a_str = [self.parenthesize(x, prec) for x in a]
+  File "/testbed/sympy/printing/octave.py", line 180, in <listcomp>
+    a_str = [self.parenthesize(x, prec) for x in a]
+  File "/testbed/sympy/printing/str.py", line 33, in parenthesize
+    return self._print(item)
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 232, in _print_Pow
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+  File "/testbed/sympy/printing/octave.py", line 232, in <genexpr>
+    powsymbol = '.^' if all(_unpack_integral(i) for i in expr.args) else '^'
+NameError: name '_unpack_integral' is not defined
+________________________________________________________________________________
+_______ sympy/printing/tests/test_octave.py:test_MatrixElement_printing ________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 481, in test_MatrixElement_printing
+    assert mcode(3 * A[0, 0]) == "3*A(1, 1)"
+  File "/testbed/sympy/printing/octave.py", line 704, in octave_code
+    return OctaveCodePrinter(settings).doprint(expr, assign_to)
+  File "/testbed/sympy/printing/codeprinter.py", line 101, in doprint
+    lines = self._print(expr).splitlines()
+  File "/testbed/sympy/printing/printer.py", line 287, in _print
+    return getattr(self, printmethod)(expr, **kwargs)
+  File "/testbed/sympy/printing/octave.py", line 200, in _print_Mul
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+  File "/testbed/sympy/printing/octave.py", line 200, in <genexpr>
+    if all(isinstance(_unpack_integral(i), Rational) for i in a):
+NameError: name '_unpack_integral' is not defined
+
+________________________________________________________________________________
+___________ sympy/printing/tests/test_ccode.py:test_ccode_exceptions ___________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_ccode.py", line 137, in test_ccode_exceptions
+    assert 'not supported in c' in gamma_c89.lower()
+AssertionError
+________________________________________________________________________________
+_____________ sympy/printing/tests/test_fcode.py:test_not_fortran ______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_fcode.py", line 172, in test_not_fortran
+    assert gamma_f == "C     Not supported in Fortran:\nC     gamma\n      gamma(x)"
+AssertionError
+________________________________________________________________________________
+______________ sympy/printing/tests/test_octave.py:test_Matrices _______________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 211, in test_Matrices
+    assert mcode(A) == expected
+AssertionError
+________________________________________________________________________________
+__________ sympy/printing/tests/test_octave.py:test_octave_noninline ___________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 276, in test_octave_noninline
+    assert source == expected
+AssertionError
+________________________________________________________________________________
+_______ sympy/printing/tests/test_octave.py:test_octave_matrix_assign_to _______
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 323, in test_octave_matrix_assign_to
+    assert mcode(A, assign_to='A') == "A = [1 2; 3 4];"
+AssertionError
+________________________________________________________________________________
+__ sympy/printing/tests/test_octave.py:test_trick_indent_with_end_else_words ___
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 405, in test_trick_indent_with_end_else_words
+    assert mcode(pw, inline=False) == (
+AssertionError
+________________________________________________________________________________
+________________ sympy/printing/tests/test_octave.py:test_sinc _________________
+Traceback (most recent call last):
+  File "/testbed/sympy/printing/tests/test_octave.py", line 442, in test_sinc
+    assert mcode(sinc(x)) == 'sinc(x/pi)'
+AssertionError
+
+ tests finished: 98 passed, 7 failed, 2 expected to fail, 21 exceptions, 
+in 3.10 seconds 
+DO *NOT* COMMIT!
++ : '>>>>> End Test Output'
++ git checkout 115dd821a4b9ec94ca1bd339a8c0d63f31a12167 sympy/printing/tests/test_ccode.py sympy/printing/tests/test_fcode.py sympy/printing/tests/test_octave.py
+Updated 3 paths from 1f5e9a6dee

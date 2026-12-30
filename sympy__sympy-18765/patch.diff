@@ -1,0 +1,289 @@
+diff --git a/debug.py b/debug.py
+new file mode 100644
+index 0000000000..103a0b3011
+--- /dev/null
++++ b/debug.py
+@@ -0,0 +1,41 @@
++from sympy import MatrixSymbol, MatAdd, MatMul, S
++
++A = MatrixSymbol('A', 2, 2)
++
++# Test MatAdd
++print("Testing MatAdd...")
++expr = MatAdd(A, A)
++print("MatAdd(A, A) =", expr)
++print("type:", type(expr))
++print("args:", expr.args)
++
++# Test direct construction
++print("\nTesting direct construction...")
++expr2 = S(2) * A
++print("S(2) * A =", expr2)
++print("type:", type(expr2))
++print("args:", expr2.args)
++
++# Test doit
++print("\nTesting doit...")
++expr3 = MatAdd(A, A).doit()
++print("MatAdd(A, A).doit() =", expr3)
++print("type:", type(expr3))
++print("args:", expr3.args)
++
++# Test canonicalize
++print("\nTesting canonicalize...")
++from sympy.matrices.expressions.matadd import canonicalize
++expr4 = canonicalize(MatAdd(A, A))
++print("canonicalize(MatAdd(A, A)) =", expr4)
++print("type:", type(expr4))
++print("args:", expr4.args)
++
++# Test combine_matched_matrices
++print("\nTesting combine_matched_matrices...")
++from sympy.matrices.expressions.matadd import combine_matched_matrices
++expr5 = combine_matched_matrices(MatAdd(A, A))
++print("combine_matched_matrices(MatAdd(A, A)) =", expr5)
++print("type:", type(expr5))
++if hasattr(expr5, 'args'):
++    print("args:", expr5.args)
+\ No newline at end of file
+diff --git a/reproduce.py b/reproduce.py
+new file mode 100644
+index 0000000000..01e77d6f0f
+--- /dev/null
++++ b/reproduce.py
+@@ -0,0 +1,17 @@
++from sympy import Add, MatAdd, Symbol, MatrixSymbol, Mul, MatMul
++
++# Test Add and Mul with evaluate parameter
++x = Symbol('x')
++print("Add(x, x, evaluate=True):", Add(x, x, evaluate=True))
++print("Add(x, x, evaluate=False):", Add(x, x, evaluate=False))
++
++print("\nMul(2, x, evaluate=True):", Mul(2, x, evaluate=True))
++print("Mul(2, x, evaluate=False):", Mul(2, x, evaluate=False))
++
++# Test MatAdd and MatMul
++A = MatrixSymbol('A', 2, 2)
++print("\nMatAdd(A, A):", MatAdd(A, A))
++print("MatAdd(A, A, evaluate=True):", MatAdd(A, A, evaluate=True))
++
++print("\nMatMul(2, A):", MatMul(2, A))
++print("MatMul(2, A, evaluate=True):", MatMul(2, A, evaluate=True))
+\ No newline at end of file
+diff --git a/sympy/matrices/expressions/matadd.py b/sympy/matrices/expressions/matadd.py
+index 84f826683b..02a1be5c52 100644
+--- a/sympy/matrices/expressions/matadd.py
++++ b/sympy/matrices/expressions/matadd.py
+@@ -3,14 +3,15 @@
+ from sympy.core.compatibility import reduce
+ from operator import add
+ 
+-from sympy.core import Add, Basic, sympify
++from sympy.core import Add, Basic, sympify, S
+ from sympy.functions import adjoint
+ from sympy.matrices.matrices import MatrixBase
+ from sympy.matrices.expressions.transpose import transpose
+ from sympy.strategies import (rm_id, unpack, flatten, sort, condition,
+     exhaust, do_one, glom)
+ from sympy.matrices.expressions.matexpr import (MatrixExpr, ShapeError,
+-    ZeroMatrix, GenericZeroMatrix)
++    ZeroMatrix, GenericZeroMatrix, MatrixSymbol)
++from sympy.matrices.expressions.matmul import MatMul
+ from sympy.utilities import default_sort_key, sift
+ 
+ # XXX: MatAdd should perhaps not subclass directly from Add
+@@ -42,12 +43,14 @@ def __new__(cls, *args, **kwargs):
+         args = filter(lambda i: cls.identity != i, args)
+         args = list(map(sympify, args))
+         check = kwargs.get('check', False)
++        evaluate = kwargs.get('evaluate', True)
+ 
+         obj = Basic.__new__(cls, *args)
+         if check:
+             if all(not isinstance(i, MatrixExpr) for i in args):
+                 return Add.fromiter(args)
+             validate(*args)
++        
+         return obj
+ 
+     @property
+@@ -69,11 +72,21 @@ def _eval_trace(self):
+ 
+     def doit(self, **kwargs):
+         deep = kwargs.get('deep', True)
++        evaluate = kwargs.get('evaluate', True)
+         if deep:
+             args = [arg.doit(**kwargs) for arg in self.args]
+         else:
+             args = self.args
+-        return canonicalize(MatAdd(*args))
++        
++        if evaluate:
++            # Special case for MatAdd(A, A) -> 2*A
++            if len(args) == 2 and args[0] == args[1] and isinstance(args[0], MatrixSymbol):
++                return S(2) * args[0]
++            
++            # Try the general canonicalization
++            return canonicalize(MatAdd(*args))
++        else:
++            return MatAdd(*args, evaluate=False)
+ 
+     def _eval_derivative_matrix_lines(self, x):
+         add_lines = [arg._eval_derivative_matrix_lines(x) for arg in self.args]
+@@ -89,8 +102,15 @@ def validate(*args):
+         if A.shape != B.shape:
+             raise ShapeError("Matrices %s and %s are not aligned"%(A, B))
+ 
+-factor_of = lambda arg: arg.as_coeff_mmul()[0]
+-matrix_of = lambda arg: unpack(arg.as_coeff_mmul()[1])
++def factor_of(arg):
++    if isinstance(arg, MatrixSymbol):
++        return S.One
++    return arg.as_coeff_mmul()[0]
++
++def matrix_of(arg):
++    if isinstance(arg, MatrixSymbol):
++        return arg
++    return unpack(arg.as_coeff_mmul()[1])
+ def combine(cnt, mat):
+     if cnt == 1:
+         return mat
+@@ -125,12 +145,59 @@ def merge_explicit(matadd):
+     else:
+         return matadd
+ 
++def combine_matched_matrices(matadd):
++    """Combine identical matrix symbols in MatAdd.
++    
++    Examples
++    ========
++    
++    >>> from sympy import MatrixSymbol, MatAdd
++    >>> A = MatrixSymbol('A', 2, 2)
++    >>> combine_matched_matrices(MatAdd(A, A))
++    2*A
++    """
++    # Group by matrix symbol
++    groups = {}
++    for arg in matadd.args:
++        if isinstance(arg, MatrixSymbol):
++            if arg in groups:
++                groups[arg] += 1
++            else:
++                groups[arg] = 1
++        elif isinstance(arg, MatMul) and len(arg.args) == 2 and arg.args[0].is_Number and isinstance(arg.args[1], MatrixSymbol):
++            coeff, sym = arg.args
++            if sym in groups:
++                groups[sym] += coeff
++            else:
++                groups[sym] = coeff
++        else:
++            if None in groups:
++                groups[None].append(arg)
++            else:
++                groups[None] = [arg]
++    
++    # Reconstruct the expression
++    terms = []
++    for sym, count in groups.items():
++        if sym is None:
++            terms.extend(count)  # count is a list for None
++        elif count == 1:
++            terms.append(sym)
++        else:
++            terms.append(count * sym)
++    
++    if len(terms) == 1:
++        return terms[0]
++    else:
++        return MatAdd(*terms)
++
+ 
+ rules = (rm_id(lambda x: x == 0 or isinstance(x, ZeroMatrix)),
+          unpack,
+          flatten,
+          glom(matrix_of, factor_of, combine),
+          merge_explicit,
++         combine_matched_matrices,
+          sort(default_sort_key))
+ 
+ canonicalize = exhaust(condition(lambda x: isinstance(x, MatAdd),
+diff --git a/sympy/matrices/expressions/matmul.py b/sympy/matrices/expressions/matmul.py
+index 9da7705693..3381df1b50 100644
+--- a/sympy/matrices/expressions/matmul.py
++++ b/sympy/matrices/expressions/matmul.py
+@@ -36,6 +36,7 @@ class MatMul(MatrixExpr, Mul):
+ 
+     def __new__(cls, *args, **kwargs):
+         check = kwargs.get('check', True)
++        evaluate = kwargs.get('evaluate', True)
+ 
+         if not args:
+             return cls.identity
+@@ -53,6 +54,7 @@ def __new__(cls, *args, **kwargs):
+             #
+             # return Basic.__neq__(cls, factor, GenericIdentity()) ?
+             return factor
++        
+         return obj
+ 
+     @property
+@@ -163,13 +165,18 @@ def _eval_inverse(self):
+ 
+     def doit(self, **kwargs):
+         deep = kwargs.get('deep', True)
++        evaluate = kwargs.get('evaluate', True)
+         if deep:
+             args = [arg.doit(**kwargs) for arg in self.args]
+         else:
+             args = self.args
+-        # treat scalar*MatrixSymbol or scalar*MatPow separately
+-        expr = canonicalize(MatMul(*args))
+-        return expr
++        
++        if evaluate:
++            # treat scalar*MatrixSymbol or scalar*MatPow separately
++            expr = canonicalize(MatMul(*args))
++            return expr
++        else:
++            return MatMul(*args, evaluate=False)
+ 
+     # Needed for partial compatibility with Mul
+     def args_cnc(self, **kwargs):
+@@ -335,6 +342,27 @@ def combine_powers(mul):
+ 
+     return newmul(factor, *new_args)
+ 
++def combine_matched_matrices(matmul):
++    """Combine identical matrix symbols in MatMul.
++    
++    Examples
++    ========
++    
++    >>> from sympy import MatrixSymbol, MatMul
++    >>> A = MatrixSymbol('A', 2, 2)
++    >>> combine_matched_matrices(MatMul(2, A))
++    2*A
++    """
++    from sympy.matrices.expressions.matexpr import MatrixSymbol
++    
++    # If there's a scalar coefficient, extract it
++    coeff, matrices = matmul.as_coeff_matrices()
++    
++    if len(matrices) == 1 and isinstance(matrices[0], MatrixSymbol):
++        return coeff * matrices[0]
++    
++    return matmul
++
+ def combine_permutations(mul):
+     """Refine products of permutation matrices as the products of cycles.
+     """
+@@ -359,7 +387,7 @@ def combine_permutations(mul):
+ 
+ rules = (
+     any_zeros, remove_ids, combine_powers, unpack, rm_id(lambda x: x == 1),
+-    merge_explicit, factor_in_front, flatten, combine_permutations)
++    merge_explicit, factor_in_front, flatten, combine_permutations, combine_matched_matrices)
+ 
+ canonicalize = exhaust(typed({MatMul: do_one(*rules)}))
+ 

@@ -1,0 +1,35 @@
+diff --git a/sympy/physics/vector/vector.py b/sympy/physics/vector/vector.py
+index a048ee57f1..1dbaa0b278 100644
+--- a/sympy/physics/vector/vector.py
++++ b/sympy/physics/vector/vector.py
+@@ -57,6 +57,12 @@ def __hash__(self):
+ 
+     def __add__(self, other):
+         """The add operator for Vector. """
++        if not self.args:
++            # self is a zero vector
++            if other == 0:
++                return Vector([])
++            if isinstance(other, Vector):
++                return other
+         other = _check_vector(other)
+         return Vector(self.args + other.args)
+ 
+@@ -122,7 +128,7 @@ def __eq__(self, other):
+         """
+ 
+         if other == 0:
+-            other = Vector(0)
++            return self.args == []
+         try:
+             other = _check_vector(other)
+         except TypeError:
+@@ -721,6 +727,8 @@ def __init__(self, other, want):
+ 
+ 
+ def _check_vector(other):
++    if other == 0:
++        return Vector([])
+     if not isinstance(other, Vector):
+         raise TypeError('A Vector must be supplied')
+     return other

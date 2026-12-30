@@ -1,0 +1,28 @@
+diff --git a/sympy/polys/densetools.py b/sympy/polys/densetools.py
+index f057824642..1f334ccbe1 100644
+--- a/sympy/polys/densetools.py
++++ b/sympy/polys/densetools.py
+@@ -1197,6 +1197,11 @@ def dup_clear_denoms(f, K0, K1=None, convert=False):
+ 
+     if not K1.is_one(common):
+         f = dup_mul_ground(f, common, K0)
++    
++    # Strip the polynomial to ensure proper normalization
++    # This fixes issues with zero polynomials having incorrect representation
++    from sympy.polys.densebasic import dup_strip
++    f = dup_strip(f)
+ 
+     if not convert:
+         return common, f
+@@ -1251,6 +1256,11 @@ def dmp_clear_denoms(f, u, K0, K1=None, convert=False):
+ 
+     if not K1.is_one(common):
+         f = dmp_mul_ground(f, common, u, K0)
++    
++    # Strip the polynomial to ensure proper normalization
++    # This fixes issues with zero polynomials having incorrect representation
++    from sympy.polys.densebasic import dmp_strip
++    f = dmp_strip(f, u)
+ 
+     if not convert:
+         return common, f

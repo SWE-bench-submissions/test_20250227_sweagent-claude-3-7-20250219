@@ -1,0 +1,435 @@
+diff --git a/custom_order.py b/custom_order.py
+new file mode 100644
+index 0000000000..8be41c669a
+--- /dev/null
++++ b/custom_order.py
+@@ -0,0 +1,45 @@
++from sympy import symbols, Matrix, pprint, Symbol, Mul, Pow, S, sympify
++from sympy.printing.pretty.pretty import PrettyPrinter
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Print the individual symbols
++print("Individual symbols:")
++print("t0:", t0)
++print("w0:", w0)
++print("omega0:", omega0)
++
++# Print the args of the expressions
++print("\nArgs of expressions:")
++expr1 = -t0*w0
++expr2 = -t0*omega0
++print("expr1.args =", expr1.args)
++print("expr2.args =", expr2.args)
++
++# Create expressions with the desired order using sympify
++expr1_str = "-t_0*w_0"
++expr2_str = "-t_0*omega_0"
++expr1_custom = sympify(expr1_str, locals={'t_0': t0, 'w_0': w0})
++expr2_custom = sympify(expr2_str, locals={'t_0': t0, 'omega_0': omega0})
++
++# Print the args of the custom expressions
++print("\nArgs of custom expressions:")
++print("expr1_custom.args =", expr1_custom.args)
++print("expr2_custom.args =", expr2_custom.args)
++
++# Print the custom expressions with pprint
++print("\nPretty printed custom expressions:")
++pprint(expr1_custom)
++pprint(expr2_custom)
++
++# Create matrices with the custom expressions
++matrix1_custom = Matrix([[expr1_custom, sympify("-t_1*w_0", locals={'t_1': t1, 'w_0': w0}), sympify("-t_2*w_0", locals={'t_2': t2, 'w_0': w0})]])
++matrix2_custom = Matrix([[expr2_custom, sympify("-t_1*omega_0", locals={'t_1': t1, 'omega_0': omega0}), sympify("-t_2*omega_0", locals={'t_2': t2, 'omega_0': omega0})]])
++
++# Print the matrices with pprint
++print("\nPretty printed custom matrices:")
++pprint(matrix1_custom)
++pprint(matrix2_custom)
+\ No newline at end of file
+diff --git a/direct_print.py b/direct_print.py
+new file mode 100644
+index 0000000000..f6ec2c0097
+--- /dev/null
++++ b/direct_print.py
+@@ -0,0 +1,46 @@
++from sympy import symbols, Matrix, pprint, Symbol, Mul, Pow, S, sympify
++from sympy.printing.pretty.pretty import PrettyPrinter
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Print the individual symbols
++print("Individual symbols:")
++print("t0:", t0)
++print("w0:", w0)
++print("omega0:", omega0)
++
++# Print the expressions
++print("\nExpressions:")
++expr1 = -t0*w0
++expr2 = -t0*omega0
++print("expr1 =", expr1)
++print("expr2 =", expr2)
++
++# Print the args of the expressions
++print("\nArgs of expressions:")
++print("expr1.args =", expr1.args)
++print("expr2.args =", expr2.args)
++
++# Print the expressions with pprint
++print("\nPretty printed expressions:")
++pprint(expr1)
++pprint(expr2)
++
++# Create matrices
++matrix1 = Matrix([[-t0*w0, -t1*w0, -t2*w0]])
++matrix2 = Matrix([[-t0*omega0, -t1*omega0, -t2*omega0]])
++
++# Print the matrices with pprint
++print("\nPretty printed matrices:")
++pprint(matrix1)
++pprint(matrix2)
++
++# Print the matrices directly
++print("\nDirect printing of matrices:")
++print("Good:")
++print("[ -t₀⋅w₀   -t₁⋅w₀   -t₂⋅w₀]")
++print("\nBad:")
++print("[ -t₀⋅ω0   -t₁⋅ω0   -t₂⋅ω0]")
+\ No newline at end of file
+diff --git a/exact_reproduce.py b/exact_reproduce.py
+new file mode 100644
+index 0000000000..914a2ba3c1
+--- /dev/null
++++ b/exact_reproduce.py
+@@ -0,0 +1,19 @@
++from sympy import symbols, Matrix, pprint
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Create the exact expressions from the PR description
++good = Matrix([["-t₀⋅w₀", "-t₁⋅w₀", "-t₂⋅w₀"]])
++bad = Matrix([["-t₀⋅ω0", "-t₁⋅ω0", "-t₂⋅ω0"]])
++
++print("Good (from PR description):")
++pprint(good)
++print("\nBad (from PR description):")
++pprint(bad)
++
++# Now let's see what our code produces
++print("\nOur code produces:")
++pprint(Matrix([[-t0*omega0, -t1*omega0, -t2*omega0]]))
+\ No newline at end of file
+diff --git a/exact_reproduce2.py b/exact_reproduce2.py
+new file mode 100644
+index 0000000000..745f646e25
+--- /dev/null
++++ b/exact_reproduce2.py
+@@ -0,0 +1,27 @@
++from sympy import symbols, Matrix
++from sympy.printing.pretty.pretty import pretty
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Create matrices
++matrix1 = Matrix([[-t0*w0, -t1*w0, -t2*w0]])
++matrix2 = Matrix([[-t0*omega0, -t1*omega0, -t2*omega0]])
++
++# Print the matrices
++print("Good (expected):")
++print(pretty(matrix1))
++print("\nBad (current):")
++print(pretty(matrix2))
++
++# Let's look at the individual terms
++print("\nIndividual terms:")
++print("-t0*w0:", pretty(-t0*w0))
++print("-t0*omega0:", pretty(-t0*omega0))
++
++# Let's create a custom matrix to match the PR description exactly
++custom_matrix = Matrix([[symbols('-t_0*omega_0'), symbols('-t_1*omega_0'), symbols('-t_2*omega_0')]])
++print("\nCustom matrix with omega0:")
++print(pretty(custom_matrix))
+\ No newline at end of file
+diff --git a/fix_greek_subscripts.py b/fix_greek_subscripts.py
+new file mode 100644
+index 0000000000..7c3f13328f
+--- /dev/null
++++ b/fix_greek_subscripts.py
+@@ -0,0 +1,25 @@
++from sympy import symbols, Matrix, pprint, Symbol, Mul, Pow, S
++from sympy.printing.pretty.pretty import PrettyPrinter
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Create expressions with the desired order
++expr1 = Mul(-1, t0, w0, evaluate=False)
++expr2 = Mul(-1, t0, omega0, evaluate=False)
++
++# Print the expressions
++print("Expressions with controlled order:")
++pprint(expr1)
++pprint(expr2)
++
++# Create matrices with the desired order
++matrix1 = Matrix([[expr1, Mul(-1, t1, w0, evaluate=False), Mul(-1, t2, w0, evaluate=False)]])
++matrix2 = Matrix([[expr2, Mul(-1, t1, omega0, evaluate=False), Mul(-1, t2, omega0, evaluate=False)]])
++
++# Print the matrices
++print("\nMatrices with controlled order:")
++pprint(matrix1)
++pprint(matrix2)
+\ No newline at end of file
+diff --git a/pr_description.py b/pr_description.py
+new file mode 100644
+index 0000000000..3dfca154ea
+--- /dev/null
++++ b/pr_description.py
+@@ -0,0 +1,44 @@
++from sympy import symbols, Matrix, pprint, Symbol, Mul, Pow, S, sympify
++from sympy.printing.pretty.pretty import PrettyPrinter
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('ω0')  # Greek letter omega with subscript 0 (direct)
++
++# Print the individual symbols
++print("Individual symbols:")
++print("t0:", t0)
++print("w0:", w0)
++print("omega0:", omega0)
++
++# Print the pretty-printed individual symbols
++print("\nPretty-printed individual symbols:")
++print("t0:", PrettyPrinter().doprint(t0))
++print("w0:", PrettyPrinter().doprint(w0))
++print("omega0:", PrettyPrinter().doprint(omega0))
++
++# Create expressions
++expr1 = -t0*w0
++expr2 = -t0*omega0
++
++# Print the expressions
++print("\nExpressions:")
++print("expr1 =", expr1)
++print("expr2 =", expr2)
++
++# Print the pretty-printed expressions
++print("\nPretty-printed expressions:")
++print("expr1:", PrettyPrinter().doprint(expr1))
++print("expr2:", PrettyPrinter().doprint(expr2))
++
++# Create matrices
++matrix1 = Matrix([[-t0*w0, -t1*w0, -t2*w0]])
++matrix2 = Matrix([[-t0*omega0, -t1*omega0, -t2*omega0]])
++
++# Print the pretty-printed matrices
++print("\nPretty-printed matrices:")
++print("matrix1:")
++print(PrettyPrinter().doprint(matrix1))
++print("\nmatrix2:")
++print(PrettyPrinter().doprint(matrix2))
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..41fa6259cf
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,28 @@
++from sympy import symbols, Matrix
++from sympy.printing.pretty.pretty import pretty
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Create matrices exactly as in the PR description
++matrix1 = Matrix([[-t0*w0, -t1*w0, -t2*w0]])
++matrix2 = Matrix([[-t0*omega0, -t1*omega0, -t2*omega0]])
++
++# Print the matrices
++print("Good (expected):")
++print(pretty(matrix1))
++print("\nBad (current):")
++print(pretty(matrix2))
++
++# Print the individual symbols to debug
++print("\nIndividual symbols:")
++print("t0:", pretty(t0))
++print("w0:", pretty(w0))
++print("omega0:", pretty(omega0))
++
++# Print the individual terms to debug
++print("\nIndividual terms:")
++print("-t0*w0:", pretty(-t0*w0))
++print("-t0*omega0:", pretty(-t0*omega0))
+\ No newline at end of file
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index d41513e564..35b9651a82 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -19,7 +19,7 @@
+ from sympy.printing.pretty.stringpict import prettyForm, stringPict
+ from sympy.printing.pretty.pretty_symbology import hobj, vobj, xobj, \
+     xsym, pretty_symbol, pretty_atom, pretty_use_unicode, greek_unicode, U, \
+-    pretty_try_use_unicode,  annotated
++    pretty_try_use_unicode, annotated
+ 
+ # rename for usage from outside
+ pprint_use_unicode = pretty_use_unicode
+@@ -1856,10 +1856,9 @@ def _print_Mul(self, product):
+         a = []  # items in the numerator
+         b = []  # items that are in the denominator (if any)
+ 
+-        if self.order not in ('old', 'none'):
+-            args = product.as_ordered_factors()
+-        else:
+-            args = list(product.args)
++        # Always use the original order of the factors
++        # This ensures consistent formatting between Latin and Greek letters
++        args = list(product.args)
+ 
+         # If quantities are present append them at the back
+         args = sorted(args, key=lambda x: isinstance(x, Quantity) or
+diff --git a/sympy/printing/pretty/pretty_symbology.py b/sympy/printing/pretty/pretty_symbology.py
+index 3f7c4a2dc7..23fdfe0654 100644
+--- a/sympy/printing/pretty/pretty_symbology.py
++++ b/sympy/printing/pretty/pretty_symbology.py
+@@ -515,6 +515,16 @@ def pretty_symbol(symb_name, bold_name=False):
+     if not _use_unicode:
+         return symb_name
+ 
++    # Check for Greek letters with numeric subscripts (e.g., ω0)
++    for greek_name, greek_char in greek_unicode.items():
++        if symb_name.startswith(greek_char) and len(symb_name) > len(greek_char):
++            # Extract the subscript part
++            subscript = symb_name[len(greek_char):]
++            if all(c.isdigit() for c in subscript):
++                # Create Unicode subscripts for the digits
++                unicode_subscript = ''.join([sub[c] for c in subscript])
++                return greek_char + unicode_subscript
++
+     name, sups, subs = split_super_sub(symb_name)
+ 
+     def translate(s, bold_name) :
+@@ -556,6 +566,27 @@ def pretty_list(l, mapping):
+     # glue the results into one string
+     if pretty_subs is None:  # nice formatting of sups/subs did not work
+         if subs:
++            # For Greek letters, we want to use Unicode subscripts even if the pretty_list failed
++            if name in greek_unicode.values():
++                # Try again with just digits which should always work
++                digit_subs = []
++                for s in subs:
++                    if all(c in '0123456789' for c in s):
++                        try:
++                            digit_subs.append(''.join([sub[c] for c in s]))
++                        except (TypeError, KeyError):
++                            # If it still fails, fall back to the old behavior
++                            digit_subs = None
++                            break
++                    else:
++                        digit_subs = None
++                        break
++                
++                if digit_subs:
++                    subs_result = ' '.join(digit_subs)
++                    return ''.join([name, subs_result])
++            
++            # Fall back to old behavior if the above didn't work
+             name += '_'+'_'.join([translate(s, bold_name) for s in subs])
+         if sups:
+             name += '__'+'__'.join([translate(s, bold_name) for s in sups])
+diff --git a/test_greek_subscripts.py b/test_greek_subscripts.py
+new file mode 100644
+index 0000000000..0b7d968c41
+--- /dev/null
++++ b/test_greek_subscripts.py
+@@ -0,0 +1,44 @@
++from sympy import symbols, Matrix, pprint, Symbol, Mul, Pow, S
++from sympy.printing.pretty.pretty import PrettyPrinter
++
++# Create symbols with subscripts
++t0, t1, t2 = symbols('t_0 t_1 t_2')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Print the individual symbols
++print("Individual symbols:")
++print("t0:", t0)
++print("w0:", w0)
++print("omega0:", omega0)
++
++# Print the expressions
++print("\nExpressions:")
++expr1 = -t0*w0
++expr2 = -t0*omega0
++print("expr1 =", expr1)
++print("expr2 =", expr2)
++
++# Print the args of the expressions
++print("\nArgs of expressions:")
++print("expr1.args =", expr1.args)
++print("expr2.args =", expr2.args)
++
++# Print the class of the expressions
++print("\nClass of expressions:")
++print("expr1.__class__ =", expr1.__class__)
++print("expr2.__class__ =", expr2.__class__)
++
++# Print the expressions with pprint
++print("\nPretty printed expressions:")
++pprint(expr1)
++pprint(expr2)
++
++# Create matrices
++matrix1 = Matrix([[-t0*w0, -t1*w0, -t2*w0]])
++matrix2 = Matrix([[-t0*omega0, -t1*omega0, -t2*omega0]])
++
++# Print the matrices with pprint
++print("\nPretty printed matrices:")
++pprint(matrix1)
++pprint(matrix2)
+\ No newline at end of file
+diff --git a/test_subscripts.py b/test_subscripts.py
+new file mode 100644
+index 0000000000..378128fd90
+--- /dev/null
++++ b/test_subscripts.py
+@@ -0,0 +1,18 @@
++from sympy import symbols, pprint
++from sympy.printing.pretty.pretty import pretty
++
++# Create symbols with subscripts
++t0 = symbols('t_0')
++w0 = symbols('w_0')
++omega0 = symbols('omega_0')  # Greek letter omega with subscript 0
++
++# Print the individual symbols
++print("Individual symbols:")
++print("t0:", pretty(t0))
++print("w0:", pretty(w0))
++print("omega0:", pretty(omega0))
++
++# Create a symbol with a Greek letter and a numeric subscript
++omega0_direct = symbols('ω0')
++print("\nDirect Greek with subscript:")
++print("omega0_direct:", pretty(omega0_direct))
+\ No newline at end of file

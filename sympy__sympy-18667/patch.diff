@@ -1,0 +1,266 @@
+diff --git a/sympy/combinatorics/__init__.py b/sympy/combinatorics/__init__.py
+index f550344718..2895b91418 100644
+--- a/sympy/combinatorics/__init__.py
++++ b/sympy/combinatorics/__init__.py
+@@ -12,6 +12,7 @@
+ from sympy.combinatorics.named_groups import (SymmetricGroup, DihedralGroup,
+     CyclicGroup, AlternatingGroup, AbelianGroup, RubikGroup)
+ from sympy.combinatorics.pc_groups import PolycyclicGroup, Collector
++from sympy.combinatorics.schur import schur_number, schur_partition
+ 
+ __all__ = [
+     'Permutation', 'Cycle',
+@@ -37,4 +38,6 @@
+     'AbelianGroup', 'RubikGroup',
+ 
+     'PolycyclicGroup', 'Collector',
++    
++    'schur_number', 'schur_partition',
+ ]
+diff --git a/sympy/combinatorics/schur.py b/sympy/combinatorics/schur.py
+new file mode 100644
+index 0000000000..d7e1cc7cfd
+--- /dev/null
++++ b/sympy/combinatorics/schur.py
+@@ -0,0 +1,163 @@
++"""
++Schur numbers and related functions.
++"""
++
++from sympy.core.numbers import Integer
++from sympy.core.singleton import S
++from sympy.utilities.iterables import multiset_partitions
++
++def schur_number(k):
++    """
++    Return the Schur number S(k).
++
++    The Schur number S(k) is the largest integer n for which the interval
++    [1, n] can be partitioned into k sum-free sets. A set is sum-free if
++    it contains no elements x, y, z such that x + y = z.
++
++    Currently, only the values for k = 1, 2, 3, 4 are known exactly:
++    S(1) = 1, S(2) = 4, S(3) = 13, S(4) = 44.
++    For k = 5, only bounds are known: 160 <= S(5) <= 315.
++
++    For k > 5, this function returns a lower bound based on the
++    recursive formula: S(k) >= 3*S(k-1) + 1.
++
++    Parameters
++    ==========
++
++    k : int
++        A positive integer.
++
++    Returns
++    =======
++
++    int
++        The Schur number S(k).
++
++    Examples
++    ========
++
++    >>> from sympy.combinatorics.schur import schur_number
++    >>> schur_number(1)
++    1
++    >>> schur_number(2)
++    4
++    >>> schur_number(3)
++    13
++    >>> schur_number(4)
++    44
++
++    References
++    ==========
++
++    .. [1] https://en.wikipedia.org/wiki/Schur_number
++    .. [2] http://mathworld.wolfram.com/SchurNumber.html
++
++    """
++    if not isinstance(k, (int, Integer)) or k < 1:
++        raise ValueError("k must be a positive integer")
++
++    # Known exact values
++    if k == 1:
++        return 1
++    if k == 2:
++        return 4
++    if k == 3:
++        return 13
++    if k == 4:
++        return 44
++    if k == 5:
++        # Only bounds are known for S(5): 160 <= S(5) <= 315
++        # Return the lower bound
++        return 160
++
++    # For k > 5, use the recursive lower bound: S(k) >= 3*S(k-1) + 1
++    return 3 * schur_number(k - 1) + 1
++
++
++def schur_partition(n, k):
++    """
++    Return a partition of the interval [1, n] into k sum-free sets.
++
++    A set is sum-free if it contains no elements x, y, z such that x + y = z.
++    This function attempts to find a partition of the interval [1, n] into
++    k sum-free sets if such a partition exists.
++
++    Parameters
++    ==========
++
++    n : int
++        A positive integer representing the upper bound of the interval.
++    k : int
++        A positive integer representing the number of sum-free sets.
++
++    Returns
++    =======
++
++    list
++        A list of k sets that form a partition of the interval [1, n],
++        where each set is sum-free. If no such partition exists, returns None.
++
++    Examples
++    ========
++
++    >>> from sympy.combinatorics.schur import schur_partition
++    >>> schur_partition(4, 2)
++    [{1, 4}, {2, 3}]
++    >>> schur_partition(8, 2) is None
++    True
++    >>> partition = schur_partition(13, 3)
++    >>> len(partition)
++    3
++    >>> all(len(s) > 0 for s in partition)
++    True
++    >>> sum(len(s) for s in partition)
++    13
++
++    """
++    if not isinstance(n, (int, Integer)) or n < 1:
++        raise ValueError("n must be a positive integer")
++    if not isinstance(k, (int, Integer)) or k < 1:
++        raise ValueError("k must be a positive integer")
++
++    # Check if n is too large for the given k
++    if k == 1:
++        if n > 1:
++            return None
++        return [{1}]
++    if k == 2 and n > 4:
++        return None
++    if k == 3 and n > 13:
++        return None
++    if k == 4 and n > 44:
++        return None
++    if k == 5 and n > 160:  # Using the lower bound for S(5)
++        return None
++
++    # For small values, use predefined partitions
++    if k == 1 and n == 1:
++        return [{1}]
++    if k == 2 and n == 4:
++        return [{1, 4}, {2, 3}]
++    if k == 3 and n == 13:
++        return [{1, 4, 10, 13}, {2, 3, 11, 12}, {5, 6, 7, 8, 9}]
++    
++    # For other cases, try to find a valid partition
++    elements = list(range(1, n + 1))
++    
++    # Helper function to check if a set is sum-free
++    def is_sum_free(s):
++        s_set = set(s)
++        for i in s:
++            for j in s:
++                if i + j in s_set:
++                    return False
++        return True
++    
++    # Try all possible partitions
++    for partition in multiset_partitions(elements, k):
++        # Convert lists to sets for faster lookups
++        partition_sets = [set(p) for p in partition]
++        if all(is_sum_free(p) for p in partition_sets):
++            return partition_sets
++    
++    return None
+\ No newline at end of file
+diff --git a/sympy/combinatorics/tests/test_schur.py b/sympy/combinatorics/tests/test_schur.py
+new file mode 100644
+index 0000000000..6fe0e50176
+--- /dev/null
++++ b/sympy/combinatorics/tests/test_schur.py
+@@ -0,0 +1,70 @@
++from sympy.combinatorics.schur import schur_number, schur_partition
++from sympy.testing.pytest import raises
++
++
++def test_schur_number():
++    # Test known values
++    assert schur_number(1) == 1
++    assert schur_number(2) == 4
++    assert schur_number(3) == 13
++    assert schur_number(4) == 44
++    assert schur_number(5) == 160  # Lower bound
++
++    # Test recursive formula for k > 5
++    assert schur_number(6) == 3 * schur_number(5) + 1
++    assert schur_number(7) == 3 * schur_number(6) + 1
++
++    # Test error handling
++    raises(ValueError, lambda: schur_number(0))
++    raises(ValueError, lambda: schur_number(-1))
++
++
++def test_schur_partition():
++    # Test known partitions
++    partition_1_1 = schur_partition(1, 1)
++    assert partition_1_1 == [{1}]
++
++    partition_4_2 = schur_partition(4, 2)
++    assert partition_4_2 == [{1, 4}, {2, 3}]
++
++    partition_13_3 = schur_partition(13, 3)
++    assert len(partition_13_3) == 3
++    assert sum(len(s) for s in partition_13_3) == 13
++    
++    # Verify that each set in the partition is sum-free
++    for s in partition_13_3:
++        s_list = list(s)
++        for i in range(len(s_list)):
++            for j in range(i, len(s_list)):
++                assert s_list[i] + s_list[j] not in s
++
++    # Test cases where no partition exists
++    assert schur_partition(5, 2) is None
++    assert schur_partition(14, 3) is None
++    assert schur_partition(45, 4) is None
++
++    # Test error handling
++    raises(ValueError, lambda: schur_partition(0, 1))
++    raises(ValueError, lambda: schur_partition(1, 0))
++    raises(ValueError, lambda: schur_partition(-1, 1))
++    raises(ValueError, lambda: schur_partition(1, -1))
++
++
++def test_schur_partition_validity():
++    # Test that all returned partitions are valid
++    for n in range(1, 5):
++        for k in range(1, 3):
++            partition = schur_partition(n, k)
++            if partition is not None:
++                # Check that it's a partition
++                elements = set()
++                for s in partition:
++                    elements.update(s)
++                assert elements == set(range(1, n + 1))
++                
++                # Check that each set is sum-free
++                for s in partition:
++                    s_list = list(s)
++                    for i in range(len(s_list)):
++                        for j in range(i, len(s_list)):
++                            assert s_list[i] + s_list[j] not in s
+\ No newline at end of file

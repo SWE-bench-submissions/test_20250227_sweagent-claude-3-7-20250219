@@ -1,0 +1,39 @@
+diff --git a/sympy/sets/conditionset.py b/sympy/sets/conditionset.py
+index 118eda6f77..30f001999e 100644
+--- a/sympy/sets/conditionset.py
++++ b/sympy/sets/conditionset.py
+@@ -240,10 +240,33 @@ def _eval_subs(self, old, new):
+             # the base set should be filtered and if new is not in
+             # the base set then this substitution is ignored
+             return self.func(sym, cond, base)
++        
++        # Check if we're substituting a variable in a ConditionSet with an ImageSet
++        from sympy.sets.contains import Contains
++        from sympy.sets.fancysets import ImageSet
++        
++        # If the condition is a Contains expression and the variable being substituted
++        # appears in both the condition and the base set, we need special handling
++        if isinstance(cond, Contains):
++            # Check if the variable being substituted appears in the condition
++            if old in cond.free_symbols:
++                # If the base set is an ImageSet and the variable appears in it too
++                if isinstance(base, ImageSet) and old in base.free_symbols:
++                    # If the variable appears in the first argument of Contains (the element)
++                    # and the second argument is an Interval, this is likely a constraint on
++                    # the variable we're substituting
++                    from sympy.sets.sets import Interval
++                    if old in cond.args[0].free_symbols and isinstance(cond.args[1], Interval):
++                        # Check if the substitution satisfies the condition
++                        new_cond = cond.subs(old, new)
++                        if new_cond == True:
++                            # If the condition is satisfied, return the base set with substitution
++                            return base.subs(old, new)
++        
+         cond = self.condition.subs(old, new)
+         base = self.base_set.subs(old, new)
+         if cond is S.true:
+-            return ConditionSet(new, Contains(new, base), base)
++            return base
+         return self.func(self.sym, cond, base)
+ 
+     def dummy_eq(self, other, symbol=None):
