@@ -1,0 +1,121 @@
+diff --git a/sphinx/domains/c.py b/sphinx/domains/c.py
+index d79172b05..3e1522eb8 100644
+--- a/sphinx/domains/c.py
++++ b/sphinx/domains/c.py
+@@ -62,7 +62,7 @@ _keywords = [
+ # These are only keyword'y when the corresponding headers are included.
+ # They are used as default value for c_extra_keywords.
+ _macroKeywords = [
+-    'alignas', 'alignof', 'bool', 'complex', 'imaginary', 'noreturn', 'static_assert',
++    'alignas', 'alignof', 'bool', 'noreturn', 'static_assert',
+     'thread_local',
+ ]
+ 
+@@ -2125,9 +2125,15 @@ class Symbol:
+ class DefinitionParser(BaseParser):
+     # those without signedness and size modifiers
+     # see https://en.cppreference.com/w/cpp/language/types
++    # and GNU extensions:
++    # - Complex types: https://gcc.gnu.org/onlinedocs/gcc/Complex.html
++    # - Fixed-point types: https://gcc.gnu.org/onlinedocs/gcc/Fixed-Point.html
+     _simple_fundamental_types = (
+-        'void', '_Bool', 'bool', 'char', 'int', 'float', 'double',
+-        '__int64',
++        # Standard C types
++        'void', '_Bool', 'bool', 'char', 'int', 'float', 'double', '__int64',
++        # GNU extension types
++        '_Imaginary', 'imaginary',
++        'fract', 'accum', '_Fract', '_Accum',
+     )
+ 
+     _prefix_keys = ('struct', 'enum', 'union')
+@@ -2564,25 +2570,89 @@ class DefinitionParser(BaseParser):
+ 
+         # TODO: this could/should be more strict
+         elements = []
++        
++        # GNU extension types and modifiers
++        # Handle complex types (https://gcc.gnu.org/onlinedocs/gcc/Complex.html)
++        # and fixed-point types with saturation (https://gcc.gnu.org/onlinedocs/gcc/Fixed-Point.html)
++        # We need to handle all possible combinations of modifiers
++        complexSeen = False
++        satSeen = False
++        
++        # First pass - check for _Complex/complex and _Sat
++        if self.skip_word_and_ws('_Complex'):
++            elements.append('_Complex')
++            complexSeen = True
++        elif self.skip_word_and_ws('complex'):
++            elements.append('complex')
++            complexSeen = True
++            
++        # Check for saturation
++        if self.skip_word_and_ws('_Sat'):
++            elements.append('_Sat')
++            satSeen = True
++            
++        # Second pass - check for the other modifier if we've seen one already
++        if complexSeen and not satSeen and self.skip_word_and_ws('_Sat'):
++            elements.append('_Sat')
++        elif satSeen and not complexSeen:
++            if self.skip_word_and_ws('_Complex'):
++                elements.append('_Complex')
++            elif self.skip_word_and_ws('complex'):
++                elements.append('complex')
++            
++        # Handle signedness - this can appear before _Sat in some cases
++        signedSeen = False
+         if self.skip_word_and_ws('signed'):
+             elements.append('signed')
++            signedSeen = True
+         elif self.skip_word_and_ws('unsigned'):
+             elements.append('unsigned')
++            signedSeen = True
++            
++        # Check for _Sat after signedness
++        if not satSeen and self.skip_word_and_ws('_Sat'):
++            elements.append('_Sat')
++            satSeen = True
++            
++        # Handle size modifiers
++        sizeSeen = False
+         while 1:
+             if self.skip_word_and_ws('short'):
+                 elements.append('short')
++                sizeSeen = True
+             elif self.skip_word_and_ws('long'):
+                 elements.append('long')
++                sizeSeen = True
+             else:
+                 break
++                
++        # Check for _Complex after size modifiers
++        if not complexSeen and self.skip_word_and_ws('_Complex'):
++            elements.append('_Complex')
++        elif not complexSeen and self.skip_word_and_ws('complex'):
++            elements.append('complex')
++                
++        # Handle base types
+         if self.skip_word_and_ws('char'):
+             elements.append('char')
+         elif self.skip_word_and_ws('int'):
+             elements.append('int')
+         elif self.skip_word_and_ws('double'):
+             elements.append('double')
++        elif self.skip_word_and_ws('float'):
++            elements.append('float')
+         elif self.skip_word_and_ws('__int64'):
+             elements.append('__int64')
++        # Fixed-point types
++        elif self.skip_word_and_ws('fract'):
++            elements.append('fract')
++        elif self.skip_word_and_ws('_Fract'):
++            elements.append('_Fract')
++        elif self.skip_word_and_ws('accum'):
++            elements.append('accum')
++        elif self.skip_word_and_ws('_Accum'):
++            elements.append('_Accum')
++            
+         if len(elements) > 0:
+             return ASTTrailingTypeSpecFundamental(' '.join(elements))
+ 

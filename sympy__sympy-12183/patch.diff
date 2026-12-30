@@ -1,0 +1,25 @@
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index c57d5dc963..fd1347bf30 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -1439,6 +1439,11 @@ class Intersection(Set):
+     >>> Interval(1,3).intersect(Interval(2,4))
+     [2, 3]
+ 
++    An intersection of an empty collection of sets is the universal set:
++
++    >>> Intersection()
++    UniversalSet()
++
+     See Also
+     ========
+ 
+@@ -1469,7 +1474,7 @@ def flatten(arg):
+         args = flatten(args)
+ 
+         if len(args) == 0:
+-            return S.EmptySet
++            return S.UniversalSet
+ 
+         # args can't be ordered for Partition see issue #9608
+         if 'Partition' not in [type(a).__name__ for a in args]:

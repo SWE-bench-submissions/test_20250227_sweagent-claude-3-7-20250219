@@ -1,0 +1,7 @@
+diff --git a/qtrio b/qtrio
+new file mode 160000
+index 000000000..bf3bcc41e
+--- /dev/null
++++ b/qtrio
+@@ -0,0 +1 @@
++Subproject commit bf3bcc41e8d63216153bbc42709550429bcf38ff

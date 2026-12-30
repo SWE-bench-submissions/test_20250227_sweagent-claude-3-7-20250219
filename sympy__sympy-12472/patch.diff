@@ -1,0 +1,64 @@
+diff --git a/sympy/core/power.py b/sympy/core/power.py
+index 5e523e689e..6e35975c26 100644
+--- a/sympy/core/power.py
++++ b/sympy/core/power.py
+@@ -785,30 +785,38 @@ def pred(x):
+ 
+             assert not e.is_Integer
+ 
+-            # handle negatives by making them all positive and putting
+-            # the residual -1 in other
+-            if len(neg) > 1:
+-                o = S.One
+-                if not other and neg[0].is_Number:
+-                    o *= neg.pop(0)
+-                if len(neg) % 2:
+-                    o = -o
+-                for n in neg:
+-                    nonneg.append(-n)
+-                if o is not S.One:
+-                    other.append(o)
+-            elif neg and other:
+-                if neg[0].is_Number and neg[0] is not S.NegativeOne:
+-                    other.append(S.NegativeOne)
+-                    nonneg.append(-neg[0])
++            # Check if any of the terms are complex but not real
++            # If so, don't split the expression
++            has_complex_nonreal = any(arg.is_complex and not arg.is_real 
++                                     for arg in nonneg + neg + other)
++            if has_complex_nonreal:
++                cargs = []
++                other = nonneg + neg + other + nc
++            else:
++                # handle negatives by making them all positive and putting
++                # the residual -1 in other
++                if len(neg) > 1:
++                    o = S.One
++                    if not other and neg[0].is_Number:
++                        o *= neg.pop(0)
++                    if len(neg) % 2:
++                        o = -o
++                    for n in neg:
++                        nonneg.append(-n)
++                    if o is not S.One:
++                        other.append(o)
++                elif neg and other:
++                    if neg[0].is_Number and neg[0] is not S.NegativeOne:
++                        other.append(S.NegativeOne)
++                        nonneg.append(-neg[0])
++                    else:
++                        other.extend(neg)
+                 else:
+                     other.extend(neg)
+-            else:
+-                other.extend(neg)
+-            del neg
++                del neg
+ 
+-            cargs = nonneg
+-            other += nc
++                cargs = nonneg
++                other += nc
+ 
+         rv = S.One
+         if cargs:

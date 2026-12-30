@@ -1,0 +1,21 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index dc413b5c2..823f747d0 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -728,7 +728,16 @@ class Documenter:
+                 # hack for ClassDocumenter to inject docstring via ObjectMember
+                 doc = obj.docstring
+ 
++            # Consider annotation-only members as documented
+             has_doc = bool(doc)
++            
++            # Check if this is an annotation-only member in a parent class
++            if not has_doc and inspect.isclass(self.object) and isinstance(obj, ObjectMember):
++                for cls in self.object.__mro__[1:]:  # Skip the class itself
++                    if membername in self.get_attr(cls, '__annotations__', {}):
++                        # This is an annotation-only member in a parent class
++                        has_doc = True
++                        break
+ 
+             metadata = extract_metadata(doc)
+             if 'private' in metadata:

@@ -1,0 +1,145 @@
+diff --git a/sympy/ntheory/factor_.py b/sympy/ntheory/factor_.py
+index 67c2c18ce7..2aa46e54ad 100644
+--- a/sympy/ntheory/factor_.py
++++ b/sympy/ntheory/factor_.py
+@@ -803,7 +803,7 @@ def done(n, d):
+ 
+ 
+ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+-              verbose=False, visual=None):
++              verbose=False, visual=None, aslist=False):
+     r"""
+     Given a positive integer ``n``, ``factorint(n)`` returns a dict containing
+     the prime factors of ``n`` as keys and their respective multiplicities
+@@ -815,6 +815,12 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+     >>> factorint(65537)   # This number is prime
+     {65537: 1}
+ 
++    If ``aslist=True``, a list of all the prime factors including
++    multiplicities is returned:
++
++    >>> factorint(24, aslist=True)
++    [2, 2, 2, 3]
++
+     For input less than 2, factorint behaves as follows:
+ 
+         - ``factorint(1)`` returns the empty factorization, ``{}``
+@@ -946,7 +952,7 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+     if visual and not isinstance(n, Mul) and not isinstance(n, dict):
+         factordict = factorint(n, limit=limit, use_trial=use_trial,
+                                use_rho=use_rho, use_pm1=use_pm1,
+-                               verbose=verbose, visual=False)
++                               verbose=verbose, visual=False, aslist=False)
+     elif isinstance(n, Mul):
+         factordict = dict([(int(k), int(v)) for k, v in
+                            list(n.as_powers_dict().items())])
+@@ -959,7 +965,7 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+                 continue
+             e = factordict.pop(k)
+             d = factorint(k, limit=limit, use_trial=use_trial, use_rho=use_rho,
+-                          use_pm1=use_pm1, verbose=verbose, visual=False)
++                          use_pm1=use_pm1, verbose=verbose, visual=False, aslist=False)
+             for k, v in d.items():
+                 if k in factordict:
+                     factordict[k] += v*e
+@@ -991,17 +997,36 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+     if n < 0:
+         factors = factorint(
+             -n, limit=limit, use_trial=use_trial, use_rho=use_rho,
+-            use_pm1=use_pm1, verbose=verbose, visual=False)
++            use_pm1=use_pm1, verbose=verbose, visual=False, aslist=False)
+         factors[-1] = 1
++        if aslist:
++            return sum(([p] * factors[p] for p in sorted(factors)), [])
+         return factors
+ 
+     if limit and limit < 2:
+         if n == 1:
++            if aslist:
++                return []
+             return {}
++        if aslist:
++            return [n]
+         return {n: 1}
+     elif n < 10:
+         # doing this we are assured of getting a limit > 2
+         # when we have to compute it later
++        if aslist:
++            return [
++                [0],  # 0
++                [],   # 1
++                [2],  # 2
++                [3],  # 3
++                [2, 2],  # 4
++                [5],  # 5
++                [2, 3],  # 6
++                [7],  # 7
++                [2, 2, 2],  # 8
++                [3, 3]  # 9
++            ][n]
+         return [{0: 1}, {}, {2: 1}, {3: 1}, {2: 2}, {5: 1},
+                 {2: 1, 3: 1}, {7: 1}, {2: 3}, {3: 2}][n]
+ 
+@@ -1034,6 +1059,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+             factors[int(n)] = 1
+         if verbose:
+             print(complete_msg)
++        if aslist:
++            return sum(([p] * factors[p] for p in sorted(factors)), [])
+         return factors
+ 
+     # continue with more advanced factorization methods
+@@ -1051,6 +1078,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+ 
+             if n > 1:
+                 factors[int(n)] = 1
++            if aslist:
++                return sum(([p] * factors[p] for p in sorted(factors)), [])
+             return factors
+         else:
+             # Before quitting (or continuing on)...
+@@ -1077,7 +1106,7 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+                 for r in [a - b, a + b]:
+                     facs = factorint(r, limit=limit, use_trial=use_trial,
+                                      use_rho=use_rho, use_pm1=use_pm1,
+-                                     verbose=verbose)
++                                     verbose=verbose, aslist=False)
+                     factors.update(facs)
+                 raise StopIteration
+ 
+@@ -1088,6 +1117,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+     except StopIteration:
+         if verbose:
+             print(complete_msg)
++        if aslist:
++            return sum(([p] * factors[p] for p in sorted(factors)), [])
+         return factors
+ 
+     # these are the limits for trial division which will
+@@ -1140,7 +1171,7 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+                                            use_trial=use_trial,
+                                            use_rho=use_rho,
+                                            use_pm1=use_pm1,
+-                                           verbose=verbose)
++                                           verbose=verbose, aslist=False)
+                             n, _ = _trial(factors, n, ps, verbose=False)
+                             _check_termination(factors, n, limit, use_trial,
+                                                use_rho, use_pm1, verbose)
+@@ -1158,7 +1189,7 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+                                            use_trial=use_trial,
+                                            use_rho=use_rho,
+                                            use_pm1=use_pm1,
+-                                           verbose=verbose)
++                                           verbose=verbose, aslist=False)
+                             n, _ = _trial(factors, n, ps, verbose=False)
+                             _check_termination(factors, n, limit, use_trial,
+                                                use_rho, use_pm1, verbose)
+@@ -1166,6 +1197,8 @@ def factorint(n, limit=None, use_trial=True, use_rho=True, use_pm1=True,
+         except StopIteration:
+             if verbose:
+                 print(complete_msg)
++            if aslist:
++                return sum(([p] * factors[p] for p in sorted(factors)), [])
+             return factors
+ 
+         low, high = high, high*2

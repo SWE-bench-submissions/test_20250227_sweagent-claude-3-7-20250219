@@ -1,0 +1,46 @@
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index 917717bb74..1e5525a030 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -1725,6 +1725,19 @@ def reduce(A, B):
+         if isinstance(B, Union):
+             return Intersection(s.complement(A) for s in B.args)
+ 
++        # Special case for FiniteSet \ Interval
++        if A.is_FiniteSet and isinstance(B, Interval):
++            # Check if all elements in A are numbers (no symbols)
++            all_numbers = all(elem.is_number for elem in A.args)
++            
++            # If all elements are numbers, we can evaluate the complement normally
++            if all_numbers:
++                # This will be handled by the default case below
++                pass
++            else:
++                # If there are any symbols or non-numeric elements, we need to keep the original expression
++                return Complement(A, B, evaluate=False)
++
+         result = B._complement(A)
+         if result != None:
+             return result
+@@ -1950,6 +1963,21 @@ def _complement(self, other):
+                     return Union(intervals, evaluate=False)
+             elif nums == []:
+                 return None
++            else:
++                # For any other interval, we need to check which numbers are in the interval
++                # and which symbols might be in the interval
++                in_interval = []
++                for num in nums:
++                    if num in other:
++                        in_interval.append(num)
++                
++                # For symbols and other non-numeric elements, we can't determine if they're in the interval
++                # so we keep them in the complement
++                non_nums = [m for m in self.args if not m.is_number]
++                
++                if in_interval:
++                    # Return the original set minus the elements that are in the interval
++                    return FiniteSet(*(set(self.args) - set(in_interval)))
+ 
+         elif isinstance(other, FiniteSet):
+             unk = []

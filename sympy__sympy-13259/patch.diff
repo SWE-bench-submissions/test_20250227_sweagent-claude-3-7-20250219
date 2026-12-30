@@ -1,0 +1,143 @@
+diff --git a/debug_error.py b/debug_error.py
+new file mode 100644
+index 0000000000..5e4e0b89f8
+--- /dev/null
++++ b/debug_error.py
+@@ -0,0 +1,48 @@
++from sympy import *
++from sympy.simplify.fu import hyper_as_trig, TR2i, _osborne, _osbornei
++
++def debug_complex_trig_simplify():
++    a = 2*sqrt(2)*I*cos(pi/6 - I*asinh(5*sqrt(2)/2)/3)/3
++    print("Original expression:")
++    print(a)
++    print("Evaluated:")
++    print(a.evalf())
++    
++    # Let's trace through the simplification process
++    d = Dummy()
++    
++    # First, let's see what happens when we convert the expression using _osborne
++    print("\nAfter _osborne:")
++    osb = _osborne(a, d)
++    print(osb)
++    
++    # Now let's see what happens when we convert back using _osbornei
++    print("\nAfter _osbornei:")
++    osbi = _osbornei(osb, d)
++    print(osbi)
++    print("Evaluated:")
++    print(osbi.evalf())
++    
++    # Let's see what hyper_as_trig does
++    print("\nUsing hyper_as_trig:")
++    e, f = hyper_as_trig(a)
++    print("e =", e)
++    print("f(e) =", f(e))
++    print("f(e) evaluated =", f(e).evalf())
++    
++    # Let's see what TR2i does
++    print("\nUsing TR2i:")
++    tr2i = TR2i(e)
++    print("TR2i(e) =", tr2i)
++    print("f(TR2i(e)) =", f(tr2i))
++    print("f(TR2i(e)) evaluated =", f(tr2i).evalf())
++    
++    # Let's see what simplify does
++    print("\nUsing simplify:")
++    b = a.simplify()
++    print(b)
++    print("Evaluated:")
++    print(b.evalf())
++
++if __name__ == "__main__":
++    debug_complex_trig_simplify()
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..6a9dadfc50
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,26 @@
++from sympy import *
++
++def test_complex_trig_simplify():
++    a = 2*sqrt(2)*I*cos(pi/6 - I*asinh(5*sqrt(2)/2)/3)/3
++    print("Original expression:")
++    print(a)
++    print("Evaluated:")
++    print(a.evalf())
++    
++    b = a.simplify()
++    print("\nSimplified expression:")
++    print(b)
++    print("Evaluated:")
++    print(b.evalf())
++    
++    print("\nThey should be equal numerically, but they're not.")
++    
++    # Also test the case mentioned in the PR where simplify leaves the expression unchanged
++    c = cos(pi/6 - I*asinh(5*sqrt(2)/2)/3)
++    print("\nSimpler expression without factors:")
++    print(c)
++    print("Simplified:")
++    print(c.simplify())
++
++if __name__ == "__main__":
++    test_complex_trig_simplify()
+\ No newline at end of file
+diff --git a/sympy/simplify/fu.py b/sympy/simplify/fu.py
+index 84849ade0c..077f645fff 100644
+--- a/sympy/simplify/fu.py
++++ b/sympy/simplify/fu.py
+@@ -2075,20 +2075,37 @@ def f(rv):
+         if not isinstance(rv, TrigonometricFunction):
+             return rv
+         a = rv.args[0].xreplace({d: S.One})
+-        if rv.func is sin:
+-            return sinh(a)/I
+-        elif rv.func is cos:
+-            return cosh(a)
+-        elif rv.func is tan:
+-            return tanh(a)/I
+-        elif rv.func is cot:
+-            return coth(a)*I
+-        elif rv.func is sec:
+-            return 1/cosh(a)
+-        elif rv.func is csc:
+-            return I/sinh(a)
++        # Check if the argument has an imaginary part
++        re, im = a.as_real_imag()
++        if im != 0:
++            # For complex arguments, we need to handle the transformation differently
++            if rv.func is sin:
++                return sinh(re)/I * cos(im) + cosh(re) * sin(im)/I
++            elif rv.func is cos:
++                return cosh(re) * cos(im) - I * sinh(re) * sin(im)
++            elif rv.func is tan:
++                return tanh(a)/I
++            elif rv.func is cot:
++                return coth(a)*I
++            elif rv.func is sec:
++                return 1/cosh(a)
++            elif rv.func is csc:
++                return I/sinh(a)
+         else:
+-            raise NotImplementedError('unhandled %s' % rv.func)
++            # For real arguments, use the standard transformations
++            if rv.func is sin:
++                return sinh(a)/I
++            elif rv.func is cos:
++                return cosh(a)
++            elif rv.func is tan:
++                return tanh(a)/I
++            elif rv.func is cot:
++                return coth(a)*I
++            elif rv.func is sec:
++                return 1/cosh(a)
++            elif rv.func is csc:
++                return I/sinh(a)
++        raise NotImplementedError('unhandled %s' % rv.func)
+ 
+     return bottom_up(e, f)
+ 

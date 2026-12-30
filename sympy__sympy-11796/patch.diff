@@ -1,0 +1,75 @@
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index e365706749..9ee15e2e69 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -508,6 +508,10 @@ def __sub__(self, other):
+         return Complement(self, other)
+ 
+     def __contains__(self, other):
++        # If other is a Set, check if it's a subset instead of an element
++        if isinstance(other, Set):
++            return bool(other.is_subset(self))
++        
+         symb = sympify(self.contains(other))
+         if not (symb is S.true or symb is S.false):
+             raise TypeError('contains did not evaluate to a bool: %r' % symb)
+@@ -739,10 +743,10 @@ def __new__(cls, start, end, left_open=False, right_open=False):
+         if end == start and not (left_open or right_open):
+             return FiniteSet(end)
+ 
+-        # Make sure infinite interval end points are open.
+-        if start == S.NegativeInfinity:
++        # Make sure infinite interval end points are open, except for singleton sets.
++        if start == S.NegativeInfinity and end != S.NegativeInfinity:
+             left_open = true
+-        if end == S.Infinity:
++        if end == S.Infinity and start != S.Infinity:
+             right_open = true
+ 
+         return Basic.__new__(cls, start, end, left_open, right_open)
+@@ -958,12 +962,19 @@ def _boundary(self):
+ 
+     def _contains(self, other):
+         if not isinstance(other, Expr) or (
+-                other is S.Infinity or
+-                other is S.NegativeInfinity or
+                 other is S.NaN or
+                 other is S.ComplexInfinity) or other.is_real is False:
+             return false
+ 
++        # Special handling for infinity
++        if other is S.Infinity:
++            # Only include infinity in a singleton set {oo}
++            return self.start is S.Infinity and self.end is S.Infinity and not self.left_open and not self.right_open
++        
++        if other is S.NegativeInfinity:
++            # Only include negative infinity in a singleton set {-oo}
++            return self.start is S.NegativeInfinity and self.end is S.NegativeInfinity and not self.left_open and not self.right_open
++
+         if self.start is S.NegativeInfinity and self.end is S.Infinity:
+             if not other.is_real is None:
+                 return other.is_real
+diff --git a/sympy/solvers/solveset.py b/sympy/solvers/solveset.py
+index 791b491664..310aa4d603 100644
+--- a/sympy/solvers/solveset.py
++++ b/sympy/solvers/solveset.py
+@@ -364,9 +364,19 @@ def _solve_as_rational(f, symbol, domain):
+     """ solve rational functions"""
+     f = together(f, deep=True)
+     g, h = fraction(f)
++    
+     if not h.has(symbol):
+         return _solve_as_poly(g, symbol, domain)
+     else:
++        # Check if the equation is of the form c/x = 0 where c doesn't contain x
++        # In this case, we can't determine the solution at infinity
++        if not g.has(symbol) and h.has(symbol):
++            from sympy.sets.conditionset import ConditionSet
++            from sympy.core.relational import Eq
++            # Return a condition set to indicate that we can't determine the solution
++            # This is more accurate than returning EmptySet
++            return ConditionSet(symbol, Eq(f, 0), domain)
++            
+         valid_solns = _solveset(g, symbol, domain)
+         invalid_solns = _solveset(h, symbol, domain)
+         return valid_solns - invalid_solns

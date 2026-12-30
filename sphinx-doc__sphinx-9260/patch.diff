@@ -1,0 +1,28 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index a46b80c08..061f19267 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -78,17 +78,21 @@ def node_line_or_0(node: Element) -> int:
+ 
+ 
+ class AnchorCheckParser(HTMLParser):
+-    """Specialized HTML parser that looks for a specific anchor."""
++    """Specialized HTML parser that looks for a specific anchor.
++    
++    Also handles GitHub-style anchors with 'user-content-' prefix.
++    """
+ 
+     def __init__(self, search_anchor: str) -> None:
+         super().__init__()
+ 
+         self.search_anchor = search_anchor
++        self.user_content_anchor = f"user-content-{search_anchor}"
+         self.found = False
+ 
+     def handle_starttag(self, tag: Any, attrs: Any) -> None:
+         for key, value in attrs:
+-            if key in ('id', 'name') and value == self.search_anchor:
++            if key in ('id', 'name') and (value == self.search_anchor or value == self.user_content_anchor):
+                 self.found = True
+                 break
+ 

@@ -1,0 +1,42 @@
+diff --git a/sympy/polys/polytools.py b/sympy/polys/polytools.py
+index 9c12741236..4a8afb1b98 100644
+--- a/sympy/polys/polytools.py
++++ b/sympy/polys/polytools.py
+@@ -263,14 +263,18 @@ def free_symbols(self):
+         {x, y}
+         >>> Poly(x**2 + y, x).free_symbols
+         {x, y}
++        >>> Poly(x**2 + 1, x, y).free_symbols
++        {x}
+ 
+         """
+-        symbols = set([])
+-
+-        for gen in self.gens:
+-            symbols |= gen.free_symbols
+-
+-        return symbols | self.free_symbols_in_domain
++        free = set()
++        for i in range(len(self.gens)):
++            for m in self.monoms():
++                if m[i]:
++                    free |= self.gens[i].free_symbols
++                    break
++        
++        return free | self.free_symbols_in_domain
+ 
+     @property
+     def free_symbols_in_domain(self):
+@@ -4146,8 +4150,12 @@ def free_symbols(self):
+         set()
+         >>> PurePoly(x**2 + y, x).free_symbols
+         {y}
++        >>> PurePoly(x**2 + 1, x, y).free_symbols
++        set()
+ 
+         """
++        # PurePoly doesn't consider generators as free symbols,
++        # only symbols from the domain
+         return self.free_symbols_in_domain
+ 
+     @_sympifyit('other', NotImplemented)

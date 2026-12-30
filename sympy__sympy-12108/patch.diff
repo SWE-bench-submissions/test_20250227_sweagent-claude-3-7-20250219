@@ -1,0 +1,89 @@
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index dac5eee39e..923f8133ff 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -8,6 +8,7 @@
+ from sympy.core.mul import _keep_coeff
+ from .printer import Printer
+ from sympy.printing.precedence import precedence, PRECEDENCE
++from sympy.logic.boolalg import And, Or, Not, Xor, Implies, Equivalent
+ 
+ import mpmath.libmp as mlib
+ from mpmath.libmp import prec_to_dps
+@@ -75,13 +76,71 @@ def _print_BooleanFalse(self, expr):
+         return "False"
+ 
+     def _print_And(self, expr):
+-        return '%s(%s)' % (expr.func, ', '.join(sorted(self._print(a) for a in
+-            expr.args)))
++        if not expr.args:
++            return "True"
++        args = expr.args
++        parts = []
++        for arg in args:
++            # Add parentheses if arg is Or or lower precedence
++            if isinstance(arg, (Or, Xor, Implies, Equivalent)):
++                parts.append("(" + self._print(arg) + ")")
++            else:
++                parts.append(self._print(arg))
++        return " & ".join(parts)
+ 
+     def _print_Or(self, expr):
+-        return '%s(%s)' % (expr.func, ', '.join(sorted(self._print(a) for a in
+-            expr.args)))
+-
++        if not expr.args:
++            return "False"
++        args = expr.args
++        parts = []
++        for arg in args:
++            # Add parentheses if arg is And, Xor or lower precedence
++            if isinstance(arg, (And, Xor, Implies, Equivalent)):
++                parts.append("(" + self._print(arg) + ")")
++            else:
++                parts.append(self._print(arg))
++        return " | ".join(parts)
++
++    def _print_Not(self, expr):
++        arg = expr.args[0]
++        # Add parentheses if arg is a complex expression
++        if isinstance(arg, (And, Or, Xor, Implies, Equivalent)):
++            return "~(" + self._print(arg) + ")"
++        else:
++            return "~" + self._print(arg)
++        
++    def _print_Xor(self, expr):
++        if not expr.args:
++            return "False"
++        args = expr.args
++        parts = []
++        for arg in args:
++            # Add parentheses if arg is Implies or lower precedence
++            if isinstance(arg, (Implies, Equivalent)):
++                parts.append("(" + self._print(arg) + ")")
++            else:
++                parts.append(self._print(arg))
++        return " ^ ".join(parts)
++        
++    def _print_Implies(self, expr):
++        arg1, arg2 = expr.args
++        # Add parentheses if arg is Equivalent or lower precedence
++        if isinstance(arg1, Equivalent):
++            arg1_str = "(" + self._print(arg1) + ")"
++        else:
++            arg1_str = self._print(arg1)
++            
++        if isinstance(arg2, Equivalent):
++            arg2_str = "(" + self._print(arg2) + ")"
++        else:
++            arg2_str = self._print(arg2)
++            
++        return f"{arg1_str} >> {arg2_str}"
++                           
++    def _print_Equivalent(self, expr):
++        arg1, arg2 = expr.args
++        return f"{self._print(arg1)} <=> {self._print(arg2)}"
++        
+     def _print_AppliedPredicate(self, expr):
+         return '%s(%s)' % (expr.func, expr.arg)
+ 

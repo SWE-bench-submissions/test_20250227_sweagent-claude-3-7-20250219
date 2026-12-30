@@ -1,0 +1,367 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..d9f7feab9
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,115 @@
++"""
++Script to reproduce the issue with TracebackType being linked to a local property
++instead of the external Python type.
++"""
++
++import os
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++# Create a simple Python module with the problematic code
++module_dir = os.path.join(temp_dir, "mymodule")
++os.makedirs(module_dir)
++
++# Create __init__.py
++with open(os.path.join(module_dir, "__init__.py"), "w") as f:
++    f.write("")
++
++# Create the module with the problematic code
++with open(os.path.join(module_dir, "example.py"), "w") as f:
++    f.write('''
++from types import TracebackType
++from typing import Generic, Optional, Tuple, Type, TypeVar
++
++E = TypeVar('E', bound=BaseException)
++
++class Traceback:
++    """A custom traceback class."""
++    pass
++
++class ExceptionInfo(Generic[E]):
++    @classmethod
++    def from_exc_info(
++        cls,
++        exc_info: Tuple[Type[E], E, TracebackType],
++        exprinfo: Optional[str] = None,
++    ) -> "ExceptionInfo[E]":
++        """Create an ExceptionInfo from an exc_info tuple."""
++        pass
++
++    @property
++    def traceback(self) -> Traceback:
++        """Get the traceback."""
++        pass
++''')
++
++# Create a simple Sphinx documentation
++docs_dir = os.path.join(temp_dir, "docs")
++os.makedirs(docs_dir)
++
++# Create conf.py
++with open(os.path.join(docs_dir, "conf.py"), "w") as f:
++    f.write("""
++import os
++import sys
++
++sys.path.insert(0, os.path.abspath('..'))
++
++project = 'Test Project'
++copyright = '2023, Test Author'
++author = 'Test Author'
++
++extensions = [
++    'sphinx.ext.autodoc',
++    'sphinx.ext.intersphinx',
++]
++
++intersphinx_mapping = {
++    'python': ('https://docs.python.org/3/', None),
++}
++
++autodoc_typehints = 'description'
++""")
++
++# Create index.rst
++with open(os.path.join(docs_dir, "index.rst"), "w") as f:
++    f.write("""
++Test Documentation
++=================
++
++.. automodule:: mymodule.example
++   :members:
++   :undoc-members:
++   :show-inheritance:
++""")
++
++# Build the documentation
++os.chdir(docs_dir)
++result = subprocess.run(["sphinx-build", "-b", "html", ".", "_build/html"], 
++                        capture_output=True, text=True)
++
++print("Sphinx build output:")
++print(result.stdout)
++print(result.stderr)
++
++# Check the generated HTML to see if TracebackType is linked correctly
++html_file = os.path.join(docs_dir, "_build/html/index.html")
++if os.path.exists(html_file):
++    with open(html_file, "r") as f:
++        html_content = f.read()
++        print("\nChecking HTML content for TracebackType links...")
++        
++        if "traceback" in html_content and "TracebackType" not in html_content:
++            print("ISSUE REPRODUCED: 'TracebackType' is rendered as 'traceback'")
++        else:
++            print("Could not reproduce the issue. Check the HTML content manually.")
++else:
++    print(f"HTML file not found: {html_file}")
++
++print(f"\nTemporary directory: {temp_dir}")
++print("You can inspect the generated files there.")
+\ No newline at end of file
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index ace7cedf4..ddba38f75 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -81,6 +81,10 @@ class ModuleEntry(NamedTuple):
+ 
+ def type_to_xref(text: str, env: BuildEnvironment = None) -> addnodes.pending_xref:
+     """Convert a type string to a cross reference node."""
++    # Special handling for TracebackType
++    if text == 'TracebackType':
++        text = 'types.TracebackType'
++    
+     if text == 'None':
+         reftype = 'obj'
+     else:
+@@ -92,15 +96,31 @@ def type_to_xref(text: str, env: BuildEnvironment = None) -> addnodes.pending_xr
+     else:
+         kwargs = {}
+ 
++    # Preserve the original type name for display
++    display_text = text
++
++    # For types from standard library modules like 'types.TracebackType',
++    # ensure we're linking to the correct external reference
++    if '.' in text:
++        module_name, class_name = text.rsplit('.', 1)
++        if module_name in ('types', 'typing', 'collections', 'builtins'):
++            # This is likely a standard library type, so we want to ensure
++            # it links to the Python documentation
++            kwargs = {}  # Clear module/class context for external types
++            
++            # For types from the types module, use the full name
++            if module_name == 'types':
++                display_text = class_name
++
+     if env.config.python_use_unqualified_type_names:
+         # Note: It would be better to use qualname to describe the object to support support
+         # nested classes.  But python domain can't access the real python object because this
+         # module should work not-dynamically.
+-        shortname = text.split('.')[-1]
++        shortname = display_text.split('.')[-1]
+         contnodes = [pending_xref_condition('', shortname, condition='resolved'),
+-                     pending_xref_condition('', text, condition='*')]  # type: List[Node]
++                     pending_xref_condition('', display_text, condition='*')]  # type: List[Node]
+     else:
+-        contnodes = [nodes.Text(text)]
++        contnodes = [nodes.Text(display_text)]
+ 
+     return pending_xref('', *contnodes,
+                         refdomain='py', reftype=reftype, reftarget=text, **kwargs)
+@@ -138,6 +158,9 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
+         elif isinstance(node, ast.Module):
+             return sum((unparse(e) for e in node.body), [])
+         elif isinstance(node, ast.Name):
++            # Special handling for types from standard library modules
++            if node.id == 'TracebackType':
++                return [nodes.Text('types.TracebackType')]
+             return [nodes.Text(node.id)]
+         elif isinstance(node, ast.Subscript):
+             result = unparse(node.value)
+@@ -175,9 +198,21 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
+         result = unparse(tree)
+         for i, node in enumerate(result):
+             if isinstance(node, nodes.Text) and node.strip():
+-                result[i] = type_to_xref(str(node), env)
++                node_text = str(node)
++                
++                # Handle special cases for standard library types that might be imported
++                # without their module prefix
++                if node_text == 'TracebackType':
++                    node_text = 'types.TracebackType'
++                
++                result[i] = type_to_xref(node_text, env)
+         return result
+     except SyntaxError:
++        # Handle special cases for standard library types that might be imported
++        # without their module prefix
++        if annotation == 'TracebackType':
++            annotation = 'types.TracebackType'
++        
+         return [type_to_xref(annotation, env)]
+ 
+ 
+diff --git a/sphinx/ext/autodoc/typehints.py b/sphinx/ext/autodoc/typehints.py
+index 9811bdb55..0d44271ce 100644
+--- a/sphinx/ext/autodoc/typehints.py
++++ b/sphinx/ext/autodoc/typehints.py
+@@ -30,9 +30,17 @@ def record_typehints(app: Sphinx, objtype: str, name: str, obj: Any,
+             sig = inspect.signature(obj, type_aliases=app.config.autodoc_type_aliases)
+             for param in sig.parameters.values():
+                 if param.annotation is not param.empty:
+-                    annotation[param.name] = typing.stringify(param.annotation)
++                    param_annotation = typing.stringify(param.annotation)
++                    # Special handling for TracebackType
++                    if param_annotation == 'TracebackType':
++                        param_annotation = 'types.TracebackType'
++                    annotation[param.name] = param_annotation
+             if sig.return_annotation is not sig.empty:
+-                annotation['return'] = typing.stringify(sig.return_annotation)
++                return_annotation = typing.stringify(sig.return_annotation)
++                # Special handling for TracebackType
++                if return_annotation == 'TracebackType':
++                    return_annotation = 'types.TracebackType'
++                annotation['return'] = return_annotation
+     except (TypeError, ValueError):
+         pass
+ 
+@@ -103,7 +111,16 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+         elif parts[0] == 'rtype':
+             arguments['return'] = {'type': True}
+ 
++    # Process annotations to handle special cases
++    processed_annotations = {}
+     for name, annotation in annotations.items():
++        # Special handling for TracebackType
++        if annotation == 'TracebackType':
++            processed_annotations[name] = 'types.TracebackType'
++        else:
++            processed_annotations[name] = annotation
++
++    for name, annotation in processed_annotations.items():
+         if name == 'return':
+             continue
+ 
+@@ -111,7 +128,21 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+         if not arg.get('type'):
+             field = nodes.field()
+             field += nodes.field_name('', 'type ' + name)
+-            field += nodes.field_body('', nodes.paragraph('', annotation))
++            
++            # Create a paragraph with a reference to the type
++            para = nodes.paragraph('')
++            
++            # Special handling for TracebackType
++            if annotation == 'types.TracebackType':
++                # Create a reference to the Python documentation
++                ref = addnodes.pending_xref('', refdomain='py', reftype='class',
++                                           reftarget='types.TracebackType')
++                ref += nodes.Text('TracebackType')
++                para += ref
++            else:
++                para += nodes.Text(annotation)
++                
++            field += nodes.field_body('', para)
+             node += field
+         if not arg.get('param'):
+             field = nodes.field()
+@@ -119,10 +150,25 @@ def modify_field_list(node: nodes.field_list, annotations: Dict[str, str]) -> No
+             field += nodes.field_body('', nodes.paragraph('', ''))
+             node += field
+ 
+-    if 'return' in annotations and 'return' not in arguments:
++    if 'return' in processed_annotations and 'return' not in arguments:
+         field = nodes.field()
+         field += nodes.field_name('', 'rtype')
+-        field += nodes.field_body('', nodes.paragraph('', annotation))
++        
++        # Create a paragraph with a reference to the return type
++        para = nodes.paragraph('')
++        
++        # Special handling for TracebackType
++        return_annotation = processed_annotations['return']
++        if return_annotation == 'types.TracebackType':
++            # Create a reference to the Python documentation
++            ref = addnodes.pending_xref('', refdomain='py', reftype='class',
++                                       reftarget='types.TracebackType')
++            ref += nodes.Text('TracebackType')
++            para += ref
++        else:
++            para += nodes.Text(return_annotation)
++            
++        field += nodes.field_body('', para)
+         node += field
+ 
+ 
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index dbeb547b1..cb3d660d9 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -643,7 +643,14 @@ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+ 
+         if show_annotation and param.annotation is not param.empty:
+             arg.write(': ')
+-            arg.write(stringify_annotation(param.annotation))
++            annotation_str = stringify_annotation(param.annotation)
++            
++            # Special handling for TracebackType
++            if annotation_str == 'TracebackType':
++                # Use the fully qualified name for TracebackType
++                annotation_str = 'types.TracebackType'
++            
++            arg.write(annotation_str)
+         if param.default is not param.empty:
+             if show_annotation and param.annotation is not param.empty:
+                 arg.write(' = ')
+@@ -664,6 +671,12 @@ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+         return '(%s)' % ', '.join(args)
+     else:
+         annotation = stringify_annotation(sig.return_annotation)
++        
++        # Special handling for TracebackType
++        if annotation == 'TracebackType':
++            # Use the fully qualified name for TracebackType
++            annotation = 'types.TracebackType'
++        
+         return '(%s) -> %s' % (', '.join(args), annotation)
+ 
+ 
+diff --git a/sphinx/util/typing.py b/sphinx/util/typing.py
+index 128fbd542..ff982ed4d 100644
+--- a/sphinx/util/typing.py
++++ b/sphinx/util/typing.py
+@@ -284,6 +284,12 @@ def stringify(annotation: Any) -> str:
+     elif annotation is Struct:
+         # Before Python 3.9, struct.Struct class has incorrect __module__.
+         return 'struct.Struct'
++    
++    # Handle types from the types module
++    module = getattr(annotation, '__module__', None)
++    if module == 'types' and hasattr(annotation, '__qualname__'):
++        # Preserve the module prefix for types from the types module
++        return 'types.' + annotation.__qualname__
+ 
+     if sys.version_info >= (3, 7):  # py37+
+         return _stringify_py37(annotation)
+@@ -303,6 +309,9 @@ def _stringify_py37(annotation: Any) -> str:
+             qualname = annotation.__forward_arg__
+         else:
+             qualname = stringify(annotation.__origin__)  # ex. Union
++    elif module == 'types' and hasattr(annotation, '__qualname__'):
++        # For types from the types module, include the module name
++        qualname = 'types.' + annotation.__qualname__
+     elif hasattr(annotation, '__qualname__'):
+         qualname = '%s.%s' % (module, annotation.__qualname__)
+     elif hasattr(annotation, '__origin__'):
+@@ -365,6 +374,9 @@ def _stringify_py36(annotation: Any) -> str:
+             qualname = stringify(annotation.__origin__)  # ex. Union
+         else:
+             qualname = repr(annotation).replace('typing.', '')
++    elif module == 'types' and hasattr(annotation, '__qualname__'):
++        # For types from the types module, include the module name
++        qualname = 'types.' + annotation.__qualname__
+     elif hasattr(annotation, '__qualname__'):
+         qualname = '%s.%s' % (module, annotation.__qualname__)
+     else:

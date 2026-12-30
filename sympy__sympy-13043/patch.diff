@@ -1,0 +1,28 @@
+diff --git a/sympy/integrals/intpoly.py b/sympy/integrals/intpoly.py
+index fc72bd206f..4109554dc5 100644
+--- a/sympy/integrals/intpoly.py
++++ b/sympy/integrals/intpoly.py
+@@ -546,9 +546,10 @@ def decompose(expr, separate=False):
+ 
+     Optional Parameters :
+ 
+-    separate : If True then simply return a list of the constituent monomials
+-               If not then break up the polynomial into constituent homogeneous
+-               polynomials.
++    separate : If True then return a sorted list of the constituent monomials
++               (sorted by degree for consistent ordering).
++               If False then break up the polynomial into constituent homogeneous
++               polynomials and return a dictionary with degrees as keys.
+     Examples
+     ========
+     >>> from sympy.abc import x, y
+@@ -593,7 +594,8 @@ def decompose(expr, separate=False):
+         poly_dict[0] = expr
+ 
+     if separate:
+-        return list(poly_dict.values())
++        # Sort by degree (dictionary key) to ensure consistent ordering
++        return [poly_dict[degree] for degree in sorted(poly_dict.keys())]
+     return poly_dict
+ 
+ 

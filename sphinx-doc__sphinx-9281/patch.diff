@@ -1,0 +1,21 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index a415a7074..1a1d9fc6f 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -457,6 +457,16 @@ def object_description(object: Any) -> str:
+         else:
+             return "frozenset({%s})" % ", ".join(object_description(x)
+                                                  for x in sorted_values)
++    # Handle lists and tuples that might contain Enum values
++    if isinstance(object, (list, tuple)):
++        items = ", ".join(object_description(x) for x in object)
++        if isinstance(object, tuple) and len(object) == 1:
++            # Special case for 1-item tuples
++            return "(%s,)" % items
++        return type(object).__name__.replace("'", "") + "(%s)" % items
++    # Handle Enum values specially to produce a cleaner representation
++    if isenumattribute(object):
++        return str(object)
+     try:
+         s = repr(object)
+     except Exception as exc:

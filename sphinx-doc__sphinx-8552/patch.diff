@@ -1,0 +1,54 @@
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index 76db00d98..aa0b93cca 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -193,6 +193,8 @@ class GoogleDocstring:
+                 'warns': self._parse_warns_section,
+                 'yield': self._parse_yields_section,
+                 'yields': self._parse_yields_section,
++                'receive': self._parse_receives_section,
++                'receives': self._parse_receives_section,
+             }  # type: Dict[str, Callable]
+ 
+         self._load_custom_sections()
+@@ -555,6 +557,7 @@ class GoogleDocstring:
+ 
+     def _parse(self) -> None:
+         self._parsed_lines = self._consume_empty()
++        self._parsed_sections = []  # Reset parsed sections
+ 
+         if self._name and self._what in ('attribute', 'data', 'property'):
+             # Implicit stop using StopIteration no longer allowed in
+@@ -576,6 +579,8 @@ class GoogleDocstring:
+                     if _directive_regex.match(section):
+                         lines = [section] + self._consume_to_next_section()
+                     else:
++                        # Track the section
++                        self._parsed_sections.append(section)
+                         lines = self._sections[section.lower()](section)
+                 finally:
+                     self._is_in_section = False
+@@ -756,6 +761,23 @@ class GoogleDocstring:
+         fields = self._consume_returns_section()
+         return self._format_fields(_('Yields'), fields)
+ 
++    def _parse_receives_section(self, section: str) -> List[str]:
++        fields = self._consume_returns_section()
++        # According to the NumpyDoc guidelines, if a docstring includes Receives,
++        # it must also include Yields
++        has_yields = False
++        for section_name in self._parsed_sections:
++            if section_name.lower() in ('yield', 'yields'):
++                has_yields = True
++                break
++        
++        if not has_yields:
++            logger.warning(
++                __('Receives section without Yields section found in %s docstring'),
++                self._name or 'object')
++            
++        return self._format_fields(_('Receives'), fields)
++
+     def _partition_field_on_colon(self, line: str) -> Tuple[str, str, str]:
+         before_colon = []
+         after_colon = []

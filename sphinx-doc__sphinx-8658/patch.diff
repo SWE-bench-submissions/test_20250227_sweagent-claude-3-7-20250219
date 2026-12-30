@@ -1,0 +1,191 @@
+diff --git a/sphinx/ext/napoleon/__init__.py b/sphinx/ext/napoleon/__init__.py
+index 5b2715bac..ff3e06396 100644
+--- a/sphinx/ext/napoleon/__init__.py
++++ b/sphinx/ext/napoleon/__init__.py
+@@ -258,6 +258,20 @@ class Config:
+         section. If the entry is a tuple/list/indexed container, the first entry
+         is the name of the section, the second is the section key to emulate.
+ 
++        When a section is aliased to an existing section (like "Parameters"), by default
++        it will be parsed as if it were that section type. If you want to keep the custom
++        section name but use the formatting style of an existing section, use the
++        ``napoleon_custom_section_rename`` option.
++
++    napoleon_custom_section_rename : :obj:`bool` (Defaults to True)
++        If True (the default), aliased custom sections will be renamed to the
++        section they're aliased to. If False, custom sections will keep their
++        name but be formatted like the section they're aliased to. For example,
++        if ``napoleon_custom_sections = [("Side Effects", "Parameters")]`` and
++        ``napoleon_custom_section_rename = False``, the "Side Effects" section will
++        be formatted like the "Parameters" section but will still be called
++        "Side Effects".
++
+     napoleon_attr_annotations : :obj:`bool` (Defaults to True)
+         Use the type annotations of class attributes that are documented in the docstring
+         but do not have a type in the docstring.
+@@ -279,6 +293,7 @@ class Config:
+         'napoleon_preprocess_types': (False, 'env'),
+         'napoleon_type_aliases': (None, 'env'),
+         'napoleon_custom_sections': (None, 'env'),
++        'napoleon_custom_section_rename': (True, 'env'),
+         'napoleon_attr_annotations': (True, 'env'),
+     }
+ 
+diff --git a/sphinx/ext/napoleon/docstring.py b/sphinx/ext/napoleon/docstring.py
+index 141be022e..311ec962d 100644
+--- a/sphinx/ext/napoleon/docstring.py
++++ b/sphinx/ext/napoleon/docstring.py
+@@ -517,6 +517,29 @@ class GoogleDocstring:
+                 next_indent = self._get_indent(line)
+                 break
+         return next_indent > indent
++        
++    def _is_field(self, line: str) -> bool:
++        """Check if a line looks like a field (name and type).
++        
++        Args:
++            line: The line to check
++            
++        Returns:
++            True if the line looks like a field, False otherwise
++        """
++        if not line:
++            return False
++        
++        # Check if the line matches the field pattern (name and optional type)
++        field_match = self._name_rgx.match(line.strip())
++        if field_match:
++            return True
++            
++        # Check for the pattern "name (type): description"
++        if "(" in line and ")" in line and ":" in line:
++            return True
++            
++        return False
+ 
+     def _is_section_header(self) -> bool:
+         section = self._line_iter.peek().lower()
+@@ -551,9 +574,44 @@ class GoogleDocstring:
+                     # otherwise, assume entry is container;
+                     # [0] is new section, [1] is the section to alias.
+                     # in the case of key mismatch, just handle as generic section.
+-                    self._sections[entry[0].lower()] = \
+-                        self._sections.get(entry[1].lower(),
+-                                           self._parse_custom_generic_section)
++                    if self._config.napoleon_custom_section_rename:
++                        # Original behavior: use the target section's parser directly
++                        self._sections[entry[0].lower()] = \
++                            self._sections.get(entry[1].lower(),
++                                               self._parse_custom_generic_section)
++                    else:
++                        # New behavior: use our custom styled section parser
++                        # This will format the section like the target style but keep the original name
++                        section_name = entry[0]
++                        style = entry[1]
++                        
++                        # Create a wrapper function that will call our custom styled section parser
++                        def make_styled_section_parser(section_name, style):
++                            def wrapper(section):
++                                # For Google-style docstrings
++                                if isinstance(self, GoogleDocstring):
++                                    return self._parse_custom_styled_section(section_name, style)
++                                # For NumPy-style docstrings
++                                elif isinstance(self, NumpyDocstring):
++                                    # Handle NumPy-style docstrings differently
++                                    if style.lower() == "parameters":
++                                        # Parse as fields
++                                        fields = self._consume_fields()
++                                        return self._format_fields(_(section_name), fields)
++                                    elif style.lower() == "returns":
++                                        # Parse as returns
++                                        fields = self._consume_returns_section()
++                                        return self._format_fields(_(section_name), fields)
++                                    else:
++                                        # Fall back to generic section
++                                        return self._parse_generic_section(section_name, False)
++                                else:
++                                    # Fall back to generic section for unknown docstring types
++                                    return self._parse_generic_section(section_name, False)
++                            return wrapper
++                        
++                        # Register the wrapper function
++                        self._sections[section_name.lower()] = make_styled_section_parser(section_name, style)
+ 
+     def _parse(self) -> None:
+         self._parsed_lines = self._consume_empty()
+@@ -640,6 +698,75 @@ class GoogleDocstring:
+     def _parse_custom_generic_section(self, section: str) -> List[str]:
+         # for now, no admonition for simple custom sections
+         return self._parse_generic_section(section, False)
++        
++    def _parse_custom_styled_section(self, section: str, style: str) -> List[str]:
++        """Parse a custom section with a specific style.
++        
++        Args:
++            section: The name of the custom section
++            style: The style to use (e.g., "Parameters", "Returns")
++            
++        Returns:
++            The formatted section
++        """
++        if style.lower() == "parameters":
++            # Get the content of the section
++            lines = self._strip_empty(self._consume_to_next_section())
++            lines = self._dedent(lines)
++            
++            # Check if the content looks like parameters
++            if lines and any("(" in line and ")" in line and ":" in line for line in lines):
++                # If it looks like parameters with types, parse it manually
++                fields = []
++                for line in lines:
++                    if "(" in line and ")" in line and ":" in line:
++                        # Parse the field in format "name (type): description"
++                        parts = line.split(":", 1)
++                        name_type = parts[0].strip()
++                        desc = parts[1].strip() if len(parts) > 1 else ""
++                        
++                        # Extract name and type
++                        type_start = name_type.find("(")
++                        type_end = name_type.rfind(")")
++                        if type_start > 0 and type_end > type_start:
++                            name = name_type[:type_start].strip()
++                            type_ = name_type[type_start+1:type_end].strip()
++                            fields.append((name, type_, [desc] if desc else []))
++                        else:
++                            # Fallback if we can't parse properly
++                            fields.append((name_type, "", [desc] if desc else []))
++                    else:
++                        # Add to the description of the last field
++                        if fields:
++                            fields[-1][2].append(line)
++                
++                # Format the fields
++                if self._config.napoleon_use_param:
++                    return self._format_docutils_params(fields)
++                else:
++                    return self._format_fields(_(section), fields)
++            else:
++                # If it doesn't look like parameters, format each line as a param
++                result = []
++                for line in lines:
++                    result.append(f":param {line}:")
++                return result
++        elif style.lower() == "returns":
++            # Get the content of the section
++            lines = self._strip_empty(self._consume_to_next_section())
++            lines = self._dedent(lines)
++            
++            # Format as a single return
++            if lines:
++                result = [f":returns: {' '.join(lines)}"]
++                if self._config.napoleon_use_rtype:
++                    result.append(f":rtype: {lines[0].split(':')[0].strip() if ':' in lines[0] else ''}")
++                return result
++            else:
++                return []
++        else:
++            # For other styles, fall back to generic section
++            return self._parse_generic_section(section, False)
+ 
+     def _parse_usage_section(self, section: str) -> List[str]:
+         header = ['.. rubric:: Usage:', '']

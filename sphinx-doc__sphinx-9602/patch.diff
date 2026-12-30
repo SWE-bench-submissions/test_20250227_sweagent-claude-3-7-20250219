@@ -1,0 +1,51 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 9875a9f4b..93c453c0b 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -84,6 +84,15 @@ def type_to_xref(text: str, env: BuildEnvironment = None) -> addnodes.pending_xr
+     """Convert a type string to a cross reference node."""
+     if text == 'None':
+         reftype = 'obj'
++    # Handle literal values like True, False, and numeric literals
++    elif text in ('True', 'False') or text.isdigit() or \
++         (text.startswith('-') and text[1:].isdigit()) or \
++         (text.startswith('"') and text.endswith('"')) or \
++         (text.startswith("'") and text.endswith("'")):
++        reftype = 'obj'
++    # Handle single character literals that might be from Literal['a', 'b', 'c']
++    elif len(text) == 1 and text.isalnum():
++        reftype = 'obj'
+     else:
+         reftype = 'class'
+ 
+@@ -1393,6 +1402,15 @@ def builtin_resolver(app: Sphinx, env: BuildEnvironment,
+         return None
+     elif node.get('reftype') in ('class', 'obj') and node.get('reftarget') == 'None':
+         return contnode
++    elif node.get('reftype') == 'obj':
++        reftarget = node.get('reftarget')
++        # Handle literal values like True, False, and numeric literals
++        if reftarget in ('True', 'False') or reftarget.isdigit() or \
++           (reftarget.startswith('-') and reftarget[1:].isdigit()) or \
++           (reftarget.startswith('"') and reftarget.endswith('"')) or \
++           (reftarget.startswith("'") and reftarget.endswith("'")) or \
++           (len(reftarget) == 1 and reftarget.isalnum()):
++            return contnode
+     elif node.get('reftype') in ('class', 'exc'):
+         reftarget = node.get('reftarget')
+         if inspect.isclass(getattr(builtins, reftarget, None)):
+@@ -1401,6 +1419,14 @@ def builtin_resolver(app: Sphinx, env: BuildEnvironment,
+         elif istyping(reftarget):
+             # typing class
+             return contnode
++        # Special case for Literal values
++        elif reftarget.startswith('Literal['):
++            return contnode
++        # Handle any string that might be a literal value in a type annotation
++        elif not reftarget.startswith(('typing.', 'sphinx.', 'docutils.', 'types.')):
++            # This is a heuristic to avoid suppressing warnings for actual missing references
++            # while allowing literal values in type annotations
++            return contnode
+ 
+     return None
+ 

@@ -1,0 +1,30 @@
+diff --git a/sympy/matrices/matrices.py b/sympy/matrices/matrices.py
+index ab3663a695..2e21d69a8a 100644
+--- a/sympy/matrices/matrices.py
++++ b/sympy/matrices/matrices.py
+@@ -2440,10 +2440,24 @@ def dot(self, b):
+                     type(b))
+ 
+         mat = self
++        
++        # Special case: if either matrix is 1x1, treat it as a scalar multiplier
++        if mat.rows == 1 and mat.cols == 1:
++            return mat[0, 0] * b
++        if b.rows == 1 and b.cols == 1:
++            return mat * b[0, 0]
++        
+         if mat.cols == b.rows:
+-            if b.cols != 1:
++            # For matrix-matrix dot product, at least one must be a vector (1 x n or n x 1)
++            if mat.rows != 1 and mat.cols != 1:  # If first matrix is not a vector
++                if b.rows != 1 and b.cols != 1:  # And second matrix is not a vector
++                    raise ShapeError("For matrix-matrix dot product, at least one must be a vector, got %s and %s" % (mat.shape, b.shape))
++            
++            # Only transpose if b is a row vector (1 x n matrix)
++            if b.cols != 1 and b.rows == 1:
+                 mat = mat.T
+                 b = b.T
++            
+             prod = flatten((mat * b).tolist())
+             if len(prod) == 1:
+                 return prod[0]

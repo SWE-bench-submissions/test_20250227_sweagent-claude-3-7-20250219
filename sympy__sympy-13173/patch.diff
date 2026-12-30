@@ -1,0 +1,25 @@
+diff --git a/sympy/polys/polytools.py b/sympy/polys/polytools.py
+index ff6fedc17b..21a2fff769 100644
+--- a/sympy/polys/polytools.py
++++ b/sympy/polys/polytools.py
+@@ -4389,6 +4389,9 @@ def degree(f, gen=0):
+ 
+     The degree of 0 is negative infinity.
+ 
++    For multivariate expressions, the generator must be specified explicitly
++    to avoid ambiguity.
++
+     Examples
+     ========
+ 
+@@ -4420,6 +4423,10 @@ def degree(f, gen=0):
+     if isNum:
+         return S.Zero if f else S.NegativeInfinity
+ 
++    # For multivariate polynomials, require explicit generator specification
++    if len(p.gens) > 1 and sympify(gen, strict=True).is_Number:
++        raise ValueError("For multivariate expressions, the generator must be specified explicitly to avoid ambiguity.")
++
+     if not sympify(gen, strict=True).is_Number:
+         if f.is_Poly and gen not in p.gens:
+             # try recast without explicit gens

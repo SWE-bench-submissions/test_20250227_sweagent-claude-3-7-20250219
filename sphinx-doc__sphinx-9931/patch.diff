@@ -1,0 +1,41 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index bcf312d7e..6bfc58e68 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -104,13 +104,19 @@ def type_to_xref(target: str, env: BuildEnvironment = None) -> addnodes.pending_
+     else:
+         text = target
+ 
+-    if env.config.python_use_unqualified_type_names:
++    # Apply add_module_names config to type annotations
++    if env and hasattr(env.config, 'add_module_names') and not env.config.add_module_names:
++        # If add_module_names is False, use the short name (without module prefix)
++        shortname = text.split('.')[-1]
++        contnodes: List[Node] = [pending_xref_condition('', shortname, condition='resolved'),
++                                 pending_xref_condition('', text, condition='*')]
++    elif env and env.config.python_use_unqualified_type_names:
+         # Note: It would be better to use qualname to describe the object to support support
+         # nested classes.  But python domain can't access the real python object because this
+         # module should work not-dynamically.
+         shortname = text.split('.')[-1]
+-        contnodes: List[Node] = [pending_xref_condition('', shortname, condition='resolved'),
+-                                 pending_xref_condition('', text, condition='*')]
++        contnodes = [pending_xref_condition('', shortname, condition='resolved'),
++                     pending_xref_condition('', text, condition='*')]
+     else:
+         contnodes = [nodes.Text(text)]
+ 
+@@ -123,7 +129,12 @@ def _parse_annotation(annotation: str, env: BuildEnvironment = None) -> List[Nod
+     """Parse type annotation."""
+     def unparse(node: ast.AST) -> List[Node]:
+         if isinstance(node, ast.Attribute):
+-            return [nodes.Text("%s.%s" % (unparse(node.value)[0], node.attr))]
++            # Check if we should use fully qualified names
++            if env and hasattr(env.config, 'add_module_names') and not env.config.add_module_names:
++                # If add_module_names is False, just return the attribute name
++                return [nodes.Text(node.attr)]
++            else:
++                return [nodes.Text("%s.%s" % (unparse(node.value)[0], node.attr))]
+         elif isinstance(node, ast.BinOp):
+             result: List[Node] = unparse(node.left)
+             result.extend(unparse(node.op))

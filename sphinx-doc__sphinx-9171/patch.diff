@@ -1,0 +1,26 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index c64496139..236e25864 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1433,6 +1433,7 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         'exclude-members': exclude_members_option,
+         'private-members': members_option, 'special-members': members_option,
+         'class-doc-from': class_doc_from_option,
++        'no-signature': bool_option,  # Don't show constructor signature in class header
+     }
+ 
+     _signature_class: Any = None
+@@ -1537,6 +1538,13 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         return None, None, None
+ 
+     def format_args(self, **kwargs: Any) -> str:
++        # If no-signature option is set, don't show the constructor signature
++        # This is useful when you want to document the constructor separately
++        # with automethod, or when you have an overloaded __call__ method
++        # that would make the signature confusing
++        if 'no-signature' in self.options:
++            return ''
++
+         if self.config.autodoc_typehints in ('none', 'description'):
+             kwargs.setdefault('show_annotation', False)
+ 

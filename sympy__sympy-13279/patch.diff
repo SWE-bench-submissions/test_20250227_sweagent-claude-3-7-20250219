@@ -1,0 +1,70 @@
+diff --git a/sympy/core/add.py b/sympy/core/add.py
+index de67b22fcf..f7f275a322 100644
+--- a/sympy/core/add.py
++++ b/sympy/core/add.py
+@@ -92,6 +92,7 @@ def flatten(cls, seq):
+         """
+         from sympy.calculus.util import AccumBounds
+         from sympy.matrices.expressions import MatrixExpr
++        from sympy.matrices.matrices import MatrixBase
+         rv = None
+         if len(seq) == 2:
+             a, b = seq
+@@ -143,7 +144,7 @@ def flatten(cls, seq):
+                 coeff = o.__add__(coeff)
+                 continue
+ 
+-            elif isinstance(o, MatrixExpr):
++            elif isinstance(o, (MatrixExpr, MatrixBase)):
+                 coeff = o.__add__(coeff)
+                 continue
+ 
+diff --git a/sympy/core/mul.py b/sympy/core/mul.py
+index abfded29f2..cf35a4a9f1 100644
+--- a/sympy/core/mul.py
++++ b/sympy/core/mul.py
+@@ -588,6 +588,14 @@ def _handle_for_oo(c_part, coeff_sign):
+             # is infinity
+             if any(c.is_finite == False for c in c_part):
+                 return [S.NaN], [], order_symbols
++                
++            # Check if any of the factors is a Matrix
++            from sympy.matrices.matrices import MatrixBase
++            for arg in seq:
++                if isinstance(arg, MatrixBase):
++                    # If we have a matrix, return a zero matrix of the same shape
++                    return [arg * 0], [], order_symbols
++                    
+             return [coeff], [], order_symbols
+ 
+         # check for straggling Numbers that were produced
+@@ -1336,6 +1344,7 @@ def _eval_subs(self, old, new):
+         from sympy.ntheory.factor_ import multiplicity
+         from sympy.simplify.powsimp import powdenest
+         from sympy.simplify.radsimp import fraction
++        from sympy.core.numbers import Zero
+ 
+         if not old.is_Mul:
+             return None
+diff --git a/sympy/matrices/common.py b/sympy/matrices/common.py
+index 7ef51bc847..8d1cfc4337 100644
+--- a/sympy/matrices/common.py
++++ b/sympy/matrices/common.py
+@@ -1960,8 +1960,15 @@ def __add__(self, other):
+         # Matrix-like objects can be passed to CommonMatrix routines directly.
+         if getattr(other, 'is_MatrixLike', False):
+             return MatrixArithmetic._eval_add(self, other)
+-
+-        raise TypeError('cannot add %s and %s' % (type(self), type(other)))
++            
++        # Handle scalar addition - create a matrix of the same shape with the scalar added to each element
++        from sympy.core.numbers import Zero
++        if other == 0 or other is Zero():
++            return self.copy()
++        
++        return self.applyfunc(lambda x: x + other)
++
++        #raise TypeError('cannot add %s and %s' % (type(self), type(other)))
+ 
+     @call_highest_priority('__rdiv__')
+     def __div__(self, other):

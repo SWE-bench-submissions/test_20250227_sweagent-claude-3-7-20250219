@@ -1,0 +1,32 @@
+diff --git a/sympy/printing/repr.py b/sympy/printing/repr.py
+index 132fff96f4..c1625900be 100644
+--- a/sympy/printing/repr.py
++++ b/sympy/printing/repr.py
+@@ -173,6 +173,10 @@ def _print_tuple(self, expr):
+     def _print_WildFunction(self, expr):
+         return "%s('%s')" % (expr.__class__.__name__, expr.name)
+ 
++    def _print_AccumulationBounds(self, i):
++        return "%s(%s, %s)" % (i.__class__.__name__,
++            self._print(i.min), self._print(i.max))
++
+     def _print_AlgebraicNumber(self, expr):
+         return "%s(%s, %s)" % (expr.__class__.__name__,
+             self._print(expr.root), self._print(expr.coeffs()))
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index 425f855860..710ad0211c 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -194,11 +194,7 @@ def _print_Interval(self, i):
+         return fin.format(**{'a': a, 'b': b, 'm': m})
+ 
+     def _print_AccumulationBounds(self, i):
+-        left = '<'
+-        right = '>'
+-
+-        return "%s%s, %s%s" % \
+-                (left, self._print(i.min), self._print(i.max), right)
++        return "AccumBounds(%s, %s)" % (self._print(i.min), self._print(i.max))
+ 
+     def _print_Inverse(self, I):
+         return "%s^-1" % self.parenthesize(I.arg, PRECEDENCE["Pow"])

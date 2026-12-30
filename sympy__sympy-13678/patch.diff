@@ -1,0 +1,1692 @@
+diff --git a/apply_patches.py b/apply_patches.py
+new file mode 100644
+index 0000000000..096ad668f8
+--- /dev/null
++++ b/apply_patches.py
+@@ -0,0 +1,62 @@
++#!/usr/bin/env python3
++
++# This script applies the patches to the SymPy codebase
++
++import sys
++import os
++from implementation import *
++
++# Import the modules we need to patch
++sys.path.insert(0, '/testbed')
++from sympy.functions.elementary.hyperbolic import sinh, cosh, tanh, ReciprocalHyperbolicFunction
++from sympy.functions.elementary.trigonometric import sin, cos, ReciprocalTrigonometricFunction, asin, asec, acot
++
++# Apply the patches
++sinh._eval_is_real = sinh_is_real
++cosh._eval_is_real = cosh_is_real
++tanh._eval_is_real = tanh_is_real
++ReciprocalHyperbolicFunction._eval_is_real = recip_hyp_is_real
++
++sin._eval_is_real = sin_is_real
++cos._eval_is_real = cos_is_real
++ReciprocalTrigonometricFunction._eval_is_real = recip_trig_is_real
++asin._eval_is_real = asin_is_real
++asec._eval_is_real = asec_is_real
++acot._eval_is_negative = acot_is_negative
++acot._eval_is_real = acot_is_real
++
++print("Patches applied successfully!")
++
++# Now let's test the functions
++from sympy import Symbol
++
++# Create test symbols
++z = Symbol('z', real=False)
++x_pos = Symbol('x', positive=True)
++x_neg = Symbol('x', negative=True)
++
++# Test the functions
++print("\nTesting functions:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++# Test sech and csch
++from sympy import sech, csch
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++
++# Test sec and csc
++from sympy import sec, csc
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++
++print("\nExpected results:")
++print("All should be None except acot(x_neg).is_negative which should be True")
+\ No newline at end of file
+diff --git a/debug_issue.py b/debug_issue.py
+new file mode 100644
+index 0000000000..d9ce8f6569
+--- /dev/null
++++ b/debug_issue.py
+@@ -0,0 +1,24 @@
++from sympy import Symbol, sinh, cosh, tanh, sech, csch, sin, cos, sec, csc, asin, asec, acot
++
++# Create a symbol with real=False
++z = Symbol('z', real=False)
++print(f"z.is_real = {z.is_real}")
++
++# Test a function
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++
++# Let's check the implementation of _eval_is_real in sinh
++print("\nChecking implementation:")
++arg = z
++print(f"arg.is_real = {arg.is_real}")
++print(f"arg.is_real is None = {arg.is_real is None}")
++print(f"arg.is_real is False = {arg.is_real is False}")
++
++# Let's try a different approach
++print("\nTrying a different approach:")
++if arg.is_real is None:
++    print("arg.is_real is None - this branch should execute")
++elif arg.is_real is False:
++    print("arg.is_real is False - this branch should not execute")
++else:
++    print("Neither None nor False")
+\ No newline at end of file
+diff --git a/fix_all.py b/fix_all.py
+new file mode 100644
+index 0000000000..393dbaed3a
+--- /dev/null
++++ b/fix_all.py
+@@ -0,0 +1,141 @@
++#!/usr/bin/env python3
++
++# First, let's fix the hyperbolic functions
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'r') as f:
++    content = f.read()
++
++# Fix sinh._eval_is_real
++sinh_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class sinh(HyperbolicFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + sinh_real_method + content[end_index:]
++
++# Fix cosh._eval_is_real
++cosh_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class cosh(HyperbolicFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + cosh_real_method + content[end_index:]
++
++# Fix tanh._eval_is_real
++tanh_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class tanh(HyperbolicFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + tanh_real_method + content[end_index:]
++
++# Fix ReciprocalHyperbolicFunction._eval_is_real
++recip_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else self._reciprocal_of(arg).is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class ReciprocalHyperbolicFunction(HyperbolicFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + recip_real_method + content[end_index:]
++
++# Write the fixed content back to the file
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'w') as f:
++    f.write(content)
++
++print("Hyperbolic functions fixed.")
++
++# Now, let's fix the trigonometric functions
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Fix sin._eval_is_real
++sin_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class sin(TrigonometricFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + sin_real_method + content[end_index:]
++
++# Fix cos._eval_is_real
++cos_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class cos(TrigonometricFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + cos_real_method + content[end_index:]
++
++# Fix tan._eval_is_real
++tan_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class tan(TrigonometricFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + tan_real_method + content[end_index:]
++
++# Fix cot._eval_is_real
++cot_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class cot(TrigonometricFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++content = content[:start_index] + cot_real_method + content[end_index:]
++
++# Fix ReciprocalTrigonometricFunction._eval_is_real
++recip_trig_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else self._reciprocal_of(arg)._eval_is_real()
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class ReciprocalTrigonometricFunction(TrigonometricFunction):'))
++end_index = content.find('def _eval_is_finite', start_index)
++content = content[:start_index] + recip_trig_real_method + content[end_index-4:]
++
++# Fix asin._eval_is_real
++asin_real_method = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if not x.is_real:
++            return None
++        return x.is_real and (1 - abs(x)).is_nonnegative
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class asin(InverseTrigonometricFunction):'))
++end_index = content.find('    def _eval_rewrite_as_log', start_index)
++content = content[:start_index] + asin_real_method + content[end_index:]
++
++# Fix asec._eval_is_real
++asec_real_method = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if not x.is_real:
++            return None
++        if x.is_real is False:
++            return False
++        return (x - 1).is_nonnegative or (-x - 1).is_nonnegative
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class asec(InverseTrigonometricFunction):'))
++end_index = content.find('    def _eval_rewrite_as_log', start_index)
++content = content[:start_index] + asec_real_method + content[end_index:]
++
++# Add _eval_is_negative method to acot
++acot_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++        
++    def _eval_is_negative(self):
++        arg = self.args[0]
++        if arg.is_negative:
++            return True
++        return None
++'''
++start_index = content.find('    def _eval_is_real(self):', content.find('class acot(InverseTrigonometricFunction):'))
++end_index = content.find('    def _eval_aseries', start_index)
++content = content[:start_index] + acot_real_method + content[end_index:]
++
++# Write the fixed content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(content)
++
++print("Trigonometric functions fixed.")
+\ No newline at end of file
+diff --git a/fix_asin.py b/fix_asin.py
+new file mode 100644
+index 0000000000..3595165357
+--- /dev/null
++++ b/fix_asin.py
+@@ -0,0 +1,60 @@
++#!/usr/bin/env python3
++
++# This script fixes the asin._eval_is_real method
++
++import re
++
++# Function to update a method in a file
++def update_method(file_path, class_name, method_name, new_code):
++    with open(file_path, 'r') as f:
++        content = f.read()
++    
++    # Find the class definition
++    class_pattern = f"class {class_name}("
++    class_pos = content.find(class_pattern)
++    if class_pos == -1:
++        print(f"Could not find class {class_name}")
++        return False
++    
++    # Find the method definition within the class
++    method_pattern = f"    def {method_name}(self):"
++    method_pos = content.find(method_pattern, class_pos)
++    if method_pos == -1:
++        print(f"Could not find method {method_name} in class {class_name}")
++        return False
++    
++    # Find the end of the method
++    next_method_pos = content.find("    def ", method_pos + 1)
++    if next_method_pos == -1:
++        # This might be the last method in the class
++        next_class_pos = content.find("class ", method_pos + 1)
++        if next_class_pos == -1:
++            # This might be the last class in the file
++            next_method_pos = len(content)
++        else:
++            next_method_pos = next_class_pos
++    
++    # Replace the method
++    content = content[:method_pos] + new_code + content[next_method_pos:]
++    
++    with open(file_path, 'w') as f:
++        f.write(content)
++    
++    return True
++
++# Update asin._eval_is_real
++trig_path = '/testbed/sympy/functions/elementary/trigonometric.py'
++asin_is_real_code = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is False:
++            return None
++        if x.is_negative or x.is_positive:
++            if (1 - abs(x)).is_nonnegative is False:
++                return False
++            return None
++        return None
++
++'''
++update_method(trig_path, 'asin', '_eval_is_real', asin_is_real_code)
++
++print("asin._eval_is_real fixed.")
+\ No newline at end of file
+diff --git a/fix_asin_direct.py b/fix_asin_direct.py
+new file mode 100644
+index 0000000000..7329e5436a
+--- /dev/null
++++ b/fix_asin_direct.py
+@@ -0,0 +1,62 @@
++#!/usr/bin/env python3
++
++# This script directly modifies the asin._eval_is_real method
++
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    lines = f.readlines()
++
++# Find the asin class
++asin_class_index = -1
++for i, line in enumerate(lines):
++    if 'class asin(InverseTrigonometricFunction):' in line:
++        asin_class_index = i
++        break
++
++if asin_class_index == -1:
++    print("Could not find asin class")
++    exit(1)
++
++# Find the _eval_is_real method
++is_real_index = -1
++for i in range(asin_class_index, len(lines)):
++    if '    def _eval_is_real(self):' in lines[i]:
++        is_real_index = i
++        break
++
++if is_real_index == -1:
++    print("Could not find _eval_is_real method in asin class")
++    exit(1)
++
++# Replace the method
++new_method = [
++    '    def _eval_is_real(self):\n',
++    '        x = self.args[0]\n',
++    '        if x.is_real is False:\n',
++    '            return None\n',
++    '        if x.is_negative or x.is_positive:\n',
++    '            if (1 - abs(x)).is_nonnegative is False:\n',
++    '                return False\n',
++    '            return None\n',
++    '        return None\n',
++    '\n'
++]
++
++# Find the end of the method
++end_index = -1
++for i in range(is_real_index + 1, len(lines)):
++    if lines[i].startswith('    def '):
++        end_index = i
++        break
++
++if end_index == -1:
++    print("Could not find the end of _eval_is_real method in asin class")
++    exit(1)
++
++# Replace the method
++lines[is_real_index:end_index] = new_method
++
++# Write the changes back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.writelines(lines)
++
++print("asin._eval_is_real fixed directly.")
+\ No newline at end of file
+diff --git a/fix_asin_final.py b/fix_asin_final.py
+new file mode 100644
+index 0000000000..54cf2b971e
+--- /dev/null
++++ b/fix_asin_final.py
+@@ -0,0 +1,60 @@
++#!/usr/bin/env python3
++
++# This script directly modifies the asin._eval_is_real method
++
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    lines = f.readlines()
++
++# Find the asin class
++asin_class_index = -1
++for i, line in enumerate(lines):
++    if 'class asin(InverseTrigonometricFunction):' in line:
++        asin_class_index = i
++        break
++
++if asin_class_index == -1:
++    print("Could not find asin class")
++    exit(1)
++
++# Find the _eval_is_real method
++is_real_index = -1
++for i in range(asin_class_index, len(lines)):
++    if '    def _eval_is_real(self):' in lines[i]:
++        is_real_index = i
++        break
++
++if is_real_index == -1:
++    print("Could not find _eval_is_real method in asin class")
++    exit(1)
++
++# Replace the method
++new_method = [
++    '    def _eval_is_real(self):\n',
++    '        x = self.args[0]\n',
++    '        if x.is_real is False:\n',
++    '            return None\n',
++    '        if x.is_real and (1 - abs(x)).is_nonnegative is False:\n',
++    '            return False\n',
++    '        return None\n',
++    '\n'
++]
++
++# Find the end of the method
++end_index = -1
++for i in range(is_real_index + 1, len(lines)):
++    if lines[i].startswith('    def '):
++        end_index = i
++        break
++
++if end_index == -1:
++    print("Could not find the end of _eval_is_real method in asin class")
++    exit(1)
++
++# Replace the method
++lines[is_real_index:end_index] = new_method
++
++# Write the changes back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.writelines(lines)
++
++print("asin._eval_is_real fixed.")
+\ No newline at end of file
+diff --git a/fix_functions.py b/fix_functions.py
+new file mode 100644
+index 0000000000..b2d48f3d5b
+--- /dev/null
++++ b/fix_functions.py
+@@ -0,0 +1,118 @@
++#!/usr/bin/env python3
++
++# Fix the sinh function
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'r') as f:
++    lines = f.readlines()
++
++# Find the sinh._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 220 and i < 240:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the cosh._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 380 and i < 390:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the tanh._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 520 and i < 540:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the ReciprocalHyperbolicFunction._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 730 and i < 740:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else self._reciprocal_of(arg).is_real\n'
++        break
++
++# Write the changes back to the file
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'w') as f:
++    f.writelines(lines)
++
++print("Hyperbolic functions fixed.")
++
++# Now fix the trigonometric functions
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    lines = f.readlines()
++
++# Find the sin._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 460 and i < 470:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the cos._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 880 and i < 890:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the tan._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 1170 and i < 1180:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the cot._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 1420 and i < 1440:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        break
++
++# Find the ReciprocalTrigonometricFunction._eval_is_real method and replace it
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 1570 and i < 1580:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else self._reciprocal_of(arg)._eval_is_real()\n'
++        break
++
++# Fix asin._eval_is_real
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 1980 and i < 1990:
++        lines[i+1] = '        x = self.args[0]\n'
++        lines[i+2] = '        if not x.is_real:\n'
++        lines[i+3] = '            return None\n'
++        lines[i+4] = '        return x.is_real and (1 - abs(x)).is_nonnegative\n'
++        break
++
++# Fix asec._eval_is_real
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 2540 and i < 2550:
++        lines[i+1] = '        x = self.args[0]\n'
++        lines[i+2] = '        if not x.is_real:\n'
++        lines[i+3] = '            return None\n'
++        lines[i+4] = '        if x.is_real is False:\n'
++        lines[i+5] = '            return False\n'
++        lines[i+6] = '        return (x - 1).is_nonnegative or (-x - 1).is_nonnegative\n'
++        break
++
++# Add _eval_is_negative method to acot
++for i in range(len(lines)):
++    if '    def _eval_is_real(self):' in lines[i] and i > 2410 and i < 2420:
++        lines[i+1] = '        arg = self.args[0]\n'
++        lines[i+2] = '        return None if not arg.is_real else arg.is_real\n'
++        
++        # Add the _eval_is_negative method
++        lines.insert(i+3, '    def _eval_is_negative(self):\n')
++        lines.insert(i+4, '        arg = self.args[0]\n')
++        lines.insert(i+5, '        if arg.is_negative:\n')
++        lines.insert(i+6, '            return True\n')
++        lines.insert(i+7, '        return None\n')
++        break
++
++# Write the changes back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.writelines(lines)
++
++print("Trigonometric functions fixed.")
+\ No newline at end of file
+diff --git a/fix_hyperbolic.py b/fix_hyperbolic.py
+new file mode 100644
+index 0000000000..2602f519a4
+--- /dev/null
++++ b/fix_hyperbolic.py
+@@ -0,0 +1,155 @@
++#!/usr/bin/env python3
++
++import re
++
++# Read the hyperbolic.py file
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'r') as f:
++    content = f.read()
++
++# Define the pattern to match the is_real methods
++pattern = r'def _eval_is_real\(self\):\s+return self\.args\[0\]\.is_real'
++
++# Define the replacement
++replacement = '''def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is None:
++            return None
++        return arg.is_real'''
++
++# Replace all occurrences
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'w') as f:
++    f.write(modified_content)
++
++# Now do the same for the ReciprocalHyperbolicFunction._eval_is_real method
++pattern = r'def _eval_is_real\(self\):\s+return self\._reciprocal_of\(self\.args\[0\]\)\.is_real'
++replacement = '''def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is None:
++            return None
++        return self._reciprocal_of(self.args[0]).is_real'''
++
++# Read the file again (with our previous changes)
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'r') as f:
++    content = f.read()
++
++# Replace the pattern
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/hyperbolic.py', 'w') as f:
++    f.write(modified_content)
++
++print("Hyperbolic functions fixed.")
++
++# Now fix the trigonometric functions
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Define the pattern to match the is_real methods for sin, cos, etc.
++pattern = r'def _eval_is_real\(self\):\s+return self\.args\[0\]\.is_real'
++
++# Define the replacement
++replacement = '''def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is None:
++            return None
++        return arg.is_real'''
++
++# Replace all occurrences
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(modified_content)
++
++# Fix the ReciprocalTrigonometricFunction._eval_is_real method
++pattern = r'def _eval_is_real\(self\):\s+return self\._reciprocal_of\(self\.args\[0\]\)\._eval_is_real\(\)'
++replacement = '''def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is None:
++            return None
++        return self._reciprocal_of(self.args[0])._eval_is_real()'''
++
++# Read the file again (with our previous changes)
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Replace the pattern
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(modified_content)
++
++# Fix asin._eval_is_real
++pattern = r'def _eval_is_real\(self\):\s+x = self\.args\[0\]\s+return x\.is_real and \(1 - abs\(x\)\)\.is_nonnegative'
++replacement = '''def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is None:
++            return None
++        return x.is_real and (1 - abs(x)).is_nonnegative'''
++
++# Read the file again (with our previous changes)
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Replace the pattern
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(modified_content)
++
++# Fix asec._eval_is_real
++pattern = r'def _eval_is_real\(self\):\s+x = self\.args\[0\]\s+if x\.is_real is False:\s+return False\s+return \(x - 1\)\.is_nonnegative or \(-x - 1\)\.is_nonnegative'
++replacement = '''def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is None:
++            return None
++        if x.is_real is False:
++            return False
++        return (x - 1).is_nonnegative or (-x - 1).is_nonnegative'''
++
++# Read the file again (with our previous changes)
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Replace the pattern
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(modified_content)
++
++# Add _eval_is_negative method to acot
++pattern = r'def _eval_is_real\(self\):\s+return self\.args\[0\]\.is_real\s+'
++replacement = '''def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is None:
++            return None
++        return arg.is_real
++        
++    def _eval_is_negative(self):
++        arg = self.args[0]
++        if arg.is_real is None:
++            return None
++        if arg.is_negative:
++            return True
++        
++    '''
++
++# Read the file again (with our previous changes)
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Replace the pattern
++modified_content = re.sub(pattern, replacement, content)
++
++# Write the modified content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(modified_content)
++
++print("Trigonometric functions fixed.")
+\ No newline at end of file
+diff --git a/fix_sin.py b/fix_sin.py
+new file mode 100644
+index 0000000000..8393209515
+--- /dev/null
++++ b/fix_sin.py
+@@ -0,0 +1,22 @@
++#!/usr/bin/env python3
++
++# Read the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'r') as f:
++    content = f.read()
++
++# Fix the sin._eval_is_real method
++sin_real_method = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        return None if not arg.is_real else arg.is_real
++'''
++
++# Replace the problematic method
++start_index = content.find('    def _eval_is_real(self):', content.find('class sin(TrigonometricFunction):'))
++end_index = content.find('    def _eval_is_finite(self):', start_index)
++fixed_content = content[:start_index] + sin_real_method + content[end_index:]
++
++# Write the fixed content back to the file
++with open('/testbed/sympy/functions/elementary/trigonometric.py', 'w') as f:
++    f.write(fixed_content)
++
++print("sin._eval_is_real fixed.")
+\ No newline at end of file
+diff --git a/implementation.py b/implementation.py
+new file mode 100644
+index 0000000000..b431893c8a
+--- /dev/null
++++ b/implementation.py
+@@ -0,0 +1,73 @@
++#!/usr/bin/env python3
++
++# This file contains the implementation of the functions that need to be modified
++
++# Hyperbolic functions
++def sinh_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return arg.is_real
++
++def cosh_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return arg.is_real
++
++def tanh_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return arg.is_real
++
++def recip_hyp_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return self._reciprocal_of(self.args[0]).is_real
++
++# Trigonometric functions
++def sin_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return arg.is_real
++
++def cos_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return arg.is_real
++
++def recip_trig_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return None
++
++def asin_is_real(self):
++    x = self.args[0]
++    if x.is_real is False:
++        return None
++    return x.is_real and (1 - abs(x)).is_nonnegative
++
++def asec_is_real(self):
++    x = self.args[0]
++    if x.is_real is False:
++        return None
++    if x.is_real is False:
++        return False
++    return (x - 1).is_nonnegative or (-x - 1).is_nonnegative
++
++def acot_is_negative(self):
++    arg = self.args[0]
++    if arg.is_negative:
++        return True
++    return None
++
++def acot_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return arg.is_real
+\ No newline at end of file
+diff --git a/modify_source.py b/modify_source.py
+new file mode 100644
+index 0000000000..25859f8d69
+--- /dev/null
++++ b/modify_source.py
+@@ -0,0 +1,221 @@
++#!/usr/bin/env python3
++
++# This script directly modifies the source files to implement the changes
++
++import re
++
++# Function to update a method in a file
++def update_method(file_path, class_name, method_name, new_code):
++    with open(file_path, 'r') as f:
++        content = f.read()
++    
++    # Find the class definition
++    class_pattern = f"class {class_name}("
++    class_pos = content.find(class_pattern)
++    if class_pos == -1:
++        print(f"Could not find class {class_name}")
++        return False
++    
++    # Find the method definition within the class
++    method_pattern = f"    def {method_name}(self):"
++    method_pos = content.find(method_pattern, class_pos)
++    if method_pos == -1:
++        # If the method doesn't exist, we'll add it
++        if method_name == "_eval_is_negative":
++            # Find a good place to add the method (after _eval_is_real)
++            real_method_pos = content.find("    def _eval_is_real(self):", class_pos)
++            if real_method_pos == -1:
++                print(f"Could not find _eval_is_real method in class {class_name}")
++                return False
++            
++            # Find the end of the _eval_is_real method
++            next_method_pos = content.find("    def ", real_method_pos + 1)
++            if next_method_pos == -1:
++                print(f"Could not find the end of _eval_is_real method in class {class_name}")
++                return False
++            
++            # Insert the new method
++            content = content[:next_method_pos] + new_code + content[next_method_pos:]
++            with open(file_path, 'w') as f:
++                f.write(content)
++            return True
++        else:
++            print(f"Could not find method {method_name} in class {class_name}")
++            return False
++    
++    # Find the end of the method
++    next_method_pos = content.find("    def ", method_pos + 1)
++    if next_method_pos == -1:
++        # This might be the last method in the class
++        next_class_pos = content.find("class ", method_pos + 1)
++        if next_class_pos == -1:
++            # This might be the last class in the file
++            next_method_pos = len(content)
++        else:
++            next_method_pos = next_class_pos
++    
++    # Replace the method
++    content = content[:method_pos] + new_code + content[next_method_pos:]
++    
++    with open(file_path, 'w') as f:
++        f.write(content)
++    
++    return True
++
++# Update the hyperbolic functions
++hyperbolic_path = '/testbed/sympy/functions/elementary/hyperbolic.py'
++
++# Update sinh._eval_is_real
++sinh_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(hyperbolic_path, 'sinh', '_eval_is_real', sinh_is_real_code)
++
++# Update cosh._eval_is_real
++cosh_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(hyperbolic_path, 'cosh', '_eval_is_real', cosh_is_real_code)
++
++# Update tanh._eval_is_real
++tanh_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(hyperbolic_path, 'tanh', '_eval_is_real', tanh_is_real_code)
++
++# Update ReciprocalHyperbolicFunction._eval_is_real
++recip_hyp_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return self._reciprocal_of(self.args[0]).is_real
++
++'''
++update_method(hyperbolic_path, 'ReciprocalHyperbolicFunction', '_eval_is_real', recip_hyp_is_real_code)
++
++# Update the trigonometric functions
++trig_path = '/testbed/sympy/functions/elementary/trigonometric.py'
++
++# Update sin._eval_is_real
++sin_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(trig_path, 'sin', '_eval_is_real', sin_is_real_code)
++
++# Update cos._eval_is_real
++cos_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(trig_path, 'cos', '_eval_is_real', cos_is_real_code)
++
++# Update ReciprocalTrigonometricFunction._eval_is_real
++recip_trig_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return self._reciprocal_of(self.args[0])._eval_is_real()
++
++'''
++update_method(trig_path, 'ReciprocalTrigonometricFunction', '_eval_is_real', recip_trig_is_real_code)
++
++# Update asin._eval_is_real
++asin_is_real_code = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is False:
++            return None
++        if x.is_real and (1 - abs(x)).is_nonnegative is False:
++            return False
++        return None
++
++'''
++update_method(trig_path, 'asin', '_eval_is_real', asin_is_real_code)
++
++# Update asec._eval_is_real
++asec_is_real_code = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is False:
++            return None
++        if x.is_real is False:
++            return False
++        return (x - 1).is_nonnegative or (-x - 1).is_nonnegative
++
++'''
++update_method(trig_path, 'asec', '_eval_is_real', asec_is_real_code)
++
++# Add _eval_is_negative method to acot
++acot_is_negative_code = '''    def _eval_is_negative(self):
++        arg = self.args[0]
++        if arg.is_negative:
++            return True
++        return None
++
++'''
++update_method(trig_path, 'acot', '_eval_is_negative', acot_is_negative_code)
++
++# Update acot._eval_is_real
++acot_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(trig_path, 'acot', '_eval_is_real', acot_is_real_code)
++
++print("Source files updated successfully!")
++
++# Now let's create a test script
++test_script = '''#!/usr/bin/env python3
++
++from sympy import Symbol, sinh, cosh, tanh, sech, csch, sin, cos, sec, csc, asin, asec, acot
++
++# Create test symbols
++z = Symbol('z', real=False)
++x_pos = Symbol('x', positive=True)
++x_neg = Symbol('x', negative=True)
++
++# Test the functions
++print("Testing functions:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++print("\\nExpected results:")
++print("All should be None except acot(x_neg).is_negative which should be True")
++'''
++
++with open('/testbed/test_modified.py', 'w') as f:
++    f.write(test_script)
++
++print("Test script created at /testbed/test_modified.py")
+\ No newline at end of file
+diff --git a/patch_asin.py b/patch_asin.py
+new file mode 100644
+index 0000000000..7d4ac6b0dd
+--- /dev/null
++++ b/patch_asin.py
+@@ -0,0 +1,15 @@
++#!/usr/bin/env python3
++
++from sympy.functions.elementary.trigonometric import asin
++
++# Define a new _eval_is_real method for asin
++def new_asin_is_real(self):
++    x = self.args[0]
++    if x.is_real is False:
++        return None
++    return None
++
++# Patch the asin._eval_is_real method
++asin._eval_is_real = new_asin_is_real
++
++print("asin._eval_is_real patched.")
+\ No newline at end of file
+diff --git a/patch_functions.py b/patch_functions.py
+new file mode 100644
+index 0000000000..cafe4d1cf0
+--- /dev/null
++++ b/patch_functions.py
+@@ -0,0 +1,310 @@
++#!/usr/bin/env python3
++
++# This script will patch the functions mentioned in the PR description
++# to return None instead of False for is_real when the argument is not real
++
++from sympy import Symbol, sinh, cosh, tanh, sech, csch, sin, cos, sec, csc, asin, asec, acot
++
++# Create a test symbol
++z = Symbol('z', real=False)
++x_pos = Symbol('x', positive=True)
++x_neg = Symbol('x', negative=True)
++
++# Test the functions before patching
++print("Before patching:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++# Now let's patch the functions
++import sympy.functions.elementary.hyperbolic as hyperbolic
++import sympy.functions.elementary.trigonometric as trigonometric
++
++# Patch sinh._eval_is_real
++original_sinh_is_real = hyperbolic.sinh._eval_is_real
++def patched_sinh_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_sinh_is_real(self)
++hyperbolic.sinh._eval_is_real = patched_sinh_is_real
++
++# Patch cosh._eval_is_real
++original_cosh_is_real = hyperbolic.cosh._eval_is_real
++def patched_cosh_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_cosh_is_real(self)
++hyperbolic.cosh._eval_is_real = patched_cosh_is_real
++
++# Patch tanh._eval_is_real
++original_tanh_is_real = hyperbolic.tanh._eval_is_real
++def patched_tanh_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_tanh_is_real(self)
++hyperbolic.tanh._eval_is_real = patched_tanh_is_real
++
++# Patch ReciprocalHyperbolicFunction._eval_is_real (for sech and csch)
++original_recip_hyp_is_real = hyperbolic.ReciprocalHyperbolicFunction._eval_is_real
++def patched_recip_hyp_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_recip_hyp_is_real(self)
++hyperbolic.ReciprocalHyperbolicFunction._eval_is_real = patched_recip_hyp_is_real
++
++# Patch sin._eval_is_real
++original_sin_is_real = trigonometric.sin._eval_is_real
++def patched_sin_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_sin_is_real(self)
++trigonometric.sin._eval_is_real = patched_sin_is_real
++
++# Patch cos._eval_is_real
++original_cos_is_real = trigonometric.cos._eval_is_real
++def patched_cos_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_cos_is_real(self)
++trigonometric.cos._eval_is_real = patched_cos_is_real
++
++# Patch ReciprocalTrigonometricFunction._eval_is_real (for sec and csc)
++original_recip_trig_is_real = trigonometric.ReciprocalTrigonometricFunction._eval_is_real
++def patched_recip_trig_is_real(self):
++    arg = self.args[0]
++    if arg.is_real is False:
++        return None
++    return original_recip_trig_is_real(self)
++trigonometric.ReciprocalTrigonometricFunction._eval_is_real = patched_recip_trig_is_real
++
++# Patch asin._eval_is_real
++original_asin_is_real = trigonometric.asin._eval_is_real
++def patched_asin_is_real(self):
++    x = self.args[0]
++    if x.is_real is False:
++        return None
++    return original_asin_is_real(self)
++trigonometric.asin._eval_is_real = patched_asin_is_real
++
++# Patch asec._eval_is_real
++original_asec_is_real = trigonometric.asec._eval_is_real
++def patched_asec_is_real(self):
++    x = self.args[0]
++    if x.is_real is False:
++        return None
++    return original_asec_is_real(self)
++trigonometric.asec._eval_is_real = patched_asec_is_real
++
++# Add _eval_is_negative method to acot
++def acot_is_negative(self):
++    arg = self.args[0]
++    if arg.is_negative:
++        return True
++    return None
++trigonometric.acot._eval_is_negative = acot_is_negative
++
++# Test the functions after patching
++print("\nAfter patching:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++# Now let's modify the actual source files to make the changes permanent
++import inspect
++import re
++
++# Helper function to update a method in a file
++def update_method(file_path, class_name, method_name, new_code):
++    with open(file_path, 'r') as f:
++        content = f.read()
++    
++    # Find the class definition
++    class_pattern = f"class {class_name}("
++    class_pos = content.find(class_pattern)
++    if class_pos == -1:
++        print(f"Could not find class {class_name}")
++        return False
++    
++    # Find the method definition within the class
++    method_pattern = f"    def {method_name}(self):"
++    method_pos = content.find(method_pattern, class_pos)
++    if method_pos == -1:
++        # If the method doesn't exist, we'll add it
++        if method_name == "_eval_is_negative":
++            # Find a good place to add the method (after _eval_is_real)
++            real_method_pos = content.find("    def _eval_is_real(self):", class_pos)
++            if real_method_pos == -1:
++                print(f"Could not find _eval_is_real method in class {class_name}")
++                return False
++            
++            # Find the end of the _eval_is_real method
++            next_method_pos = content.find("    def ", real_method_pos + 1)
++            if next_method_pos == -1:
++                print(f"Could not find the end of _eval_is_real method in class {class_name}")
++                return False
++            
++            # Insert the new method
++            content = content[:next_method_pos] + new_code + content[next_method_pos:]
++            with open(file_path, 'w') as f:
++                f.write(content)
++            return True
++        else:
++            print(f"Could not find method {method_name} in class {class_name}")
++            return False
++    
++    # Find the end of the method
++    next_method_pos = content.find("    def ", method_pos + 1)
++    if next_method_pos == -1:
++        # This might be the last method in the class
++        next_class_pos = content.find("class ", method_pos + 1)
++        if next_class_pos == -1:
++            # This might be the last class in the file
++            next_method_pos = len(content)
++        else:
++            next_method_pos = next_class_pos
++    
++    # Replace the method
++    content = content[:method_pos] + new_code + content[next_method_pos:]
++    
++    with open(file_path, 'w') as f:
++        f.write(content)
++    
++    return True
++
++# Update the hyperbolic functions
++hyperbolic_path = '/testbed/sympy/functions/elementary/hyperbolic.py'
++
++# Update sinh._eval_is_real
++sinh_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(hyperbolic_path, 'sinh', '_eval_is_real', sinh_is_real_code)
++
++# Update cosh._eval_is_real
++cosh_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(hyperbolic_path, 'cosh', '_eval_is_real', cosh_is_real_code)
++
++# Update tanh._eval_is_real
++tanh_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(hyperbolic_path, 'tanh', '_eval_is_real', tanh_is_real_code)
++
++# Update ReciprocalHyperbolicFunction._eval_is_real
++recip_hyp_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return self._reciprocal_of(self.args[0]).is_real
++
++'''
++update_method(hyperbolic_path, 'ReciprocalHyperbolicFunction', '_eval_is_real', recip_hyp_is_real_code)
++
++# Update the trigonometric functions
++trig_path = '/testbed/sympy/functions/elementary/trigonometric.py'
++
++# Update sin._eval_is_real
++sin_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(trig_path, 'sin', '_eval_is_real', sin_is_real_code)
++
++# Update cos._eval_is_real
++cos_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++'''
++update_method(trig_path, 'cos', '_eval_is_real', cos_is_real_code)
++
++# Update ReciprocalTrigonometricFunction._eval_is_real
++recip_trig_is_real_code = '''    def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return self._reciprocal_of(self.args[0])._eval_is_real()
++
++'''
++update_method(trig_path, 'ReciprocalTrigonometricFunction', '_eval_is_real', recip_trig_is_real_code)
++
++# Update asin._eval_is_real
++asin_is_real_code = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is False:
++            return None
++        return x.is_real and (1 - abs(x)).is_nonnegative
++
++'''
++update_method(trig_path, 'asin', '_eval_is_real', asin_is_real_code)
++
++# Update asec._eval_is_real
++asec_is_real_code = '''    def _eval_is_real(self):
++        x = self.args[0]
++        if x.is_real is False:
++            return None
++        if x.is_real is False:
++            return False
++        return (x - 1).is_nonnegative or (-x - 1).is_nonnegative
++
++'''
++update_method(trig_path, 'asec', '_eval_is_real', asec_is_real_code)
++
++# Add _eval_is_negative method to acot
++acot_is_negative_code = '''    def _eval_is_negative(self):
++        arg = self.args[0]
++        if arg.is_negative:
++            return True
++        return None
++
++'''
++update_method(trig_path, 'acot', '_eval_is_negative', acot_is_negative_code)
++
++print("\nSource files updated.")
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..79c31c6bc0
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,31 @@
++from sympy import Symbol, sinh, cosh, tanh, sech, csch, sin, cos, sec, csc, asin, asec, acot
++
++# Test hyperbolic functions
++z = Symbol('z', real=False)
++print("Hyperbolic functions with complex argument:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++
++# Test trigonometric functions
++print("\nTrigonometric functions with complex argument:")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++
++# Test inverse trigonometric functions
++x_pos = Symbol('x', positive=True)
++x_neg = Symbol('x', negative=True)
++print("\nInverse trigonometric functions:")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++# Expected results according to PR description
++print("\nExpected results:")
++print("All should be None except acot(x_neg).is_negative which should be True")
+\ No newline at end of file
+diff --git a/sympy/functions/elementary/hyperbolic.py b/sympy/functions/elementary/hyperbolic.py
+index 5fbb73c786..d63ae655b1 100644
+--- a/sympy/functions/elementary/hyperbolic.py
++++ b/sympy/functions/elementary/hyperbolic.py
+@@ -228,7 +228,10 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_real(self):
+-        return self.args[0].is_real
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+@@ -380,7 +383,10 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_real(self):
+-        return self.args[0].is_real
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+@@ -526,7 +532,10 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_real(self):
+-        return self.args[0].is_real
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+@@ -732,6 +741,9 @@ def _eval_as_leading_term(self, x):
+         return (1/self._reciprocal_of(self.args[0]))._eval_as_leading_term(x)
+ 
+     def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
+         return self._reciprocal_of(self.args[0]).is_real
+ 
+     def _eval_is_finite(self):
+diff --git a/sympy/functions/elementary/trigonometric.py b/sympy/functions/elementary/trigonometric.py
+index 84264a9c15..5a786008bf 100644
+--- a/sympy/functions/elementary/trigonometric.py
++++ b/sympy/functions/elementary/trigonometric.py
+@@ -460,7 +460,10 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_real(self):
+-        return self.args[0].is_real
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+@@ -879,7 +882,10 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_real(self):
+-        return self.args[0].is_real
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
+ 
+     def _eval_is_finite(self):
+         arg = self.args[0]
+@@ -1569,6 +1575,9 @@ def _eval_expand_trig(self, **hints):
+         return self._calculate_reciprocal("_eval_expand_trig", **hints)
+ 
+     def _eval_is_real(self):
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
+         return self._reciprocal_of(self.args[0])._eval_is_real()
+ 
+     def _eval_as_leading_term(self, x):
+@@ -1985,7 +1994,11 @@ def _eval_rewrite_as_acsc(self, arg):
+ 
+     def _eval_is_real(self):
+         x = self.args[0]
+-        return x.is_real and (1 - abs(x)).is_nonnegative
++        if x.is_real is False:
++            return None
++        if x.is_real and (1 - abs(x)).is_nonnegative is False:
++            return False
++        return None
+ 
+     def inverse(self, argindex=1):
+         """
+@@ -2413,7 +2426,16 @@ def _eval_as_leading_term(self, x):
+             return self.func(arg)
+ 
+     def _eval_is_real(self):
+-        return self.args[0].is_real
++        arg = self.args[0]
++        if arg.is_real is False:
++            return None
++        return arg.is_real
++
++    def _eval_is_negative(self):
++        arg = self.args[0]
++        if arg.is_negative:
++            return True
++        return None
+ 
+     def _eval_aseries(self, n, args0, x, logx):
+         if args0[0] == S.Infinity:
+@@ -2540,6 +2562,8 @@ def _eval_as_leading_term(self, x):
+ 
+     def _eval_is_real(self):
+         x = self.args[0]
++        if x.is_real is False:
++            return None
+         if x.is_real is False:
+             return False
+         return (x - 1).is_nonnegative or (-x - 1).is_nonnegative
+diff --git a/test_asin.py b/test_asin.py
+new file mode 100644
+index 0000000000..c8391781b4
+--- /dev/null
++++ b/test_asin.py
+@@ -0,0 +1,38 @@
++#!/usr/bin/env python3
++
++from sympy import Symbol, asin
++
++# Create test symbols
++x_neg = Symbol('x', negative=True)
++
++# Test asin
++print(f"x_neg = {x_neg}")
++print(f"x_neg.is_real = {x_neg.is_real}")
++print(f"x_neg.is_negative = {x_neg.is_negative}")
++print(f"x_neg.is_positive = {x_neg.is_positive}")
++
++# Test asin(x_neg)
++result = asin(x_neg)
++print(f"asin(x_neg) = {result}")
++print(f"asin(x_neg).is_real = {result.is_real}")
++
++# Let's check the implementation of asin._eval_is_real
++print("\nChecking implementation:")
++x = x_neg
++print(f"x.is_real is False = {x.is_real is False}")
++print(f"x.is_negative or x.is_positive = {x.is_negative or x.is_positive}")
++print(f"(1 - abs(x)).is_nonnegative = {(1 - abs(x)).is_nonnegative}")
++print(f"(1 - abs(x)).is_nonnegative is False = {(1 - abs(x)).is_nonnegative is False}")
++
++# Let's try a different approach
++print("\nTrying a different approach:")
++if x.is_real is False:
++    print("x.is_real is False - this branch should not execute")
++elif x.is_negative or x.is_positive:
++    print("x.is_negative or x.is_positive - this branch should execute")
++    if (1 - abs(x)).is_nonnegative is False:
++        print("(1 - abs(x)).is_nonnegative is False - this branch should not execute")
++    else:
++        print("(1 - abs(x)).is_nonnegative is not False - this branch should execute")
++else:
++    print("Neither - this branch should not execute")
+\ No newline at end of file
+diff --git a/test_functions.py b/test_functions.py
+new file mode 100644
+index 0000000000..da01e71efc
+--- /dev/null
++++ b/test_functions.py
+@@ -0,0 +1,26 @@
++from sympy import Symbol, sinh, cosh, tanh, sech, csch, sin, cos, sec, csc, asin, asec, acot
++
++# Create a test symbol
++z = Symbol('z', real=False)
++x_pos = Symbol('x', positive=True)
++x_neg = Symbol('x', negative=True)
++
++# Test the functions
++print("Current behavior:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++print("\nExpected behavior:")
++print("All should be None except acot(x_neg).is_negative which should be True")
+\ No newline at end of file
+diff --git a/test_modified.py b/test_modified.py
+new file mode 100644
+index 0000000000..30308252f3
+--- /dev/null
++++ b/test_modified.py
+@@ -0,0 +1,28 @@
++#!/usr/bin/env python3
++
++from sympy import Symbol, sinh, cosh, tanh, sech, csch, sin, cos, sec, csc, asin, asec, acot
++
++# Create test symbols
++z = Symbol('z', real=False)
++x_pos = Symbol('x', positive=True)
++x_neg = Symbol('x', negative=True)
++
++# Test the functions
++print("Testing functions:")
++print(f"sinh(z).is_real = {sinh(z).is_real}")
++print(f"cosh(z).is_real = {cosh(z).is_real}")
++print(f"tanh(z).is_real = {tanh(z).is_real}")
++print(f"sech(z).is_real = {sech(z).is_real}")
++print(f"csch(z).is_real = {csch(z).is_real}")
++print(f"sin(z).is_real = {sin(z).is_real}")
++print(f"cos(z).is_real = {cos(z).is_real}")
++print(f"sec(z).is_real = {sec(z).is_real}")
++print(f"csc(z).is_real = {csc(z).is_real}")
++print(f"asin(x_pos).is_real = {asin(x_pos).is_real}")
++print(f"asin(x_neg).is_real = {asin(x_neg).is_real}")
++print(f"asec(x_pos).is_real = {asec(x_pos).is_real}")
++print(f"asec(x_neg).is_real = {asec(x_neg).is_real}")
++print(f"acot(x_neg).is_negative = {acot(x_neg).is_negative}")
++
++print("\nExpected results:")
++print("All should be None except acot(x_neg).is_negative which should be True")

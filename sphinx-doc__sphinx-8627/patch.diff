@@ -1,0 +1,25 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index c4d134d08..1356e932f 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1389,6 +1389,20 @@ def builtin_resolver(app: Sphinx, env: BuildEnvironment,
+         elif istyping(reftarget):
+             # typing class
+             return contnode
++        else:
++            # Check if this is a reference to a standard library module class
++            reftype = node.get('reftype')
++            modname = node.get('py:module')
++            
++            # Handle module-qualified references like struct.Struct
++            if '.' in reftarget:
++                mod_name, cls_name = reftarget.rsplit('.', 1)
++                try:
++                    module = __import__(mod_name, fromlist=[cls_name])
++                    if inspect.isclass(getattr(module, cls_name, None)):
++                        return contnode
++                except (ImportError, AttributeError):
++                    pass
+ 
+     return None
+ 

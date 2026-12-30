@@ -1,0 +1,17 @@
+diff --git a/sympy/printing/str.py b/sympy/printing/str.py
+index b47b9b1f5d..457a810b81 100644
+--- a/sympy/printing/str.py
++++ b/sympy/printing/str.py
+@@ -740,6 +740,12 @@ def _print_Differential(self, diff):
+     def _print_Tr(self, expr):
+         #TODO : Handle indices
+         return "%s(%s)" % ("Tr", self._print(expr.args[0]))
++        
++    def _print_SingularityFunction(self, expr):
++        x, a, n = expr.args
++        shift = self._print(x - a)
++        power = self._print(n)
++        return "<%s>^%s" % (shift, power)
+ 
+ 
+ def sstr(expr, **settings):

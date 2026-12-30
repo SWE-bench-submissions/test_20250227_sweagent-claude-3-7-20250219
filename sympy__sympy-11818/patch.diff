@@ -1,0 +1,16 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index a009f3f7ab..e2c7737630 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -1444,6 +1444,11 @@ def _union(self, other):
+                 return ComplexRegion(Union(self.sets, other.sets), polar=True)
+ 
+         if self == S.Complexes:
++            # Check if other contains elements not in the complex plane
++            if other.is_FiniteSet:
++                for elem in other:
++                    if elem is S.Infinity or elem is S.NegativeInfinity or elem is S.ComplexInfinity:
++                        return None  # Let Union handle this case
+             return self
+ 
+         return None

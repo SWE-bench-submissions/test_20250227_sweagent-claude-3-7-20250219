@@ -1,0 +1,141 @@
+diff --git a/sphinx/builders/html/transforms.py b/sphinx/builders/html/transforms.py
+index c91da57e9..e23e7259f 100644
+--- a/sphinx/builders/html/transforms.py
++++ b/sphinx/builders/html/transforms.py
+@@ -37,26 +37,123 @@ class KeyboardTransform(SphinxPostTransform):
+     """
+     default_priority = 400
+     builders = ('html',)
++    # Separators between keystrokes
++    separators = ['-', '+', '^']
++    # Pattern to match separators and whitespace
+     pattern = re.compile(r'(-|\+|\^|\s+)')
+ 
+     def run(self, **kwargs: Any) -> None:
+         matcher = NodeMatcher(nodes.literal, classes=["kbd"])
+         for node in self.document.traverse(matcher):  # type: nodes.literal
+-            parts = self.pattern.split(node[-1].astext())
+-            if len(parts) == 1:
++            text = node[-1].astext()
++            
++            # If the text is just a single character that happens to be a separator,
++            # treat it as a regular keystroke, not a separator
++            if text in self.separators:
+                 continue
+-
++            
++            # For compound keystrokes, we need a completely different approach
++            # Let's start fresh with a simpler algorithm
++            
++            # First, handle the case where there are no separators
++            if not any(sep in text for sep in self.separators):
++                # Check if there are spaces, which should also be treated as separators
++                if ' ' in text:
++                    # Split by spaces and treat each part as a key
++                    parts = [("key", part) for part in text.split() if part]
++                    
++                    # Add spaces between parts
++                    space_parts = []
++                    for i, part in enumerate(parts):
++                        space_parts.append(part)
++                        if i < len(parts) - 1:
++                            space_parts.append(("separator", " "))
++                    
++                    # Rebuild the node
++                    node.pop()
++                    for part_type, part_text in space_parts:
++                        if part_type == "key":
++                            node += nodes.literal('', part_text, classes=["kbd"])
++                        else:  # separator
++                            node += nodes.Text(part_text)
++                
++                continue
++                
++            # Split the text by whitespace first to handle multi-key combinations
++            whitespace_parts = re.split(r'\s+', text)
++            all_parts = []
++            
++            for part in whitespace_parts:
++                if not part:  # Skip empty parts
++                    continue
++                
++                # Process each part separately
++                if any(sep in part for sep in self.separators):
++                    # This part contains separators, so we need to parse it
++                    
++                    # Use a simple state machine to parse the text
++                    part_parts = []
++                    current_part = ""
++                    in_key = True  # Start in "key" state
++                    
++                    for i, char in enumerate(part):
++                        # Check if this is a separator character
++                        if char in self.separators:
++                            # Special cases:
++                            # 1. If it's at the start of the text, it's a key
++                            # 2. If it's preceded by another separator, it's a key
++                            # 3. If it's at the end of the text, it's a key
++                            if (i == 0 or  # At the start
++                                (i > 0 and part[i-1] in self.separators) or  # After another separator
++                                i == len(part) - 1):  # At the end
++                                if in_key:
++                                    current_part += char
++                                else:
++                                    part_parts.append(("key", char))
++                                    in_key = True
++                            # If we're in a key, finish it and switch to separator state
++                            elif in_key:
++                                if current_part:  # Only add non-empty parts
++                                    part_parts.append(("key", current_part))
++                                    current_part = ""
++                                part_parts.append(("separator", char))
++                                in_key = False
++                            else:
++                                # We're already in separator state, this must be a key
++                                # (e.g., the '+' in "Shift-+")
++                                part_parts.append(("key", char))
++                                in_key = True
++                        else:
++                            # This is a regular character
++                            if in_key:
++                                # We're in a key, add to current part
++                                current_part += char
++                            else:
++                                # We're in separator state, start a new key
++                                current_part = char
++                                in_key = True
++                    
++                    # Add any remaining part
++                    if current_part:
++                        part_parts.append(("key", current_part))
++                    
++                    # Add the parts from this whitespace part to the overall parts list
++                    all_parts.extend(part_parts)
++                else:
++                    # This part doesn't contain separators, so it's a simple key
++                    all_parts.append(("key", part))
++                
++                # Add a space between whitespace parts (if not the last part)
++                if part != whitespace_parts[-1]:
++                    all_parts.append(("separator", " "))
++            
++            # Now rebuild the node with the parsed parts
+             node.pop()
+-            while parts:
+-                key = parts.pop(0)
+-                node += nodes.literal('', key, classes=["kbd"])
+-
+-                try:
+-                    # key separator (ex. -, +, ^)
+-                    sep = parts.pop(0)
+-                    node += nodes.Text(sep)
+-                except IndexError:
+-                    pass
++            for part_type, part_text in all_parts:
++                if part_type == "key":
++                    node += nodes.literal('', part_text, classes=["kbd"])
++                else:  # separator
++                    node += nodes.Text(part_text)
+ 
+ 
+ def setup(app: Sphinx) -> Dict[str, Any]:

@@ -1,0 +1,53 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index ad4d7d9613..56e15ae37d 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -156,11 +156,29 @@ def __init__(self, settings=None):
+             "times": r" \times "
+         }
+ 
+-        self._settings['mul_symbol_latex'] = \
+-            mul_symbol_table[self._settings['mul_symbol']]
++        # Allow custom multiplication symbol
++        if self._settings['mul_symbol'] in mul_symbol_table:
++            self._settings['mul_symbol_latex'] = mul_symbol_table[self._settings['mul_symbol']]
++        elif self._settings['mul_symbol'] is not None:
++            # Use the custom symbol with spaces around it, unless it's an empty string
++            if self._settings['mul_symbol'] == '':
++                self._settings['mul_symbol_latex'] = ''
++            else:
++                self._settings['mul_symbol_latex'] = r" %s " % self._settings['mul_symbol']
++        else:
++            self._settings['mul_symbol_latex'] = mul_symbol_table[None]
+ 
+-        self._settings['mul_symbol_latex_numbers'] = \
+-            mul_symbol_table[self._settings['mul_symbol'] or 'dot']
++        # For numbers, use the specified symbol or default to dot
++        if self._settings['mul_symbol'] in mul_symbol_table:
++            self._settings['mul_symbol_latex_numbers'] = mul_symbol_table[self._settings['mul_symbol'] or 'dot']
++        elif self._settings['mul_symbol'] is not None:
++            # Use the custom symbol with spaces around it for numbers too, unless it's an empty string
++            if self._settings['mul_symbol'] == '':
++                self._settings['mul_symbol_latex_numbers'] = ''
++            else:
++                self._settings['mul_symbol_latex_numbers'] = r" %s " % self._settings['mul_symbol']
++        else:
++            self._settings['mul_symbol_latex_numbers'] = mul_symbol_table['dot']
+ 
+         self._delim_dict = {'(': ')', '[': ']'}
+ 
+@@ -2155,10 +2173,13 @@ def latex(expr, **settings):
+     \frac{1}{2 \pi} \int r\, dr
+ 
+     mul_symbol: The symbol to use for multiplication. Can be one of None,
+-    "ldot", "dot", or "times".
++    "ldot", "dot", or "times", or any custom string.
+ 
+     >>> print(latex((2*tau)**sin(Rational(7,2)), mul_symbol="times"))
+     \left(2 \times \tau\right)^{\sin{\left (\frac{7}{2} \right )}}
++    
++    >>> print(latex(3*x**2*y, mul_symbol="\\,"))
++    3 \, x^{2} \, y
+ 
+     inv_trig_style: How inverse trig functions should be displayed. Can be one
+     of "abbreviated", "full", or "power". Defaults to "abbreviated".

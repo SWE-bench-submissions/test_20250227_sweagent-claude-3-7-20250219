@@ -1,0 +1,37 @@
+diff --git a/sympy/simplify/simplify.py b/sympy/simplify/simplify.py
+index f1609aa908..327c1fafe6 100644
+--- a/sympy/simplify/simplify.py
++++ b/sympy/simplify/simplify.py
+@@ -382,7 +382,7 @@ def signsimp(expr, evaluate=None):
+     return e
+ 
+ 
+-def simplify(expr, ratio=1.7, measure=count_ops, fu=False):
++def simplify(expr, ratio=1.7, measure=count_ops, fu=False, max_rec_steps=0):
+     """
+     Simplifies the given expression.
+ 
+@@ -504,6 +504,12 @@ def simplify(expr, ratio=1.7, measure=count_ops, fu=False):
+     simplification strategies and then compares them using the measure
+     function, we get a completely different result that is still different
+     from the input expression by doing this.
++    
++    Input
++    ========
++    max_rec_steps: int
++        if >0, simplified is applied recursively with a maximum of 'max_rec_steps'
++        times.
+     """
+     expr = sympify(expr)
+ 
+@@ -610,6 +616,10 @@ def shorter(*choices):
+     if measure(expr) > ratio*measure(original_expr):
+         expr = original_expr
+ 
++    if max_rec_steps > 0 and measure(expr) < measure(original_expr):
++        sexpr = simplify(expr, ratio, measure, fu, max_rec_steps=max_rec_steps-1)
++        expr = shorter(expr, sexpr)        
++
+     return expr
+ 
+ 

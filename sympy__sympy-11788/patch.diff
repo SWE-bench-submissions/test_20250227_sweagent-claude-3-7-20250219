@@ -1,0 +1,35 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 4394f27eac..fafa91f165 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -1148,8 +1148,28 @@ def _print_SingularityFunction(self, e):
+             base = prettyForm("<")
+             base = prettyForm(*base.right(shift))
+             base = prettyForm(*base.right(">"))
+-            pform = base**n
+-            return pform
++            
++            # Handle the exponent properly
++            from sympy import sympify, S
++            exponent = e.args[2]
++            
++            # Check if the exponent is negative or has a negative leading term
++            is_negative = exponent.is_negative
++            if not is_negative and not exponent.is_positive and not exponent.is_zero:
++                # For symbolic expressions, check if it has a negative leading term
++                # This handles cases like -n where n is a symbol
++                leading_term = exponent.as_leading_term(e.args[0])
++                is_negative = leading_term.could_extract_minus_sign()
++            
++            if is_negative:
++                # For negative powers, place the exponent before the base
++                pform = prettyForm(str(n))
++                pform = prettyForm(*pform.right(base))
++                return pform
++            else:
++                # For non-negative powers, use the usual superscript notation
++                pform = base**n
++                return pform
+         else:
+             return self._print_Function(e)
+ 

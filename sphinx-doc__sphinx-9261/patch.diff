@@ -1,0 +1,78 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 2de6a62ae..395749c4e 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1702,33 +1702,50 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         # config value; the default is only the class docstring
+         if classdoc_from in ('both', 'init'):
+             __init__ = self.get_attr(self.object, '__init__', None)
+-            initdocstring = getdoc(__init__, self.get_attr,
+-                                   self.config.autodoc_inherit_docstrings,
+-                                   self.parent, self.object_name)
+-            # for new-style classes, no __init__ means default __init__
+-            if (initdocstring is not None and
+-                (initdocstring == object.__init__.__doc__ or  # for pypy
+-                 initdocstring.strip() == object.__init__.__doc__)):  # for !pypy
+-                initdocstring = None
+-            if not initdocstring:
+-                # try __new__
+-                __new__ = self.get_attr(self.object, '__new__', None)
+-                initdocstring = getdoc(__new__, self.get_attr,
+-                                       self.config.autodoc_inherit_docstrings,
+-                                       self.parent, self.object_name)
+-                # for new-style classes, no __new__ means default __new__
++            # Check if __init__ is overridden in the current class
++            # If it is overridden but has no docstring, don't try to get docstring from parent
++            init_defined_in_current_class = __init__.__qualname__.split('.')[0] == self.object.__qualname__.split('.')[0]
++            
++            if init_defined_in_current_class and not __init__.__doc__:
++                # Current class has overridden __init__ but it has no docstring
++                # Skip adding init docstring to avoid "Unexpected indentation" warning
++                pass
++            else:
++                # Either __init__ is not overridden or it has a docstring
++                initdocstring = getdoc(__init__, self.get_attr,
++                                      self.config.autodoc_inherit_docstrings,
++                                      self.parent, self.object_name)
++                # for new-style classes, no __init__ means default __init__
+                 if (initdocstring is not None and
+-                    (initdocstring == object.__new__.__doc__ or  # for pypy
+-                     initdocstring.strip() == object.__new__.__doc__)):  # for !pypy
++                    (initdocstring == object.__init__.__doc__ or  # for pypy
++                     initdocstring.strip() == object.__init__.__doc__)):  # for !pypy
+                     initdocstring = None
+-            if initdocstring:
+-                if classdoc_from == 'init':
+-                    docstrings = [initdocstring]
+-                else:
+-                    docstrings.append(initdocstring)
++                if not initdocstring:
++                    # try __new__
++                    __new__ = self.get_attr(self.object, '__new__', None)
++                    initdocstring = getdoc(__new__, self.get_attr,
++                                           self.config.autodoc_inherit_docstrings,
++                                           self.parent, self.object_name)
++                    # for new-style classes, no __new__ means default __new__
++                    if (initdocstring is not None and
++                        (initdocstring == object.__new__.__doc__ or  # for pypy
++                         initdocstring.strip() == object.__new__.__doc__)):  # for !pypy
++                        initdocstring = None
++                if initdocstring:
++                    if classdoc_from == 'init':
++                        docstrings = [initdocstring]
++                    else:
++                        docstrings.append(initdocstring)
+ 
+         tab_width = self.directive.state.document.settings.tab_width
+-        return [prepare_docstring(docstring, ignore, tab_width) for docstring in docstrings]
++        
++        # Filter out None or empty docstrings before processing
++        result = []
++        for docstring in docstrings:
++            if docstring:  # Only process non-empty docstrings
++                result.append(prepare_docstring(docstring, ignore, tab_width))
++        
++        return result if result else None
+ 
+     def get_variable_comment(self) -> Optional[List[str]]:
+         try:

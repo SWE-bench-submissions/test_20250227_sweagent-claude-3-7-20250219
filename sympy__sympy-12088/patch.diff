@@ -1,0 +1,626 @@
+diff --git a/debug_domain.py b/debug_domain.py
+new file mode 100644
+index 0000000000..ac836e12e0
+--- /dev/null
++++ b/debug_domain.py
+@@ -0,0 +1,37 @@
++#!/usr/bin/env python
++from sympy import symbols, pi, Poly
++import mpmath
++from sympy.polys.domains import RealField
++from mpmath.libmp import dps_to_prec, prec_to_dps
++
++# Define a symbol
++x = symbols('x')
++
++# Create a high-precision pi
++pi_high = pi.evalf(1000)
++print("pi_high._prec:", pi_high._prec)
++
++# Create a RealField with high precision
++rf = RealField(dps=1000)
++print("rf.precision:", rf.precision)
++print("rf.dps:", rf.dps)
++
++# Try to convert pi_high to the RealField
++pi_rf = rf.from_sympy(pi_high)
++print("pi_rf:", pi_rf)
++
++# Create a Poly with the custom domain
++poly = Poly(pi_high*x, domain=rf)
++print("poly.domain.dps:", poly.domain.dps)
++print("poly:", poly)
++
++# Print the domain object used in the Poly
++print("poly.domain:", poly.domain)
++print("poly.domain is rf:", poly.domain is rf)
++
++# Try to create a Poly with explicit domain=rf
++poly2 = Poly(pi_high*x, x, domain=rf)
++print("\npoly2.domain.dps:", poly2.domain.dps)
++print("poly2:", poly2)
++print("poly2.domain:", poly2.domain)
++print("poly2.domain is rf:", poly2.domain is rf)
+\ No newline at end of file
+diff --git a/debug_domain2.py b/debug_domain2.py
+new file mode 100644
+index 0000000000..1a99becf01
+--- /dev/null
++++ b/debug_domain2.py
+@@ -0,0 +1,39 @@
++#!/usr/bin/env python
++from sympy import symbols, pi, Poly, Float
++import mpmath
++from sympy.polys.domains import RealField
++from mpmath.libmp import dps_to_prec, prec_to_dps
++
++# Define a symbol
++x = symbols('x')
++
++# Create a high-precision pi
++pi_high = pi.evalf(1000)
++print("pi_high._prec:", pi_high._prec)
++
++# Create a RealField with high precision
++rf = RealField(dps=1000)
++print("rf.precision:", rf.precision)
++print("rf.dps:", rf.dps)
++
++# Try to convert pi_high to the RealField
++pi_rf = rf.from_sympy(pi_high)
++print("pi_rf:", pi_rf)
++
++# Create a Poly with the custom domain
++poly = Poly(pi_high*x, domain=rf)
++print("poly.domain.dps:", poly.domain.dps)
++print("poly:", poly)
++
++# Print the coefficient in the polynomial
++print("poly.rep:", poly.rep)
++print("poly.rep.dom:", poly.rep.dom)
++print("poly.rep.dom.dps:", poly.rep.dom.dps)
++
++# Try to create a Poly with explicit domain=rf
++poly2 = Poly(pi_high*x, x, domain=rf)
++print("\npoly2.domain.dps:", poly2.domain.dps)
++print("poly2:", poly2)
++print("poly2.rep:", poly2.rep)
++print("poly2.rep.dom:", poly2.rep.dom)
++print("poly2.rep.dom.dps:", poly2.rep.dom.dps)
+\ No newline at end of file
+diff --git a/debug_float.py b/debug_float.py
+new file mode 100644
+index 0000000000..42da084830
+--- /dev/null
++++ b/debug_float.py
+@@ -0,0 +1,37 @@
++#!/usr/bin/env python
++from sympy import symbols, pi, Poly, Float
++import mpmath
++from sympy.polys.domains import RealField
++from mpmath.libmp import dps_to_prec, prec_to_dps
++
++# Define a symbol
++x = symbols('x')
++
++# Create a high-precision pi
++pi_high = pi.evalf(1000)
++print("pi_high._prec:", pi_high._prec)
++print("pi_high:", pi_high)
++
++# Create a Float directly
++f = Float(pi_high)
++print("f._prec:", f._prec)
++print("f:", f)
++
++# Create a Float with explicit precision
++f2 = Float(pi_high, 1000)
++print("f2._prec:", f2._prec)
++print("f2:", f2)
++
++# Create a RealField with high precision
++rf = RealField(dps=1000)
++print("rf.precision:", rf.precision)
++print("rf.dps:", rf.dps)
++
++# Try to convert pi_high to the RealField
++pi_rf = rf.from_sympy(pi_high)
++print("pi_rf:", pi_rf)
++
++# Create a Poly with the custom domain
++poly = Poly(pi_high*x, domain=rf)
++print("poly.domain.dps:", poly.domain.dps)
++print("poly:", poly)
+\ No newline at end of file
+diff --git a/debug_script.py b/debug_script.py
+new file mode 100644
+index 0000000000..a07b2a92eb
+--- /dev/null
++++ b/debug_script.py
+@@ -0,0 +1,29 @@
++#!/usr/bin/env python
++from sympy import symbols, pi, Poly
++import mpmath
++from sympy.polys.domains import RealField
++from mpmath.libmp import dps_to_prec, prec_to_dps
++
++# Define a symbol
++x = symbols('x')
++
++# Check the default mpmath precision
++print("Default mpmath.mp.dps:", mpmath.mp.dps)
++
++# Create a high-precision pi
++pi_high = pi.evalf(1000)
++print("pi_high._prec:", pi_high._prec)
++
++# Create a RealField with high precision
++rf = RealField(prec=dps_to_prec(1000))
++print("rf.precision:", rf.precision)
++print("rf.dps:", rf.dps)
++
++# Try to convert pi_high to the RealField
++pi_rf = rf.from_sympy(pi_high)
++print("pi_rf:", pi_rf)
++
++# Create a Poly with the custom domain
++poly = Poly(pi_high*x, domain=rf)
++print("poly.domain.dps:", poly.domain.dps)
++print("poly:", poly)
+\ No newline at end of file
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..77a09092e0
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,31 @@
++#!/usr/bin/env python
++from sympy import symbols, pi, Poly
++import mpmath
++
++# Define a symbol
++x = symbols('x')
++
++# Check the default mpmath precision
++print("Default mpmath.mp.dps:", mpmath.mp.dps)
++
++# Create a Poly with pi.evalf(1000)
++poly1 = Poly(pi.evalf(1000)*x)
++print("Poly with default mpmath.mp.dps:")
++print(poly1)
++
++# Set mpmath precision to 1000
++mpmath.mp.dps = 1000
++
++# Create another Poly with pi.evalf(1000)
++poly2 = Poly(pi.evalf(1000)*x)
++print("\nPoly with mpmath.mp.dps = 1000:")
++print(poly2)
++
++# Reset mpmath precision to default
++mpmath.mp.dps = 15
++
++# Try with custom RealField domain
++from sympy.polys.domains import RealField
++poly3 = Poly(pi.evalf(1000)*x, domain=RealField(prec=1000))
++print("\nPoly with custom RealField(prec=1000) domain:")
++print(poly3)
+\ No newline at end of file
+diff --git a/sympy/polys/constructor.py b/sympy/polys/constructor.py
+index 080343cb68..0d63206db0 100644
+--- a/sympy/polys/constructor.py
++++ b/sympy/polys/constructor.py
+@@ -8,6 +8,7 @@
+ from sympy.polys.domains.realfield import RealField
+ from sympy.utilities import public
+ from sympy.core import sympify
++import mpmath
+ 
+ 
+ def _construct_simple(coeffs, opt):
+@@ -43,10 +44,18 @@ def _construct_simple(coeffs, opt):
+     if algebraics:
+         domain, result = _construct_algebraic(coeffs, opt)
+     else:
+-        if reals:
++        # If a specific domain was requested, use it
++        if opt.domain and opt.domain.is_RealField:
++            domain = opt.domain
++        elif reals:
+             # Use the maximum precision of all coefficients for the RR's
+             # precision
+             max_prec = max([c._prec for c in coeffs])
++            # If mpmath precision is higher than the coefficient precision, use that instead
++            if hasattr(mpmath.mp, 'dps') and mpmath.mp.dps > 15:
++                from mpmath.libmp import dps_to_prec
++                mp_prec = dps_to_prec(mpmath.mp.dps)
++                max_prec = max(max_prec, mp_prec)
+             domain = RealField(prec=max_prec)
+         else:
+             if opt.field or rationals:
+@@ -56,8 +65,24 @@ def _construct_simple(coeffs, opt):
+ 
+         result = []
+ 
+-        for coeff in coeffs:
+-            result.append(domain.from_sympy(coeff))
++        # When using a RealField domain, make sure to preserve the highest precision
++        # available in the coefficients or in mpmath
++        if domain.is_RealField:
++            # Save the current mpmath precision
++            orig_dps = mpmath.mp.dps
++            try:
++                # Set mpmath precision to the domain's precision
++                mpmath.mp.dps = domain.dps
++                # Convert each coefficient using the high precision
++                for coeff in coeffs:
++                    result.append(domain.from_sympy(coeff))
++            finally:
++                # Restore the original mpmath precision
++                mpmath.mp.dps = orig_dps
++        else:
++            # For other domains, use the standard conversion
++            for coeff in coeffs:
++                result.append(domain.from_sympy(coeff))
+ 
+     return domain, result
+ 
+diff --git a/sympy/polys/domains/realfield.py b/sympy/polys/domains/realfield.py
+index e5873f7801..b2e2ad7031 100644
+--- a/sympy/polys/domains/realfield.py
++++ b/sympy/polys/domains/realfield.py
+@@ -10,6 +10,7 @@
+ from sympy.polys.polyerrors import DomainError, CoercionFailed
+ from sympy.core.numbers import Float
+ from sympy.utilities import public
++import mpmath
+ 
+ @public
+ class RealField(Field, CharacteristicZero, SimpleDomain):
+@@ -45,6 +46,23 @@ def tolerance(self):
+         return self._context.tolerance
+ 
+     def __init__(self, prec=_default_precision, dps=None, tol=None):
++        # Handle the case where prec is actually a decimal precision (dps)
++        # This is a common confusion point since mpmath uses dps but Float uses prec
++        if prec > 100 and dps is None:  # Likely a dps value passed as prec
++            dps = prec
++            prec = None
++        # If prec is specified but not dps, we need to convert prec to dps
++        # This is because mpmath uses dps (decimal precision) internally
++        elif dps is None:
++            # Check if mpmath precision is higher than the default
++            if hasattr(mpmath, 'mp') and hasattr(mpmath.mp, 'dps') and mpmath.mp.dps > 15:
++                dps = mpmath.mp.dps
++                prec = None  # Let MPContext use dps directly
++            elif prec != self._default_precision:
++                from mpmath.libmp import prec_to_dps
++                dps = prec_to_dps(prec)
++                prec = None  # Let MPContext use dps directly
++            
+         context = MPContext(prec, dps, tol)
+         context._parent = self
+         self._context = context
+@@ -67,10 +85,20 @@ def to_sympy(self, element):
+ 
+     def from_sympy(self, expr):
+         """Convert SymPy's number to ``dtype``. """
+-        number = expr.evalf(n=self.dps)
++        # Always use the higher precision between the expression and the domain
++        if hasattr(expr, '_prec'):
++            from mpmath.libmp import prec_to_dps
++            expr_dps = prec_to_dps(expr._prec)
++            eval_dps = max(self.dps, expr_dps)
++        else:
++            eval_dps = self.dps
++            
++        number = expr.evalf(n=eval_dps)
+ 
+         if number.is_Number:
+-            return self.dtype(number)
++            # Make sure we're using the full precision when converting to mpf
++            with mpmath.workdps(eval_dps):
++                return self.dtype(number)
+         else:
+             raise CoercionFailed("expected real number, got %s" % expr)
+ 
+diff --git a/sympy/polys/polytools.py b/sympy/polys/polytools.py
+index 541fdbbcbc..3066552990 100644
+--- a/sympy/polys/polytools.py
++++ b/sympy/polys/polytools.py
+@@ -115,18 +115,41 @@ def __new__(cls, rep, *gens, **args):
+         if 'order' in opt:
+             raise NotImplementedError("'order' keyword is not implemented yet")
+ 
+-        if iterable(rep, exclude=str):
+-            if isinstance(rep, dict):
+-                return cls._from_dict(rep, opt)
+-            else:
+-                return cls._from_list(list(rep), opt)
+-        else:
+-            rep = sympify(rep)
++        # If we have a custom RealField domain with high precision,
++        # temporarily set mpmath precision to match
++        if opt.domain and opt.domain.is_RealField and opt.domain.dps > 15:
++            import mpmath
++            orig_dps = mpmath.mp.dps
++            try:
++                mpmath.mp.dps = opt.domain.dps
++                
++                if iterable(rep, exclude=str):
++                    if isinstance(rep, dict):
++                        return cls._from_dict(rep, opt)
++                    else:
++                        return cls._from_list(list(rep), opt)
++                else:
++                    rep = sympify(rep)
+ 
+-            if rep.is_Poly:
+-                return cls._from_poly(rep, opt)
++                    if rep.is_Poly:
++                        return cls._from_poly(rep, opt)
++                    else:
++                        return cls._from_expr(rep, opt)
++            finally:
++                mpmath.mp.dps = orig_dps
++        else:
++            if iterable(rep, exclude=str):
++                if isinstance(rep, dict):
++                    return cls._from_dict(rep, opt)
++                else:
++                    return cls._from_list(list(rep), opt)
+             else:
+-                return cls._from_expr(rep, opt)
++                rep = sympify(rep)
++
++                if rep.is_Poly:
++                    return cls._from_poly(rep, opt)
++                else:
++                    return cls._from_expr(rep, opt)
+ 
+     @classmethod
+     def new(cls, rep, *gens):
+@@ -236,8 +259,20 @@ def _from_poly(cls, rep, opt):
+     @classmethod
+     def _from_expr(cls, rep, opt):
+         """Construct a polynomial from an expression. """
+-        rep, opt = _dict_from_expr(rep, opt)
+-        return cls._from_dict(rep, opt)
++        # If we have a custom RealField domain with high precision,
++        # temporarily set mpmath precision to match
++        if opt.domain and opt.domain.is_RealField and opt.domain.dps > 15:
++            import mpmath
++            orig_dps = mpmath.mp.dps
++            try:
++                mpmath.mp.dps = opt.domain.dps
++                rep, opt = _dict_from_expr(rep, opt)
++                return cls._from_dict(rep, opt)
++            finally:
++                mpmath.mp.dps = orig_dps
++        else:
++            rep, opt = _dict_from_expr(rep, opt)
++            return cls._from_dict(rep, opt)
+ 
+     def _hashable_content(self):
+         """Allow SymPy to hash Poly instances. """
+diff --git a/sympy/polys/polyutils.py b/sympy/polys/polyutils.py
+index 09f5f53e81..80f8e216fa 100644
+--- a/sympy/polys/polyutils.py
++++ b/sympy/polys/polyutils.py
+@@ -184,43 +184,67 @@ def _parallel_dict_from_expr_if_gens(exprs, opt):
+ 
+     polys = []
+ 
+-    for expr in exprs:
+-        poly = {}
++    # If we have a custom RealField domain with high precision,
++    # make sure we preserve the precision of Float coefficients
++    high_precision = False
++    if opt.domain and opt.domain.is_RealField and opt.domain.dps > 15:
++        high_precision = True
++        import mpmath
++        orig_dps = mpmath.mp.dps
++        mpmath.mp.dps = opt.domain.dps
+ 
+-        if expr.is_Equality:
+-            expr = expr.lhs - expr.rhs
++    try:
++        for expr in exprs:
++            poly = {}
+ 
+-        for term in Add.make_args(expr):
+-            coeff, monom = [], [0]*k
++            if expr.is_Equality:
++                expr = expr.lhs - expr.rhs
+ 
+-            for factor in Mul.make_args(term):
+-                if not _not_a_coeff(factor) and factor.is_Number:
+-                    coeff.append(factor)
+-                else:
+-                    try:
+-                        if opt.series is False:
+-                            base, exp = decompose_power(factor)
++            for term in Add.make_args(expr):
++                coeff, monom = [], [0]*k
+ 
+-                            if exp < 0:
+-                                exp, base = -exp, Pow(base, -S.One)
++                for factor in Mul.make_args(term):
++                    if not _not_a_coeff(factor) and factor.is_Number:
++                        # If we're using high precision and this is a Float,
++                        # make sure we preserve its precision
++                        if high_precision and hasattr(factor, 'evalf'):
++                            coeff.append(factor.evalf(n=opt.domain.dps))
+                         else:
+-                            base, exp = decompose_power_rat(factor)
+-
+-                        monom[indices[base]] = exp
+-                    except KeyError:
+-                        if not factor.free_symbols.intersection(opt.gens):
+                             coeff.append(factor)
+-                        else:
+-                            raise PolynomialError("%s contains an element of the generators set" % factor)
+-
+-            monom = tuple(monom)
+-
+-            if monom in poly:
+-                poly[monom] += Mul(*coeff)
+-            else:
+-                poly[monom] = Mul(*coeff)
++                    else:
++                        try:
++                            if opt.series is False:
++                                base, exp = decompose_power(factor)
++
++                                if exp < 0:
++                                    exp, base = -exp, Pow(base, -S.One)
++                            else:
++                                base, exp = decompose_power_rat(factor)
++
++                            monom[indices[base]] = exp
++                        except KeyError:
++                            if not factor.free_symbols.intersection(opt.gens):
++                                # If we're using high precision and this is a Float,
++                                # make sure we preserve its precision
++                                if high_precision and hasattr(factor, 'evalf'):
++                                    coeff.append(factor.evalf(n=opt.domain.dps))
++                                else:
++                                    coeff.append(factor)
++                            else:
++                                raise PolynomialError("%s contains an element of the generators set" % factor)
++
++                monom = tuple(monom)
++
++                if monom in poly:
++                    poly[monom] += Mul(*coeff)
++                else:
++                    poly[monom] = Mul(*coeff)
+ 
+-        polys.append(poly)
++            polys.append(poly)
++    finally:
++        # Restore the original mpmath precision if we changed it
++        if high_precision:
++            mpmath.mp.dps = orig_dps
+ 
+     return polys, opt.gens
+ 
+@@ -240,61 +264,81 @@ def _is_coeff(factor):
+         def _is_coeff(factor):
+             return factor.is_number
+ 
+-    gens, reprs = set([]), []
++    # If we have a custom RealField domain with high precision,
++    # make sure we preserve the precision of Float coefficients
++    high_precision = False
++    if opt.domain and opt.domain.is_RealField and opt.domain.dps > 15:
++        high_precision = True
++        import mpmath
++        orig_dps = mpmath.mp.dps
++        mpmath.mp.dps = opt.domain.dps
+ 
+-    for expr in exprs:
+-        terms = []
++    gens, reprs = set([]), []
+ 
+-        if expr.is_Equality:
+-            expr = expr.lhs - expr.rhs
++    try:
++        for expr in exprs:
++            terms = []
+ 
+-        for term in Add.make_args(expr):
+-            coeff, elements = [], {}
++            if expr.is_Equality:
++                expr = expr.lhs - expr.rhs
+ 
+-            for factor in Mul.make_args(term):
+-                if not _not_a_coeff(factor) and (factor.is_Number or _is_coeff(factor)):
+-                    coeff.append(factor)
+-                else:
+-                    if opt.series is False:
+-                        base, exp = decompose_power(factor)
++            for term in Add.make_args(expr):
++                coeff, elements = [], {}
+ 
+-                        if exp < 0:
+-                            exp, base = -exp, Pow(base, -S.One)
++                for factor in Mul.make_args(term):
++                    if not _not_a_coeff(factor) and (factor.is_Number or _is_coeff(factor)):
++                        # If we're using high precision and this is a Float,
++                        # make sure we preserve its precision
++                        if high_precision and hasattr(factor, 'evalf'):
++                            coeff.append(factor.evalf(n=opt.domain.dps))
++                        else:
++                            coeff.append(factor)
+                     else:
+-                        base, exp = decompose_power_rat(factor)
++                        if opt.series is False:
++                            base, exp = decompose_power(factor)
++
++                            if exp < 0:
++                                exp, base = -exp, Pow(base, -S.One)
++                        else:
++                            base, exp = decompose_power_rat(factor)
+ 
+-                    elements[base] = elements.setdefault(base, 0) + exp
+-                    gens.add(base)
++                        elements[base] = elements.setdefault(base, 0) + exp
++                        gens.add(base)
+ 
+-            terms.append((coeff, elements))
++                terms.append((coeff, elements))
+ 
+-        reprs.append(terms)
++            reprs.append(terms)
+ 
+-    gens = _sort_gens(gens, opt=opt)
+-    k, indices = len(gens), {}
++        gens = _sort_gens(gens, opt=opt)
++        k, indices = len(gens), {}
+ 
+-    for i, g in enumerate(gens):
+-        indices[g] = i
++        for i, g in enumerate(gens):
++            indices[g] = i
+ 
+-    polys = []
++        polys = []
+ 
+-    for terms in reprs:
+-        poly = {}
++        for terms in reprs:
++            poly = {}
+ 
+-        for coeff, term in terms:
+-            monom = [0]*k
++            for coeff, term in terms:
++                monom = [0]*k
+ 
+-            for base, exp in term.items():
+-                monom[indices[base]] = exp
++                for base, exp in term.items():
++                    monom[indices[base]] = exp
+ 
+-            monom = tuple(monom)
++                monom = tuple(monom)
+ 
+-            if monom in poly:
+-                poly[monom] += Mul(*coeff)
+-            else:
+-                poly[monom] = Mul(*coeff)
++                if monom in poly:
++                    poly[monom] += Mul(*coeff)
++                else:
++                    poly[monom] = Mul(*coeff)
++
++            polys.append(poly)
+ 
+-        polys.append(poly)
++    finally:
++        # Restore the original mpmath precision if we changed it
++        if high_precision:
++            mpmath.mp.dps = orig_dps
+ 
+     return polys, tuple(gens)
+ 

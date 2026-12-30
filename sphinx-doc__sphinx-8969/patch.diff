@@ -1,0 +1,76 @@
+diff --git a/sphinx/directives/__init__.py b/sphinx/directives/__init__.py
+index d4c82c9f3..c4101358f 100644
+--- a/sphinx/directives/__init__.py
++++ b/sphinx/directives/__init__.py
+@@ -283,6 +283,10 @@ def setup(app: "Sphinx") -> Dict[str, Any]:
+     # new, more consistent, name
+     directives.register_directive('object', ObjectDescription)
+ 
++    # Import and setup the custom CSVTable directive
++    from sphinx.directives.csv_table import setup as setup_csv_table
++    setup_csv_table(app)
++
+     app.add_event('object-description-transform')
+ 
+     return {
+diff --git a/sphinx/directives/csv_table.py b/sphinx/directives/csv_table.py
+new file mode 100644
+index 000000000..93826eb69
+--- /dev/null
++++ b/sphinx/directives/csv_table.py
+@@ -0,0 +1,54 @@
++"""
++    sphinx.directives.csv_table
++    ~~~~~~~~~~~~~~~~~~~~~~~~~~
++
++    Sphinx-specific implementation of the csv-table directive that handles
++    absolute paths correctly.
++
++    :copyright: Copyright 2007-2021 by the Sphinx team, see AUTHORS.
++    :license: BSD, see LICENSE for details.
++"""
++
++from typing import Any, Dict, List, Tuple
++
++from docutils import nodes
++from docutils.nodes import Node
++from docutils.parsers.rst import directives
++from docutils.parsers.rst.directives.tables import CSVTable as BaseCSVTable
++
++from sphinx.util.docutils import SphinxDirective
++
++
++class CSVTable(BaseCSVTable, SphinxDirective):
++    """The csv-table directive which handles absolute paths correctly.
++
++    When a path starts with '/', it's treated as relative to the source
++    directory, not as an absolute path from the root of the filesystem.
++    """
++
++    def get_csv_data(self) -> Tuple[List[str], str]:
++        """
++        Get CSV data from the directive content, from an external
++        file, or from a URL reference.
++        
++        This overrides the docutils implementation to handle absolute paths
++        correctly in Sphinx.
++        """
++        if 'file' in self.options and self.options['file'].startswith('/'):
++            # Handle absolute paths as relative to the source directory
++            rel_filename, filename = self.env.relfn2path(self.options['file'])
++            self.options['file'] = filename
++            
++        # Call the parent class implementation
++        return super().get_csv_data()
++
++
++def setup(app: Any) -> Dict[str, Any]:
++    """Setup the extension."""
++    directives.register_directive('csv-table', CSVTable)
++
++    return {
++        'version': 'builtin',
++        'parallel_read_safe': True,
++        'parallel_write_safe': True,
++    }
+\ No newline at end of file

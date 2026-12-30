@@ -1,0 +1,35 @@
+diff --git a/sphinx/util/docfields.py b/sphinx/util/docfields.py
+index 3a3367ebe..1689ff314 100644
+--- a/sphinx/util/docfields.py
++++ b/sphinx/util/docfields.py
+@@ -298,7 +298,29 @@ class DocFieldTransformer:
+             # also support syntax like ``:param type name:``
+             if typedesc.is_typed:
+                 try:
+-                    argtype, argname = fieldarg.split(None, 1)
++                    # Handle complex types like dict(str, str)
++                    # First check if we have a function-like type with parentheses
++                    if '(' in fieldarg and ')' in fieldarg:
++                        # Find the closing parenthesis
++                        paren_level = 0
++                        for i, char in enumerate(fieldarg):
++                            if char == '(':
++                                paren_level += 1
++                            elif char == ')':
++                                paren_level -= 1
++                                if paren_level == 0:
++                                    # Found the matching closing parenthesis
++                                    # Check if there's a space after the closing parenthesis
++                                    if i + 1 < len(fieldarg) and fieldarg[i + 1].isspace():
++                                        argtype = fieldarg[:i + 1]
++                                        argname = fieldarg[i + 1:].strip()
++                                        break
++                        else:
++                            # If we didn't break out of the loop, fall back to simple split
++                            argtype, argname = fieldarg.split(None, 1)
++                    else:
++                        # Simple case, just split on whitespace
++                        argtype, argname = fieldarg.split(None, 1)
+                 except ValueError:
+                     pass
+                 else:

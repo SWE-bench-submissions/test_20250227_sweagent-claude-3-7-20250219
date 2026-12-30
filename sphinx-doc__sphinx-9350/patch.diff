@@ -1,0 +1,159 @@
+diff --git a/sphinx/roles.py b/sphinx/roles.py
+index e194db5bc..e52af1729 100644
+--- a/sphinx/roles.py
++++ b/sphinx/roles.py
+@@ -277,11 +277,80 @@ class EmphasizedLiteral(SphinxRole):
+     parens_re = re.compile(r'(\\\\|\\{|\\}|{|})')
+ 
+     def run(self) -> Tuple[List[Node], List[system_message]]:
+-        children = self.parse(self.text)
+-        node = nodes.literal(self.rawtext, '', *children,
+-                             role=self.name.lower(), classes=[self.name])
+-
+-        return [node], []
++        # For manpage output, we need to handle the parsing differently
++        # to ensure proper font reset
++        if '{' in self.text and '}' in self.text:
++            # Text contains braces - we need to handle it specially for manpage output
++            # Create a container node with a special class to mark it for manpage writer
++            container = nodes.container('', classes=['emphasized-literal-with-braces'])
++            
++            # Parse the text to find the parts inside braces
++            parts = []
++            in_braces = False
++            current = ''
++            i = 0
++            
++            # More sophisticated state machine to handle braces and escapes
++            while i < len(self.text):
++                char = self.text[i]
++                
++                # Handle escaped braces
++                if char == '\\' and i + 1 < len(self.text) and self.text[i + 1] in '{}}':
++                    current += self.text[i + 1]
++                    i += 2
++                    continue
++                
++                # Handle opening brace
++                if char == '{' and not in_braces:
++                    if current:
++                        parts.append((False, current))
++                        current = ''
++                    in_braces = True
++                    i += 1
++                    continue
++                
++                # Handle closing brace
++                if char == '}' and in_braces:
++                    if current:
++                        parts.append((True, current))
++                        current = ''
++                    in_braces = False
++                    i += 1
++                    continue
++                
++                # Handle nested braces (treat as regular characters)
++                if char == '{' and in_braces:
++                    current += '{'
++                    i += 1
++                    continue
++                
++                # Handle regular characters
++                current += char
++                i += 1
++            
++            # Add any remaining text
++            if current:
++                parts.append((in_braces, current))
++            
++            # Add each part to the container
++            for is_emphasized, text in parts:
++                if is_emphasized:
++                    # Emphasized text (inside braces)
++                    emph = nodes.emphasis(text, text)
++                    container += emph
++                else:
++                    # Normal text (outside braces)
++                    literal = nodes.literal(text, text, classes=[self.name])
++                    container += literal
++            
++            return [container], []
++        else:
++            # No braces - use the original parsing
++            children = self.parse(self.text)
++            node = nodes.literal(self.rawtext, '', *children,
++                                role=self.name.lower(), classes=[self.name])
++            
++            return [node], []
+ 
+     def parse(self, text: str) -> List[Node]:
+         result: List[Node] = []
+@@ -295,6 +364,8 @@ class EmphasizedLiteral(SphinxRole):
+                     stack[-1] += "{"
+                 else:
+                     # start emphasis
++                    if stack[0]:
++                        result.append(nodes.Text(stack[0], stack[0]))
+                     stack.append('{')
+                     stack.append('')
+             elif part == '}':
+diff --git a/sphinx/writers/manpage.py b/sphinx/writers/manpage.py
+index 3f0eea5eb..26b2615b9 100644
+--- a/sphinx/writers/manpage.py
++++ b/sphinx/writers/manpage.py
+@@ -55,8 +55,31 @@ class NestedInlineTransform:
+         self.document = document
+ 
+     def apply(self, **kwargs: Any) -> None:
++        # Handle our special container for emphasized literals with braces
++        for container in list(self.document.traverse(nodes.container)):
++            if 'emphasized-literal-with-braces' in container['classes']:
++                # This is our special container for emphasized literals with braces
++                # We need to ensure proper font reset between the parts
++                
++                # Get the parent and position
++                parent = container.parent
++                pos = parent.index(container)
++                
++                # Create a new inline node to replace the container
++                inline = nodes.inline('', '')
++                
++                # Process the children to create a proper structure
++                # that will render correctly in manpage format
++                for child in container.children:
++                    inline += child
++                
++                # Replace the container with the inline node
++                parent.remove(container)
++                parent.insert(pos, inline)
++        
++        # Handle other nested inline nodes
+         matcher = NodeMatcher(nodes.literal, nodes.emphasis, nodes.strong)
+-        for node in self.document.traverse(matcher):  # type: TextElement
++        for node in list(self.document.traverse(matcher)):  # type: TextElement
+             if any(matcher(subnode) for subnode in node):
+                 pos = node.parent.index(node)
+                 for subnode in reversed(node[1:]):
+@@ -375,6 +398,9 @@ class ManualPageTranslator(SphinxTranslator, BaseTranslator):
+     def depart_hlistcol(self, node: Element) -> None:
+         pass
+ 
++    # We don't need to override visit_literal and depart_literal
++    # as the base class implementation should work fine with our NestedInlineTransform
++
+     def visit_literal_emphasis(self, node: Element) -> None:
+         return self.visit_emphasis(node)
+ 
+@@ -446,6 +472,12 @@ class ManualPageTranslator(SphinxTranslator, BaseTranslator):
+ 
+     def depart_inline(self, node: Element) -> None:
+         pass
++        
++    def visit_container(self, node: Element) -> None:
++        pass
++        
++    def depart_container(self, node: Element) -> None:
++        pass
+ 
+     def visit_math(self, node: Element) -> None:
+         pass

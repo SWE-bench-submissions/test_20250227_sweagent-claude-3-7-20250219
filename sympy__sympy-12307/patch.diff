@@ -1,0 +1,17 @@
+diff --git a/sympy/printing/fcode.py b/sympy/printing/fcode.py
+index 9e6fd6cdb4..f490a5fa7c 100644
+--- a/sympy/printing/fcode.py
++++ b/sympy/printing/fcode.py
+@@ -221,6 +221,12 @@ def _print_Function(self, expr):
+             return self._print(eval_expr)
+         else:
+             return CodePrinter._print_Function(self, expr.func(*args))
++            
++    def _print_sign(self, expr):
++        # Sign function in Fortran needs a different syntax: sign(a, b) = |a| * sign(b)
++        # We use sign(1.0d0, x) to get the sign of x
++        arg = self._print(expr.args[0])
++        return "sign(1.0d0, %s)" % arg
+ 
+     def _print_ImaginaryUnit(self, expr):
+         # purpose: print complex numbers nicely in Fortran.

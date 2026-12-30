@@ -1,0 +1,226 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+index 1edc712358..773898bb9d 100644
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -150,7 +150,7 @@ def __init__(self, settings=None):
+             self._settings['fold_short_frac'] = True
+ 
+         mul_symbol_table = {
+-            None: r" ",
++            None: r" \cdot ",  # Changed from space to cdot to match pretty printer
+             "ldot": r" \,.\, ",
+             "dot": r" \cdot ",
+             "times": r" \times "
+@@ -356,82 +356,144 @@ def _print_Mul(self, expr):
+         else:
+             tex = ""
+ 
+-        from sympy.simplify import fraction
+-        numer, denom = fraction(expr, exact=True)
+-        separator = self._settings['mul_symbol_latex']
+-        numbersep = self._settings['mul_symbol_latex_numbers']
++        # To match the pretty printer's behavior, we need to handle fractions differently
++        # The pretty printer separates numerator and denominator factors
++        from sympy import Pow, S, Rational
++        a = []  # items in the numerator
++        b = []  # items in the denominator
+ 
+-        def convert(expr):
+-            if not expr.is_Mul:
+-                return str(self._print(expr))
+-            else:
+-                _tex = last_term_tex = ""
++        if self.order not in ('old', 'none'):
++            args = expr.as_ordered_factors()
++        else:
++            args = expr.args
+ 
+-                if self.order not in ('old', 'none'):
+-                    args = expr.as_ordered_factors()
++        # Gather terms for numerator/denominator similar to pretty printer
++        for item in args:
++            if (item.is_commutative and item.is_Pow and 
++                item.exp.is_Rational and item.exp.is_negative):
++                if item.exp != -1:
++                    b.append(Pow(item.base, -item.exp, evaluate=False))
+                 else:
+-                    args = expr.args
+-
+-                for i, term in enumerate(args):
+-                    term_tex = self._print(term)
+-
+-                    if self._needs_mul_brackets(term, first=(i == 0),
+-                                                last=(i == len(args) - 1)):
+-                        term_tex = r"\left(%s\right)" % term_tex
+-
+-                    if _between_two_numbers_p[0].search(last_term_tex) and \
+-                            _between_two_numbers_p[1].match(term_tex):
+-                        # between two numbers
+-                        _tex += numbersep
+-                    elif _tex:
+-                        _tex += separator
+-
+-                    _tex += term_tex
+-                    last_term_tex = term_tex
+-                return _tex
+-
+-        if denom is S.One:
+-            # use the original expression here, since fraction() may have
+-            # altered it when producing numer and denom
+-            tex += convert(expr)
+-        else:
+-            snumer = convert(numer)
+-            sdenom = convert(denom)
+-            ldenom = len(sdenom.split())
+-            ratio = self._settings['long_frac_ratio']
+-            if self._settings['fold_short_frac'] \
+-                    and ldenom <= 2 and not "^" in sdenom:
+-                # handle short fractions
+-                if self._needs_mul_brackets(numer, last=False):
+-                    tex += r"\left(%s\right) / %s" % (snumer, sdenom)
++                    b.append(item.base)
++            elif item.is_Rational and item is not S.Infinity:
++                if item.p != 1:
++                    a.append(Rational(item.p))
++                if item.q != 1:
++                    b.append(Rational(item.q))
++            else:
++                a.append(item)
++
++        # If we have no denominator items, use the standard method
++        if len(b) == 0:
++            from sympy.simplify import fraction
++            numer, denom = fraction(expr, exact=True)
++            separator = self._settings['mul_symbol_latex']
++            numbersep = self._settings['mul_symbol_latex_numbers']
++
++            def convert(expr):
++                if not expr.is_Mul:
++                    return str(self._print(expr))
+                 else:
+-                    tex += r"%s / %s" % (snumer, sdenom)
+-            elif len(snumer.split()) > ratio*ldenom:
+-                # handle long fractions
+-                if self._needs_mul_brackets(numer, last=True):
+-                    tex += r"\frac{1}{%s}%s\left(%s\right)" \
+-                        % (sdenom, separator, snumer)
+-                elif numer.is_Mul:
+-                    # split a long numerator
+-                    a = S.One
+-                    b = S.One
+-                    for x in numer.args:
+-                        if self._needs_mul_brackets(x, last=False) or \
+-                                len(convert(a*x).split()) > ratio*ldenom or \
+-                                (b.is_commutative is x.is_commutative is False):
+-                            b *= x
++                    _tex = last_term_tex = ""
++
++                    if self.order not in ('old', 'none'):
++                        args = expr.as_ordered_factors()
++                    else:
++                        args = expr.args
++
++                    for i, term in enumerate(args):
++                        term_tex = self._print(term)
++
++                        if self._needs_mul_brackets(term, first=(i == 0),
++                                                    last=(i == len(args) - 1)):
++                            term_tex = r"\left(%s\right)" % term_tex
++
++                        if _between_two_numbers_p[0].search(last_term_tex) and \
++                                _between_two_numbers_p[1].match(term_tex):
++                            # between two numbers
++                            _tex += numbersep
++                        elif _tex:
++                            _tex += separator
++
++                        _tex += term_tex
++                        last_term_tex = term_tex
++                    return _tex
++
++            if denom is S.One:
++                # use the original expression here, since fraction() may have
++                # altered it when producing numer and denom
++                tex += convert(expr)
++            else:
++                snumer = convert(numer)
++                sdenom = convert(denom)
++                ldenom = len(sdenom.split())
++                ratio = self._settings['long_frac_ratio']
++                if self._settings['fold_short_frac'] \
++                        and ldenom <= 2 and not "^" in sdenom:
++                    # handle short fractions
++                    if self._needs_mul_brackets(numer, last=False):
++                        tex += r"\left(%s\right) / %s" % (snumer, sdenom)
++                    else:
++                        tex += r"%s / %s" % (snumer, sdenom)
++                elif len(snumer.split()) > ratio*ldenom:
++                    # handle long fractions
++                    if self._needs_mul_brackets(numer, last=True):
++                        tex += r"\frac{1}{%s}%s\left(%s\right)" \
++                            % (sdenom, separator, snumer)
++                    elif numer.is_Mul:
++                        # split a long numerator
++                        a = S.One
++                        b = S.One
++                        for x in numer.args:
++                            if self._needs_mul_brackets(x, last=False) or \
++                                    len(convert(a*x).split()) > ratio*ldenom or \
++                                    (b.is_commutative is x.is_commutative is False):
++                                b *= x
++                            else:
++                                a *= x
++                        if self._needs_mul_brackets(b, last=True):
++                            tex += r"\frac{%s}{%s}%s\left(%s\right)" \
++                                % (convert(a), sdenom, separator, convert(b))
+                         else:
+-                            a *= x
+-                    if self._needs_mul_brackets(b, last=True):
+-                        tex += r"\frac{%s}{%s}%s\left(%s\right)" \
+-                            % (convert(a), sdenom, separator, convert(b))
++                            tex += r"\frac{%s}{%s}%s%s" \
++                                % (convert(a), sdenom, separator, convert(b))
+                     else:
+-                        tex += r"\frac{%s}{%s}%s%s" \
+-                            % (convert(a), sdenom, separator, convert(b))
++                        tex += r"\frac{1}{%s}%s%s" % (sdenom, separator, snumer)
+                 else:
+-                    tex += r"\frac{1}{%s}%s%s" % (sdenom, separator, snumer)
++                    tex += r"\frac{%s}{%s}" % (snumer, sdenom)
++        else:
++            # We have denominator items, so we'll format it like the pretty printer does
++            separator = self._settings['mul_symbol_latex']
++            
++            # Convert numerator items to LaTeX
++            num_tex = []
++            for i, term in enumerate(a):
++                term_tex = self._print(term)
++                if (term.is_Add and len(a) > 1) or self._needs_mul_brackets(term):
++                    term_tex = r"\left(%s\right)" % term_tex
++                num_tex.append(term_tex)
++            
++            # Convert denominator items to LaTeX
++            den_tex = []
++            for i, term in enumerate(b):
++                term_tex = self._print(term)
++                if (term.is_Add and len(b) > 1) or self._needs_mul_brackets(term):
++                    term_tex = r"\left(%s\right)" % term_tex
++                den_tex.append(term_tex)
++            
++            # Join with multiplication symbol
++            if len(num_tex) == 0:
++                num_str = "1"
+             else:
+-                tex += r"\frac{%s}{%s}" % (snumer, sdenom)
++                num_str = num_tex[0]
++                for i in range(1, len(num_tex)):
++                    num_str += separator + num_tex[i]
++            
++            den_str = den_tex[0]
++            for i in range(1, len(den_tex)):
++                den_str += separator + den_tex[i]
++            
++            tex += r"\frac{%s}{%s}" % (num_str, den_str)
+ 
+         if include_parens:
+             tex += ")"

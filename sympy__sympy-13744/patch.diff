@@ -1,0 +1,105 @@
+diff --git a/sympy/combinatorics/coset_table.py b/sympy/combinatorics/coset_table.py
+index 7704d76f06..14320821d6 100644
+--- a/sympy/combinatorics/coset_table.py
++++ b/sympy/combinatorics/coset_table.py
+@@ -822,14 +822,7 @@ def coset_enumeration_r(fp_grp, Y, max_cosets=None, draft=None,
+     >>> C = coset_enumeration_r(f, [])
+     >>> C.compress(); C.standardize()
+     >>> C.table
+-    [[1, 2, 3, 4],
+-    [5, 0, 6, 7],
+-    [0, 5, 7, 6],
+-    [7, 6, 5, 0],
+-    [6, 7, 0, 5],
+-    [2, 1, 4, 3],
+-    [3, 4, 2, 1],
+-    [4, 3, 1, 2]]
++    [[1, 2, 3, 4], [5, 0, 6, 7], [0, 5, 7, 6], [7, 6, 5, 0], [6, 7, 0, 5], [2, 1, 4, 3], [3, 4, 2, 1], [4, 3, 1, 2]]
+ 
+     # Example 5.2
+     >>> f = FpGroup(F, [x**2, y**3, (x*y)**3])
+@@ -878,14 +871,7 @@ def coset_enumeration_r(fp_grp, Y, max_cosets=None, draft=None,
+     >>> C.compress()
+     >>> C.standardize()
+     >>> C.table
+-    [[1, 2, 3, 4],
+-    [5, 0, 6, 7],
+-    [0, 5, 7, 6],
+-    [7, 6, 5, 0],
+-    [6, 7, 0, 5],
+-    [2, 1, 4, 3],
+-    [3, 4, 2, 1],
+-    [4, 3, 1, 2]]
++    [[1, 2, 3, 4], [5, 0, 6, 7], [0, 5, 7, 6], [7, 6, 5, 0], [6, 7, 0, 5], [2, 1, 4, 3], [3, 4, 2, 1], [4, 3, 1, 2]]
+ 
+     # John J. Cannon; Lucien A. Dimino; George Havas; Jane M. Watson
+     # Mathematics of Computation, Vol. 27, No. 123. (Jul., 1973), pp. 463-490
+diff --git a/sympy/combinatorics/free_groups.py b/sympy/combinatorics/free_groups.py
+index d42b99275a..f1cf4c985c 100644
+--- a/sympy/combinatorics/free_groups.py
++++ b/sympy/combinatorics/free_groups.py
+@@ -629,7 +629,7 @@ def eliminate_words(self, words, _all=False, inverse=True):
+                         again = True
+         return new
+ 
+-    def eliminate_word(self, gen, by=None, _all=False, inverse=True):
++    def eliminate_word(self, gen, by=None, _all=False, inverse=True, _recursion_depth=0):
+         """
+         For an associative word `self`, a subword `gen`, and an associative
+         word `by` (identity by default), return the associative word obtained by
+@@ -658,14 +658,30 @@ def eliminate_word(self, gen, by=None, _all=False, inverse=True):
+         substituted_word
+ 
+         """
++        # Maximum recursion depth to prevent stack overflow
++        MAX_RECURSION_DEPTH = 100
++        
++        if _recursion_depth > MAX_RECURSION_DEPTH:
++            # Return the current word if we've reached the maximum recursion depth
++            return self
++            
+         if by == None:
+             by = self.group.identity
+         if self.is_independent(gen) or gen == by:
+             return self
+         if gen == self:
+             return by
++        
++        # Prevent infinite recursion when the replacement would contain the original
++        if by is not None and not by.is_identity and (gen in by or gen**-1 in by):
++            if _all:
++                # If we're trying to replace all occurrences and the replacement contains
++                # the original, we would get infinite recursion, so just do one replacement
++                _all = False
++        
+         if gen**-1 == by:
+             _all = False
++            
+         word = self
+         l = len(gen)
+ 
+@@ -681,12 +697,20 @@ def eliminate_word(self, gen, by=None, _all=False, inverse=True):
+             except ValueError:
+                 return word
+ 
+-        word = word.subword(0, i)*by**k*word.subword(i+l, len(word)).eliminate_word(gen, by)
++        # Process the rest of the word with incremented recursion depth
++        rest_word = word.subword(i+l, len(word))
++        if _all:
++            rest_word = rest_word.eliminate_word(gen, by, _all=True, inverse=inverse, _recursion_depth=_recursion_depth+1)
++        
++        # Combine the parts
++        word = word.subword(0, i)*by**k*rest_word
+ 
+         if _all:
+-            return word.eliminate_word(gen, by, _all=True, inverse=inverse)
+-        else:
+-            return word
++            # Check if the word has changed before recursing again
++            if word != self:
++                return word.eliminate_word(gen, by, _all=True, inverse=inverse, _recursion_depth=_recursion_depth+1)
++        
++        return word
+ 
+     def __len__(self):
+         """

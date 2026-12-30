@@ -1,0 +1,154 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 8d6781a1a..40bc24746 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1287,7 +1287,12 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+         try:
+             self.env.app.emit('autodoc-before-process-signature', self.object, False)
+             sig = inspect.signature(self.object, type_aliases=self.config.autodoc_type_aliases)
+-            args = stringify_signature(sig, **kwargs)
++            
++            # Get the module where the function is defined
++            module = inspect.getmodule(self.object)
++            
++            # Pass the module to stringify_signature
++            args = stringify_signature(sig, obj_module=module, **kwargs)
+         except TypeError as exc:
+             logger.warning(__("Failed to get a function signature for %s: %s"),
+                            self.fullname, exc)
+@@ -1342,8 +1347,11 @@ class FunctionDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # typ
+                 overload = self.merge_default_value(actual, overload)
+                 overload = evaluate_signature(overload, __globals__,
+                                               self.config.autodoc_type_aliases)
+-
+-                sig = stringify_signature(overload, **kwargs)
++                
++                # Get the module where the function is defined
++                module = inspect.getmodule(self.object)
++                
++                sig = stringify_signature(overload, obj_module=module, **kwargs)
+                 sigs.append(sig)
+ 
+         return "\n".join(sigs)
+@@ -1543,7 +1551,10 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+         if sig is None:
+             return None
+ 
+-        return stringify_signature(sig, show_return_annotation=False, **kwargs)
++        # Get the module where the class is defined
++        module = inspect.getmodule(self.object)
++        
++        return stringify_signature(sig, show_return_annotation=False, obj_module=module, **kwargs)
+ 
+     def format_signature(self, **kwargs: Any) -> str:
+         if self.doc_as_attr:
+@@ -1564,7 +1575,11 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+                 parameters = list(overload.parameters.values())
+                 overload = overload.replace(parameters=parameters[1:],
+                                             return_annotation=Parameter.empty)
+-                sig = stringify_signature(overload, **kwargs)
++                
++                # Get the module where the method is defined
++                module = inspect.getmodule(method)
++                
++                sig = stringify_signature(overload, obj_module=module, **kwargs)
+                 sigs.append(sig)
+         else:
+             sigs.append(sig)
+@@ -2049,7 +2064,11 @@ class MethodDocumenter(DocstringSignatureMixin, ClassLevelDocumenter):  # type:
+                     self.env.app.emit('autodoc-before-process-signature', self.object, True)
+                     sig = inspect.signature(self.object, bound_method=True,
+                                             type_aliases=self.config.autodoc_type_aliases)
+-                args = stringify_signature(sig, **kwargs)
++                
++                # Get the module where the method is defined
++                module = inspect.getmodule(self.object)
++                
++                args = stringify_signature(sig, obj_module=module, **kwargs)
+         except TypeError as exc:
+             logger.warning(__("Failed to get a method signature for %s: %s"),
+                            self.fullname, exc)
+@@ -2125,7 +2144,11 @@ class MethodDocumenter(DocstringSignatureMixin, ClassLevelDocumenter):  # type:
+                                               name=self.object_name):
+                     parameters = list(overload.parameters.values())
+                     overload = overload.replace(parameters=parameters[1:])
+-                sig = stringify_signature(overload, **kwargs)
++                
++                # Get the module where the method is defined
++                module = inspect.getmodule(self.object)
++                
++                sig = stringify_signature(overload, obj_module=module, **kwargs)
+                 sigs.append(sig)
+ 
+         return "\n".join(sigs)
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index dbeb547b1..f7ea506fe 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -18,7 +18,7 @@ import types
+ import typing
+ import warnings
+ from functools import partial, partialmethod
+-from inspect import Parameter, isclass, ismethod, ismethoddescriptor, ismodule  # NOQA
++from inspect import Parameter, isclass, ismethod, ismethoddescriptor, ismodule, getmodule  # NOQA
+ from io import StringIO
+ from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple, cast
+ 
+@@ -418,8 +418,16 @@ def safe_getattr(obj: Any, name: str, *defargs: Any) -> Any:
+         raise AttributeError(name) from exc
+ 
+ 
+-def object_description(object: Any) -> str:
+-    """A repr() implementation that returns text safe to use in reST context."""
++def object_description(object: Any, original_name: str = None) -> str:
++    """A repr() implementation that returns text safe to use in reST context.
++    
++    If original_name is provided, it will be used instead of repr(object).
++    This is useful for preserving the names of constants in function signatures.
++    """
++    # If original_name is provided, use it
++    if original_name is not None:
++        return original_name
++        
+     if isinstance(object, dict):
+         try:
+             sorted_keys = sorted(object)
+@@ -616,13 +624,25 @@ def evaluate_signature(sig: inspect.Signature, globalns: Dict = None, localns: D
+ 
+ 
+ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+-                        show_return_annotation: bool = True) -> str:
++                        show_return_annotation: bool = True, obj_module=None) -> str:
+     """Stringify a Signature object.
+ 
+     :param show_annotation: Show annotation in result
++    :param obj_module: The module where the object is defined, used to find constant names
+     """
+     args = []
+     last_kind = None
++    
++    # Find constant names in the module
++    constant_names = {}
++    if obj_module:
++        for name, value in obj_module.__dict__.items():
++            if (not name.startswith('_') and 
++                not inspect.isfunction(value) and 
++                not inspect.isclass(value) and
++                not inspect.ismodule(value)):
++                constant_names[value] = name
++    
+     for param in sig.parameters.values():
+         if param.kind != param.POSITIONAL_ONLY and last_kind == param.POSITIONAL_ONLY:
+             # PEP-570: Separator for Positional Only Parameter: /
+@@ -649,7 +669,10 @@ def stringify_signature(sig: inspect.Signature, show_annotation: bool = True,
+                 arg.write(' = ')
+             else:
+                 arg.write('=')
+-            arg.write(object_description(param.default))
++            
++            # Use the constant name if available
++            original_name = constant_names.get(param.default)
++            arg.write(object_description(param.default, original_name))
+ 
+         args.append(arg.getvalue())
+         last_kind = param.kind

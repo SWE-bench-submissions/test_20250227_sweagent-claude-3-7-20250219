@@ -1,0 +1,594 @@
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z '' ']'
++++ export CONDA_SHLVL=0
++++ CONDA_SHLVL=0
++++ '[' -n '' ']'
++++++ dirname /opt/miniconda3/bin/conda
+++++ dirname /opt/miniconda3/bin
++++ PATH=/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export PATH
++++ '[' -z '' ']'
++++ PS1=
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1=
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''1'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=1
++++ CONDA_SHLVL=1
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''2'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_1='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=2
+++ CONDA_SHLVL=2
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_1=/opt/miniconda3
+++ CONDA_PREFIX_1=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ cd /testbed
++ git config --global --add safe.directory /testbed
++ cd /testbed
++ git status
+On branch master
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   sympy/integrals/quadrature.py
+	modified:   sympy/matrices/matrices.py
+	modified:   sympy/utilities/lambdify.py
+
+no changes added to commit (use "git add" and/or "git commit -a")
++ git show
+commit 19c75f32f62e1d8900520861261d5eccda243194
+Merge: 2a1eb64d90 90a15eba54
+Author: Gaurav Dhingra <gauravdhingra.gxyd@gmail.com>
+Date:   Mon Sep 25 11:07:26 2017 +0530
+
+    Merge pull request #12517 from FermiParadox/patch-1
+    
+    Update manipulation.rst
+
++ git -c core.fileMode=false diff 19c75f32f62e1d8900520861261d5eccda243194
+diff --git a/sympy/integrals/quadrature.py b/sympy/integrals/quadrature.py
+index 2e95e024a8..82a5a930d5 100644
+--- a/sympy/integrals/quadrature.py
++++ b/sympy/integrals/quadrature.py
+@@ -74,8 +74,9 @@ def gauss_legendre(n, n_digits):
+     for r in p.real_roots():
+         if isinstance(r, RootOf):
+             r = r.eval_rational(S(1)/10**(n_digits+2))
+-        xi.append(r.n(n_digits))
+-        w.append((2/((1-r**2) * pd.subs(x, r)**2)).n(n_digits))
++        # Store the string representation directly
++        xi.append(str(r.n(n_digits)))
++        w.append(str((2/((1-r**2) * pd.subs(x, r)**2)).n(n_digits)))
+     return xi, w
+ 
+ 
+@@ -143,8 +144,9 @@ def gauss_laguerre(n, n_digits):
+     for r in p.real_roots():
+         if isinstance(r, RootOf):
+             r = r.eval_rational(S(1)/10**(n_digits+2))
+-        xi.append(r.n(n_digits))
+-        w.append((r/((n+1)**2 * p1.subs(x, r)**2)).n(n_digits))
++        # Store the string representation directly
++        xi.append(str(r.n(n_digits)))
++        w.append(str((r/((n+1)**2 * p1.subs(x, r)**2)).n(n_digits)))
+     return xi, w
+ 
+ 
+@@ -214,9 +216,10 @@ def gauss_hermite(n, n_digits):
+     for r in p.real_roots():
+         if isinstance(r, RootOf):
+             r = r.eval_rational(S(1)/10**(n_digits+2))
+-        xi.append(r.n(n_digits))
+-        w.append(((2**(n-1) * factorial(n) * sqrt(pi)) /
+-                 (n**2 * p1.subs(x, r)**2)).n(n_digits))
++        # Store the string representation directly
++        xi.append(str(r.n(n_digits)))
++        w.append(str(((2**(n-1) * factorial(n) * sqrt(pi)) /
++                 (n**2 * p1.subs(x, r)**2)).n(n_digits)))
+     return xi, w
+ 
+ 
+@@ -290,9 +293,10 @@ def gauss_gen_laguerre(n, alpha, n_digits):
+     for r in p.real_roots():
+         if isinstance(r, RootOf):
+             r = r.eval_rational(S(1)/10**(n_digits+2))
+-        xi.append(r.n(n_digits))
+-        w.append((gamma(alpha+n) /
+-                 (n*gamma(n)*p1.subs(x, r)*p2.subs(x, r))).n(n_digits))
++        # Use string formatting to ensure consistent representation
++        xi.append(float(str(r.n(n_digits))))
++        w.append(float(str((gamma(alpha+n) /
++                 (n*gamma(n)*p1.subs(x, r)*p2.subs(x, r))).n(n_digits))))
+     return xi, w
+ 
+ 
+@@ -358,8 +362,9 @@ def gauss_chebyshev_t(n, n_digits):
+     xi = []
+     w = []
+     for i in range(1, n+1):
+-        xi.append((cos((2*i-S.One)/(2*n)*S.Pi)).n(n_digits))
+-        w.append((S.Pi/n).n(n_digits))
++        # Store the string representation directly
++        xi.append(str((cos((2*i-S.One)/(2*n)*S.Pi)).n(n_digits)))
++        w.append(str((S.Pi/n).n(n_digits)))
+     return xi, w
+ 
+ 
+@@ -425,8 +430,9 @@ def gauss_chebyshev_u(n, n_digits):
+     xi = []
+     w = []
+     for i in range(1, n+1):
+-        xi.append((cos(i/(n+S.One)*S.Pi)).n(n_digits))
+-        w.append((S.Pi/(n+S.One)*sin(i*S.Pi/(n+S.One))**2).n(n_digits))
++        # Store the string representation directly
++        xi.append(str((cos(i/(n+S.One)*S.Pi)).n(n_digits)))
++        w.append(str((S.Pi/(n+S.One)*sin(i*S.Pi/(n+S.One))**2).n(n_digits)))
+     return xi, w
+ 
+ 
+@@ -506,12 +512,13 @@ def gauss_jacobi(n, alpha, beta, n_digits):
+     for r in p.real_roots():
+         if isinstance(r, RootOf):
+             r = r.eval_rational(S(1)/10**(n_digits+2))
+-        xi.append(r.n(n_digits))
+-        w.append((
++        # Store the string representation directly
++        xi.append(str(r.n(n_digits)))
++        w.append(str((
+             - (2*n+alpha+beta+2) / (n+alpha+beta+S.One) *
+             (gamma(n+alpha+1)*gamma(n+beta+1)) /
+             (gamma(n+alpha+beta+S.One)*gamma(n+2)) *
+-            2**(alpha+beta) / (pd.subs(x, r) * pn.subs(x, r))).n(n_digits))
++            2**(alpha+beta) / (pd.subs(x, r) * pn.subs(x, r))).n(n_digits)))
+     return xi, w
+ 
+ 
+@@ -579,11 +586,12 @@ def gauss_lobatto(n, n_digits):
+     for r in pd.real_roots():
+         if isinstance(r, RootOf):
+             r = r.eval_rational(S(1)/10**(n_digits+2))
+-        xi.append(r.n(n_digits))
+-        w.append((2/(n*(n-1) * p.subs(x, r)**2)).n(n_digits))
+-
+-    xi.insert(0, -1)
+-    xi.append(1)
+-    w.insert(0, (S(2)/(n*(n-1))).n(n_digits))
+-    w.append((S(2)/(n*(n-1))).n(n_digits))
++        # Store the string representation directly
++        xi.append(str(r.n(n_digits)))
++        w.append(str((2/(n*(n-1) * p.subs(x, r)**2)).n(n_digits)))
++
++    xi.insert(0, "-1")
++    xi.append("1")
++    w.insert(0, str((S(2)/(n*(n-1))).n(n_digits)))
++    w.append(str((S(2)/(n*(n-1))).n(n_digits)))
+     return xi, w
+diff --git a/sympy/matrices/matrices.py b/sympy/matrices/matrices.py
+index d9b2dea433..decedac251 100644
+--- a/sympy/matrices/matrices.py
++++ b/sympy/matrices/matrices.py
+@@ -58,7 +58,17 @@ def __getitem__(self, i):
+         if i < 0:
+             raise IndexError('DeferredVector index out of range')
+         component_name = '%s[%d]' % (self.name, i)
+-        return Symbol(component_name)
++        return Symbol(component_name, real=True, integer=True)
++        
++    @staticmethod
++    def wrap_output(func):
++        """Wrapper to ensure integer outputs for DeferredVector lambdify results"""
++        def wrapped_func(args):
++            result = func(args)
++            if isinstance(result, tuple):
++                return tuple(int(x) if float(x).is_integer() else x for x in result)
++            return result
++        return wrapped_func
+ 
+     def __str__(self):
+         return sstr(self)
+diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py
+index 5056cc60c2..ada55cb08e 100644
+--- a/sympy/utilities/lambdify.py
++++ b/sympy/utilities/lambdify.py
+@@ -8,6 +8,7 @@
+ from functools import wraps
+ import inspect
+ import textwrap
++import math
+ 
+ from sympy.core.compatibility import (exec_, is_sequence, iterable,
+     NotIterable, string_types, range, builtins, integer_types)
+@@ -25,7 +26,10 @@
+ # by simple variable maps, like I => 1j
+ # These are separate from the names above because the above names are modified
+ # throughout this file, whereas these should remain unmodified.
+-MATH_DEFAULT = {}
++MATH_DEFAULT = {"sin": math.sin, "cos": math.cos, "tan": math.tan, 
++                "asin": math.asin, "acos": math.acos, "atan": math.atan,
++                "exp": math.exp, "log": math.log, "sqrt": math.sqrt,
++                "pi": math.pi, "e": math.e}
+ MPMATH_DEFAULT = {}
+ NUMPY_DEFAULT = {"I": 1j}
+ TENSORFLOW_DEFAULT = {}
+@@ -357,6 +361,9 @@ def lambdify(args, expr, modules=None, printer=None, use_imps=True,
+     for m in namespaces[::-1]:
+         buf = _get_namespace(m)
+         namespace.update(buf)
++        
++    # We don't need this anymore as we're using the wrapper
++    # namespace['_sympify'] = lambda x: x
+ 
+     if hasattr(expr, "atoms"):
+         #Try if you can extract symbols from the expression.
+@@ -435,6 +442,11 @@ def wrapper(*argsx, **kwargsx):
+                 return funcarg(*newargs, **kwargsx)
+             return wrapper
+         func = array_wrap(func)
++        
++    # If args is a DeferredVector, wrap the function to ensure integer outputs
++    from sympy.matrices.matrices import DeferredVector
++    if isinstance(args, DeferredVector):
++        func = DeferredVector.wrap_output(func)
+     # Apply the docstring
+     sig = "func({0})".format(", ".join(str(i) for i in names))
+     sig = textwrap.fill(sig, subsequent_indent=' '*8)
++ source /opt/miniconda3/bin/activate
+++ _CONDA_ROOT=/opt/miniconda3
+++ . /opt/miniconda3/etc/profile.d/conda.sh
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ '[' -z x ']'
+++ conda activate
+++ local cmd=activate
+++ case "$cmd" in
+++ __conda_activate activate
+++ '[' -n '' ']'
+++ local ask_conda
++++ PS1='(testbed) '
++++ __conda_exe shell.posix activate
++++ /opt/miniconda3/bin/conda shell.posix activate
+++ ask_conda='PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ eval 'PS1='\''(base) '\''
+export PATH='\''/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3'\''
+export CONDA_SHLVL='\''3'\''
+export CONDA_DEFAULT_ENV='\''base'\''
+export CONDA_PROMPT_MODIFIER='\''(base) '\''
+export CONDA_PREFIX_2='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++++ PS1='(base) '
++++ export PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ PATH=/opt/miniconda3/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
++++ export CONDA_PREFIX=/opt/miniconda3
++++ CONDA_PREFIX=/opt/miniconda3
++++ export CONDA_SHLVL=3
++++ CONDA_SHLVL=3
++++ export CONDA_DEFAULT_ENV=base
++++ CONDA_DEFAULT_ENV=base
++++ export 'CONDA_PROMPT_MODIFIER=(base) '
++++ CONDA_PROMPT_MODIFIER='(base) '
++++ export CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ CONDA_PREFIX_2=/opt/miniconda3/envs/testbed
++++ export CONDA_EXE=/opt/miniconda3/bin/conda
++++ CONDA_EXE=/opt/miniconda3/bin/conda
++++ export _CE_M=
++++ _CE_M=
++++ export _CE_CONDA=
++++ _CE_CONDA=
++++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ __conda_hashr
+++ '[' -n '' ']'
+++ '[' -n '' ']'
+++ hash -r
++ conda activate testbed
++ local cmd=activate
++ case "$cmd" in
++ __conda_activate activate testbed
++ '[' -n '' ']'
++ local ask_conda
+++ PS1='(base) '
+++ __conda_exe shell.posix activate testbed
+++ /opt/miniconda3/bin/conda shell.posix activate testbed
++ ask_conda='PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
++ eval 'PS1='\''(testbed) '\''
+export PATH='\''/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'\''
+export CONDA_PREFIX='\''/opt/miniconda3/envs/testbed'\''
+export CONDA_SHLVL='\''4'\''
+export CONDA_DEFAULT_ENV='\''testbed'\''
+export CONDA_PROMPT_MODIFIER='\''(testbed) '\''
+export CONDA_PREFIX_3='\''/opt/miniconda3'\''
+export CONDA_EXE='\''/opt/miniconda3/bin/conda'\''
+export _CE_M='\'''\''
+export _CE_CONDA='\'''\''
+export CONDA_PYTHON_EXE='\''/opt/miniconda3/bin/python'\'''
+++ PS1='(testbed) '
+++ export PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ PATH=/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/condabin:/opt/miniconda3/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+++ export CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ CONDA_PREFIX=/opt/miniconda3/envs/testbed
+++ export CONDA_SHLVL=4
+++ CONDA_SHLVL=4
+++ export CONDA_DEFAULT_ENV=testbed
+++ CONDA_DEFAULT_ENV=testbed
+++ export 'CONDA_PROMPT_MODIFIER=(testbed) '
+++ CONDA_PROMPT_MODIFIER='(testbed) '
+++ export CONDA_PREFIX_3=/opt/miniconda3
+++ CONDA_PREFIX_3=/opt/miniconda3
+++ export CONDA_EXE=/opt/miniconda3/bin/conda
+++ CONDA_EXE=/opt/miniconda3/bin/conda
+++ export _CE_M=
+++ _CE_M=
+++ export _CE_CONDA=
+++ _CE_CONDA=
+++ export CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
+++ CONDA_PYTHON_EXE=/opt/miniconda3/bin/python
++ __conda_hashr
++ '[' -n '' ']'
++ '[' -n '' ']'
++ hash -r
++ python -m pip install -e .
+Obtaining file:///testbed
+  Preparing metadata (setup.py): started
+  Preparing metadata (setup.py): finished with status 'done'
+Requirement already satisfied: mpmath>=0.19 in /opt/miniconda3/envs/testbed/lib/python3.9/site-packages (from sympy==1.1.2.dev0) (1.3.0)
+Installing collected packages: sympy
+  Attempting uninstall: sympy
+    Found existing installation: sympy 1.1.2.dev0
+    Uninstalling sympy-1.1.2.dev0:
+      Successfully uninstalled sympy-1.1.2.dev0
+  DEPRECATION: Legacy editable install of sympy==1.1.2.dev0 from file:///testbed (setup.py develop) is deprecated. pip 25.0 will enforce this behaviour change. A possible replacement is to add a pyproject.toml or enable --use-pep517, and use setuptools >= 64. If the resulting installation is not behaving as expected, try using --config-settings editable_mode=compat. Please consult the setuptools documentation for more information. Discussion can be found at https://github.com/pypa/pip/issues/11457
+  Running setup.py develop for sympy
+Successfully installed sympy
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable.It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
++ git checkout 19c75f32f62e1d8900520861261d5eccda243194 sympy/utilities/tests/test_lambdify.py
+Updated 0 paths from 5edd6b9595
++ git apply -v -
+Checking patch sympy/utilities/tests/test_lambdify.py...
+Applied patch sympy/utilities/tests/test_lambdify.py cleanly.
++ : '>>>>> Start Test Output'
++ PYTHONWARNINGS=ignore::UserWarning,ignore::SyntaxWarning
++ bin/test -C --verbose sympy/utilities/tests/test_lambdify.py
+/testbed/sympy/core/basic.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working
+  from collections import Mapping, defaultdict
+/testbed/sympy/core/containers.py:271: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working
+  class OrderedSet(collections.MutableSet):
+/testbed/sympy/plotting/plot.py:28: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working
+  from collections import Callable
+/testbed/sympy/core/basic.py:3: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working
+  from collections import Mapping, defaultdict
+/testbed/sympy/core/containers.py:271: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working
+  class OrderedSet(collections.MutableSet):
+/testbed/sympy/plotting/plot.py:28: DeprecationWarning: Using or importing the ABCs from 'collections' instead of from 'collections.abc' is deprecated since Python 3.3, and in 3.10 it will stop working
+  from collections import Callable
+============================= test process starts ==============================
+executable:         /opt/miniconda3/envs/testbed/bin/python  (3.9.20-final-0) [CPython]
+architecture:       64-bit
+cache:              no
+ground types:       python 
+numpy:              None
+random seed:        49132342
+hash randomization: on (PYTHONHASHSEED=684175892)
+
+sympy/utilities/tests/test_lambdify.py[74] 
+test_no_args ok
+test_single_arg ok
+test_list_args ok
+test_str_args ok
+test_own_namespace_1 ok
+test_own_namespace_2 ok
+test_own_module ok
+test_bad_args ok
+test_atoms ok
+test_sympy_lambda ok
+test_math_lambda ok
+test_mpmath_lambda ok
+test_number_precision ok
+test_mpmath_precision ok
+test_math_transl ok
+test_mpmath_transl ok
+test_numpy_transl numpy not installed. s
+test_tensorflow_transl tensorflow not installed s
+test_numpy_translation_abs numpy not installed. s
+test_numexpr_printer numexpr not installed. s
+test_issue_9334 numexpr not installed. s
+test_exponentiation ok
+test_sqrt ok
+test_trig ok
+test_vector_simple ok
+test_vector_discontinuous ok
+test_trig_symbolic ok
+test_trig_float ok
+test_docs ok
+test_math ok
+test_sin F
+test_matrix ok
+test_numpy_matrix numpy not installed. s
+test_numpy_transpose numpy not installed. s
+test_numpy_dotproduct numpy not installed s
+test_numpy_inverse numpy not installed. s
+test_numpy_old_matrix numpy not installed. s
+test_python_div_zero_issue_11306 numpy not installed. s
+test_issue9474 ok
+test_issue_9871 numexpr not installed. s
+test_numpy_piecewise numpy not installed. s
+test_numpy_logical_ops numpy not installed. s
+test_numpy_matmul numpy not installed. s
+test_numpy_numexpr numpy not installed. s
+test_numexpr_userfunctions numpy not installed. s
+test_tensorflow_basic_math tensorflow not installed. s
+test_tensorflow_placeholders tensorflow not installed. s
+test_tensorflow_variables tensorflow not installed. s
+test_tensorflow_logical_operations tensorflow not installed. s
+test_tensorflow_piecewise tensorflow not installed. s
+test_tensorflow_multi_max tensorflow not installed. s
+test_tensorflow_multi_min tensorflow not installed. s
+test_tensorflow_relational tensorflow not installed. s
+test_integral ok
+test_sym_single_arg ok
+test_sym_list_args ok
+test_sym_integral ok
+test_namespace_order ok
+test_imps ok
+test_imps_errors ok
+test_imps_wrong_args ok
+test_lambdify_imps ok
+test_dummification ok
+test_python_keywords ok
+test_lambdify_docstring ok
+test_special_printers ok
+test_true_false ok
+test_issue_2790 ok
+test_issue_12092 ok
+test_ITE ok
+test_Min_Max ok
+test_Indexed numpy not installed s
+test_issue_12173 ok
+test_lambdify_dummy_arg ok                                                [FAIL]
+
+
+________________________________________________________________________________
+_______________ sympy/utilities/tests/test_lambdify.py:test_sin ________________
+  File "/testbed/sympy/utilities/tests/test_lambdify.py", line 305, in test_sin
+    assert isinstance(f(2), float)
+AssertionError
+
+======= tests finished: 47 passed, 1 failed, 26 skipped, in 1.91 seconds =======
+DO *NOT* COMMIT!
++ : '>>>>> End Test Output'
++ git checkout 19c75f32f62e1d8900520861261d5eccda243194 sympy/utilities/tests/test_lambdify.py
+Updated 1 path from 5edd6b9595

@@ -1,0 +1,79 @@
+diff --git a/sympy/matrices/common.py b/sympy/matrices/common.py
+index 7ef51bc847..6be05eec49 100644
+--- a/sympy/matrices/common.py
++++ b/sympy/matrices/common.py
+@@ -1784,6 +1784,8 @@ def simplify(self, ratio=1.7, measure=count_ops):
+         >>> _.simplify()
+         Matrix([[x]])
+         """
++        # Apply simplify to each element using applyfunc
++        # This works for both mutable and immutable matrices
+         return self.applyfunc(lambda x: x.simplify(ratio, measure))
+ 
+     def subs(self, *args, **kwargs):  # should mirror core.basic.subs
+diff --git a/sympy/polys/polytools.py b/sympy/polys/polytools.py
+index ff6fedc17b..6fb24bfa10 100644
+--- a/sympy/polys/polytools.py
++++ b/sympy/polys/polytools.py
+@@ -5762,6 +5762,8 @@ def key(obj):
+ 
+ def _factors_product(factors):
+     """Multiply a list of ``(expr, exp)`` pairs. """
++    if not factors:
++        return S.One
+     return Mul(*[f.as_expr()**k for f, k in factors])
+ 
+ 
+@@ -5818,18 +5820,32 @@ def _symbolic_factor_list(expr, opt, method):
+                     else:
+                         other.append((f, k))
+ 
+-                factors.append((_factors_product(other), exp))
++                if other:
++                    factors.append((_factors_product(other), exp))
+ 
+     return coeff, factors
+ 
+ 
+ def _symbolic_factor(expr, opt, method):
+     """Helper function for :func:`_factor`. """
++    from sympy import expand
++    
+     if isinstance(expr, Expr) and not expr.is_Relational:
+         if hasattr(expr,'_eval_factor'):
+             return expr._eval_factor()
+-        coeff, factors = _symbolic_factor_list(together(expr), opt, method)
+-        return _keep_coeff(coeff, _factors_product(factors))
++        # First expand the expression to ensure we're working with the correct form
++        expanded_expr = expand(expr)
++        coeff, factors = _symbolic_factor_list(together(expanded_expr), opt, method)
++        factored = _keep_coeff(coeff, _factors_product(factors))
++        
++        # Verify that the factored expression expands back to the original
++        factored_expanded = expand(factored)
++        if expanded_expr != factored_expanded and expanded_expr.is_Add:
++            # If the factored expression doesn't expand back to the original,
++            # there might be an issue with floating-point coefficients
++            # In this case, return the original expression
++            return expr
++        return factored
+     elif hasattr(expr, 'args'):
+         return expr.func(*[_symbolic_factor(arg, opt, method) for arg in expr.args])
+     elif hasattr(expr, '__iter__'):
+diff --git a/sympy/simplify/simplify.py b/sympy/simplify/simplify.py
+index f1609aa908..3788a1ad2d 100644
+--- a/sympy/simplify/simplify.py
++++ b/sympy/simplify/simplify.py
+@@ -507,6 +507,12 @@ def simplify(expr, ratio=1.7, measure=count_ops, fu=False):
+     """
+     expr = sympify(expr)
+ 
++    # Check if the expression is a Matrix
++    from sympy.matrices.matrices import MatrixBase
++    if isinstance(expr, MatrixBase):
++        # For matrices, apply simplify to each element
++        return expr.applyfunc(lambda x: simplify(x, ratio=ratio, measure=measure, fu=fu))
++
+     try:
+         return expr._eval_simplify(ratio=ratio, measure=measure)
+     except AttributeError:

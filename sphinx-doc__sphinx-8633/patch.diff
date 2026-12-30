@@ -1,0 +1,27 @@
+diff --git a/sphinx/util/typing.py b/sphinx/util/typing.py
+index 2d4f67bba..2686f62ca 100644
+--- a/sphinx/util/typing.py
++++ b/sphinx/util/typing.py
+@@ -157,7 +157,11 @@ def _restify_py37(cls: Optional["Type"]) -> str:
+         return ':class:`%s`' % cls.__forward_arg__
+     else:
+         # not a class (ex. TypeVar)
+-        return ':obj:`%s.%s`' % (cls.__module__, cls.__name__)
++        if hasattr(cls, '__name__'):
++            return ':obj:`%s.%s`' % (cls.__module__, cls.__name__)
++        elif hasattr(cls, 'name') and cls.__class__.__name__ == 'LookupDict':
++            # Handle LookupDict objects from requests library
++            return ':obj:`%s.%s`' % (cls.__module__, cls.name or 'LookupDict')
+ 
+ 
+ def _restify_py36(cls: Optional["Type"]) -> str:
+@@ -273,6 +277,9 @@ def _restify_py36(cls: Optional["Type"]) -> str:
+     elif hasattr(cls, '__name__'):
+         # not a class (ex. TypeVar)
+         return ':obj:`%s.%s`' % (cls.__module__, cls.__name__)
++    elif hasattr(cls, 'name') and cls.__class__.__name__ == 'LookupDict':
++        # Handle LookupDict objects from requests library
++        return ':obj:`%s.%s`' % (cls.__module__, cls.name or 'LookupDict')
+     else:
+         # others (ex. Any)
+         if cls.__module__ == 'typing':

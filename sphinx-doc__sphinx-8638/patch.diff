@@ -1,0 +1,184 @@
+diff --git a/complex_test/__init__.py b/complex_test/__init__.py
+new file mode 100644
+index 000000000..dcb5c2d60
+--- /dev/null
++++ b/complex_test/__init__.py
+@@ -0,0 +1,3 @@
++# Package init
++common_var = "global variable"
++"""Documentation for global common_var."""
+diff --git a/complex_test/moduleA/__init__.py b/complex_test/moduleA/__init__.py
+new file mode 100644
+index 000000000..65800e49e
+--- /dev/null
++++ b/complex_test/moduleA/__init__.py
+@@ -0,0 +1,3 @@
++# ModuleA init
++common_var = "moduleA variable"
++"""Documentation for moduleA common_var."""
+diff --git a/complex_test/moduleA/classA.py b/complex_test/moduleA/classA.py
+new file mode 100644
+index 000000000..bd71102b4
+--- /dev/null
++++ b/complex_test/moduleA/classA.py
+@@ -0,0 +1,13 @@
++
++class ClassA:
++    """Class A in moduleA."""
++    
++    common_var = "ClassA class variable"
++    """Documentation for ClassA class variable."""
++    
++    def __init__(self):
++        self.common_var = "ClassA instance variable"
++        """Documentation for ClassA instance variable."""
++        
++        self.unique_var = "ClassA unique variable"
++        """Documentation for ClassA unique variable."""
+diff --git a/complex_test/moduleB/__init__.py b/complex_test/moduleB/__init__.py
+new file mode 100644
+index 000000000..1a63c4e6f
+--- /dev/null
++++ b/complex_test/moduleB/__init__.py
+@@ -0,0 +1,3 @@
++# ModuleB init
++common_var = "moduleB variable"
++"""Documentation for moduleB common_var."""
+diff --git a/complex_test/moduleB/classB.py b/complex_test/moduleB/classB.py
+new file mode 100644
+index 000000000..fca5344d8
+--- /dev/null
++++ b/complex_test/moduleB/classB.py
+@@ -0,0 +1,13 @@
++
++class ClassB:
++    """Class B in moduleB."""
++    
++    common_var = "ClassB class variable"
++    """Documentation for ClassB class variable."""
++    
++    def __init__(self):
++        self.common_var = "ClassB instance variable"
++        """Documentation for ClassB instance variable."""
++        
++        self.unique_var = "ClassB unique variable"
++        """Documentation for ClassB unique variable."""
+diff --git a/complex_test/references.py b/complex_test/references.py
+new file mode 100644
+index 000000000..d313a5b48
+--- /dev/null
++++ b/complex_test/references.py
+@@ -0,0 +1,18 @@
++
++"""
++This module contains references to variables in other modules.
++
++References to common_var:
++- :attr:`complex_test.moduleA.classA.ClassA.common_var`
++- :attr:`complex_test.moduleB.classB.ClassB.common_var`
++"""
++
++def reference_function():
++    """
++    This function references variables.
++    
++    References:
++    - :attr:`complex_test.moduleA.classA.ClassA.common_var`
++    - :attr:`complex_test.moduleB.classB.ClassB.common_var`
++    """
++    pass
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 000e2e8d3..28901d12b 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1161,19 +1161,28 @@ class PythonDomain(Domain):
+                                    if oname.endswith(searchname) and
+                                    self.objects[oname].objtype in objtypes]
+         else:
+-            # NOTE: searching for exact match, object type is not considered
+-            if name in self.objects:
+-                newname = name
+-            elif type == 'mod':
+-                # only exact matches allowed for modules
+-                return []
+-            elif classname and classname + '.' + name in self.objects:
+-                newname = classname + '.' + name
+-            elif modname and modname + '.' + name in self.objects:
+-                newname = modname + '.' + name
+-            elif modname and classname and \
+-                    modname + '.' + classname + '.' + name in self.objects:
+-                newname = modname + '.' + classname + '.' + name
++            # For attributes, prioritize finding them in the current class context
++            if type == 'attr' and modname and classname:
++                fullname = modname + '.' + classname + '.' + name
++                if fullname in self.objects:
++                    newname = fullname
++                    
++            # If not found in the current class context, proceed with normal lookup
++            if newname is None:
++                # NOTE: searching for exact match, object type is not considered
++                if name in self.objects:
++                    newname = name
++                elif type == 'mod':
++                    # only exact matches allowed for modules
++                    return []
++                elif classname and classname + '.' + name in self.objects:
++                    newname = classname + '.' + name
++                elif modname and modname + '.' + name in self.objects:
++                    newname = modname + '.' + name
++                elif modname and classname and \
++                        modname + '.' + classname + '.' + name in self.objects:
++                    newname = modname + '.' + classname + '.' + name
++                    
+         if newname is not None:
+             matches.append((newname, self.objects[newname]))
+         return matches
+diff --git a/test_package/__init__.py b/test_package/__init__.py
+new file mode 100644
+index 000000000..3a4ba083f
+--- /dev/null
++++ b/test_package/__init__.py
+@@ -0,0 +1,3 @@
++# Package init
++somename = "global variable"
++"""Documentation for global somename."""
+diff --git a/test_package/subA/__init__.py b/test_package/subA/__init__.py
+new file mode 100644
+index 000000000..702c3d7ab
+--- /dev/null
++++ b/test_package/subA/__init__.py
+@@ -0,0 +1 @@
++# SubA init
+diff --git a/test_package/subA/foo.py b/test_package/subA/foo.py
+new file mode 100644
+index 000000000..831f65963
+--- /dev/null
++++ b/test_package/subA/foo.py
+@@ -0,0 +1,7 @@
++
++class Foo:
++    """Class Foo in subA."""
++    
++    def __init__(self):
++        self.somename = "instance variable in Foo"
++        """Documentation for somename in Foo."""
+diff --git a/test_package/subB/__init__.py b/test_package/subB/__init__.py
+new file mode 100644
+index 000000000..c69409edb
+--- /dev/null
++++ b/test_package/subB/__init__.py
+@@ -0,0 +1 @@
++# SubB init
+diff --git a/test_package/subB/bar.py b/test_package/subB/bar.py
+new file mode 100644
+index 000000000..f30eafa4d
+--- /dev/null
++++ b/test_package/subB/bar.py
+@@ -0,0 +1,7 @@
++
++class Bar:
++    """Class Bar in subB."""
++    
++    def __init__(self):
++        self.somename = "instance variable in Bar"
++        """Documentation for somename in Bar."""

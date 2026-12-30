@@ -1,0 +1,113 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 79d7e4f46..9ece82b04 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -88,6 +88,11 @@ def type_to_xref(text: str, env: BuildEnvironment = None) -> addnodes.pending_xr
+     if env:
+         kwargs = {'py:module': env.ref_context.get('py:module'),
+                   'py:class': env.ref_context.get('py:class')}
++        
++        # Add refspecific flag to make lookup behavior consistent with explicit xrefs
++        # This ensures that unqualified names are looked up in the current module first
++        if '.' not in text:
++            kwargs['refspecific'] = True
+     else:
+         kwargs = {}
+ 
+@@ -271,7 +276,11 @@ class PyXrefMixin:
+                   contnode: Node = None, env: BuildEnvironment = None) -> Node:
+         result = super().make_xref(rolename, domain, target,  # type: ignore
+                                    innernode, contnode, env)
++        
++        # Add refspecific flag for all references
++        # This ensures that unqualified names are looked up in the current module first
+         result['refspecific'] = True
++        
+         if target.startswith(('.', '~')):
+             prefix, result['reftarget'] = target[0], target[1:]
+             if prefix == '.':
+@@ -1245,6 +1254,9 @@ class PythonDomain(Domain):
+ 
+         if not name:
+             return []
++            
++        logger.debug("Finding object: name=%s, modname=%s, classname=%s, type=%s, searchmode=%s",
++                    name, modname, classname, type, searchmode)
+ 
+         matches = []  # type: List[Tuple[str, ObjectEntry]]
+ 
+@@ -1273,18 +1285,31 @@ class PythonDomain(Domain):
+                                    self.objects[oname].objtype in objtypes]
+         else:
+             # NOTE: searching for exact match, object type is not considered
+-            if name in self.objects:
+-                newname = name
+-            elif type == 'mod':
++            if type == 'mod':
+                 # only exact matches allowed for modules
+-                return []
+-            elif classname and classname + '.' + name in self.objects:
+-                newname = classname + '.' + name
+-            elif modname and modname + '.' + name in self.objects:
+-                newname = modname + '.' + name
+-            elif modname and classname and \
+-                    modname + '.' + classname + '.' + name in self.objects:
+-                newname = modname + '.' + classname + '.' + name
++                if name in self.objects:
++                    newname = name
++                return [] if newname is None else matches
++            
++            # For non-module types, use the same search order as searchmode 1
++            # to ensure consistent behavior between explicit and implicit xrefs
++            if modname and classname:
++                fullname = modname + '.' + classname + '.' + name
++                if fullname in self.objects:
++                    newname = fullname
++            
++            if not newname and modname:
++                fullname = modname + '.' + name
++                if fullname in self.objects:
++                    newname = fullname
++            
++            if not newname and classname:
++                fullname = classname + '.' + name
++                if fullname in self.objects:
++                    newname = fullname
++            
++            if not newname and name in self.objects:
++                newname = name
+         if newname is not None:
+             matches.append((newname, self.objects[newname]))
+         return matches
+@@ -1295,6 +1320,11 @@ class PythonDomain(Domain):
+         modname = node.get('py:module')
+         clsname = node.get('py:class')
+         searchmode = 1 if node.hasattr('refspecific') else 0
++        
++        # Debug info
++        logger.debug("Resolving xref: target=%s, type=%s, modname=%s, clsname=%s, searchmode=%s, refspecific=%s",
++                    target, type, modname, clsname, searchmode, node.hasattr('refspecific'))
++        
+         matches = self.find_obj(env, modname, clsname, target,
+                                 type, searchmode)
+ 
+@@ -1356,6 +1386,19 @@ class PythonDomain(Domain):
+             if obj.objtype != 'module':  # modules are already handled
+                 yield (refname, refname, obj.objtype, obj.docname, obj.node_id, 1)
+ 
++    def process_field_xref(self, pnode: pending_xref) -> None:
++        """Process a pending xref created in a doc field.
++        For example, attach information about the current scope.
++        """
++        if pnode.get('reftype') == 'class' and '.' not in pnode['reftarget']:
++            # If this is a simple class reference (without dots),
++            # add the current module context to make lookup behavior consistent
++            env = self.env
++            if env and 'py:module' in env.ref_context:
++                pnode['py:module'] = env.ref_context.get('py:module')
++                # Add refspecific flag to make lookup behavior consistent with explicit xrefs
++                pnode['refspecific'] = True
++
+     def get_full_qualified_name(self, node: Element) -> str:
+         modname = node.get('py:module')
+         clsname = node.get('py:class')

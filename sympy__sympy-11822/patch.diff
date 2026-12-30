@@ -1,0 +1,43 @@
+diff --git a/sympy/printing/conventions.py b/sympy/printing/conventions.py
+index c5a0c7df80..1d5171bbe3 100644
+--- a/sympy/printing/conventions.py
++++ b/sympy/printing/conventions.py
+@@ -57,10 +57,11 @@ def split_super_sub(text):
+ 
+     # make a little exception when a name ends with digits, i.e. treat them
+     # as a subscript too.
+-    m = _name_with_digits_p.match(name)
+-    if m:
+-        name, sub = m.groups()
+-        subs.insert(0, sub)
++    if name:  # Only try to match if name is not empty
++        m = _name_with_digits_p.match(name)
++        if m:
++            name, sub = m.groups()
++            subs.insert(0, sub)
+ 
+     return name, supers, subs
+ 
+diff --git a/sympy/printing/pretty/pretty_symbology.py b/sympy/printing/pretty/pretty_symbology.py
+index ebf810d277..3c799404f9 100644
+--- a/sympy/printing/pretty/pretty_symbology.py
++++ b/sympy/printing/pretty/pretty_symbology.py
+@@ -506,10 +506,18 @@ def pretty_symbol(symb_name):
+ 
+     if not _use_unicode:
+         return symb_name
++        
++    # Handle empty symbol names
++    if not symb_name:
++        return symb_name
+ 
+     name, sups, subs = split_super_sub(symb_name)
+ 
+     def translate(s) :
++        # Handle empty string or None
++        if not s:
++            return s
++            
+         gG = greek_unicode.get(s)
+         if gG is not None:
+             return gG

@@ -1,0 +1,84 @@
+diff --git a/sympy/core/symbol.py b/sympy/core/symbol.py
+index b38dd3f106..30545324de 100644
+--- a/sympy/core/symbol.py
++++ b/sympy/core/symbol.py
+@@ -191,23 +191,52 @@ class Dummy(Symbol):
+     >>> Dummy() #doctest: +SKIP
+     _Dummy_10
+ 
++    Dummy symbols can be created with a hash parameter to ensure that the same
++    Dummy is returned when the same expression is evaluated again:
++
++    >>> from sympy import srepr, S
++    >>> d1 = Dummy("x")
++    >>> srepr(d1)  # doctest: +SKIP
++    "Dummy('x', hash=3)"
++    >>> d2 = S(srepr(d1))
++    >>> d1 == d2
++    True
++
+     """
+ 
+     _count = 0
++    _registry = {}  # Maps (name, hash) pairs to existing Dummy instances
+ 
+     __slots__ = ['dummy_index']
+ 
+     is_Dummy = True
+ 
+     def __new__(cls, name=None, **assumptions):
++        # Extract hash parameter if provided
++        dummy_index = assumptions.pop('hash', None)
++        
+         if name is None:
+             name = "Dummy_" + str(Dummy._count)
+ 
++        # If hash is provided, check if we already have this Dummy
++        if dummy_index is not None:
++            key = (name, dummy_index)
++            if key in Dummy._registry:
++                return Dummy._registry[key]
++        
+         cls._sanitize(assumptions, cls)
+         obj = Symbol.__xnew__(cls, name, **assumptions)
+ 
+-        Dummy._count += 1
+-        obj.dummy_index = Dummy._count
++        # If no hash was provided, generate a new one
++        if dummy_index is None:
++            Dummy._count += 1
++            dummy_index = Dummy._count
++        
++        obj.dummy_index = dummy_index
++        
++        # Register this Dummy for future reference
++        Dummy._registry[(name, dummy_index)] = obj
++        
+         return obj
+ 
+     def __getstate__(self):
+diff --git a/sympy/printing/repr.py b/sympy/printing/repr.py
+index bd565385c8..23cd2f3311 100644
+--- a/sympy/printing/repr.py
++++ b/sympy/printing/repr.py
+@@ -150,6 +150,20 @@ def _print_Symbol(self, expr):
+             attr = ['%s=%s' % (k, v) for k, v in d.items()]
+             return "%s(%s, %s)" % (expr.__class__.__name__,
+                                    self._print(expr.name), ', '.join(attr))
++                                   
++    def _print_Dummy(self, expr):
++        d = expr._assumptions.generator
++        # Include the dummy_index as a hash parameter to ensure uniqueness
++        if d == {}:
++            return "%s(%s, hash=%s)" % (expr.__class__.__name__, 
++                                      self._print(expr.name), 
++                                      expr.dummy_index)
++        else:
++            attr = ['%s=%s' % (k, v) for k, v in d.items()]
++            return "%s(%s, hash=%s, %s)" % (expr.__class__.__name__,
++                                          self._print(expr.name), 
++                                          expr.dummy_index,
++                                          ', '.join(attr))
+ 
+     def _print_Predicate(self, expr):
+         return "%s(%s)" % (expr.__class__.__name__, self._print(expr.name))

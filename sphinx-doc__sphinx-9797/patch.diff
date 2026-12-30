@@ -1,0 +1,24 @@
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index 6a89d20e0..88a852b42 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -863,10 +863,18 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,
+     * inherited decorated methods
+     """
+     if cls and name and isclassmethod(obj, cls, name):
++        # Get docstring from the classmethod itself
++        doc = attrgetter(obj, '__doc__', None)
++        if doc is not None:
++            return doc
++            
++        # If no docstring found, look for docstring in parent classes
+         for basecls in getmro(cls):
+             meth = basecls.__dict__.get(name)
+             if meth and hasattr(meth, '__func__'):
+-                return getdoc(meth.__func__)
++                doc = attrgetter(meth.__func__, '__doc__', None)
++                if doc is not None:
++                    return doc
+ 
+     doc = attrgetter(obj, '__doc__', None)
+     if ispartial(obj) and doc == obj.__class__.__doc__:

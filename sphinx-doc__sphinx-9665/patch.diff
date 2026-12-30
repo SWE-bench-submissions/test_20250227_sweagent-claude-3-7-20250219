@@ -1,0 +1,96 @@
+diff --git a/doc/usage/extensions/autodoc.rst b/doc/usage/extensions/autodoc.rst
+index 51a77bbbb..f2cc5ac32 100644
+--- a/doc/usage/extensions/autodoc.rst
++++ b/doc/usage/extensions/autodoc.rst
+@@ -774,6 +774,13 @@ needed docstring processing in event :event:`autodoc-process-docstring`:
+    base-classes.  *bases* is a list of classes that the event handler can
+    modify **in place** to change what Sphinx puts into the output.  It's
+    emitted only if ``show-inheritance`` option given.
++   
++   .. versionchanged:: 7.1
++   
++      The event handler can now return a list of strings that will be used
++      directly in the output instead of applying :func:`~sphinx.util.typing.restify`
++      to the classes. This allows for custom formatting of base class references,
++      such as ``':class:`telegram.TelegramObject`'``.
+ 
+    :param app: the Sphinx application object
+    :param name: the fully qualified name of the object
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 581de1829..eaeb4918d 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -1660,10 +1660,19 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type:
+             else:
+                 bases = []
+ 
+-            self.env.events.emit('autodoc-process-bases',
+-                                 self.fullname, self.object, self.options, bases)
++            result = self.env.events.emit_firstresult('autodoc-process-bases',
++                                                  self.fullname, self.object, self.options, bases)
++            if result:
++                bases = result
+ 
+-            base_classes = [restify(cls) for cls in bases]
++            # If bases contains string elements, use them directly; otherwise apply restify
++            base_classes = []
++            for cls in bases:
++                if isinstance(cls, str):
++                    base_classes.append(cls)
++                else:
++                    base_classes.append(restify(cls))
++                    
+             sourcename = self.get_sourcename()
+             self.add_line('', sourcename)
+             self.add_line('   ' + _('Bases: %s') % ', '.join(base_classes), sourcename)
+diff --git a/tests/test_ext_autodoc_autoclass.py b/tests/test_ext_autodoc_autoclass.py
+index 402a1b0c6..afc8c3f88 100644
+--- a/tests/test_ext_autodoc_autoclass.py
++++ b/tests/test_ext_autodoc_autoclass.py
+@@ -314,6 +314,46 @@ def test_autodoc_process_bases(app):
+         ]
+ 
+ 
++@pytest.mark.sphinx('html', testroot='ext-autodoc')
++def test_autodoc_process_bases_with_strings(app):
++    def autodoc_process_bases_with_strings(app, name, obj, options, bases):
++        assert name == 'target.classes.Quux'
++        assert obj.__module__ == 'target.classes'
++        assert obj.__name__ == 'Quux'
++        assert options == {'show-inheritance': True,
++                           'members': []}
++        
++        # Return a list of strings instead of classes
++        return [':class:`custom.Class1`', ':class:`custom.Class2`']
++
++    app.connect('autodoc-process-bases', autodoc_process_bases_with_strings)
++
++    options = {'show-inheritance': None}
++    actual = do_autodoc(app, 'class', 'target.classes.Quux', options)
++    if sys.version_info < (3, 7):
++        assert list(actual) == [
++            '',
++            '.. py:class:: Quux(*args, **kwds)',
++            '   :module: target.classes',
++            '',
++            '   Bases: :class:`custom.Class1`, :class:`custom.Class2`',
++            '',
++            '   A subclass of List[Union[int, float]]',
++            '',
++        ]
++    else:
++        assert list(actual) == [
++            '',
++            '.. py:class:: Quux(iterable=(), /)',
++            '   :module: target.classes',
++            '',
++            '   Bases: :class:`custom.Class1`, :class:`custom.Class2`',
++            '',
++            '   A subclass of List[Union[int, float]]',
++            '',
++        ]
++
++
+ @pytest.mark.sphinx('html', testroot='ext-autodoc')
+ def test_class_doc_from_class(app):
+     options = {"members": None,

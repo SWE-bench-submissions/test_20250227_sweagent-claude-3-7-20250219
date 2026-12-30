@@ -1,0 +1,103 @@
+diff --git a/sphinx/builders/linkcheck.py b/sphinx/builders/linkcheck.py
+index 722b1e69a..ee75da5a4 100644
+--- a/sphinx/builders/linkcheck.py
++++ b/sphinx/builders/linkcheck.py
+@@ -4,6 +4,16 @@
+ 
+     The CheckExternalLinksBuilder class.
+ 
++    This builder checks for broken external links.
++
++    Features:
++    * Can check links in parallel (with the 'linkcheck_workers' setting)
++    * Caches results between runs
++    * Can exclude links with regular expressions
++    * Can specify HTTP authentication information for different link targets
++    * Can handle anchors
++    * Can specify allowed redirects to prevent unwanted redirects from being reported
++
+     :copyright: Copyright 2007-2021 by the Sphinx team, see AUTHORS.
+     :license: BSD, see LICENSE for details.
+ """
+@@ -114,6 +124,20 @@ def check_anchor(response: requests.requests.Response, anchor: str) -> bool:
+ class CheckExternalLinksBuilder(DummyBuilder):
+     """
+     Checks for broken external links.
++    
++    Configuration options:
++    * linkcheck_ignore - list of regexes for URLs to ignore
++    * linkcheck_allowed_redirects - dictionary mapping from original URLs to
++      allowed redirect targets. If this is set, redirects not in this mapping
++      will be reported as broken links.
++    * linkcheck_auth - list of (regex, username, password) tuples for HTTP auth
++    * linkcheck_request_headers - dictionary mapping from URLs to HTTP request headers
++    * linkcheck_retries - number of times to retry broken links
++    * linkcheck_timeout - timeout in seconds for link check requests
++    * linkcheck_workers - number of worker threads to use for link checking
++    * linkcheck_anchors - check anchors in links
++    * linkcheck_anchors_ignore - list of regexes for anchors to ignore
++    * linkcheck_rate_limit_timeout - timeout in seconds for rate limit
+     """
+     name = 'linkcheck'
+     epilog = __('Look for any errors in the above output or in '
+@@ -272,10 +296,47 @@ class CheckExternalLinksBuilder(DummyBuilder):
+             except KeyError:
+                 text, color = ('with unknown code', purple)
+             linkstat['text'] = text
+-            logger.info(color('redirect  ') + result.uri +
+-                        color(' - ' + text + ' to ' + result.message))
+-            self.write_entry('redirected ' + text, result.docname, filename,
+-                             result.lineno, result.uri + ' to ' + result.message)
++            
++            # Check if this redirect is allowed
++            allowed_redirects = self.app.config.linkcheck_allowed_redirects or {}
++            if result.uri in allowed_redirects:
++                allowed_target = allowed_redirects[result.uri]
++                if result.message == allowed_target:
++                    # This is an allowed redirect
++                    logger.info(darkgreen('ok        ') + result.uri + 
++                                darkgreen(' - allowed redirect to ' + result.message))
++                    self.write_entry('working', result.docname, filename, result.lineno, 
++                                    result.uri + ' (allowed redirect to ' + result.message + ')')
++                else:
++                    # Redirect target doesn't match the allowed target
++                    if self.app.quiet or self.app.warningiserror:
++                        logger.warning(__('redirect not allowed: %s to %s (expected %s)'), 
++                                    result.uri, result.message, allowed_target,
++                                    location=(filename, result.lineno))
++                    else:
++                        logger.info(red('redirect  ') + result.uri +
++                                    red(' - %s to %s not allowed (expected %s)' % 
++                                        (text, result.message, allowed_target)))
++                    self.write_entry('broken', result.docname, filename, result.lineno,
++                                    result.uri + ': redirect to ' + result.message + 
++                                    ' not allowed (expected ' + allowed_target + ')')
++            elif allowed_redirects:
++                # We have a list of allowed redirects, but this one isn't in it
++                if self.app.quiet or self.app.warningiserror:
++                    logger.warning(__('redirect not allowed: %s to %s'), 
++                                result.uri, result.message,
++                                location=(filename, result.lineno))
++                else:
++                    logger.info(red('redirect  ') + result.uri +
++                                red(' - %s to %s not allowed' % (text, result.message)))
++                self.write_entry('broken', result.docname, filename, result.lineno,
++                                result.uri + ': redirect to ' + result.message + ' not allowed')
++            else:
++                # No allowed_redirects specified, use the old behavior
++                logger.info(color('redirect  ') + result.uri +
++                            color(' - ' + text + ' to ' + result.message))
++                self.write_entry('redirected ' + text, result.docname, filename,
++                                result.lineno, result.uri + ' to ' + result.message)
+         else:
+             raise ValueError("Unknown status %s." % result.status)
+ 
+@@ -682,6 +743,8 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     # commonly used for dynamic pages
+     app.add_config_value('linkcheck_anchors_ignore', ["^!"], None)
+     app.add_config_value('linkcheck_rate_limit_timeout', 300.0, None)
++    # Dictionary mapping from original URLs to allowed redirect targets
++    app.add_config_value('linkcheck_allowed_redirects', {}, None, [dict])
+ 
+     app.add_event('linkcheck-process-uri')
+     app.connect('linkcheck-process-uri', rewrite_github_anchor)

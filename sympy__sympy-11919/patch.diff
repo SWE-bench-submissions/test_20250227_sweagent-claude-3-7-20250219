@@ -1,0 +1,32 @@
+diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py
+index 99c30dc5c3..da266cd36d 100644
+--- a/sympy/printing/pretty/pretty.py
++++ b/sympy/printing/pretty/pretty.py
+@@ -1127,7 +1127,15 @@ def _print_Function(self, e, sort=False):
+ 
+         func_name = func.__name__
+ 
+-        prettyFunc = self._print(Symbol(func_name))
++        # Special case for 'gamma' function name
++        if func_name == 'gamma' and func.__module__ != 'sympy.functions.special.gamma_functions':
++            if self._use_unicode:
++                prettyFunc = prettyForm(greek_unicode['Gamma'])
++            else:
++                prettyFunc = prettyForm(func_name)
++        else:
++            prettyFunc = self._print(Symbol(func_name))
++            
+         prettyArgs = prettyForm(*self._print_seq(args).parens())
+ 
+         pform = prettyForm(
+@@ -1194,8 +1202,8 @@ def _print_SingularityFunction(self, e):
+ 
+     def _print_gamma(self, e):
+         if self._use_unicode:
+-            pform = self._print(e.args[0])
+-            pform = prettyForm(*pform.parens())
++            pform = self._print_seq(e.args).parens()
++            pform = prettyForm(*pform)
+             pform = prettyForm(*pform.left(greek_unicode['Gamma']))
+             return pform
+         else:

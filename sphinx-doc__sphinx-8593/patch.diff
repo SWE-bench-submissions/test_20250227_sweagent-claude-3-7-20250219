@@ -1,0 +1,524 @@
+diff --git a/comprehensive_test.py b/comprehensive_test.py
+new file mode 100644
+index 000000000..a7c7ba5b7
+--- /dev/null
++++ b/comprehensive_test.py
+@@ -0,0 +1,93 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create example.py with various test cases
++    example_path = os.path.join(temp_dir, "example.py")
++    with open(example_path, "w") as f:
++        f.write("""
++# Test cases for :meta public: in comment docstrings
++_foo = None  #: :meta public: This should be included
++
++# This is a private variable with no meta directive
++_bar = None  #: This should not be included
++
++# This is a private variable with meta private (redundant)
++_baz = None  #: :meta private: This should not be included
++
++# This is a public variable
++public_var = None  #: This should be included
++
++# This is a private variable with multi-line comment docstring
++_multi = None  #: First line
++               #: :meta public: Second line with directive
++               #: Third line
++
++# This is a class with private methods
++class TestClass:
++    def public_method(self):
++        '''This is a public method'''
++        pass
++        
++    def _private_method(self):
++        '''This is a private method
++        
++        :meta public: But it should be included
++        '''
++        pass
++        
++    def _another_private(self):
++        '''This is another private method that should not be included'''
++        pass
++        
++    _private_attr = None  #: :meta public: This should be included
++""")
++    
++    # Create index.rst that uses autodoc to document example.py
++    index_path = os.path.join(temp_dir, "index.rst")
++    with open(index_path, "w") as f:
++        f.write("Test Document\n")
++        f.write("============\n\n")
++        f.write(".. automodule:: example\n")
++        f.write("   :members:\n")
++    
++    # Create conf.py for Sphinx
++    conf_path = os.path.join(temp_dir, "conf.py")
++    with open(conf_path, "w") as f:
++        f.write("extensions = ['sphinx.ext.autodoc']\n")
++        f.write("master_doc = 'index'\n")
++    
++    # Build the documentation
++    os.chdir(temp_dir)
++    subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", ".", "_build"], check=True)
++    
++    # Check the generated HTML
++    with open(os.path.join(temp_dir, "_build", "index.html"), "r") as f:
++        html_content = f.read()
++        
++        # Check for items that should be included
++        should_include = ["_foo", "public_var", "_multi", "_private_method", "_private_attr"]
++        for item in should_include:
++            if item in html_content:
++                print(f"SUCCESS: {item} is included in the documentation")
++            else:
++                print(f"FAILURE: {item} is not included in the documentation")
++        
++        # Check for items that should not be included
++        should_not_include = ["_bar", "_baz", "_another_private"]
++        for item in should_not_include:
++            if item not in html_content:
++                print(f"SUCCESS: {item} is correctly excluded from the documentation")
++            else:
++                print(f"FAILURE: {item} is incorrectly included in the documentation")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/debug_test.py b/debug_test.py
+new file mode 100644
+index 000000000..f9c0829e6
+--- /dev/null
++++ b/debug_test.py
+@@ -0,0 +1,53 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create example.py with a class that has a private attribute with :meta public:
++    example_path = os.path.join(temp_dir, "example.py")
++    with open(example_path, "w") as f:
++        f.write("""
++class TestClass:
++    _private_attr = None  #: :meta public: This should be included
++""")
++    
++    # Create index.rst that uses autodoc to document example.py
++    index_path = os.path.join(temp_dir, "index.rst")
++    with open(index_path, "w") as f:
++        f.write("Test Document\n")
++        f.write("============\n\n")
++        f.write(".. autoclass:: example.TestClass\n")
++        f.write("   :members:\n")
++        f.write("   :undoc-members:\n")
++        f.write("   :private-members:\n")
++    
++    # Create conf.py for Sphinx
++    conf_path = os.path.join(temp_dir, "conf.py")
++    with open(conf_path, "w") as f:
++        f.write("extensions = ['sphinx.ext.autodoc']\n")
++        f.write("master_doc = 'index'\n")
++        f.write("import logging\n")
++        f.write("logging.basicConfig(level=logging.DEBUG)\n")
++    
++    # Build the documentation
++    os.chdir(temp_dir)
++    subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", ".", "_build"], check=True)
++    
++    # Check the generated HTML
++    with open(os.path.join(temp_dir, "_build", "index.html"), "r") as f:
++        html_content = f.read()
++        
++        if "_private_attr" in html_content:
++            print("SUCCESS: _private_attr is included in the documentation")
++        else:
++            print("FAILURE: _private_attr is not included in the documentation")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..9b8cec51e
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,46 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create example.py with a private variable that has :meta public: in its docstring
++    example_path = os.path.join(temp_dir, "example.py")
++    with open(example_path, "w") as f:
++        f.write("_foo = None  #: :meta public:\n")
++    
++    # Create index.rst that uses autodoc to document example.py
++    index_path = os.path.join(temp_dir, "index.rst")
++    with open(index_path, "w") as f:
++        f.write("Test Document\n")
++        f.write("============\n\n")
++        f.write(".. automodule:: example\n")
++        f.write("   :members:\n")
++    
++    # Create conf.py for Sphinx
++    conf_path = os.path.join(temp_dir, "conf.py")
++    with open(conf_path, "w") as f:
++        f.write("extensions = ['sphinx.ext.autodoc']\n")
++        f.write("master_doc = 'index'\n")
++    
++    # Build the documentation
++    os.chdir(temp_dir)
++    subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", ".", "_build"], check=True)
++    
++    # Check if _foo is in the generated HTML
++    with open(os.path.join(temp_dir, "_build", "index.html"), "r") as f:
++        html_content = f.read()
++        if "_foo" in html_content:
++            print("SUCCESS: _foo is included in the documentation")
++        else:
++            print("FAILURE: _foo is not included in the documentation")
++            print("This confirms the issue described in the PR.")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/simple_test.py b/simple_test.py
+new file mode 100644
+index 000000000..685972449
+--- /dev/null
++++ b/simple_test.py
+@@ -0,0 +1,51 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create example.py with a class that has a private attribute with :meta public:
++    example_path = os.path.join(temp_dir, "example.py")
++    with open(example_path, "w") as f:
++        f.write("""
++class TestClass:
++    _private_attr = None  #: :meta public: This should be included
++""")
++    
++    # Create index.rst that uses autodoc to document example.py
++    index_path = os.path.join(temp_dir, "index.rst")
++    with open(index_path, "w") as f:
++        f.write("Test Document\n")
++        f.write("============\n\n")
++        f.write(".. automodule:: example\n")
++        f.write("   :members:\n")
++    
++    # Create conf.py for Sphinx
++    conf_path = os.path.join(temp_dir, "conf.py")
++    with open(conf_path, "w") as f:
++        f.write("extensions = ['sphinx.ext.autodoc']\n")
++        f.write("master_doc = 'index'\n")
++        f.write("import logging\n")
++        f.write("logging.basicConfig(level=logging.DEBUG)\n")
++    
++    # Build the documentation
++    os.chdir(temp_dir)
++    subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", ".", "_build"], check=True)
++    
++    # Check the generated HTML
++    with open(os.path.join(temp_dir, "_build", "index.html"), "r") as f:
++        html_content = f.read()
++        
++        if "_private_attr" in html_content:
++            print("SUCCESS: _private_attr is included in the documentation")
++        else:
++            print("FAILURE: _private_attr is not included in the documentation")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 76265f5be..911d2e298 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -757,7 +757,16 @@ class Documenter:
+                 else:
+                     keep = False
+             elif (namespace, membername) in attr_docs:
+-                if want_all and isprivate:
++                # Check for :meta public: in comment docstrings
++                attr_comment = attr_docs[(namespace, membername)]
++                # Join all lines and then extract metadata
++                attr_metadata = extract_metadata('\n'.join(attr_comment))
++                if 'public' in attr_metadata:
++                    # If :meta public: is present, always include the member
++                    keep = True
++                    # Also set isprivate to False to ensure it's included
++                    isprivate = False
++                elif want_all and isprivate:
+                     if self.options.private_members is None:
+                         keep = False
+                     else:
+@@ -767,7 +776,46 @@ class Documenter:
+                     keep = True
+                 isattr = True
+             elif want_all and isprivate:
+-                if has_doc or self.options.undoc_members:
++                # Check for :meta public: in docstring
++                has_meta_public = False
++                
++                # Check in regular docstring
++                if doc:
++                    metadata = extract_metadata(doc)
++                    if 'public' in metadata:
++                        has_meta_public = True
++                
++                # Check in comment docstring if we have an analyzer
++                if not has_meta_public and self.analyzer:
++                    # For class attributes, we need to check with the class name as namespace
++                    if inspect.isclass(self.object):
++                        key = (self.object.__name__, membername)
++                        if key in self.analyzer.attr_docs:
++                            comment = '\n'.join(self.analyzer.attr_docs[key])
++                            # Check for :meta public: anywhere in the comment
++                            if ':meta public:' in comment:
++                                has_meta_public = True
++                            else:
++                                metadata = extract_metadata(comment)
++                                if 'public' in metadata:
++                                    has_meta_public = True
++                    
++                    # For module attributes, check with empty namespace
++                    if not has_meta_public:
++                        key = ('', membername)
++                        if key in self.analyzer.attr_docs:
++                            comment = '\n'.join(self.analyzer.attr_docs[key])
++                            # Check for :meta public: anywhere in the comment
++                            if ':meta public:' in comment:
++                                has_meta_public = True
++                            else:
++                                metadata = extract_metadata(comment)
++                                if 'public' in metadata:
++                                    has_meta_public = True
++                
++                if has_meta_public:
++                    keep = True
++                elif has_doc or self.options.undoc_members:
+                     if self.options.private_members is None:
+                         keep = False
+                     elif is_filtered_inherited_member(membername, obj):
+@@ -2492,6 +2540,112 @@ def autodoc_attrgetter(app: Sphinx, obj: Any, name: str, *defargs: Any) -> Any:
+     return safe_getattr(obj, name, *defargs)
+ 
+ 
++def handle_meta_public(app: Sphinx, what: str, name: str, obj: Any, 
++                      skip: bool, options: Dict) -> Optional[bool]:
++    """Handle :meta public: directive in docstrings.
++    
++    This looks for :meta public: in docstrings and comment docstrings and
++    includes the member if found, even if it's private.
++    """
++    logger.debug(f"handle_meta_public: what={what}, name={name}, skip={skip}")
++    
++    if skip and name.startswith('_'):
++        # Check if the object has a docstring with :meta public:
++        if hasattr(obj, '__doc__') and obj.__doc__:
++            metadata = extract_metadata(obj.__doc__)
++            if 'public' in metadata:
++                logger.debug(f"Found :meta public: in docstring of {name}")
++                return False  # Don't skip this member
++        
++        # For class attributes, check if there's a comment docstring with :meta public:
++        if what in ('class', 'module', 'attribute'):
++            # Get the parent object and member name
++            if '.' in name:
++                parent_name, obj_name = name.rsplit('.', 1)
++            else:
++                parent_name, obj_name = '', name
++            
++            logger.debug(f"Checking for comment docstring: parent_name={parent_name}, obj_name={obj_name}")
++            
++            try:
++                # Get the parent object
++                parent = None
++                if parent_name:
++                    # For nested objects
++                    parts = parent_name.split('.')
++                    parent = app.env.temp_data.get('autodoc:module')
++                    for part in parts:
++                        if parent and hasattr(parent, part):
++                            parent = getattr(parent, part)
++                        else:
++                            parent = None
++                            break
++                else:
++                    # For top-level objects
++                    if what == 'class':
++                        parent = app.env.temp_data.get('autodoc:class')
++                    else:
++                        parent = app.env.temp_data.get('autodoc:module')
++                
++                logger.debug(f"Parent object: {parent}")
++                
++                if parent:
++                    # Try to get comment docstring
++                    try:
++                        module_name = parent.__module__
++                    except AttributeError:
++                        if hasattr(parent, '__name__'):
++                            module_name = parent.__name__
++                        else:
++                            logger.debug(f"Could not determine module name for {parent}")
++                            return None
++                    
++                    logger.debug(f"Module name: {module_name}")
++                    
++                    analyzer = ModuleAnalyzer.for_module(module_name)
++                    analyzer.analyze()
++                    
++                    # Try with qualname
++                    qualname = getattr(parent, '__qualname__', '')
++                    logger.debug(f"Qualname: {qualname}")
++                    
++                    # Log all attr_docs keys for debugging
++                    logger.debug(f"attr_docs keys: {list(analyzer.attr_docs.keys())}")
++                    
++                    key = (qualname, obj_name)
++                    if key in analyzer.attr_docs:
++                        comment = '\n'.join(analyzer.attr_docs[key])
++                        logger.debug(f"Found comment docstring for {key}: {comment}")
++                        metadata = extract_metadata(comment)
++                        if 'public' in metadata:
++                            logger.debug(f"Found :meta public: in comment docstring of {name}")
++                            return False  # Don't skip this member
++                    
++                    # Try with empty namespace (for module-level variables)
++                    key = ('', obj_name)
++                    if key in analyzer.attr_docs:
++                        comment = '\n'.join(analyzer.attr_docs[key])
++                        logger.debug(f"Found comment docstring for {key}: {comment}")
++                        metadata = extract_metadata(comment)
++                        if 'public' in metadata:
++                            logger.debug(f"Found :meta public: in comment docstring of {name}")
++                            return False  # Don't skip this member
++                    
++                    # Try with class name
++                    if hasattr(parent, '__name__'):
++                        key = (parent.__name__, obj_name)
++                        if key in analyzer.attr_docs:
++                            comment = '\n'.join(analyzer.attr_docs[key])
++                            logger.debug(f"Found comment docstring for {key}: {comment}")
++                            metadata = extract_metadata(comment)
++                            if 'public' in metadata:
++                                logger.debug(f"Found :meta public: in comment docstring of {name}")
++                                return False  # Don't skip this member
++            except Exception as e:
++                logger.debug(f"Error in handle_meta_public: {e}")
++    
++    return None  # Let autodoc decide
++
+ def migrate_autodoc_member_order(app: Sphinx, config: Config) -> None:
+     if config.autodoc_member_order == 'alphabetic':
+         # RemovedInSphinx50Warning
+@@ -2540,6 +2694,9 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_event('autodoc-skip-member')
+ 
+     app.connect('config-inited', migrate_autodoc_member_order, priority=800)
++    
++    # Add a handler for autodoc-skip-member to check for :meta public: in comment docstrings
++    app.connect('autodoc-skip-member', handle_meta_public)
+ 
+     app.setup_extension('sphinx.ext.autodoc.type_comment')
+     app.setup_extension('sphinx.ext.autodoc.typehints')
+diff --git a/test_multi_line.py b/test_multi_line.py
+new file mode 100644
+index 000000000..6ebb01f29
+--- /dev/null
++++ b/test_multi_line.py
+@@ -0,0 +1,53 @@
++import os
++import sys
++import tempfile
++import shutil
++import subprocess
++
++# Create a temporary directory for our test
++temp_dir = tempfile.mkdtemp()
++print(f"Created temporary directory: {temp_dir}")
++
++try:
++    # Create example.py with a multi-line comment docstring
++    example_path = os.path.join(temp_dir, "example.py")
++    with open(example_path, "w") as f:
++        f.write("""
++# This is a variable with multi-line comment docstring
++_multi = None  #: First line
++               #: :meta public: Second line with directive
++               #: Third line
++""")
++    
++    # Create index.rst that uses autodoc to document example.py
++    index_path = os.path.join(temp_dir, "index.rst")
++    with open(index_path, "w") as f:
++        f.write("Test Document\n")
++        f.write("============\n\n")
++        f.write(".. automodule:: example\n")
++        f.write("   :members:\n")
++    
++    # Create conf.py for Sphinx
++    conf_path = os.path.join(temp_dir, "conf.py")
++    with open(conf_path, "w") as f:
++        f.write("extensions = ['sphinx.ext.autodoc']\n")
++        f.write("master_doc = 'index'\n")
++        f.write("import logging\n")
++        f.write("logging.basicConfig(level=logging.DEBUG)\n")
++    
++    # Build the documentation
++    os.chdir(temp_dir)
++    subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", ".", "_build"], check=True)
++    
++    # Check the generated HTML
++    with open(os.path.join(temp_dir, "_build", "index.html"), "r") as f:
++        html_content = f.read()
++        
++        if "_multi" in html_content:
++            print("SUCCESS: _multi is included in the documentation")
++        else:
++            print("FAILURE: _multi is not included in the documentation")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file

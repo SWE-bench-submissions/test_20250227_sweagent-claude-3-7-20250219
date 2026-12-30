@@ -1,0 +1,14 @@
+diff --git a/sphinx/writers/latex.py b/sphinx/writers/latex.py
+index e90fc1fb6..623d2d850 100644
+--- a/sphinx/writers/latex.py
++++ b/sphinx/writers/latex.py
+@@ -1099,6 +1099,9 @@ class LaTeXTranslator(SphinxTranslator):
+     def depart_term(self, node: Element) -> None:
+         self.body.append(self.context.pop())
+         self.in_term -= 1
++        # Add a newline after each term to ensure proper formatting in LaTeX
++        if node.next_node(descend=False, siblings=True) and isinstance(node.next_node(descend=False, siblings=True), nodes.term):
++            self.body.append(CR)
+ 
+     def visit_classifier(self, node: Element) -> None:
+         self.body.append('{[}')

@@ -1,0 +1,22 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 4464895ef..2644cf0ad 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1269,9 +1269,14 @@ class PythonDomain(Domain):
+         if not matches:
+             return None
+         elif len(matches) > 1:
+-            logger.warning(__('more than one target found for cross-reference %r: %s'),
+-                           target, ', '.join(match[0] for match in matches),
+-                           type='ref', subtype='python', location=node)
++            # prioritize non-aliased objects over aliased ones
++            non_aliased_matches = [m for m in matches if not m[1].aliased]
++            if non_aliased_matches:
++                matches = non_aliased_matches
++            else:
++                logger.warning(__('more than one target found for cross-reference %r: %s'),
++                               target, ', '.join(match[0] for match in matches),
++                               type='ref', subtype='python', location=node)
+         name, obj = matches[0]
+ 
+         if obj[2] == 'module':

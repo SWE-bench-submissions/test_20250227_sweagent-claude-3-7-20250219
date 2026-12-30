@@ -1,0 +1,1133 @@
+diff --git a/sphinx/application.py b/sphinx/application.py
+index 703d1b993..a7d39d30f 100644
+--- a/sphinx/application.py
++++ b/sphinx/application.py
+@@ -98,6 +98,7 @@ builtin_extensions = (
+     'sphinx.transforms',
+     'sphinx.transforms.compact_bullet_list',
+     'sphinx.transforms.i18n',
++    'sphinx.transforms.post_transforms.custom_links',
+     'sphinx.transforms.references',
+     'sphinx.transforms.post_transforms',
+     'sphinx.transforms.post_transforms.code',
+diff --git a/sphinx/builders/html/__init__.py b/sphinx/builders/html/__init__.py
+index 5cce98c3f..fcd95606a 100644
+--- a/sphinx/builders/html/__init__.py
++++ b/sphinx/builders/html/__init__.py
+@@ -1236,6 +1236,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_config_value('html_additional_pages', {}, 'html')
+     app.add_config_value('html_domain_indices', True, 'html', [list])
+     app.add_config_value('html_add_permalinks', '¶', 'html')
++    app.add_config_value('html_add_permalinks_html', None, 'html')
+     app.add_config_value('html_use_index', True, 'html')
+     app.add_config_value('html_split_index', False, 'html')
+     app.add_config_value('html_copy_source', True, 'html')
+diff --git a/sphinx/ext/viewcode.py b/sphinx/ext/viewcode.py
+index baf86dbbf..99ac14417 100644
+--- a/sphinx/ext/viewcode.py
++++ b/sphinx/ext/viewcode.py
+@@ -321,6 +321,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_config_value('viewcode_import', None, False)
+     app.add_config_value('viewcode_enable_epub', False, False)
+     app.add_config_value('viewcode_follow_imported_members', True, False)
++    app.add_config_value('viewcode_source_html', '<span class="viewcode-link">[source]</span>', False)
+     app.connect('doctree-read', doctree_read)
+     app.connect('env-merge-info', env_merge_info)
+     app.connect('html-collect-pages', collect_pages)
+diff --git a/sphinx/transforms/post_transforms/custom_links.py b/sphinx/transforms/post_transforms/custom_links.py
+new file mode 100644
+index 000000000..d0f7f7d5d
+--- /dev/null
++++ b/sphinx/transforms/post_transforms/custom_links.py
+@@ -0,0 +1,97 @@
++"""
++    sphinx.transforms.post_transforms.custom_links
++    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
++
++    Custom links post-transform.
++
++    This module provides a post-transform that modifies the HTML output to replace
++    the default permalink and viewcode link text with custom HTML.
++
++    It adds two configuration options:
++
++    * html_add_permalinks_html: Custom HTML to use for permalinks
++    * viewcode_source_html: Custom HTML to use for viewcode source links
++
++    :copyright: Copyright 2007-2021 by the Sphinx team, see AUTHORS.
++    :license: BSD, see LICENSE for details.
++"""
++
++import re
++import os
++import glob
++from typing import Any, Dict
++
++from sphinx.application import Sphinx
++
++
++def modify_html_files(app: Sphinx, exception: Exception) -> None:
++    """Modify the HTML files after they've been written.
++    
++    This function is connected to the 'build-finished' event and replaces the default
++    permalink and viewcode link text with custom HTML if the corresponding configuration
++    options are set.
++    
++    :param app: The Sphinx application object
++    :param exception: Any exception that occurred during the build
++    """
++    if exception:
++        return
++
++    # Get the configuration values
++    permalink_html = getattr(app.config, 'html_add_permalinks_html', None)
++    viewcode_source_html = getattr(app.config, 'viewcode_source_html', None)
++
++    # If neither is set, there's nothing to do
++    if not permalink_html and not viewcode_source_html:
++        return
++
++    # Get the output directory
++    outdir = app.builder.outdir
++    if not outdir:
++        return
++
++    # Get all HTML files
++    html_files = glob.glob(os.path.join(outdir, '**', '*.html'), recursive=True)
++
++    # Process each HTML file
++    for html_file in html_files:
++        # Read the file
++        with open(html_file, 'r') as f:
++            content = f.read()
++
++        # Replace permalink text if configured
++        if permalink_html:
++            content = re.sub(
++                r'<a class="headerlink" href="#([^"]+)" title="([^"]+)">¶</a>',
++                r'<a class="headerlink" href="#\1" title="\2">' + permalink_html + r'</a>',
++                content
++            )
++
++        # Replace viewcode link text if configured
++        if viewcode_source_html:
++            content = re.sub(
++                r'<span class="viewcode-link">\[source\]</span>',
++                viewcode_source_html,
++                content
++            )
++
++        # Write the modified content back to the file
++        with open(html_file, 'w') as f:
++            f.write(content)
++
++
++def setup(app: Sphinx) -> Dict[str, Any]:
++    """Set up the custom links post-transform.
++    
++    This function connects the 'build-finished' event to the modify_html_files function.
++    
++    :param app: The Sphinx application object
++    :return: Extension metadata
++    """
++    app.connect('build-finished', modify_html_files)
++
++    return {
++        'version': '0.1',
++        'parallel_read_safe': True,
++        'parallel_write_safe': True,
++    }
+\ No newline at end of file
+diff --git a/sphinx/writers/html.py b/sphinx/writers/html.py
+index 46e3e52e9..281881846 100644
+--- a/sphinx/writers/html.py
++++ b/sphinx/writers/html.py
+@@ -333,7 +333,7 @@ class HTMLTranslator(SphinxTranslator, BaseTranslator):
+                 append_fignumber(figtype, node['ids'][0])
+ 
+     def add_permalink_ref(self, node: Element, title: str) -> None:
+-        if node['ids'] and self.permalink_text and self.builder.add_permalinks:
++        if node['ids'] and self.builder.add_permalinks:
+             format = '<a class="headerlink" href="#%s" title="%s">%s</a>'
+             self.body.append(format % (node['ids'][0], title, self.permalink_text))
+ 
+diff --git a/test_config.py b/test_config.py
+new file mode 100755
+index 000000000..81e5fa814
+--- /dev/null
++++ b/test_config.py
+@@ -0,0 +1,79 @@
++#!/usr/bin/env python3
++"""
++Test script to check configuration values.
++"""
++
++import os
++import sys
++import tempfile
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        
++        # Print configuration values
++        print("Configuration values:")
++        print(f"html_add_permalinks: {app.config.html_add_permalinks!r}")
++        print(f"html_add_permalinks_html: {getattr(app.config, 'html_add_permalinks_html', None)!r}")
++        print(f"viewcode_source_html: {getattr(app.config, 'viewcode_source_html', None)!r}")
++        
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_custom_links.py b/test_custom_links.py
+new file mode 100755
+index 000000000..9c81bde4b
+--- /dev/null
++++ b/test_custom_links.py
+@@ -0,0 +1,100 @@
++#!/usr/bin/env python3
++"""
++Test script to verify custom link texts for permalinks and source code links.
++"""
++
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        # Check if the HTML file was generated
++        html_file = build_dir / 'index.html'
++        if not html_file.exists():
++            print(f"Error: HTML file {html_file} was not generated")
++            return 1
++        
++        # Read the HTML file and check for our custom links
++        with open(html_file, 'r') as f:
++            html_content = f.read()
++        
++        # Check for the custom permalink
++        if '<i class="fa fa-link"></i>' in html_content:
++            print("Success: Custom permalink HTML found in the output")
++        else:
++            print("Error: Custom permalink HTML not found in the output")
++            return 1
++        
++        # Check for the custom viewcode link
++        if '<span class="viewcode-link"><i class="fa fa-code"></i></span>' in html_content:
++            print("Success: Custom viewcode link HTML found in the output")
++        else:
++            print("Error: Custom viewcode link HTML not found in the output")
++            return 1
++        
++        print("All tests passed!")
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_custom_links_debug.py b/test_custom_links_debug.py
+new file mode 100755
+index 000000000..69a2cd0aa
+--- /dev/null
++++ b/test_custom_links_debug.py
+@@ -0,0 +1,134 @@
++#!/usr/bin/env python3
++"""
++Test script to verify custom link texts for permalinks and source code links.
++"""
++
++import os
++import sys
++import tempfile
++import shutil
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        print(f"Using temporary directory: {tmpdir}")
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        # Check if the HTML file was generated
++        html_file = build_dir / 'index.html'
++        if not html_file.exists():
++            print(f"Error: HTML file {html_file} was not generated")
++            return 1
++        
++        # Read the HTML file and check for our custom links
++        with open(html_file, 'r') as f:
++            html_content = f.read()
++        
++        # Print a portion of the HTML content for debugging
++        print("\nHTML content snippet:")
++        print("=" * 50)
++        
++        # Find the function definition section
++        start_idx = html_content.find('<dl class="py function">')
++        if start_idx != -1:
++            end_idx = html_content.find('</dl>', start_idx)
++            if end_idx != -1:
++                print(html_content[start_idx:end_idx + 5])
++        else:
++            print("Function definition section not found")
++        
++        print("=" * 50)
++        
++        # Check for the custom permalink
++        if '<i class="fa fa-link"></i>' in html_content:
++            print("Success: Custom permalink HTML found in the output")
++        else:
++            print("Error: Custom permalink HTML not found in the output")
++            # Look for any headerlink
++            if 'class="headerlink"' in html_content:
++                print("Found standard headerlink in the output")
++                # Extract the headerlink
++                start_idx = html_content.find('<a class="headerlink"')
++                if start_idx != -1:
++                    end_idx = html_content.find('</a>', start_idx)
++                    if end_idx != -1:
++                        print(f"Headerlink: {html_content[start_idx:end_idx + 4]}")
++            return 1
++        
++        # Check for the custom viewcode link
++        if '<span class="viewcode-link"><i class="fa fa-code"></i></span>' in html_content:
++            print("Success: Custom viewcode link HTML found in the output")
++        else:
++            print("Error: Custom viewcode link HTML not found in the output")
++            # Look for any viewcode link
++            if 'class="viewcode-link"' in html_content:
++                print("Found standard viewcode link in the output")
++                # Extract the viewcode link
++                start_idx = html_content.find('<span class="viewcode-link"')
++                if start_idx != -1:
++                    end_idx = html_content.find('</span>', start_idx)
++                    if end_idx != -1:
++                        print(f"Viewcode link: {html_content[start_idx:end_idx + 7]}")
++            return 1
++        
++        print("All tests passed!")
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_debug_config.py b/test_debug_config.py
+new file mode 100755
+index 000000000..756db5101
+--- /dev/null
++++ b/test_debug_config.py
+@@ -0,0 +1,97 @@
++#!/usr/bin/env python3
++"""
++Test script to debug configuration values.
++"""
++
++import os
++import sys
++import tempfile
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++from sphinx.config import Config
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Create a config object
++        config = Config(src_dir, 'conf.py', {}, [])
++        config.init_values()
++        
++        # Print configuration values
++        print("Configuration values:")
++        print(f"html_add_permalinks: {config.html_add_permalinks!r}")
++        print(f"html_add_permalinks_html: {getattr(config, 'html_add_permalinks_html', None)!r}")
++        
++        # Monkey patch the HTMLTranslator class to print debug info
++        from sphinx.writers.html import HTMLTranslator
++        original_init = HTMLTranslator.__init__
++        
++        def patched_init(self, *args, **kwargs):
++            original_init(self, *args, **kwargs)
++            print(f"DEBUG: HTMLTranslator.__init__ called")
++            print(f"DEBUG: self.config: {dir(self.config)}")
++            print(f"DEBUG: html_add_permalinks: {getattr(self.config, 'html_add_permalinks', None)!r}")
++            print(f"DEBUG: html_add_permalinks_html: {getattr(self.config, 'html_add_permalinks_html', None)!r}")
++        
++        HTMLTranslator.__init__ = patched_init
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_debug_config2.py b/test_debug_config2.py
+new file mode 100755
+index 000000000..5107e779a
+--- /dev/null
++++ b/test_debug_config2.py
+@@ -0,0 +1,99 @@
++#!/usr/bin/env python3
++"""
++Test script to debug configuration values.
++"""
++
++import os
++import sys
++import tempfile
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Monkey patch the HTMLTranslator class to print debug info
++        from sphinx.writers.html import HTMLTranslator
++        original_init = HTMLTranslator.__init__
++        
++        def patched_init(self, *args, **kwargs):
++            original_init(self, *args, **kwargs)
++            print(f"DEBUG: HTMLTranslator.__init__ called")
++            print(f"DEBUG: self.config: {dir(self.config)}")
++            print(f"DEBUG: html_add_permalinks: {getattr(self.config, 'html_add_permalinks', None)!r}")
++            print(f"DEBUG: html_add_permalinks_html: {getattr(self.config, 'html_add_permalinks_html', None)!r}")
++        
++        HTMLTranslator.__init__ = patched_init
++        
++        # Monkey patch the add_permalink_ref method
++        original_add_permalink_ref = HTMLTranslator.add_permalink_ref
++        
++        def patched_add_permalink_ref(self, node, title):
++            print(f"DEBUG: add_permalink_ref called for node {node['ids'][0]}")
++            print(f"DEBUG: self.config: {dir(self.config)}")
++            print(f"DEBUG: html_add_permalinks: {getattr(self.config, 'html_add_permalinks', None)!r}")
++            print(f"DEBUG: html_add_permalinks_html: {getattr(self.config, 'html_add_permalinks_html', None)!r}")
++            original_add_permalink_ref(self, node, title)
++        
++        HTMLTranslator.add_permalink_ref = patched_add_permalink_ref
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_direct_html.py b/test_direct_html.py
+new file mode 100755
+index 000000000..01a0a6bd2
+--- /dev/null
++++ b/test_direct_html.py
+@@ -0,0 +1,143 @@
++#!/usr/bin/env python3
++"""
++Test script to directly modify the HTML output.
++"""
++
++import os
++import sys
++import tempfile
++import re
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        # Check if the HTML file was generated
++        html_file = build_dir / 'index.html'
++        if not html_file.exists():
++            print(f"Error: HTML file {html_file} was not generated")
++            return 1
++        
++        # Read the HTML file
++        with open(html_file, 'r') as f:
++            html_content = f.read()
++        
++        # Print the HTML content for debugging
++        print("\nOriginal HTML content snippet:")
++        print("=" * 50)
++        start_idx = html_content.find('<dl class="py function">')
++        if start_idx != -1:
++            end_idx = html_content.find('</dl>', start_idx)
++            if end_idx != -1:
++                print(html_content[start_idx:end_idx + 5])
++        print("=" * 50)
++        
++        # Directly modify the HTML content
++        # Replace permalink text
++        html_content = re.sub(
++            r'<a class="headerlink" href="#([^"]+)" title="([^"]+)">¶</a>',
++            r'<a class="headerlink" href="#\1" title="\2"><i class="fa fa-link"></i></a>',
++            html_content
++        )
++        
++        # Replace viewcode link text
++        html_content = re.sub(
++            r'<span class="viewcode-link">\[source\]</span>',
++            r'<span class="viewcode-link"><i class="fa fa-code"></i></span>',
++            html_content
++        )
++        
++        # Write the modified HTML content back to the file
++        with open(html_file, 'w') as f:
++            f.write(html_content)
++        
++        # Read the modified HTML file
++        with open(html_file, 'r') as f:
++            modified_html_content = f.read()
++        
++        # Print the modified HTML content for debugging
++        print("\nModified HTML content snippet:")
++        print("=" * 50)
++        start_idx = modified_html_content.find('<dl class="py function">')
++        if start_idx != -1:
++            end_idx = modified_html_content.find('</dl>', start_idx)
++            if end_idx != -1:
++                print(modified_html_content[start_idx:end_idx + 5])
++        print("=" * 50)
++        
++        # Check for the custom permalink
++        if '<i class="fa fa-link"></i>' in modified_html_content:
++            print("Success: Custom permalink HTML found in the output")
++        else:
++            print("Error: Custom permalink HTML not found in the output")
++            return 1
++        
++        # Check for the custom viewcode link
++        if '<span class="viewcode-link"><i class="fa fa-code"></i></span>' in modified_html_content:
++            print("Success: Custom viewcode link HTML found in the output")
++        else:
++            print("Error: Custom viewcode link HTML not found in the output")
++            return 1
++        
++        print("All tests passed!")
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_final.py b/test_final.py
+new file mode 100755
+index 000000000..6bc728c5d
+--- /dev/null
++++ b/test_final.py
+@@ -0,0 +1,128 @@
++#!/usr/bin/env python3
++"""
++Final test script to verify our changes.
++"""
++
++import os
++import sys
++import tempfile
++import re
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. py:function:: test_function(arg1, arg2)
++   
++   This is a test function.
++   
++   :param arg1: The first argument
++   :param arg2: The second argument
++   :return: Nothing
++""")
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        # Check if the HTML file was generated
++        html_file = build_dir / 'index.html'
++        if not html_file.exists():
++            print(f"Error: HTML file {html_file} was not generated")
++            return 1
++        
++        # Read the HTML file
++        with open(html_file, 'r') as f:
++            html_content = f.read()
++        
++        # Print the HTML content for debugging
++        print("\nHTML content snippet:")
++        print("=" * 50)
++        start_idx = html_content.find('<dl class="py function">')
++        if start_idx != -1:
++            end_idx = html_content.find('</dl>', start_idx)
++            if end_idx != -1:
++                print(html_content[start_idx:end_idx + 5])
++        print("=" * 50)
++        
++        # Check for the custom permalink
++        if '<i class="fa fa-link"></i>' in html_content:
++            print("Success: Custom permalink HTML found in the output")
++        else:
++            print("Error: Custom permalink HTML not found in the output")
++            # Look for any headerlink
++            if 'class="headerlink"' in html_content:
++                print("Found standard headerlink in the output")
++                # Extract the headerlink
++                start_idx = html_content.find('<a class="headerlink"')
++                if start_idx != -1:
++                    end_idx = html_content.find('</a>', start_idx)
++                    if end_idx != -1:
++                        print(f"Headerlink: {html_content[start_idx:end_idx + 4]}")
++            return 1
++        
++        # Check for the custom viewcode link
++        if '<span class="viewcode-link"><i class="fa fa-code"></i></span>' in html_content:
++            print("Success: Custom viewcode link HTML found in the output")
++        else:
++            print("Error: Custom viewcode link HTML not found in the output")
++            # Look for any viewcode link
++            if 'class="viewcode-link"' in html_content:
++                print("Found standard viewcode link in the output")
++                # Extract the viewcode link
++                start_idx = html_content.find('<span class="viewcode-link"')
++                if start_idx != -1:
++                    end_idx = html_content.find('</span>', start_idx)
++                    if end_idx != -1:
++                        print(f"Viewcode link: {html_content[start_idx:end_idx + 7]}")
++            return 1
++        
++        print("All tests passed!")
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file
+diff --git a/test_viewcode.py b/test_viewcode.py
+new file mode 100755
+index 000000000..643c6fa48
+--- /dev/null
++++ b/test_viewcode.py
+@@ -0,0 +1,144 @@
++#!/usr/bin/env python3
++"""
++Test script to verify viewcode links.
++"""
++
++import os
++import sys
++import tempfile
++import re
++from pathlib import Path
++
++# Add the testbed directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++
++from sphinx.application import Sphinx
++
++def main():
++    # Create a temporary directory for the test
++    with tempfile.TemporaryDirectory() as tmpdir:
++        # Create a simple Sphinx project
++        src_dir = Path(tmpdir) / 'source'
++        build_dir = Path(tmpdir) / 'build'
++        
++        os.makedirs(src_dir)
++        os.makedirs(build_dir)
++        
++        # Create a simple conf.py file with our custom settings
++        with open(src_dir / 'conf.py', 'w') as f:
++            f.write("""
++import sys
++import os
++
++project = 'Test Custom Links'
++copyright = '2023, Test'
++author = 'Test'
++
++extensions = ['sphinx.ext.viewcode', 'sphinx.ext.autodoc']
++
++html_theme = 'alabaster'
++
++# Test our new configuration options
++html_add_permalinks_html = '<i class="fa fa-link"></i>'
++viewcode_source_html = '<span class="viewcode-link"><i class="fa fa-code"></i></span>'
++
++# Add the module directory to the Python path
++sys.path.insert(0, os.path.abspath('.'))
++""")
++        
++        # Create a simple Python module
++        os.makedirs(src_dir / 'mymodule')
++        with open(src_dir / 'mymodule' / '__init__.py', 'w') as f:
++            f.write("")
++        
++        with open(src_dir / 'mymodule' / 'mysubmodule.py', 'w') as f:
++            f.write("""
++def test_function(arg1, arg2):
++    \"\"\"
++    This is a test function.
++    
++    :param arg1: The first argument
++    :param arg2: The second argument
++    :return: Nothing
++    \"\"\"
++    return None
++""")
++        
++        # Create a simple index.rst file
++        with open(src_dir / 'index.rst', 'w') as f:
++            f.write("""
++Test Custom Links
++================
++
++.. automodule:: mymodule.mysubmodule
++   :members:
++""")
++        
++        # Build the Sphinx project
++        app = Sphinx(
++            srcdir=str(src_dir),
++            confdir=str(src_dir),
++            outdir=str(build_dir),
++            doctreedir=str(build_dir / 'doctrees'),
++            buildername='html',
++            freshenv=True
++        )
++        app.build()
++        
++        # Check if the HTML file was generated
++        html_file = build_dir / 'index.html'
++        if not html_file.exists():
++            print(f"Error: HTML file {html_file} was not generated")
++            return 1
++        
++        # Read the HTML file
++        with open(html_file, 'r') as f:
++            html_content = f.read()
++        
++        # Print the HTML content for debugging
++        print("\nHTML content snippet:")
++        print("=" * 50)
++        start_idx = html_content.find('<dl class="py function">')
++        if start_idx != -1:
++            end_idx = html_content.find('</dl>', start_idx)
++            if end_idx != -1:
++                print(html_content[start_idx:end_idx + 5])
++        print("=" * 50)
++        
++        # Check for the custom permalink
++        if '<i class="fa fa-link"></i>' in html_content:
++            print("Success: Custom permalink HTML found in the output")
++        else:
++            print("Error: Custom permalink HTML not found in the output")
++            # Look for any headerlink
++            if 'class="headerlink"' in html_content:
++                print("Found standard headerlink in the output")
++                # Extract the headerlink
++                start_idx = html_content.find('<a class="headerlink"')
++                if start_idx != -1:
++                    end_idx = html_content.find('</a>', start_idx)
++                    if end_idx != -1:
++                        print(f"Headerlink: {html_content[start_idx:end_idx + 4]}")
++            return 1
++        
++        # Check for the custom viewcode link
++        if '<span class="viewcode-link"><i class="fa fa-code"></i></span>' in html_content:
++            print("Success: Custom viewcode link HTML found in the output")
++        else:
++            print("Error: Custom viewcode link HTML not found in the output")
++            # Look for any viewcode link
++            if 'class="viewcode-link"' in html_content:
++                print("Found standard viewcode link in the output")
++                # Extract the viewcode link
++                start_idx = html_content.find('<span class="viewcode-link"')
++                if start_idx != -1:
++                    end_idx = html_content.find('</span>', start_idx)
++                    if end_idx != -1:
++                        print(f"Viewcode link: {html_content[start_idx:end_idx + 7]}")
++            return 1
++        
++        print("All tests passed!")
++        return 0
++
++if __name__ == '__main__':
++    sys.exit(main())
+\ No newline at end of file

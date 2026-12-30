@@ -1,0 +1,24 @@
+diff --git a/sphinx/texinputs/sphinxlatexliterals.sty b/sphinx/texinputs/sphinxlatexliterals.sty
+index bda032bca..d77cf6ed6 100644
+--- a/sphinx/texinputs/sphinxlatexliterals.sty
++++ b/sphinx/texinputs/sphinxlatexliterals.sty
+@@ -178,6 +178,10 @@
+ \newcommand*\sphinxbreaksbeforelist {%
+     \do\PYGZob\{\do\PYGZlt\<\do\PYGZsh\#\do\PYGZpc\%% {, <, #, %,
+     \do\PYGZdl\$\do\PYGZdq\"% $, "
++    % Add break opportunities for hex digits
++    \do\PYGZd0\0\do\PYGZd1\1\do\PYGZd2\2\do\PYGZd3\3\do\PYGZd4\4%
++    \do\PYGZd5\5\do\PYGZd6\6\do\PYGZd7\7\do\PYGZd8\8\do\PYGZd9\9%
++    \do\PYGA\A\do\PYGB\B\do\PYGC\C\do\PYDD\D\do\PYGE\E\do\PYGF\F%
+     \def\PYGZsq
+      {\discretionary{}{\sphinxafterbreak\textquotesingle}{\textquotesingle}}% '
+ }
+@@ -272,6 +276,8 @@
+     \hsize\linewidth
+     \vtop{\raggedright\hyphenpenalty\z@\exhyphenpenalty\z@
+           \doublehyphendemerits\z@\finalhyphendemerits\z@
++          % Allow line breaks for long hex strings
++          \emergencystretch=3em\relax
+           \strut #1\strut}%
+ }%
+ \newcommand\sphinxVerbatimFormatLineNoWrap[1]{\hb@xt@\linewidth{\strut #1\hss}}%

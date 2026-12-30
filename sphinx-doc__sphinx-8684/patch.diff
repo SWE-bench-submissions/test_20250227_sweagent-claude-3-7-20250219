@@ -1,0 +1,106 @@
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index 10011a324..cf84e01ed 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -66,21 +66,51 @@ class HighlightLang(Highlight):
+         return super().run()
+ 
+ 
+-def dedent_lines(lines: List[str], dedent: int, location: Tuple[str, int] = None) -> List[str]:
+-    if not dedent:
+-        return lines
++def dedent_lines(lines: List[str], dedent: int = None, location: Tuple[str, int] = None) -> List[str]:
++    if dedent is not None:
++        if not dedent:
++            return lines
+ 
+-    if any(s[:dedent].strip() for s in lines):
+-        logger.warning(__('non-whitespace stripped by dedent'), location=location)
++        if any(s[:dedent].strip() for s in lines):
++            logger.warning(__('non-whitespace stripped by dedent'), location=location)
+ 
+-    new_lines = []
+-    for line in lines:
+-        new_line = line[dedent:]
+-        if line.endswith('\n') and not new_line:
+-            new_line = '\n'  # keep CRLF
+-        new_lines.append(new_line)
++        new_lines = []
++        for line in lines:
++            new_line = line[dedent:]
++            if line.endswith('\n') and not new_line:
++                new_line = '\n'  # keep CRLF
++            new_lines.append(new_line)
+ 
+-    return new_lines
++        return new_lines
++    else:
++        # Behave like Python's textwrap.dedent when dedent is None
++        # Find the minimum common whitespace at the start of each line
++        def _get_leading_whitespace(line):
++            return len(line) - len(line.lstrip())
++        
++        # Skip empty lines when calculating the common whitespace
++        non_empty_lines = [line for line in lines if line and not line.isspace()]
++        if not non_empty_lines:
++            return lines
++            
++        min_indent = min(_get_leading_whitespace(line) for line in non_empty_lines)
++        
++        if min_indent == 0:
++            return lines
++            
++        new_lines = []
++        for line in lines:
++            if not line or line.isspace():
++                # Keep empty lines as they are
++                new_lines.append(line)
++            else:
++                # Remove common leading whitespace from non-empty lines
++                new_line = line[min_indent:]
++                if line.endswith('\n') and not new_line:
++                    new_line = '\n'  # keep CRLF
++                new_lines.append(new_line)
++            
++        return new_lines
+ 
+ 
+ def container_wrapper(directive: SphinxDirective, literal_node: Node, caption: str) -> nodes.container:  # NOQA
+@@ -117,7 +147,7 @@ class CodeBlock(SphinxDirective):
+     option_spec = {
+         'force': directives.flag,
+         'linenos': directives.flag,
+-        'dedent': int,
++        'dedent': lambda x: int(x) if x else None,
+         'lineno-start': int,
+         'emphasize-lines': directives.unchanged_required,
+         'caption': directives.unchanged_required,
+@@ -149,7 +179,8 @@ class CodeBlock(SphinxDirective):
+         if 'dedent' in self.options:
+             location = self.state_machine.get_source_and_line(self.lineno)
+             lines = code.split('\n')
+-            lines = dedent_lines(lines, self.options['dedent'], location=location)
++            dedent_value = self.options['dedent']
++            lines = dedent_lines(lines, dedent_value, location=location)
+             code = '\n'.join(lines)
+ 
+         literal = nodes.literal_block(code, code)  # type: Element
+@@ -374,7 +405,8 @@ class LiteralIncludeReader:
+ 
+     def dedent_filter(self, lines: List[str], location: Tuple[str, int] = None) -> List[str]:
+         if 'dedent' in self.options:
+-            return dedent_lines(lines, self.options.get('dedent'), location=location)
++            dedent_value = self.options.get('dedent')
++            return dedent_lines(lines, dedent_value, location=location)
+         else:
+             return lines
+ 
+@@ -391,7 +423,7 @@ class LiteralInclude(SphinxDirective):
+     optional_arguments = 0
+     final_argument_whitespace = True
+     option_spec = {
+-        'dedent': int,
++        'dedent': lambda x: int(x) if x else None,
+         'linenos': directives.flag,
+         'lineno-start': int,
+         'lineno-match': directives.flag,

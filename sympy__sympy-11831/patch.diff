@@ -1,0 +1,72 @@
+diff --git a/sympy/sets/fancysets.py b/sympy/sets/fancysets.py
+index a009f3f7ab..22e89d6f44 100644
+--- a/sympy/sets/fancysets.py
++++ b/sympy/sets/fancysets.py
+@@ -44,6 +44,7 @@ class Naturals(with_metaclass(Singleton, Set)):
+     """
+ 
+     is_iterable = True
++    is_infinite = True
+     _inf = S.One
+     _sup = S.Infinity
+ 
+@@ -123,6 +124,7 @@ class Integers(with_metaclass(Singleton, Set)):
+     """
+ 
+     is_iterable = True
++    is_infinite = True
+ 
+     def _intersect(self, other):
+         from sympy.functions.elementary.integers import floor, ceiling
+@@ -199,6 +201,7 @@ def _eval_imageset(self, f):
+ 
+ 
+ class Reals(with_metaclass(Singleton, Interval)):
++    is_infinite = True
+ 
+     def __new__(cls):
+         return Interval.__new__(cls, -S.Infinity, S.Infinity)
+diff --git a/sympy/sets/sets.py b/sympy/sets/sets.py
+index 6b63adbe6c..57edb2f1ac 100644
+--- a/sympy/sets/sets.py
++++ b/sympy/sets/sets.py
+@@ -663,6 +663,10 @@ def _measure(self):
+         return measure
+ 
+     def __len__(self):
++        # Check if any of the sets is infinite
++        for s in self.args:
++            if hasattr(s, 'is_infinite') and s.is_infinite:
++                raise TypeError("Cannot compute length of an infinite ProductSet")
+         return Mul(*[len(s) for s in self.args])
+ 
+ 
+@@ -709,6 +713,11 @@ class Interval(Set, EvalfMixin):
+     .. [1] http://en.wikipedia.org/wiki/Interval_%28mathematics%29
+     """
+     is_Interval = True
++    
++    @property
++    def is_infinite(self):
++        """Return True if the interval is infinite in either direction."""
++        return self.start == S.NegativeInfinity or self.end == S.Infinity
+ 
+     def __new__(cls, start, end, left_open=False, right_open=False):
+ 
+@@ -1447,6 +1456,16 @@ def _handle_finite_sets(args):
+         from sympy.core.compatibility import zip_longest
+         from sympy.utilities.iterables import sift
+ 
++        # Check if any of the args is a ProductSet with infinite sets
++        # If so, we need to handle it differently to avoid calling len() on infinite sets
++        for arg in args:
++            if arg.is_ProductSet:
++                for s in arg.args:
++                    if hasattr(s, 'is_infinite') and s.is_infinite:
++                        # We have an infinite set in a ProductSet, so we need to handle this case
++                        # by checking each element of the finite sets against the infinite sets
++                        return None
++
+         sifted = sift(args, lambda x: x.is_FiniteSet)
+         fs_args = sifted.pop(True, [])
+         if not fs_args:

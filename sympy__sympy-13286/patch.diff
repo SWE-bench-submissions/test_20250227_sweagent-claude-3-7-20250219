@@ -1,0 +1,89 @@
+diff --git a/sympy/calculus/util.py b/sympy/calculus/util.py
+index 860e0733f9..0f889cbfb9 100644
+--- a/sympy/calculus/util.py
++++ b/sympy/calculus/util.py
+@@ -330,6 +330,11 @@ def periodicity(f, symbol, check=False):
+     from sympy import simplify, lcm_list
+     from sympy.functions.elementary.trigonometric import TrigonometricFunction
+     from sympy.solvers.decompogen import decompogen
++    from sympy.core.relational import Relational
++
++    # Handle relational expressions to prevent recursion errors
++    if isinstance(f, Relational):
++        return None
+ 
+     orig_f = f
+     f = simplify(orig_f)
+@@ -338,6 +343,22 @@ def periodicity(f, symbol, check=False):
+     if not f.has(symbol):
+         return S.Zero
+ 
++    # Check if the function has a period method (like Abs, TrigonometricFunction)
++    if hasattr(f, 'period'):
++        try:
++            period = f.period(symbol)
++            if period is not None:
++                if check:
++                    if orig_f.subs(symbol, symbol + period) == orig_f:
++                        return period
++                    else:
++                        raise NotImplementedError(filldedent('''
++                            The period of the given function cannot be verified.
++                            Set check=False to obtain the value.'''))
++                return period
++        except NotImplementedError:
++            pass
++
+     if isinstance(f, TrigonometricFunction):
+         try:
+             period = f.period(symbol)
+diff --git a/sympy/functions/elementary/complexes.py b/sympy/functions/elementary/complexes.py
+index 12e823cb73..9cc2285a29 100644
+--- a/sympy/functions/elementary/complexes.py
++++ b/sympy/functions/elementary/complexes.py
+@@ -538,6 +538,45 @@ def _eval_is_odd(self):
+ 
+     def _eval_is_algebraic(self):
+         return self.args[0].is_algebraic
++        
++    def period(self, symbol):
++        """
++        Returns the period of the absolute value of a periodic function.
++        
++        For the absolute value of a periodic function, the period is
++        determined by checking if the function's period is a multiple of 2.
++        If the function's period is a multiple of 2, the period remains the same.
++        Otherwise, the period is halved.
++        
++        Examples
++        ========
++        
++        >>> from sympy import Abs, sin, Symbol, pi
++        >>> x = Symbol('x')
++        >>> Abs(sin(x)).period(x)
++        pi
++        """
++        from sympy.calculus.util import periodicity
++        from sympy.functions.elementary.trigonometric import TrigonometricFunction
++        
++        arg = self.args[0]
++        if isinstance(arg, TrigonometricFunction):
++            try:
++                period = arg.period(symbol)
++                # For sin and cos, the period of Abs(function) is half the original period
++                # For functions with period 2*pi (like sin, cos), Abs gives period pi
++                if period == 2*pi:
++                    return pi
++                return period
++            except NotImplementedError:
++                pass
++        
++        # Try to get the period of the argument
++        period = periodicity(arg, symbol)
++        if period is not None:
++            return period
++            
++        return None
+ 
+     def _eval_power(self, exponent):
+         if self.args[0].is_real and exponent.is_integer:

@@ -1,0 +1,28 @@
+diff --git a/sphinx/domains/c.py b/sphinx/domains/c.py
+index ed908c875..caf5cea08 100644
+--- a/sphinx/domains/c.py
++++ b/sphinx/domains/c.py
+@@ -3809,10 +3809,23 @@ class CDomain(Domain):
+     def _resolve_xref_inner(self, env: BuildEnvironment, fromdocname: str, builder: Builder,
+                             typ: str, target: str, node: pending_xref,
+                             contnode: Element) -> Tuple[Optional[Element], Optional[str]]:
++        # Check if the target is a C type expression (starts with a keyword like int, bool, etc.)
++        # If it is, and it's being used in a parameter type context, just return None
++        # without generating a warning, which will cause it to be treated as plain text
++        if typ == 'type':
++            # Check if the target starts with a C keyword
++            for keyword in _keywords:
++                if target == keyword or target.startswith(keyword + ' ') or target.startswith(keyword + '*'):
++                    return None, None
++            
+         parser = DefinitionParser(target, location=node, config=env.config)
+         try:
+             name = parser.parse_xref_object()
+         except DefinitionError as e:
++            # For parameter types, don't warn about unparseable references
++            # This allows using complex C type expressions in parameter documentation
++            if typ == 'type':
++                return None, None
+             logger.warning('Unparseable C cross-reference: %r\n%s', target, e,
+                            location=node)
+             return None, None

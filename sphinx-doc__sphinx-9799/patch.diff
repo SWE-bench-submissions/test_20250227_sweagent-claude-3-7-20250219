@@ -1,0 +1,84 @@
+diff --git a/sphinx/ext/autodoc/preserve_defaults.py b/sphinx/ext/autodoc/preserve_defaults.py
+index 3d859fe8e..c3423b5ed 100644
+--- a/sphinx/ext/autodoc/preserve_defaults.py
++++ b/sphinx/ext/autodoc/preserve_defaults.py
+@@ -55,8 +55,12 @@ def update_defvalue(app: Sphinx, obj: Any, bound_method: bool) -> None:
+         return
+ 
+     try:
++        # Get the source code of the function
++        source = inspect.getsource(obj)
++        
++        # Get the function definition from AST
+         function = get_function_def(obj)
+-        if function.args.defaults or function.args.kw_defaults:
++        if function and (function.args.defaults or function.args.kw_defaults):
+             sig = inspect.signature(obj)
+             defaults = list(function.args.defaults)
+             kw_defaults = list(function.args.kw_defaults)
+@@ -64,10 +68,12 @@ def update_defvalue(app: Sphinx, obj: Any, bound_method: bool) -> None:
+             for i, param in enumerate(parameters):
+                 if param.default is not param.empty:
+                     if param.kind in (param.POSITIONAL_ONLY, param.POSITIONAL_OR_KEYWORD):
+-                        value = DefaultValue(ast_unparse(defaults.pop(0)))  # type: ignore
++                        # Pass the source code to ast_unparse to preserve hex format
++                        value = DefaultValue(ast_unparse(defaults.pop(0), source))  # type: ignore
+                         parameters[i] = param.replace(default=value)
+                     else:
+-                        value = DefaultValue(ast_unparse(kw_defaults.pop(0)))  # type: ignore
++                        # Pass the source code to ast_unparse to preserve hex format
++                        value = DefaultValue(ast_unparse(kw_defaults.pop(0), source))  # type: ignore
+                         parameters[i] = param.replace(default=value)
+             sig = sig.replace(parameters=parameters)
+             obj.__signature__ = sig
+diff --git a/sphinx/pycode/ast.py b/sphinx/pycode/ast.py
+index 7bba423b4..268a2a0c7 100644
+--- a/sphinx/pycode/ast.py
++++ b/sphinx/pycode/ast.py
+@@ -165,8 +165,24 @@ class _UnparseVisitor(ast.NodeVisitor):
+             return "..."
+         elif isinstance(node.value, (int, float, complex)):
+             if self.code and sys.version_info > (3, 8):
++                # Get the original source code representation to preserve hex/bin/oct format
+                 return ast.get_source_segment(self.code, node)  # type: ignore
+             else:
++                # For older Python versions, try to preserve hex format for integers
++                if isinstance(node.value, int) and node.value > 0:
++                    # Check if the value could have been written in hex
++                    # (divisible by 16 or large enough that hex would be used)
++                    if node.value % 16 == 0 or node.value > 0xFFFF:
++                        # Try to find the original representation in the code
++                        if self.code:
++                            # Look for hex representation in the code
++                            hex_repr = f"0x{node.value:X}"
++                            if hex_repr.lower() in self.code.lower():
++                                return hex_repr
++                            # Look for hex representation with lowercase x in the code
++                            hex_repr_lower = f"0x{node.value:x}"
++                            if hex_repr_lower in self.code:
++                                return hex_repr_lower
+                 return repr(node.value)
+         else:
+             return repr(node.value)
+@@ -232,6 +248,21 @@ class _UnparseVisitor(ast.NodeVisitor):
+             return repr(node.value)
+ 
+         def visit_Num(self, node: ast.Num) -> str:
++            # Try to preserve hex format for integers
++            if isinstance(node.n, int) and node.n > 0:
++                # Check if the value could have been written in hex
++                # (divisible by 16 or large enough that hex would be used)
++                if node.n % 16 == 0 or node.n > 0xFFFF:
++                    # Try to find the original representation in the code
++                    if self.code:
++                        # Look for hex representation in the code
++                        hex_repr = f"0x{node.n:X}"
++                        if hex_repr.lower() in self.code.lower():
++                            return hex_repr
++                        # Look for hex representation with lowercase x in the code
++                        hex_repr_lower = f"0x{node.n:x}"
++                        if hex_repr_lower in self.code:
++                            return hex_repr_lower
+             return repr(node.n)
+ 
+         def visit_Str(self, node: ast.Str) -> str:

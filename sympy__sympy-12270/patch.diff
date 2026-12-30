@@ -1,0 +1,22 @@
+diff --git a/sympy/core/expr.py b/sympy/core/expr.py
+index 6c1fcfefb4..2b955d75bb 100644
+--- a/sympy/core/expr.py
++++ b/sympy/core/expr.py
+@@ -1999,6 +1999,17 @@ def extract_multiplicatively(self, c):
+         elif self.is_Add:
+             cs, ps = self.primitive()
+             if cs is not S.One:
++                # Handle the case where c is negative and cs is positive
++                if c.is_negative and cs.is_positive:
++                    # Try extracting cs from -c
++                    factor = (-c).extract_multiplicatively(cs)
++                    if factor is not None:
++                        return -ps
++                    
++                    # Try if all terms are divisible by c
++                    if all(arg.extract_multiplicatively(c) is not None for arg in self.args):
++                        newargs = [arg.extract_multiplicatively(c) for arg in self.args]
++                        return Add(*newargs)
+                 return Mul(cs, ps, evaluate=False).extract_multiplicatively(c)
+             newargs = []
+             for arg in self.args:

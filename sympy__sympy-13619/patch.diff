@@ -1,0 +1,20 @@
+diff --git a/sympy/core/function.py b/sympy/core/function.py
+index 0183ed7791..8b00a036a0 100644
+--- a/sympy/core/function.py
++++ b/sympy/core/function.py
+@@ -786,6 +786,15 @@ def __new__(cls, *args, **options):
+     def _eval_as_leading_term(self, x):
+         return self
+ 
++    @property
++    def is_number(self):
++        """
++        Returns False for undefined functions even if all arguments are numbers.
++        
++        This is because undefined functions cannot be evaluated to a number with evalf.
++        """
++        return False
++
+     def _sage_(self):
+         import sage.all as sage
+         fname = str(self.func)

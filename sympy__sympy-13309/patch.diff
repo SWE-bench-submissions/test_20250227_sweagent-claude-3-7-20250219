@@ -1,0 +1,44 @@
+diff --git a/sympy/functions/elementary/miscellaneous.py b/sympy/functions/elementary/miscellaneous.py
+index 24fcbb87e3..3034d697fa 100644
+--- a/sympy/functions/elementary/miscellaneous.py
++++ b/sympy/functions/elementary/miscellaneous.py
+@@ -613,6 +613,19 @@ def _eval_rewrite_as_Heaviside(self, *args):
+         from sympy import Heaviside
+         return Add(*[j*Mul(*[Heaviside(j - i) for i in args if i!=j]) \
+                 for j in args])
++                
++    def _eval_rewrite_as_Piecewise(self, *args):
++        from sympy import Piecewise
++        if len(args) == 2:
++            # For two arguments, it's a simple case
++            return Piecewise((args[0], args[0] > args[1]), (args[1], True))
++        elif len(args) > 2:
++            # For more than two arguments, recursively apply the rewrite
++            rest = Max(*args[1:])._eval_rewrite_as_Piecewise(*args[1:])
++            return Piecewise((args[0], args[0] > rest), (rest, True))
++        else:
++            # For a single argument, just return it
++            return args[0]
+ 
+     def _eval_is_positive(self):
+         return fuzzy_or(a.is_positive for a in self.args)
+@@ -673,6 +686,19 @@ def _eval_rewrite_as_Heaviside(self, *args):
+         from sympy import Heaviside
+         return Add(*[j*Mul(*[Heaviside(i-j) for i in args if i!=j]) \
+                 for j in args])
++                
++    def _eval_rewrite_as_Piecewise(self, *args):
++        from sympy import Piecewise
++        if len(args) == 2:
++            # For two arguments, it's a simple case
++            return Piecewise((args[0], args[0] < args[1]), (args[1], True))
++        elif len(args) > 2:
++            # For more than two arguments, recursively apply the rewrite
++            rest = Min(*args[1:])._eval_rewrite_as_Piecewise(*args[1:])
++            return Piecewise((args[0], args[0] < rest), (rest, True))
++        else:
++            # For a single argument, just return it
++            return args[0]
+ 
+     def _eval_is_positive(self):
+         return fuzzy_and(a.is_positive for a in self.args)

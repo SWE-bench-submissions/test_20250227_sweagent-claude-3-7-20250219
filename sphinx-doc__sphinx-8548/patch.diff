@@ -1,0 +1,498 @@
+diff --git a/debug_output.html b/debug_output.html
+new file mode 100644
+index 000000000..33e686487
+--- /dev/null
++++ b/debug_output.html
+@@ -0,0 +1,117 @@
++
++<!DOCTYPE html>
++
++<html>
++  <head>
++    <meta charset="utf-8" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
++
++    <title>Test Documentation &#8212; Test  documentation</title>
++    <link rel="stylesheet" href="_static/pygments.css" type="text/css" />
++    <link rel="stylesheet" href="_static/alabaster.css" type="text/css" />
++    <script id="documentation_options" data-url_root="./" src="_static/documentation_options.js"></script>
++    <script src="_static/jquery.js"></script>
++    <script src="_static/underscore.js"></script>
++    <script src="_static/doctools.js"></script>
++    <link rel="index" title="Index" href="genindex.html" />
++    <link rel="search" title="Search" href="search.html" />
++   
++  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
++  
++  
++  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
++
++  </head><body>
++  
++
++    <div class="document">
++      <div class="documentwrapper">
++        <div class="bodywrapper">
++          
++
++          <div class="body" role="main">
++            
++  <section id="test-documentation">
++<h1>Test Documentation<a class="headerlink" href="#test-documentation" title="Permalink to this headline">¶</a></h1>
++<dl class="py class">
++<dt id="example.Base">
++<em class="property">class </em><code class="sig-prename descclassname">example.</code><code class="sig-name descname">Base</code><a class="headerlink" href="#example.Base" title="Permalink to this definition">¶</a></dt>
++<dd><p>Base class with a documented attribute.</p>
++<dl class="py attribute">
++<dt id="example.Base.documented_attr">
++<code class="sig-name descname">documented_attr</code><em class="property"> = MyValue(42)</em><a class="headerlink" href="#example.Base.documented_attr" title="Permalink to this definition">¶</a></dt>
++<dd><p>This is a documented attribute in the base class</p>
++</dd></dl>
++
++</dd></dl>
++
++<dl class="py class">
++<dt id="example.Derived">
++<em class="property">class </em><code class="sig-prename descclassname">example.</code><code class="sig-name descname">Derived</code><a class="headerlink" href="#example.Derived" title="Permalink to this definition">¶</a></dt>
++<dd><p>Derived class that inherits the documented attribute.</p>
++<dl class="py attribute">
++<dt id="example.Derived.documented_attr">
++<code class="sig-name descname">documented_attr</code><em class="property"> = MyValue(42)</em><a class="headerlink" href="#example.Derived.documented_attr" title="Permalink to this definition">¶</a></dt>
++<dd><p>A custom value class.</p>
++</dd></dl>
++
++</dd></dl>
++
++</section>
++
++
++          </div>
++          
++        </div>
++      </div>
++      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
++        <div class="sphinxsidebarwrapper">
++<h1 class="logo"><a href="#">Test</a></h1>
++
++
++
++
++
++
++
++
++<h3>Navigation</h3>
++
++<div class="relations">
++<h3>Related Topics</h3>
++<ul>
++  <li><a href="#">Documentation overview</a><ul>
++  </ul></li>
++</ul>
++</div>
++<div id="searchbox" style="display: none" role="search">
++  <h3 id="searchlabel">Quick search</h3>
++    <div class="searchformwrapper">
++    <form class="search" action="search.html" method="get">
++      <input type="text" name="q" aria-labelledby="searchlabel" />
++      <input type="submit" value="Go" />
++    </form>
++    </div>
++</div>
++<script>$('#searchbox').show(0);</script>
++        </div>
++      </div>
++      <div class="clearer"></div>
++    </div>
++    <div class="footer">
++      &copy;2023, Test.
++      
++      |
++      Powered by <a href="http://sphinx-doc.org/">Sphinx 3.4.0+/dd1615c59</a>
++      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.11</a>
++      
++      |
++      <a href="_sources/index.rst.txt"
++          rel="nofollow">Page source</a>
++    </div>
++
++    
++
++    
++  </body>
++</html>
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..ac5e92d54
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,134 @@
++"""
++Script to reproduce the issue with autodoc not documenting inherited attributes.
++"""
++
++import os
++import tempfile
++import subprocess
++from sphinx.cmd.build import main as sphinx_build
++
++
++class Base:
++    """Base class with a documented attribute."""
++    
++    #: This is a documented attribute in the base class
++    documented_attr = 42
++
++
++class Derived(Base):
++    """Derived class that inherits the documented attribute."""
++    pass
++
++
++def create_sphinx_project():
++    """Create a temporary Sphinx project to demonstrate the issue."""
++    temp_dir = tempfile.mkdtemp()
++    source_dir = os.path.join(temp_dir, 'source')
++    build_dir = os.path.join(temp_dir, 'build')
++    
++    os.makedirs(source_dir)
++    os.makedirs(build_dir)
++    
++    # Create conf.py
++    with open(os.path.join(source_dir, 'conf.py'), 'w') as f:
++        f.write("""
++import sys
++import os
++sys.path.insert(0, os.path.abspath('.'))
++extensions = ['sphinx.ext.autodoc']
++master_doc = 'index'
++project = 'Test'
++copyright = '2023, Test'
++author = 'Test'
++""")
++    
++    # Create module file
++    with open(os.path.join(source_dir, 'example.py'), 'w') as f:
++        f.write("""
++class MyValue:
++    \"\"\"A custom value class.\"\"\"
++    def __init__(self, value):
++        self.value = value
++    
++    def __repr__(self):
++        return f"MyValue({self.value})"
++
++
++class Base:
++    \"\"\"Base class with a documented attribute.\"\"\"
++    
++    #: This is a documented attribute in the base class
++    documented_attr = MyValue(42)
++
++
++class Derived(Base):
++    \"\"\"Derived class that inherits the documented attribute.\"\"\"
++    pass
++""")
++    
++    # Create index.rst
++    with open(os.path.join(source_dir, 'index.rst'), 'w') as f:
++        f.write("""
++Test Documentation
++=================
++
++.. autoclass:: example.Base
++   :members:
++
++.. autoclass:: example.Derived
++   :members:
++   :inherited-members:
++""")
++    
++    return temp_dir, source_dir, build_dir
++
++
++if __name__ == "__main__":
++    # Create a Sphinx project
++    project_dir, source_dir, build_dir = create_sphinx_project()
++    
++    print(f"Created Sphinx project in {project_dir}")
++    print("Building documentation...")
++    
++    # Build the documentation
++    sphinx_args = ['-b', 'html', source_dir, build_dir]
++    sphinx_build(sphinx_args)
++    
++    # Check the output HTML
++    index_html_path = os.path.join(build_dir, 'index.html')
++    with open(index_html_path, 'r') as f:
++        index_html = f.read()
++    
++    # Print some debug info
++    print("\nDEBUG INFO:")
++    print("Base class documented_attr in HTML:", "Base.documented_attr" in index_html)
++    print("Derived class documented_attr in HTML:", "Derived.documented_attr" in index_html)
++    print("Attribute docstring in HTML:", "This is a documented attribute in the base class" in index_html)
++    
++    # Save HTML for inspection
++    debug_html_path = "/testbed/debug_output.html"
++    with open(debug_html_path, 'w') as f:
++        f.write(index_html)
++    print(f"Saved HTML to {debug_html_path} for inspection")
++    
++    # Check if the documented_attr is properly documented in the Derived class
++    if "Derived.documented_attr" in index_html:
++        # The attribute is showing up in the Derived class, which is progress
++        if "This is a documented attribute in the base class" in index_html and \
++           "Derived.documented_attr" in index_html:
++            # Check if the docstring appears near the Derived.documented_attr
++            derived_pos = index_html.find("Derived.documented_attr")
++            docstring_pos = index_html.find("This is a documented attribute in the base class")
++            
++            # If the docstring appears after the attribute and within a reasonable distance
++            if docstring_pos > derived_pos and docstring_pos - derived_pos < 500:
++                print("\nSUCCESS: The attribute docstring is properly inherited and displayed.")
++            else:
++                print("\nPARTIAL SUCCESS: The attribute is inherited but the docstring is not displayed properly.")
++        else:
++            print("\nPARTIAL SUCCESS: The attribute is inherited but the docstring is not displayed.")
++    else:
++        print("\nFAILURE: The attribute is NOT inherited.")
++        print("This demonstrates the issue described in the PR.")
++    
++    print(f"\nYou can check the generated documentation at: {build_dir}/index.html")
+\ No newline at end of file
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index ddfd2b365..a09bded4e 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -667,17 +667,33 @@ class Documenter:
+         ``autodoc-skip-member`` event.
+         """
+         def is_filtered_inherited_member(name: str) -> bool:
++            """Check if a member should be filtered out based on inheritance.
++            
++            Returns True if the member should be filtered out (skipped).
++            """
+             if inspect.isclass(self.object):
+-                for cls in self.object.__mro__:
+-                    if cls.__name__ == self.options.inherited_members and cls != self.object:
+-                        # given member is a member of specified *super class*
+-                        return True
+-                    elif name in cls.__dict__:
+-                        return False
+-                    elif name in self.get_attr(cls, '__annotations__', {}):
+-                        return False
+-
+-            return False
++                # If inherited-members is a string (class name), only include members from that class
++                if isinstance(self.options.inherited_members, str) and self.options.inherited_members != 'object':
++                    for cls in self.object.__mro__:
++                        if cls.__name__ == self.options.inherited_members and cls != self.object:
++                            # given member is a member of specified *super class*
++                            return False  # Don't filter out
++                        elif name in cls.__dict__:
++                            return cls != self.object  # Filter out if not from the current class
++                        elif name in self.get_attr(cls, '__annotations__', {}):
++                            return cls != self.object  # Filter out if not from the current class
++                else:
++                    # For inherited-members=True, include all inherited members
++                    # Check if it's defined in the class itself
++                    if name in self.object.__dict__ or name in self.get_attr(self.object, '__annotations__', {}):
++                        return False  # Don't filter out members from the class itself
++                    
++                    # Check if it's defined in any base class
++                    for cls in self.object.__mro__[1:]:  # Skip the class itself
++                        if name in cls.__dict__ or name in self.get_attr(cls, '__annotations__', {}):
++                            return False  # Don't filter out inherited members
++                    
++            return True  # Filter out by default
+ 
+         ret = []
+ 
+@@ -2362,21 +2378,68 @@ class AttributeDocumenter(GenericAliasMixin, NewTypeMixin, SlotsMixin,  # type:
+         if self.object is INSTANCEATTR:
+             return []
+ 
++        # Check if this is an inherited attribute
++        is_inherited = False
++        if inspect.isclass(self.parent) and self.objpath[-1] not in self.parent.__dict__:
++            is_inherited = True
++
+         try:
+-            # Disable `autodoc_inherit_docstring` temporarily to avoid to obtain
+-            # a docstring from the value which descriptor returns unexpectedly.
+-            # ref: https://github.com/sphinx-doc/sphinx/issues/7805
+-            orig = self.config.autodoc_inherit_docstrings
+-            self.config.autodoc_inherit_docstrings = False  # type: ignore
+-            return super().get_doc(encoding, ignore)
++            if is_inherited and self.options.inherited_members:
++                # For inherited attributes with inherited-members option, allow docstring inheritance
++                return super().get_doc(encoding, ignore)
++            else:
++                # Disable `autodoc_inherit_docstring` temporarily to avoid to obtain
++                # a docstring from the value which descriptor returns unexpectedly.
++                # ref: https://github.com/sphinx-doc/sphinx/issues/7805
++                orig = self.config.autodoc_inherit_docstrings
++                self.config.autodoc_inherit_docstrings = False  # type: ignore
++                return super().get_doc(encoding, ignore)
+         finally:
+-            self.config.autodoc_inherit_docstrings = orig  # type: ignore
++            if not is_inherited or not self.options.inherited_members:
++                # Only restore the original value if we changed it
++                self.config.autodoc_inherit_docstrings = orig  # type: ignore
+ 
+     def add_content(self, more_content: Optional[StringList], no_docstring: bool = False
+                     ) -> None:
+         if more_content is None:
+             more_content = StringList()
+         self.update_content(more_content)
++        
++        # Check if this is an inherited attribute
++        is_inherited = False
++        if inspect.isclass(self.parent) and self.objpath[-1] not in self.parent.__dict__:
++            is_inherited = True
++        
++        # For inherited attributes with inherited-members option, try to get the docstring from the base class
++        if is_inherited and self.options.inherited_members and not no_docstring:
++            # Find the attribute in base classes
++            for cls in inspect.getmro(self.parent)[1:]:  # Skip the class itself
++                if hasattr(cls, '__dict__') and self.objpath[-1] in cls.__dict__:
++                    # Check if we have an analyzer with attribute docstrings
++                    if self.analyzer:
++                        # Look for docstring in the base class namespace
++                        base_namespace = '.'.join(cls.__module__.split('.') + [cls.__name__])
++                        attr_name = self.objpath[-1]
++                        
++                        # Check if the docstring exists in the analyzer's attr_docs
++                        if (base_namespace, attr_name) in self.analyzer.attr_docs:
++                            # Add the docstring from the base class attribute
++                            sourcename = self.get_sourcename()
++                            docstring = self.analyzer.attr_docs[(base_namespace, attr_name)]
++                            for i, line in enumerate(docstring):
++                                self.add_line(line, sourcename, i)
++                            break
++                    
++                    # If no docstring found in analyzer, try to get it from the attribute itself
++                    attr_dict = cls.__dict__[self.objpath[-1]]
++                    if hasattr(attr_dict, '__doc__') and attr_dict.__doc__:
++                        # Add the docstring from the base class attribute
++                        sourcename = self.get_sourcename()
++                        docstring = prepare_docstring(attr_dict.__doc__)
++                        for i, line in enumerate(docstring):
++                            self.add_line(line, sourcename, i)
++                        break
++        
+         super().add_content(more_content, no_docstring)
+ 
+ 
+diff --git a/sphinx/ext/autodoc/importer.py b/sphinx/ext/autodoc/importer.py
+index d6e73d36a..be3d73563 100644
+--- a/sphinx/ext/autodoc/importer.py
++++ b/sphinx/ext/autodoc/importer.py
+@@ -293,7 +293,28 @@ def get_class_members(subject: Any, objpath: List[str], attrgetter: Callable,
+                 if name in obj_dict:
+                     members[unmangled] = ClassAttribute(subject, unmangled, value)
+                 else:
+-                    members[unmangled] = ClassAttribute(None, unmangled, value)
++                    # For inherited attributes, find the class that defines it
++                    # to properly associate docstrings
++                    defining_class = None
++                    docstring = None
++                    
++                    # First try to get the docstring from the attribute itself
++                    attr_doc = getattr(value, '__doc__', None)
++                    if attr_doc:
++                        docstring = attr_doc
++                    
++                    # Then look for the attribute in base classes to find where it's defined
++                    for cls in getmro(subject):
++                        if hasattr(cls, '__dict__') and name in cls.__dict__:
++                            defining_class = cls
++                            # If we haven't found a docstring yet, try to get it from the base class attribute
++                            if not docstring:
++                                base_attr = cls.__dict__[name]
++                                if hasattr(base_attr, '__doc__') and base_attr.__doc__:
++                                    docstring = base_attr.__doc__
++                            break
++                    
++                    members[unmangled] = ClassAttribute(defining_class, unmangled, value, docstring)
+         except AttributeError:
+             continue
+ 
+diff --git a/sphinx/pycode/__init__.py b/sphinx/pycode/__init__.py
+index b72683f98..7b38b917c 100644
+--- a/sphinx/pycode/__init__.py
++++ b/sphinx/pycode/__init__.py
+@@ -186,7 +186,43 @@ class ModuleAnalyzer:
+     def find_attr_docs(self) -> Dict[Tuple[str, str], List[str]]:
+         """Find class and module-level attributes and their documentation."""
+         self.analyze()
+-        return self.attr_docs
++        
++        # Create a copy of attr_docs to avoid modifying the original
++        result = self.attr_docs.copy()
++        
++        # Look for class definitions to handle inherited attributes
++        for (namespace, name), tag_info in self.tags.items():
++            if tag_info[0] == 'class':
++                try:
++                    # Try to import the class
++                    module_name, class_name = namespace.rsplit('.', 1) if '.' in namespace else ('', namespace)
++                    if module_name:
++                        try:
++                            module = import_module(module_name)
++                            cls = getattr(module, class_name)
++                        except (ImportError, AttributeError):
++                            continue
++                    else:
++                        continue
++                    
++                    # Look for base classes
++                    for base in cls.__bases__:
++                        if base.__name__ == 'object':
++                            continue
++                        
++                        # Get the base class namespace
++                        base_namespace = '.'.join(base.__module__.split('.') + [base.__name__])
++                        
++                        # Copy attribute docstrings from base class to derived class
++                        for (ns, attr_name), docstring in self.attr_docs.items():
++                            if ns == base_namespace:
++                                # Add the base class attribute docstring to the derived class
++                                result[(namespace, attr_name)] = docstring
++                except Exception:
++                    # Ignore any errors during import or processing
++                    pass
++        
++        return result
+ 
+     def find_tags(self) -> Dict[str, Tuple[str, int, int]]:
+         """Find class, function and method definitions and their location."""
+diff --git a/sphinx/util/inspect.py b/sphinx/util/inspect.py
+index a26c818c0..ba9691e8f 100644
+--- a/sphinx/util/inspect.py
++++ b/sphinx/util/inspect.py
+@@ -897,6 +897,7 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,
+     * partial functions
+     * inherited docstring
+     * inherited decorated methods
++    * inherited attributes (data members)
+     """
+     doc = attrgetter(obj, '__doc__', None)
+     if ispartial(obj) and doc == obj.__class__.__doc__:
+@@ -908,9 +909,10 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,
+             # inspect.getdoc() does not support some kind of inherited and decorated methods.
+             # This tries to obtain the docstring from super classes.
+             for basecls in getattr(cls, '__mro__', []):
+-                meth = safe_getattr(basecls, name, None)
+-                if meth is not None:
+-                    doc = inspect.getdoc(meth)
++                # Try to get the attribute or method from the base class
++                attr = safe_getattr(basecls, name, None)
++                if attr is not None:
++                    doc = inspect.getdoc(attr)
+                     if doc:
+                         break
+ 

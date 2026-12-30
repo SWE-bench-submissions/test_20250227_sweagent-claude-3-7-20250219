@@ -1,0 +1,204 @@
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 000000000..3b71f8b4d
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,105 @@
++"""
++Script to reproduce the issue with base class detection in Sphinx autodoc.
++"""
++
++class A:
++    """Base class A."""
++    pass
++
++class B(A):
++    """Class B inherits from A."""
++    pass
++
++class C(B):
++    """Class C inherits from B."""
++    pass
++
++class D(C):
++    """Class D inherits from C.
++    
++    According to the PR description, when documenting class D,
++    it lists the base class as A instead of C.
++    """
++    pass
++
++# Print the inheritance chain to verify
++print("Inheritance chain:")
++print(f"D.__bases__ = {D.__bases__}")
++print(f"C.__bases__ = {C.__bases__}")
++print(f"B.__bases__ = {B.__bases__}")
++print(f"A.__bases__ = {A.__bases__}")
++
++# Create a simple Sphinx documentation
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++# Create a temporary directory for Sphinx docs
++temp_dir = tempfile.mkdtemp()
++try:
++    # Create the necessary directory structure
++    docs_dir = Path(temp_dir) / "docs"
++    docs_dir.mkdir()
++    
++    # Create conf.py
++    with open(docs_dir / "conf.py", "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++
++# -- Project information -----------------------------------------------------
++project = 'Test Project'
++copyright = '2023, Test'
++author = 'Test'
++
++# -- General configuration ---------------------------------------------------
++extensions = ['sphinx.ext.autodoc']
++
++# -- Options for HTML output -------------------------------------------------
++html_theme = 'alabaster'
++""")
++    
++    # Create index.rst
++    with open(docs_dir / "index.rst", "w") as f:
++        f.write("""
++Test Project
++===========
++
++.. autoclass:: reproduce_issue.D
++   :members:
++   :show-inheritance:
++
++.. autoclass:: reproduce_issue.C
++   :members:
++   :show-inheritance:
++
++.. autoclass:: reproduce_issue.B
++   :members:
++   :show-inheritance:
++
++.. autoclass:: reproduce_issue.A
++   :members:
++   :show-inheritance:
++""")
++    
++    # Copy this script to the docs directory
++    shutil.copy(__file__, docs_dir.parent)
++    
++    # Build the documentation
++    os.chdir(docs_dir)
++    os.system("sphinx-build -b html . _build/html")
++    
++    # Print the generated HTML for class D
++    with open(docs_dir / "_build/html/index.html", "r") as f:
++        html_content = f.read()
++        print("\nGenerated HTML for class D:")
++        start_idx = html_content.find("class reproduce_issue.D")
++        end_idx = html_content.find("class reproduce_issue.C")
++        if start_idx != -1 and end_idx != -1:
++            print(html_content[start_idx:end_idx])
++        else:
++            print("Could not find class D in the generated HTML.")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file
+diff --git a/simple_reproduce.py b/simple_reproduce.py
+new file mode 100644
+index 000000000..3617377f7
+--- /dev/null
++++ b/simple_reproduce.py
+@@ -0,0 +1,85 @@
++"""
++Simplified script to reproduce the issue with base class detection in Sphinx autodoc.
++"""
++
++class A:
++    """Base class A."""
++    pass
++
++class B(A):
++    """Class B inherits from A."""
++    pass
++
++class C(B):
++    """Class C inherits from B."""
++    pass
++
++class D(C):
++    """Class D inherits from C."""
++    pass
++
++# Print the inheritance chain to verify
++print("Inheritance chain:")
++print(f"D.__bases__ = {D.__bases__}")
++print(f"C.__bases__ = {C.__bases__}")
++print(f"B.__bases__ = {B.__bases__}")
++print(f"A.__bases__ = {A.__bases__}")
++
++# Create a simple Sphinx documentation
++import os
++import tempfile
++import shutil
++from pathlib import Path
++
++# Create a temporary directory for Sphinx docs
++temp_dir = tempfile.mkdtemp()
++try:
++    # Create the necessary directory structure
++    docs_dir = Path(temp_dir) / "docs"
++    docs_dir.mkdir()
++    
++    # Create conf.py
++    with open(docs_dir / "conf.py", "w") as f:
++        f.write("""
++# Configuration file for the Sphinx documentation builder.
++project = 'Test Project'
++copyright = '2023, Test'
++author = 'Test'
++extensions = ['sphinx.ext.autodoc']
++html_theme = 'alabaster'
++""")
++    
++    # Create index.rst
++    with open(docs_dir / "index.rst", "w") as f:
++        f.write("""
++Test Project
++===========
++
++.. autoclass:: simple_reproduce.D
++   :members:
++   :show-inheritance:
++""")
++    
++    # Copy this script to the docs directory
++    shutil.copy(__file__, docs_dir.parent)
++    
++    # Build the documentation
++    os.chdir(docs_dir)
++    os.system("sphinx-build -b html . _build/html")
++    
++    # Print the generated HTML for class D
++    with open(docs_dir / "_build/html/index.html", "r") as f:
++        html_content = f.read()
++        print("\nGenerated HTML for class D (looking for Bases section):")
++        # Find the Bases section
++        bases_start = html_content.find("Bases:")
++        if bases_start != -1:
++            # Extract a reasonable amount of text after "Bases:"
++            bases_text = html_content[bases_start:bases_start+100]
++            print(bases_text)
++        else:
++            print("Could not find 'Bases:' in the generated HTML.")
++    
++finally:
++    # Clean up
++    shutil.rmtree(temp_dir)
+\ No newline at end of file

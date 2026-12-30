@@ -1,0 +1,396 @@
+diff --git a/comprehensive_test.py b/comprehensive_test.py
+new file mode 100644
+index 0000000000..c60eb0d033
+--- /dev/null
++++ b/comprehensive_test.py
+@@ -0,0 +1,64 @@
++import sympy
++
++print("SymPy version:", sympy.__version__)
++
++# The problematic rational number from the PR description
++r = sympy.Rational('905502432259640373/288230376151711744')
++
++# Test all comparison operations with pi
++print("\nTesting comparisons with pi:")
++print("r < sympy.pi:", r < sympy.pi)
++print("r > sympy.pi:", r > sympy.pi)
++print("r <= sympy.pi:", r <= sympy.pi)
++print("r >= sympy.pi:", r >= sympy.pi)
++print("r == sympy.pi:", r == sympy.pi)
++print("r != sympy.pi:", r != sympy.pi)
++print("sympy.pi < r:", sympy.pi < r)
++print("sympy.pi > r:", sympy.pi > r)
++print("sympy.pi <= r:", sympy.pi <= r)
++print("sympy.pi >= r:", sympy.pi >= r)
++print("sympy.pi == r:", sympy.pi == r)
++print("sympy.pi != r:", sympy.pi != r)
++
++# Test with a rational number that's exactly equal to pi with 15 digits precision
++print("\nTesting with evalf precision:")
++print("r == sympy.pi.evalf(15):", r == sympy.pi.evalf(15))
++print("r == sympy.pi.evalf(16):", r == sympy.pi.evalf(16))
++print("r == sympy.pi.evalf(100):", r == sympy.pi.evalf(100))
++
++# Test with a rational number that's exactly equal to pi
++print("\nTesting with a rational number exactly equal to pi:")
++pi_approx = sympy.pi.evalf(100)
++r_exact = sympy.Rational(str(pi_approx))
++print("r_exact == sympy.pi:", r_exact == sympy.pi)
++print("r_exact < sympy.pi:", r_exact < sympy.pi)
++print("r_exact > sympy.pi:", r_exact > sympy.pi)
++print("sympy.pi == r_exact:", sympy.pi == r_exact)
++print("sympy.pi < r_exact:", sympy.pi < r_exact)
++print("sympy.pi > r_exact:", sympy.pi > r_exact)
++
++# Test with a rational number that's slightly less than pi
++print("\nTesting with a rational number slightly less than pi:")
++r_less = r - sympy.Rational(1, 2**100)
++print("r_less < sympy.pi:", r_less < sympy.pi)
++print("r_less > sympy.pi:", r_less > sympy.pi)
++print("r_less == sympy.pi:", r_less == sympy.pi)
++print("sympy.pi < r_less:", sympy.pi < r_less)
++print("sympy.pi > r_less:", sympy.pi > r_less)
++print("sympy.pi == r_less:", sympy.pi == r_less)
++
++# Test with a rational number that's slightly greater than pi
++print("\nTesting with a rational number slightly greater than pi:")
++r_greater = r + sympy.Rational(1, 2**100)
++print("r_greater < sympy.pi:", r_greater < sympy.pi)
++print("r_greater > sympy.pi:", r_greater > sympy.pi)
++print("r_greater == sympy.pi:", r_greater == sympy.pi)
++print("sympy.pi < r_greater:", sympy.pi < r_greater)
++print("sympy.pi > r_greater:", sympy.pi > r_greater)
++print("sympy.pi == r_greater:", sympy.pi == r_greater)
++
++# Print actual values
++print("\nActual values:")
++print("r as float:", float(r))
++print("pi as float:", float(sympy.pi))
++print("r - pi:", float(r - sympy.pi))
+\ No newline at end of file
+diff --git a/debug_test.py b/debug_test.py
+new file mode 100644
+index 0000000000..f06a095152
+--- /dev/null
++++ b/debug_test.py
+@@ -0,0 +1,21 @@
++import sympy
++
++print("SymPy version:", sympy.__version__)
++
++# The problematic rational number from the PR description
++r = sympy.Rational('905502432259640373/288230376151711744')
++
++# Print the values with high precision
++print("r.evalf(100):", r.evalf(100))
++print("sympy.pi.evalf(100):", sympy.pi.evalf(100))
++print("r.evalf(100) - sympy.pi.evalf(100):", r.evalf(100) - sympy.pi.evalf(100))
++
++# Test direct comparison of evalf values
++print("r.evalf(100) < sympy.pi.evalf(100):", r.evalf(100) < sympy.pi.evalf(100))
++print("r.evalf(100) > sympy.pi.evalf(100):", r.evalf(100) > sympy.pi.evalf(100))
++
++# Test the comparison methods
++print("r < sympy.pi:", r < sympy.pi)
++print("r > sympy.pi:", r > sympy.pi)
++print("sympy.pi < r:", sympy.pi < r)
++print("sympy.pi > r:", sympy.pi > r)
+\ No newline at end of file
+diff --git a/edge_cases.py b/edge_cases.py
+new file mode 100644
+index 0000000000..d1da33aeb6
+--- /dev/null
++++ b/edge_cases.py
+@@ -0,0 +1,37 @@
++import sympy
++
++print("SymPy version:", sympy.__version__)
++
++# Test with a rational number that's very close to pi
++r1 = sympy.pi.evalf(100) + sympy.Rational(1, 10**50)
++r1 = sympy.Rational(str(r1))
++print("\nTesting with a rational number very close to pi (r1):")
++print("r1 < sympy.pi:", r1 < sympy.pi)
++print("r1 > sympy.pi:", r1 > sympy.pi)
++print("sympy.pi < r1:", sympy.pi < r1)
++print("sympy.pi > r1:", sympy.pi > r1)
++print("r1 - sympy.pi:", float(r1 - sympy.pi))
++
++# Test with a rational number that's exactly equal to pi with very high precision
++r2 = sympy.pi.evalf(1000)
++r2 = sympy.Rational(str(r2))
++print("\nTesting with a rational approximation of pi with very high precision (r2):")
++print("r2 < sympy.pi:", r2 < sympy.pi)
++print("r2 > sympy.pi:", r2 > sympy.pi)
++print("sympy.pi < r2:", sympy.pi < r2)
++print("sympy.pi > r2:", sympy.pi > r2)
++print("r2 - sympy.pi:", float(r2 - sympy.pi))
++
++# Test with other irrational numbers
++print("\nTesting with e:")
++print("sympy.E < sympy.pi:", sympy.E < sympy.pi)
++print("sympy.E > sympy.pi:", sympy.E > sympy.pi)
++print("sympy.pi < sympy.E:", sympy.pi < sympy.E)
++print("sympy.pi > sympy.E:", sympy.pi > sympy.E)
++
++# Test with sqrt(2)
++print("\nTesting with sqrt(2):")
++print("sympy.sqrt(2) < sympy.pi:", sympy.sqrt(2) < sympy.pi)
++print("sympy.sqrt(2) > sympy.pi:", sympy.sqrt(2) > sympy.pi)
++print("sympy.pi < sympy.sqrt(2):", sympy.pi < sympy.sqrt(2))
++print("sympy.pi > sympy.sqrt(2):", sympy.pi > sympy.sqrt(2))
+\ No newline at end of file
+diff --git a/pr_test.py b/pr_test.py
+new file mode 100644
+index 0000000000..624a83d91b
+--- /dev/null
++++ b/pr_test.py
+@@ -0,0 +1,24 @@
++import sympy
++
++print("SymPy version:", sympy.__version__)
++
++# The problematic rational number from the PR description
++r = sympy.Rational('905502432259640373/288230376151711744')
++
++# Test all comparison operations with pi
++print("\nTesting comparisons with pi:")
++print("r < sympy.pi:", r < sympy.pi)
++print("r == sympy.pi:", r == sympy.pi)
++print("sympy.pi < r:", sympy.pi < r)
++print("r > sympy.pi:", r > sympy.pi)
++
++# Check evalf precision
++print("\nTesting with evalf precision:")
++print("r == sympy.pi.evalf(15):", r == sympy.pi.evalf(15))
++print("r == sympy.pi.evalf(16):", r == sympy.pi.evalf(16))
++
++# Print actual values
++print("\nActual values:")
++print("r as float:", float(r))
++print("pi as float:", float(sympy.pi))
++print("r - pi:", float(r - sympy.pi))
+\ No newline at end of file
+diff --git a/reproduce_issue.py b/reproduce_issue.py
+new file mode 100644
+index 0000000000..384037099d
+--- /dev/null
++++ b/reproduce_issue.py
+@@ -0,0 +1,21 @@
++import sympy
++
++print("SymPy version:", sympy.__version__)
++
++# The problematic rational number from the PR description
++r = sympy.Rational('905502432259640373/288230376151711744')
++
++# Test comparisons with pi
++print("r < sympy.pi:", r < sympy.pi)
++print("r == sympy.pi:", r == sympy.pi)
++print("sympy.pi < r:", sympy.pi < r)
++print("r > sympy.pi:", r > sympy.pi)
++
++# Check evalf precision
++print("r == sympy.pi.evalf(15):", r == sympy.pi.evalf(15))
++print("r == sympy.pi.evalf(16):", r == sympy.pi.evalf(16))
++
++# Print actual values
++print("r as float:", float(r))
++print("pi as float:", float(sympy.pi))
++print("r - pi:", float(r - sympy.pi))
+\ No newline at end of file
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index cacba9eb29..28356ff7b4 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -1727,7 +1727,16 @@ def __eq__(self, other):
+             return NotImplemented
+         if isinstance(other, NumberSymbol):
+             if other.is_irrational:
+-                return False
++                # For irrational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                    if diff == 0:
++                        # If still zero, they're equal for all practical purposes
++                        return True
++                return bool(float(diff) == 0)
+             return other.__eq__(self)
+         if isinstance(other, Number):
+             if isinstance(other, Rational):
+@@ -1747,6 +1756,17 @@ def __gt__(self, other):
+         except SympifyError:
+             raise TypeError("Invalid comparison %s > %s" % (self, other))
+         if isinstance(other, NumberSymbol):
++            if other.is_irrational:
++                # For irrational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                    if diff == 0:
++                        # If still zero, they're equal for all practical purposes
++                        return S.false
++                return _sympify(bool(float(diff) > 0))
+             return other.__lt__(self)
+         expr = self
+         if isinstance(other, Number):
+@@ -1765,6 +1785,14 @@ def __ge__(self, other):
+         except SympifyError:
+             raise TypeError("Invalid comparison %s >= %s" % (self, other))
+         if isinstance(other, NumberSymbol):
++            if other.is_irrational:
++                # For irrational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                return _sympify(bool(float(diff) >= 0))
+             return other.__le__(self)
+         expr = self
+         if isinstance(other, Number):
+@@ -1783,6 +1811,17 @@ def __lt__(self, other):
+         except SympifyError:
+             raise TypeError("Invalid comparison %s < %s" % (self, other))
+         if isinstance(other, NumberSymbol):
++            if other.is_irrational:
++                # For irrational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                    if diff == 0:
++                        # If still zero, they're equal for all practical purposes
++                        return S.false
++                return _sympify(bool(float(diff) < 0))
+             return other.__gt__(self)
+         expr = self
+         if isinstance(other, Number):
+@@ -1802,6 +1841,17 @@ def __le__(self, other):
+             raise TypeError("Invalid comparison %s <= %s" % (self, other))
+         expr = self
+         if isinstance(other, NumberSymbol):
++            if other.is_irrational:
++                # For irrational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                    if diff == 0:
++                        # If still zero, they're equal for all practical purposes
++                        return S.true
++                return _sympify(bool(float(diff) <= 0))
+             return other.__ge__(self)
+         elif isinstance(other, Number):
+             if isinstance(other, Rational):
+@@ -3349,8 +3399,28 @@ def __eq__(self, other):
+             return NotImplemented
+         if self is other:
+             return True
+-        if isinstance(other, Number) and self.is_irrational:
+-            return False
++        if isinstance(other, Number):
++            if self.is_irrational:
++                if isinstance(other, Rational):
++                    # For Rational numbers, use a higher precision to ensure consistency
++                    # Compare the high-precision floating-point values directly
++                    diff = self.evalf(100) - other.evalf(100)
++                    if diff == 0:
++                        # If the difference is zero at 100 digits, try with even higher precision
++                        diff = self.evalf(1000) - other.evalf(1000)
++                        if diff == 0:
++                            # If still zero, they're equal for all practical purposes
++                            return True
++                    return bool(float(diff) == 0)
++                return False
++            diff = self.evalf(100) - other.evalf(100)
++            if diff == 0:
++                # If the difference is zero at 100 digits, try with even higher precision
++                diff = self.evalf(1000) - other.evalf(1000)
++                if diff == 0:
++                    # If still zero, they're equal for all practical purposes
++                    return True
++            return bool(float(diff) == 0)
+ 
+         return False    # NumberSymbol != non-(Number|self)
+ 
+@@ -3372,6 +3442,17 @@ def __lt__(self, other):
+                     return S.false
+                 if other > u:
+                     return S.true
++            if isinstance(other, Rational):
++                # For Rational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                    if diff == 0:
++                        # If still zero, they're equal for all practical purposes
++                        return S.false
++                return _sympify(bool(float(diff) < 0))
+             return _sympify(self.evalf() < other)
+         if other.is_real and other.is_number:
+             other = other.evalf()
+@@ -3386,6 +3467,17 @@ def __le__(self, other):
+         if self is other:
+             return S.true
+         if other.is_real and other.is_number:
++            if isinstance(other, Rational):
++                # For Rational numbers, use a higher precision to ensure consistency
++                # Compare the high-precision floating-point values directly
++                diff = self.evalf(100) - other.evalf(100)
++                if diff == 0:
++                    # If the difference is zero at 100 digits, try with even higher precision
++                    diff = self.evalf(1000) - other.evalf(1000)
++                    if diff == 0:
++                        # If still zero, they're equal for all practical purposes
++                        return S.true
++                return _sympify(bool(float(diff) <= 0))
+             other = other.evalf()
+         if isinstance(other, Number):
+             return _sympify(self.evalf() <= other)
+@@ -3396,6 +3488,17 @@ def __gt__(self, other):
+             other = _sympify(other)
+         except SympifyError:
+             raise TypeError("Invalid comparison %s > %s" % (self, other))
++        if isinstance(other, Rational):
++            # For Rational numbers, use a higher precision to ensure consistency
++            # Compare the high-precision floating-point values directly
++            diff = self.evalf(100) - other.evalf(100)
++            if diff == 0:
++                # If the difference is zero at 100 digits, try with even higher precision
++                diff = self.evalf(1000) - other.evalf(1000)
++                if diff == 0:
++                    # If still zero, they're equal for all practical purposes
++                    return S.false
++            return _sympify(bool(float(diff) > 0))
+         r = _sympify((-self) < (-other))
+         if r in (S.true, S.false):
+             return r
+@@ -3407,6 +3510,17 @@ def __ge__(self, other):
+             other = _sympify(other)
+         except SympifyError:
+             raise TypeError("Invalid comparison %s >= %s" % (self, other))
++        if isinstance(other, Rational):
++            # For Rational numbers, use a higher precision to ensure consistency
++            # Compare the high-precision floating-point values directly
++            diff = self.evalf(100) - other.evalf(100)
++            if diff == 0:
++                # If the difference is zero at 100 digits, try with even higher precision
++                diff = self.evalf(1000) - other.evalf(1000)
++                if diff == 0:
++                    # If still zero, they're equal for all practical purposes
++                    return S.true
++            return _sympify(bool(float(diff) >= 0))
+         r = _sympify((-self) <= (-other))
+         if r in (S.true, S.false):
+             return r

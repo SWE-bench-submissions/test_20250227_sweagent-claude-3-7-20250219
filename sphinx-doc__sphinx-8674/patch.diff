@@ -1,0 +1,152 @@
+diff --git a/sphinx/directives/code.py b/sphinx/directives/code.py
+index 10011a324..41672e20d 100644
+--- a/sphinx/directives/code.py
++++ b/sphinx/directives/code.py
+@@ -123,6 +123,7 @@ class CodeBlock(SphinxDirective):
+         'caption': directives.unchanged_required,
+         'class': directives.class_option,
+         'name': directives.unchanged,
++        'highlight-args': directives.unchanged_required,
+     }
+ 
+     def run(self) -> List[Node]:
+@@ -171,6 +172,16 @@ class CodeBlock(SphinxDirective):
+             extra_args['hl_lines'] = hl_lines
+         if 'lineno-start' in self.options:
+             extra_args['linenostart'] = self.options['lineno-start']
++        if 'highlight-args' in self.options:
++            try:
++                for option in self.options['highlight-args'].split():
++                    key, value = option.split('=', 1)
++                    extra_args[key] = value
++            except ValueError:
++                document.reporter.warning(
++                    'Invalid highlight argument: %s' % self.options['highlight-args'],
++                    line=self.lineno
++                )
+         self.set_source_info(literal)
+ 
+         caption = self.options.get('caption')
+@@ -412,6 +423,7 @@ class LiteralInclude(SphinxDirective):
+         'class': directives.class_option,
+         'name': directives.unchanged,
+         'diff': directives.unchanged_required,
++        'highlight-args': directives.unchanged_required,
+     }
+ 
+     def run(self) -> List[Node]:
+@@ -452,6 +464,16 @@ class LiteralInclude(SphinxDirective):
+                                    location=location)
+                 extra_args['hl_lines'] = [x + 1 for x in hl_lines if x < lines]
+             extra_args['linenostart'] = reader.lineno_start
++            if 'highlight-args' in self.options:
++                try:
++                    for option in self.options['highlight-args'].split():
++                        key, value = option.split('=', 1)
++                        extra_args[key] = value
++                except ValueError:
++                    document.reporter.warning(
++                        'Invalid highlight argument: %s' % self.options['highlight-args'],
++                        line=self.lineno
++                    )
+ 
+             if 'caption' in self.options:
+                 caption = self.options['caption'] or self.arguments[0]
+diff --git a/sphinx/highlighting.py b/sphinx/highlighting.py
+index 8425009f7..8e5198815 100644
+--- a/sphinx/highlighting.py
++++ b/sphinx/highlighting.py
+@@ -62,6 +62,7 @@ class PygmentsBridge:
+                  latex_engine: str = None) -> None:
+         self.dest = dest
+         self.latex_engine = latex_engine
++        self.config = None
+ 
+         style = self.get_style(stylename)
+         self.formatter_args = {'style': style}  # type: Dict[str, Any]
+@@ -130,6 +131,16 @@ class PygmentsBridge:
+         if not isinstance(source, str):
+             source = source.decode()
+ 
++        # Apply options from config and directive
++        if opts is None:
++            opts = {}
++        
++        # Apply default options from the config
++        if hasattr(self, 'config') and hasattr(self.config, 'highlight_options'):
++            merged_opts = self.config.highlight_options.copy()
++            merged_opts.update(opts)
++            opts = merged_opts
++
+         lexer = self.get_lexer(source, lang, opts, force, location)
+ 
+         # highlight via Pygments
+diff --git a/sphinx/writers/html.py b/sphinx/writers/html.py
+index fc20f6e3b..ae6b4f96b 100644
+--- a/sphinx/writers/html.py
++++ b/sphinx/writers/html.py
+@@ -439,11 +439,13 @@ class HTMLTranslator(SphinxTranslator, BaseTranslator):
+         linenos = node.get('linenos', False)
+         highlight_args = node.get('highlight_args', {})
+         highlight_args['force'] = node.get('force', False)
+-        if lang == self.config.highlight_language:
+-            # only pass highlighter options for original language
+-            opts = self.config.highlight_options
+-        else:
+-            opts = {}
++        
++        # Get options from highlight_args
++        opts = {}
++        # Extract Pygments lexer options from highlight_args
++        for key, value in highlight_args.items():
++            if key not in ('hl_lines', 'linenostart', 'force'):
++                opts[key] = value
+ 
+         if linenos and self.config.html_codeblock_linenos_style:
+             linenos = self.config.html_codeblock_linenos_style
+diff --git a/sphinx/writers/html5.py b/sphinx/writers/html5.py
+index 557027da5..a402f07c2 100644
+--- a/sphinx/writers/html5.py
++++ b/sphinx/writers/html5.py
+@@ -390,11 +390,13 @@ class HTML5Translator(SphinxTranslator, BaseTranslator):
+         linenos = node.get('linenos', False)
+         highlight_args = node.get('highlight_args', {})
+         highlight_args['force'] = node.get('force', False)
+-        if lang == self.config.highlight_language:
+-            # only pass highlighter options for original language
+-            opts = self.config.highlight_options
+-        else:
+-            opts = {}
++        
++        # Get options from highlight_args
++        opts = {}
++        # Extract Pygments lexer options from highlight_args
++        for key, value in highlight_args.items():
++            if key not in ('hl_lines', 'linenostart', 'force'):
++                opts[key] = value
+ 
+         if linenos and self.config.html_codeblock_linenos_style:
+             linenos = self.config.html_codeblock_linenos_style
+diff --git a/sphinx/writers/latex.py b/sphinx/writers/latex.py
+index dc16bd32c..e504f4b3c 100644
+--- a/sphinx/writers/latex.py
++++ b/sphinx/writers/latex.py
+@@ -1751,11 +1751,13 @@ class LaTeXTranslator(SphinxTranslator):
+             linenos = node.get('linenos', False)
+             highlight_args = node.get('highlight_args', {})
+             highlight_args['force'] = node.get('force', False)
+-            if lang == self.config.highlight_language:
+-                # only pass highlighter options for original language
+-                opts = self.config.highlight_options
+-            else:
+-                opts = {}
++            
++            # Get options from highlight_args
++            opts = {}
++            # Extract Pygments lexer options from highlight_args
++            for key, value in highlight_args.items():
++                if key not in ('hl_lines', 'linenostart', 'force'):
++                    opts[key] = value
+ 
+             hlcode = self.highlighter.highlight_block(
+                 node.rawsource, lang, opts=opts, linenos=linenos,

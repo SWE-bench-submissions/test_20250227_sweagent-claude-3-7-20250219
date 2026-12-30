@@ -1,0 +1,46 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index dbb315e6e..0d7b3a317 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -1143,11 +1143,39 @@ class PythonDomain(Domain):
+ 
+         .. versionadded:: 2.1
+         """
++        # Check if this is a duplicate of an object that's already been documented
+         if name in self.objects:
+             other = self.objects[name]
++            
++            # Check if this is the same object by comparing node_id
++            # The node_id contains the import path, so if it's the same, it's the same object
++            if node_id == other.node_id:
++                # Same object, no warning needed
++                return
++            
++            # Check if this is an aliased object (same object imported through different paths)
++            # For example, io.StringIO and _io.StringIO are the same object
++            
++            # Extract the object name without the module prefix
++            obj_name = name.split('.')[-1] if '.' in name else name
++            
++            # Check if we've already documented this object from a different import path
++            for key, entry in self.objects.items():
++                # If the entry has the same node_id as the current object and the object name
++                # (without module prefix) is the same, then it's likely the same object
++                # imported through a different path
++                key_obj_name = key.split('.')[-1] if '.' in key else key
++                if key_obj_name == obj_name and entry.node_id == node_id:
++                    # Same object imported from a different path, no warning needed
++                    self.objects[name] = ObjectEntry(self.env.docname, node_id, objtype, canonical)
++                    return
++            
++            # If we get here, it's a duplicate that's not a known alias
+             logger.warning(__('duplicate object description of %s, '
+-                              'other instance in %s, use :noindex: for one of them'),
+-                           name, other.docname, location=location)
++                            'other instance in %s, use :noindex: for one of them'),
++                         name, other.docname, location=location)
++        
++        # Store the object
+         self.objects[name] = ObjectEntry(self.env.docname, node_id, objtype, canonical)
+ 
+     @property

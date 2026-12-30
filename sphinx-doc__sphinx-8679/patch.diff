@@ -1,0 +1,47 @@
+diff --git a/sphinx/domains/std.py b/sphinx/domains/std.py
+index 33acdb3f5..125d84f98 100644
+--- a/sphinx/domains/std.py
++++ b/sphinx/domains/std.py
+@@ -746,8 +746,21 @@ class StandardDomain(Domain):
+                                location=node)
+             self.anonlabels[name] = docname, labelid
+             if node.tagname in ('section', 'rubric'):
+-                title = cast(nodes.title, node[0])
+-                sectname = clean_astext(title)
++                if node.tagname == 'rubric':
++                    # For rubric nodes, we need to handle the node itself
++                    # Create a deep copy to avoid modifying the original
++                    node_copy = node.deepcopy()
++                    # Replace literal nodes with their text content
++                    for literal in node_copy.traverse(nodes.literal):
++                        if literal.parent:
++                            text = literal.astext()
++                            new_node = nodes.Text(text)
++                            literal.replace_self(new_node)
++                    sectname = node_copy.astext()
++                else:
++                    # For section nodes, we handle the title
++                    title = cast(nodes.title, node[0])
++                    sectname = clean_astext(title)
+             elif self.is_enumerable_node(node):
+                 sectname = self.get_numfig_title(node)
+                 if not sectname:
+diff --git a/sphinx/util/nodes.py b/sphinx/util/nodes.py
+index d5e43e716..345626891 100644
+--- a/sphinx/util/nodes.py
++++ b/sphinx/util/nodes.py
+@@ -351,6 +351,14 @@ def clean_astext(node: Element) -> str:
+         img['alt'] = ''
+     for raw in node.traverse(nodes.raw):
+         raw.parent.remove(raw)
++    
++    # Handle literal nodes (created by double backticks ``) by replacing them with their text
++    for literal in node.traverse(nodes.literal):
++        if literal.parent:
++            text = literal.astext()
++            new_node = nodes.Text(text)
++            literal.replace_self(new_node)
++    
+     return node.astext()
+ 
+ 

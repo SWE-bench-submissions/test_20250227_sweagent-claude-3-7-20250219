@@ -1,0 +1,47 @@
+diff --git a/sphinx/util/docutils.py b/sphinx/util/docutils.py
+index 44483bdd8..70336baef 100644
+--- a/sphinx/util/docutils.py
++++ b/sphinx/util/docutils.py
+@@ -41,7 +41,15 @@ if TYPE_CHECKING:
+     from sphinx.environment import BuildEnvironment
+ 
+ 
+-__version_info__ = tuple(LooseVersion(docutils.__version__).version)
++# Parse docutils version
++# Special handling for beta versions like 0.17b1
++if 'b' in docutils.__version__:
++    version_parts = docutils.__version__.split('b')
++    base_version = tuple(map(int, version_parts[0].split('.')))
++    beta_version = ('b', int(version_parts[1]))
++    __version_info__ = base_version + beta_version
++else:
++    __version_info__ = tuple(LooseVersion(docutils.__version__).version)
+ additional_nodes: Set[Type[Element]] = set()
+ 
+ 
+@@ -273,7 +281,24 @@ class NullReporter(Reporter):
+ 
+ 
+ def is_html5_writer_available() -> bool:
+-    return __version_info__ > (0, 13, 0)
++    """Check if the HTML5 writer is available in the current docutils version.
++    
++    HTML5 writer was added to docutils in version 0.13.0.
++    This function properly handles beta versions like 0.17b1.
++    """
++    if len(__version_info__) >= 1:
++        # For version 1.0.0+
++        if __version_info__[0] >= 1:
++            return True
++        # For version 0.x.y
++        elif __version_info__[0] == 0 and len(__version_info__) >= 2:
++            if __version_info__[1] > 13:
++                # 0.14+ is fine
++                return True
++            elif __version_info__[1] == 13 and len(__version_info__) >= 3 and __version_info__[2] >= 0:
++                # 0.13.0+ is fine
++                return True
++    return False
+ 
+ 
+ @contextmanager

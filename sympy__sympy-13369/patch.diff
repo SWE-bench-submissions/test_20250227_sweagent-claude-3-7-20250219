@@ -1,0 +1,16 @@
+diff --git a/sympy/polys/polyroots.py b/sympy/polys/polyroots.py
+index 8ea9c7c573..5c90cb6622 100644
+--- a/sympy/polys/polyroots.py
++++ b/sympy/polys/polyroots.py
+@@ -999,6 +999,11 @@ def _try_heuristics(f):
+             if len(factors) == 1 and f.degree() == 2:
+                 for r in roots_quadratic(f):
+                     _update_dict(result, r, 1)
++            elif len(factors) == 1 and f.degree() == 3 and cubics:
++                # Special case for cubic polynomials with symbolic coefficients
++                # This fixes the issue where eigenvals() fails for 3x3 symbolic matrices
++                for r in roots_cubic(f, trig=trig):
++                    _update_dict(result, r, 1)
+             else:
+                 if len(factors) == 1 and factors[0][1] == 1:
+                     if f.get_domain().is_EX:

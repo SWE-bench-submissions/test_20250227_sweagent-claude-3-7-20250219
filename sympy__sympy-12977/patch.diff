@@ -1,0 +1,23 @@
+diff --git a/sympy/core/function.py b/sympy/core/function.py
+index cda5597161..94d91685db 100644
+--- a/sympy/core/function.py
++++ b/sympy/core/function.py
+@@ -428,6 +428,10 @@ def __new__(cls, *args, **options):
+         if not evaluate or not isinstance(result, cls):
+             return result
+ 
++        # Handle the case of nullary functions (no arguments)
++        if not result.args:
++            return result
++            
+         pr = max(cls._should_evalf(a) for a in result.args)
+         pr2 = min(cls._should_evalf(a) for a in result.args)
+         if pr2 > 0:
+@@ -759,6 +763,7 @@ class AppliedUndef(Function):
+     def __new__(cls, *args, **options):
+         args = list(map(sympify, args))
+         obj = super(AppliedUndef, cls).__new__(cls, *args, **options)
++        obj.nargs = len(args)
+         return obj
+ 
+     def _eval_as_leading_term(self, x):

@@ -1,0 +1,132 @@
+diff --git a/sympy/core/decorators.py b/sympy/core/decorators.py
+index bca1bd8252..71c49c603b 100644
+--- a/sympy/core/decorators.py
++++ b/sympy/core/decorators.py
+@@ -70,25 +70,36 @@ def __sympifyit(func, arg, retval=None):
+        don't use directly -- use _sympifyit instead
+     """
+ 
+-    # we support f(a,b) only
++    # we support f(a,b) and f(a,b,c) for __pow__
+     if not get_function_code(func).co_argcount:
+         raise LookupError("func not found")
+     # only b is _sympified
+     assert get_function_code(func).co_varnames[1] == arg
++    
++    # Check if this is __pow__ with a third argument
++    is_pow = get_function_code(func).co_name == '__pow__'
++    
+     if retval is None:
+         @wraps(func)
+-        def __sympifyit_wrapper(a, b):
+-            return func(a, sympify(b, strict=True))
+-
++        def __sympifyit_wrapper(a, b, c=None):
++            if c is None:
++                return func(a, sympify(b, strict=True))
++            else:
++                return func(a, sympify(b, strict=True), sympify(c, strict=True))
+     else:
+         @wraps(func)
+-        def __sympifyit_wrapper(a, b):
++        def __sympifyit_wrapper(a, b, c=None):
+             try:
+                 # If an external class has _op_priority, it knows how to deal
+                 # with sympy objects. Otherwise, it must be converted.
+                 if not hasattr(b, '_op_priority'):
+                     b = sympify(b, strict=True)
+-                return func(a, b)
++                if c is not None and not hasattr(c, '_op_priority'):
++                    c = sympify(c, strict=True)
++                if c is None:
++                    return func(a, b)
++                else:
++                    return func(a, b, c)
+             except SympifyError:
+                 return retval
+ 
+@@ -120,7 +131,7 @@ def __rmul__(self, other):
+     """
+     def priority_decorator(func):
+         @wraps(func)
+-        def binary_op_wrapper(self, other):
++        def binary_op_wrapper(self, other, third=None):
+             if hasattr(other, '_op_priority'):
+                 if other._op_priority > self._op_priority:
+                     try:
+@@ -128,7 +139,13 @@ def binary_op_wrapper(self, other):
+                     except AttributeError:
+                         pass
+                     else:
+-                        return f(self)
+-            return func(self, other)
++                        if third is None:
++                            return f(self)
++                        else:
++                            return f(self, third)
++            if third is None:
++                return func(self, other)
++            else:
++                return func(self, other, third)
+         return binary_op_wrapper
+     return priority_decorator
+diff --git a/sympy/core/expr.py b/sympy/core/expr.py
+index 35f16579a9..71f65600e9 100644
+--- a/sympy/core/expr.py
++++ b/sympy/core/expr.py
+@@ -146,7 +146,9 @@ def __rmul__(self, other):
+ 
+     @_sympifyit('other', NotImplemented)
+     @call_highest_priority('__rpow__')
+-    def __pow__(self, other):
++    def __pow__(self, other, mod=None):
++        if mod is not None:
++            return Pow(self, other) % mod
+         return Pow(self, other)
+ 
+     @_sympifyit('other', NotImplemented)
+diff --git a/sympy/core/numbers.py b/sympy/core/numbers.py
+index aa18b594e2..bc4810a5a5 100644
+--- a/sympy/core/numbers.py
++++ b/sympy/core/numbers.py
+@@ -2287,6 +2287,40 @@ def __floordiv__(self, other):
+ 
+     def __rfloordiv__(self, other):
+         return Integer(Integer(other).p // self.p)
++        
++    def __pow__(self, other, mod=None):
++        if mod is not None:
++            # Handle modular exponentiation efficiently
++            if isinstance(other, Integer) and isinstance(mod, Integer):
++                if other.p >= 0:
++                    return Integer(pow(self.p, other.p, mod.p))
++                else:
++                    # For negative exponents, we need to compute the modular inverse
++                    # and then raise it to the positive exponent
++                    from sympy.core.numbers import igcd
++                    if igcd(self.p, mod.p) != 1:
++                        raise ValueError("Modular inverse does not exist for negative power")
++                    # Calculate modular multiplicative inverse using extended Euclidean algorithm
++                    def mod_inverse(a, m):
++                        g, x, y = extended_gcd(a, m)
++                        if g != 1:
++                            raise ValueError("Modular inverse does not exist")
++                        else:
++                            return x % m
++                            
++                    def extended_gcd(a, b):
++                        if a == 0:
++                            return b, 0, 1
++                        else:
++                            gcd, x, y = extended_gcd(b % a, a)
++                            return gcd, y - (b // a) * x, x
++                            
++                    inv = mod_inverse(self.p, mod.p)
++                    return Integer(pow(inv, -other.p, mod.p))
++            # Fall back to the default implementation for non-Integer types
++            return Expr.__pow__(self, other, mod)
++        # For regular exponentiation without modulo, use the parent class implementation
++        return Expr.__pow__(self, other)
+ 
+ # Add sympify converters
+ for i_type in integer_types:

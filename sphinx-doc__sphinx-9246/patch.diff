@@ -1,0 +1,145 @@
+diff --git a/README.md b/README.md
+new file mode 100644
+index 000000000..abb1fb1c9
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,63 @@
++# Fix for "Unknown node: pending_xref_condition" in sphinx-qt-documentation
++
++## Issue
++
++When using the `sphinx-qt-documentation` extension with Sphinx 4.0 or later, you may encounter the following error:
++
++```
++NotImplementedError: Unknown node: pending_xref_condition
++```
++
++This error occurs because the `pending_xref_condition` node was introduced in Sphinx 4.0, and the `sphinx-qt-documentation` extension connects to the `missing-reference` event but doesn't handle this new node type.
++
++## Solution
++
++The fix is to modify the `sphinx_qt_documentation/__init__.py` file to:
++
++1. Import the `find_pending_xref_condition` function from `sphinx.util.nodes`
++2. Add code to handle the `pending_xref_condition` node in the `missing_reference` function
++
++## How to Apply the Fix
++
++You can use the provided `fix_pending_xref_condition.py` script to automatically apply the fix:
++
++```bash
++python fix_pending_xref_condition.py [path_to_sphinx_qt_documentation_module]
++```
++
++If you don't provide a path, the script will try to find the module in your Python site-packages.
++
++## Manual Fix
++
++If you prefer to apply the fix manually, make the following changes to the `sphinx_qt_documentation/__init__.py` file:
++
++1. Add the import:
++   ```python
++   from sphinx.util.nodes import find_pending_xref_condition
++   ```
++
++2. Add the handling code at the beginning of the `missing_reference` function:
++   ```python
++   def missing_reference(
++       app: Sphinx, env: BuildEnvironment, node: Element, contnode: TextElement
++   ) -> Optional[nodes.reference]:
++       """Linking to Qt documentation."""
++       # determine the contnode by pending_xref_condition
++       content = find_pending_xref_condition(node, 'resolved')
++       if content:
++           # resolved condition found.
++           contnode = content.children[0]  # type: ignore
++
++       target: str = node["reftarget"]
++       # ... rest of the function ...
++   ```
++
++## Technical Background
++
++The `pending_xref_condition` node is used in Sphinx 4.0+ to provide different content for cross-references based on whether they can be resolved or not. Any extension that connects to the `missing-reference` event needs to handle this node type.
++
++The issue is similar to the one fixed in Sphinx PR #8996, where other parts of Sphinx were updated to handle this new node type.
++
++## Compatibility
++
++This fix is compatible with all versions of Sphinx, as it only adds code that will be used in Sphinx 4.0+. In earlier versions of Sphinx, the `find_pending_xref_condition` function will still be imported but not used, as the `pending_xref_condition` node doesn't exist in those versions.
+\ No newline at end of file
+diff --git a/fix_pending_xref_condition.py b/fix_pending_xref_condition.py
+new file mode 100644
+index 000000000..3bb491640
+--- /dev/null
++++ b/fix_pending_xref_condition.py
+@@ -0,0 +1,68 @@
++"""
++This script adds support for the pending_xref_condition node in the sphinx_qt_documentation module.
++
++The pending_xref_condition node was introduced in Sphinx 4.0, and any extension that connects
++to the 'missing-reference' event needs to handle this node to avoid the error:
++"Unknown node: pending_xref_condition".
++
++This fix adds the necessary import and code to handle the pending_xref_condition node.
++"""
++
++import os
++import sys
++from pathlib import Path
++
++def fix_sphinx_qt_documentation(module_path):
++    """
++    Fix the sphinx_qt_documentation module to handle pending_xref_condition nodes.
++    
++    Args:
++        module_path: Path to the sphinx_qt_documentation module
++    """
++    # Read the current content
++    with open(module_path, 'r') as f:
++        content = f.read()
++    
++    # Add the import for find_pending_xref_condition if it doesn't exist
++    if 'from sphinx.util.nodes import find_pending_xref_condition' not in content:
++        if 'from sphinx.util.nodes import' in content:
++            content = content.replace(
++                'from sphinx.util.nodes import',
++                'from sphinx.util.nodes import find_pending_xref_condition,'
++            )
++        else:
++            content = content.replace(
++                'from sphinx.ext.intersphinx import InventoryAdapter',
++                'from sphinx.ext.intersphinx import InventoryAdapter\nfrom sphinx.util.nodes import find_pending_xref_condition'
++            )
++    
++    # Add the pending_xref_condition handling if it doesn't exist
++    if 'content = find_pending_xref_condition(node, \'resolved\')' not in content:
++        content = content.replace(
++            '    """Linking to Qt documentation."""\n    target: str = node["reftarget"]',
++            '    """Linking to Qt documentation."""\n    # determine the contnode by pending_xref_condition\n    content = find_pending_xref_condition(node, \'resolved\')\n    if content:\n        # resolved condition found.\n        contnode = content.children[0]  # type: ignore\n\n    target: str = node["reftarget"]'
++        )
++    
++    # Write the modified content back
++    with open(module_path, 'w') as f:
++        f.write(content)
++    
++    print(f"Successfully fixed {module_path}")
++
++if __name__ == "__main__":
++    # Get the module path from the command line or use the default
++    if len(sys.argv) > 1:
++        module_path = sys.argv[1]
++    else:
++        # Try to find the module in the Python path
++        import site
++        for site_path in site.getsitepackages():
++            potential_path = os.path.join(site_path, 'sphinx_qt_documentation', '__init__.py')
++            if os.path.exists(potential_path):
++                module_path = potential_path
++                break
++        else:
++            print("Could not find sphinx_qt_documentation module. Please provide the path as an argument.")
++            sys.exit(1)
++    
++    fix_sphinx_qt_documentation(module_path)
+\ No newline at end of file

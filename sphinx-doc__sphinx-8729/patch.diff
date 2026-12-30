@@ -1,0 +1,68 @@
+diff --git a/sphinx/ext/apidoc.py b/sphinx/ext/apidoc.py
+index 7f7d2848e..37bad80b6 100644
+--- a/sphinx/ext/apidoc.py
++++ b/sphinx/ext/apidoc.py
+@@ -280,6 +280,10 @@ def recurse_tree(rootpath: str, excludes: List[str], opts: Any,
+     else:
+         # otherwise, the base is a directory with packages
+         root_package = None
++        
++    # For implicit namespaces, check if we should create a module file for the root package
++    no_recursive_top_level = getattr(opts, 'no_recursive_top_level', False)
++    create_root_file = True
+ 
+     toplevels = []
+     for root, subs, files in os.walk(rootpath, followlinks=followlinks):
+@@ -313,13 +317,33 @@ def recurse_tree(rootpath: str, excludes: List[str], opts: Any,
+             if subs or len(py_files) > 1 or not is_skipped_package(root, opts):
+                 subpackage = root[len(rootpath):].lstrip(path.sep).\
+                     replace(path.sep, '.')
+-                # if this is not a namespace or
+-                # a namespace and there is something there to document
+-                if not is_namespace or len(py_files) > 0:
+-                    create_package_file(root, root_package, subpackage,
+-                                        py_files, opts, subs, is_namespace, excludes,
+-                                        user_template_dir)
+-                    toplevels.append(module_join(root_package, subpackage))
++                
++                # Special handling for the root package with implicit namespaces
++                if root == rootpath and implicit_namespaces and len(py_files) == 0:
++                    # If there are no Python files in the root directory and we're using
++                    # implicit namespaces, we have two options:
++                    # 1. With --no-recursive-top-level: Create a package file for the root
++                    # 2. Without --no-recursive-top-level: Don't create a package file for the root
++                    if no_recursive_top_level:
++                        # Create a package file for the root even though it has no Python files
++                        create_package_file(root, root_package, subpackage,
++                                            py_files, opts, subs, is_namespace, excludes,
++                                            user_template_dir)
++                        toplevels.append(module_join(root_package, subpackage))
++                        # Set create_root_file to False to avoid adding subpackages to toplevels
++                        create_root_file = False
++                else:
++                    # Regular case: if this is not a namespace or
++                    # a namespace and there is something there to document
++                    if not is_namespace or len(py_files) > 0:
++                        create_package_file(root, root_package, subpackage,
++                                            py_files, opts, subs, is_namespace, excludes,
++                                            user_template_dir)
++                        # Only add to toplevels if:
++                        # 1. This is not the root directory, or
++                        # 2. This is the root directory and create_root_file is True
++                        if root != rootpath or create_root_file:
++                            toplevels.append(module_join(root_package, subpackage))
+         else:
+             # if we are at the root level, we don't require it to be a package
+             assert root == rootpath and root_package is None
+@@ -407,6 +431,11 @@ Note: By default this script will not overwrite already created files."""))
+                         dest='implicit_namespaces',
+                         help=__('interpret module paths according to PEP-0420 '
+                                 'implicit namespaces specification'))
++    parser.add_argument('--no-recursive-top-level', action='store_true',
++                        dest='no_recursive_top_level',
++                        help=__('do not recursively document all subpackages '
++                                'when the top-level module has no Python files '
++                                '(only effective with --implicit-namespaces)'))
+     parser.add_argument('-s', '--suffix', action='store', dest='suffix',
+                         default='rst',
+                         help=__('file suffix (default: rst)'))

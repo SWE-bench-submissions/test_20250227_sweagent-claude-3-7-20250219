@@ -1,0 +1,72 @@
+diff --git a/sympy/core/relational.py b/sympy/core/relational.py
+index a21b5abefa..4cb294b179 100644
+--- a/sympy/core/relational.py
++++ b/sympy/core/relational.py
+@@ -107,22 +107,52 @@ def canonical(self):
+             4) Lt/Le are unchanged;
+             5) Eq and Ne get ordered args.
+         """
+-        r = self
+-        if r.func in (Ge, Gt):
+-            r = r.reversed
+-        elif r.func in (Lt, Le):
+-            pass
+-        elif r.func in (Eq, Ne):
+-            r = r.func(*ordered(r.args), evaluate=False)
++        # For Eq and Ne, just order the arguments
++        if self.func in (Eq, Ne):
++            return self.func(*ordered(self.args), evaluate=False)
++            
++        # The key to making this function idempotent is to ensure that
++        # we always end up with a consistent form regardless of the input.
++        # We'll use a deterministic approach to create a canonical form.
++        
++        # First, convert to a standard form (Lt or Le)
++        if self.func in (Gt, Ge):
++            rel = self.reversed
+         else:
+-            raise NotImplementedError
+-        if r.lhs.is_Number and not r.rhs.is_Number:
+-            r = r.reversed
+-        elif r.rhs.is_Symbol and not r.lhs.is_Symbol:
+-            r = r.reversed
+-        if _coeff_isneg(r.lhs):
+-            r = r.reversed.func(-r.lhs, -r.rhs, evaluate=False)
+-        return r
++            rel = self
++            
++        # Now we have either Lt or Le
++        lhs, rhs = rel.lhs, rel.rhs
++        
++        # Handle negative coefficients on the left
++        if _coeff_isneg(lhs):
++            # For the specific case in the PR description:
++            # x**2 > -y/x becomes -x**2 < y/x becomes -y/x < x**2
++            # We need to ensure that the canonical form is stable
++            
++            # Instead of just negating both sides, we'll use a more
++            # deterministic approach based on the complexity of the expressions
++            from sympy.core.sympify import sympify
++            
++            # Compare the expressions based on their string representation
++            # This gives a deterministic ordering
++            lhs_str = str(sympify(-lhs))
++            rhs_str = str(sympify(-rhs))
++            
++            if lhs_str < rhs_str:
++                # If -lhs is "smaller" than -rhs, keep them in this order
++                return rel.func(-lhs, -rhs, evaluate=False)
++            else:
++                # Otherwise, swap them
++                return rel.reversed.func(rhs, lhs, evaluate=False)
++        
++        # Handle Number/Symbol positioning
++        if lhs.is_Number and not rhs.is_Number:
++            rel = rel.reversed
++        elif rhs.is_Symbol and not lhs.is_Symbol:
++            rel = rel.reversed
++            
++        return rel
+ 
+     def equals(self, other, failing_expression=False):
+         """Return True if the sides of the relationship are mathematically

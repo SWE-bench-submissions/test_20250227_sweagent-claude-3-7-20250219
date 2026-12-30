@@ -1,0 +1,46 @@
+diff --git a/sphinx/domains/python.py b/sphinx/domains/python.py
+index 5c2acf18b..2493588b4 100644
+--- a/sphinx/domains/python.py
++++ b/sphinx/domains/python.py
+@@ -855,7 +855,7 @@ class PyProperty(PyObject):
+         fullname, prefix = super().handle_signature(sig, signode)
+ 
+         typ = self.options.get('type')
+-        if typ:
++        if typ and self.env.config.autodoc_typehints != 'none':
+             signode += addnodes.desc_annotation(typ, ': ' + typ)
+ 
+         return fullname, prefix
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 7cf06752d..21ca64122 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -2669,16 +2669,21 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
+     def add_directive_header(self, sig: str) -> None:
+         super().add_directive_header(sig)
+         sourcename = self.get_sourcename()
+-        if inspect.isabstractmethod(self.object):
++        
++        # Check if the property is abstract
++        fget = safe_getattr(self.object, 'fget', None)
++        if fget and inspect.isabstractmethod(fget):
+             self.add_line('   :abstractmethod:', sourcename)
+ 
+-        if safe_getattr(self.object, 'fget', None):
++        if fget:
+             try:
+-                signature = inspect.signature(self.object.fget,
+-                                              type_aliases=self.config.autodoc_type_aliases)
+-                if signature.return_annotation is not Parameter.empty:
+-                    objrepr = stringify_typehint(signature.return_annotation)
+-                    self.add_line('   :type: ' + objrepr, sourcename)
++                # Only add type hint if autodoc_typehints is not 'none'
++                if self.config.autodoc_typehints != 'none':
++                    signature = inspect.signature(fget,
++                                                  type_aliases=self.config.autodoc_type_aliases)
++                    if signature.return_annotation is not Parameter.empty:
++                        objrepr = stringify_typehint(signature.return_annotation)
++                        self.add_line('   :type: ' + objrepr, sourcename)
+             except TypeError as exc:
+                 logger.warning(__("Failed to get a function signature for %s: %s"),
+                                self.fullname, exc)

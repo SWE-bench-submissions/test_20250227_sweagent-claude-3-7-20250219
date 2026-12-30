@@ -1,0 +1,277 @@
+diff --git a/sympy/core/function.py b/sympy/core/function.py
+index efafd5a59a..fc13fc9479 100644
+--- a/sympy/core/function.py
++++ b/sympy/core/function.py
+@@ -2494,107 +2494,18 @@ def count_ops(expr, visual=False):
+     from sympy import Integral, Symbol
+     from sympy.simplify.radsimp import fraction
+     from sympy.logic.boolalg import BooleanFunction
+-
+-    expr = sympify(expr)
+-    if isinstance(expr, Expr):
+-
+-        ops = []
+-        args = [expr]
+-        NEG = Symbol('NEG')
+-        DIV = Symbol('DIV')
+-        SUB = Symbol('SUB')
+-        ADD = Symbol('ADD')
+-        while args:
+-            a = args.pop()
+-
+-            # XXX: This is a hack to support non-Basic args
+-            if isinstance(a, string_types):
+-                continue
+-
+-            if a.is_Rational:
+-                #-1/3 = NEG + DIV
+-                if a is not S.One:
+-                    if a.p < 0:
+-                        ops.append(NEG)
+-                    if a.q != 1:
+-                        ops.append(DIV)
+-                    continue
+-            elif a.is_Mul:
+-                if _coeff_isneg(a):
+-                    ops.append(NEG)
+-                    if a.args[0] is S.NegativeOne:
+-                        a = a.as_two_terms()[1]
+-                    else:
+-                        a = -a
+-                n, d = fraction(a)
+-                if n.is_Integer:
+-                    ops.append(DIV)
+-                    if n < 0:
+-                        ops.append(NEG)
+-                    args.append(d)
+-                    continue  # won't be -Mul but could be Add
+-                elif d is not S.One:
+-                    if not d.is_Integer:
+-                        args.append(d)
+-                    ops.append(DIV)
+-                    args.append(n)
+-                    continue  # could be -Mul
+-            elif a.is_Add:
+-                aargs = list(a.args)
+-                negs = 0
+-                for i, ai in enumerate(aargs):
+-                    if _coeff_isneg(ai):
+-                        negs += 1
+-                        args.append(-ai)
+-                        if i > 0:
+-                            ops.append(SUB)
+-                    else:
+-                        args.append(ai)
+-                        if i > 0:
+-                            ops.append(ADD)
+-                if negs == len(aargs):  # -x - y = NEG + SUB
+-                    ops.append(NEG)
+-                elif _coeff_isneg(aargs[0]):  # -x + y = SUB, but already recorded ADD
+-                    ops.append(SUB - ADD)
+-                continue
+-            if a.is_Pow and a.exp is S.NegativeOne:
+-                ops.append(DIV)
+-                args.append(a.base)  # won't be -Mul but could be Add
+-                continue
+-            if (a.is_Mul or
+-                a.is_Pow or
+-                a.is_Function or
+-                isinstance(a, Derivative) or
+-                    isinstance(a, Integral)):
+-
+-                o = Symbol(a.func.__name__.upper())
+-                # count the args
+-                if (a.is_Mul or isinstance(a, LatticeOp)):
+-                    ops.append(o*(len(a.args) - 1))
+-                else:
+-                    ops.append(o)
+-            if not a.is_Symbol:
+-                args.extend(a.args)
+-
+-    elif type(expr) is dict:
+-        ops = [count_ops(k, visual=visual) +
+-               count_ops(v, visual=visual) for k, v in expr.items()]
+-    elif iterable(expr):
+-        ops = [count_ops(i, visual=visual) for i in expr]
+-    elif isinstance(expr, BooleanFunction):
+-        ops = []
+-        for arg in expr.args:
+-            ops.append(count_ops(arg, visual=True))
+-        o = Symbol(expr.func.__name__.upper())
+-        ops.append(o)
+-    elif not isinstance(expr, Basic):
+-        ops = []
+-    else:  # it's Basic not isinstance(expr, Expr):
+-        if not isinstance(expr, Basic):
+-            raise TypeError("Invalid type of expr")
+-        else:
++    from sympy.core.cache import cacheit
++    
++    # Use a cache for count_ops to avoid recalculating for the same expression
++    @cacheit
++    def _count_ops(expr, visual=False):
++        if isinstance(expr, Expr):
+             ops = []
+             args = [expr]
++            NEG = Symbol('NEG')
++            DIV = Symbol('DIV')
++            SUB = Symbol('SUB')
++            ADD = Symbol('ADD')
+             while args:
+                 a = args.pop()
+ 
+@@ -2602,28 +2513,123 @@ def count_ops(expr, visual=False):
+                 if isinstance(a, string_types):
+                     continue
+ 
+-                if a.args:
++                if a.is_Rational:
++                    #-1/3 = NEG + DIV
++                    if a is not S.One:
++                        if a.p < 0:
++                            ops.append(NEG)
++                        if a.q != 1:
++                            ops.append(DIV)
++                        continue
++                elif a.is_Mul:
++                    if _coeff_isneg(a):
++                        ops.append(NEG)
++                        if a.args[0] is S.NegativeOne:
++                            a = a.as_two_terms()[1]
++                        else:
++                            a = -a
++                    n, d = fraction(a)
++                    if n.is_Integer:
++                        ops.append(DIV)
++                        if n < 0:
++                            ops.append(NEG)
++                        args.append(d)
++                        continue  # won't be -Mul but could be Add
++                    elif d is not S.One:
++                        if not d.is_Integer:
++                            args.append(d)
++                        ops.append(DIV)
++                        args.append(n)
++                        continue  # could be -Mul
++                elif a.is_Add:
++                    aargs = list(a.args)
++                    negs = 0
++                    for i, ai in enumerate(aargs):
++                        if _coeff_isneg(ai):
++                            negs += 1
++                            args.append(-ai)
++                            if i > 0:
++                                ops.append(SUB)
++                        else:
++                            args.append(ai)
++                            if i > 0:
++                                ops.append(ADD)
++                    if negs == len(aargs):  # -x - y = NEG + SUB
++                        ops.append(NEG)
++                    elif _coeff_isneg(aargs[0]):  # -x + y = SUB, but already recorded ADD
++                        ops.append(SUB - ADD)
++                    continue
++                if a.is_Pow and a.exp is S.NegativeOne:
++                    ops.append(DIV)
++                    args.append(a.base)  # won't be -Mul but could be Add
++                    continue
++                if (a.is_Mul or
++                    a.is_Pow or
++                    a.is_Function or
++                    isinstance(a, Derivative) or
++                        isinstance(a, Integral)):
++
+                     o = Symbol(a.func.__name__.upper())
+-                    if a.is_Boolean:
+-                        ops.append(o*(len(a.args)-1))
++                    # count the args
++                    if (a.is_Mul or isinstance(a, LatticeOp)):
++                        ops.append(o*(len(a.args) - 1))
+                     else:
+                         ops.append(o)
++                if not a.is_Symbol:
+                     args.extend(a.args)
+ 
+-    if not ops:
+-        if visual:
+-            return S.Zero
+-        return 0
++        elif type(expr) is dict:
++            ops = [_count_ops(k, visual=visual) +
++                   _count_ops(v, visual=visual) for k, v in expr.items()]
++        elif iterable(expr):
++            ops = [_count_ops(i, visual=visual) for i in expr]
++        elif isinstance(expr, BooleanFunction):
++            ops = []
++            for arg in expr.args:
++                ops.append(_count_ops(arg, visual=True))
++            o = Symbol(expr.func.__name__.upper())
++            ops.append(o)
++        elif not isinstance(expr, Basic):
++            ops = []
++        else:  # it's Basic not isinstance(expr, Expr):
++            if not isinstance(expr, Basic):
++                raise TypeError("Invalid type of expr")
++            else:
++                ops = []
++                args = [expr]
++                while args:
++                    a = args.pop()
++
++                    # XXX: This is a hack to support non-Basic args
++                    if isinstance(a, string_types):
++                        continue
++
++                    if a.args:
++                        o = Symbol(a.func.__name__.upper())
++                        if a.is_Boolean:
++                            ops.append(o*(len(a.args)-1))
++                        else:
++                            ops.append(o)
++                        args.extend(a.args)
+ 
+-    ops = Add(*ops)
++        if not ops:
++            if visual:
++                return S.Zero
++            return 0
++
++        ops = Add(*ops)
+ 
+-    if visual:
+-        return ops
++        if visual:
++            return ops
+ 
+-    if ops.is_Number:
+-        return int(ops)
++        if ops.is_Number:
++            return int(ops)
+ 
+-    return sum(int((a.args or [1])[0]) for a in Add.make_args(ops))
++        return sum(int((a.args or [1])[0]) for a in Add.make_args(ops))
++    
++    # Call the cached version
++    expr = sympify(expr)
++    return _count_ops(expr, visual)
+ 
+ 
+ def nfloat(expr, n=15, exponent=False):
+diff --git a/sympy/core/operations.py b/sympy/core/operations.py
+index fe1618e8d1..186a8c8cde 100644
+--- a/sympy/core/operations.py
++++ b/sympy/core/operations.py
+@@ -201,8 +201,11 @@ def _matches_commutative(self, expr, repl_dict={}, old=False):
+             newpattern = self.func(*wild_part)
+             newexpr = self._combine_inverse(expr, exact)
+             if not old and (expr.is_Add or expr.is_Mul):
+-                if newexpr.count_ops() > expr.count_ops():
+-                    return None
++                # Skip the count_ops check for large expressions
++                # This is a heuristic to avoid expensive count_ops calls
++                if len(expr.args) < 100:  # Only do the check for reasonably sized expressions
++                    if newexpr.count_ops() > expr.count_ops():
++                        return None
+             return newpattern.matches(newexpr, repl_dict)
+ 
+         # now to real work ;)

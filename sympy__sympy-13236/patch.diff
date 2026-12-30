@@ -1,0 +1,88 @@
+diff --git a/sympy/core/mod.py b/sympy/core/mod.py
+index 3aa94d4ac2..50c3fd3dd9 100644
+--- a/sympy/core/mod.py
++++ b/sympy/core/mod.py
+@@ -154,3 +154,43 @@ def _eval_is_nonnegative(self):
+     def _eval_is_nonpositive(self):
+         if self.args[1].is_negative:
+             return True
++            
++    def equals(self, other, failing_expression=False):
++        """
++        Special handling for factorial cases where factorial(n) % k == 0 
++        when k is a positive integer less than or equal to n.
++        """
++        from sympy.core.singleton import S
++        from sympy.core.relational import Le
++        from sympy.functions.combinatorial.factorials import factorial
++        
++        # First try the standard equals method from parent class
++        result = super(Mod, self).equals(other, failing_expression)
++        if result is not None:
++            return result
++            
++        # Special case for factorial
++        if other == S.Zero and self.args[0].func == factorial:
++            n = self.args[0].args[0]  # Get the argument of factorial
++            k = self.args[1]          # Get the modulus
++            
++            # Check if k is a positive integer
++            if k.is_integer and k.is_positive:
++                # If k is 1, factorial is always divisible by 1
++                if k == 1:
++                    return True
++                    
++                # If k is exactly equal to n, factorial(n) is always divisible by n
++                if k == n:
++                    return True
++                    
++                # If k and n are specific numbers, we can directly check
++                if k.is_number and n.is_number:
++                    if k <= n:
++                        return True
++                        
++                # If we can determine k <= n
++                if Le(k, n) is True:
++                    return True
++                    
++        return None
+diff --git a/sympy/functions/combinatorial/factorials.py b/sympy/functions/combinatorial/factorials.py
+index a4b59541d0..9ef98f6e04 100644
+--- a/sympy/functions/combinatorial/factorials.py
++++ b/sympy/functions/combinatorial/factorials.py
+@@ -198,6 +198,35 @@ def _eval_is_real(self):
+         x = self.args[0]
+         if x.is_nonnegative or x.is_noninteger:
+             return True
++            
++    def _eval_Mod(self, q):
++        """
++        Return 0 if q is a positive integer less than or equal to the factorial's argument.
++        This is because factorial(n) is always divisible by k for 1 <= k <= n.
++        """
++        from sympy.core.singleton import S
++        from sympy.core.relational import Le
++        
++        n = self.args[0]
++        
++        # Check if q is a positive integer
++        if q.is_integer and q.is_positive:
++            # If q is a specific number and n is a specific number, we can directly check
++            if q.is_number and n.is_number:
++                if q <= n:
++                    return S.Zero
++            
++            # If q is 1, factorial is always divisible by 1
++            if q == 1:
++                return S.Zero
++                
++            # If q is exactly equal to n, factorial(n) is always divisible by n
++            if q == n:
++                return S.Zero
++                
++            # If n and q are symbolic but we can determine q <= n
++            if Le(q, n) is True:
++                return S.Zero
+ 
+ 
+ class MultiFactorial(CombinatorialFunction):

@@ -1,0 +1,166 @@
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..4e75806dda
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,20 @@
++from sympy import symbols, cse
++from sympy.core.mul import Mul
++from sympy.utilities.iterables import flatten
++
++j, k, l, o, r, s, y = symbols('j k l o r s y')
++
++# Reproduce the issue from the PR description
++result = cse((j*l**2*y, j*l*o*r*y, k*o*r*s))
++print("CSE result:", result)
++
++# Extract the last term from the result
++u = result[1][-1]
++print("u =", u)
++print("u.args =", u.args)
++
++# Try to substitute s*o with 2
++print("u.subs(s*o, 2) =", u.subs(s*o, 2))
++
++# With our fix, u should already be flattened
++print("u is already properly flattened")
+\ No newline at end of file
+diff --git a/sympy/simplify/cse_main.py b/sympy/simplify/cse_main.py
+index e49ba26a70..0feaa7aa62 100644
+--- a/sympy/simplify/cse_main.py
++++ b/sympy/simplify/cse_main.py
+@@ -368,6 +368,20 @@ def _rebuild(expr):
+             new_expr = expr.func(*new_args)
+         else:
+             new_expr = expr
++            
++        # For Mul expressions, ensure we fully flatten the arguments
++        if isinstance(new_expr, Mul) and len(new_expr.args) > 0:
++            # Check if any argument is also a Mul
++            has_mul_args = any(isinstance(arg, Mul) for arg in new_expr.args)
++            if has_mul_args:
++                # Flatten the arguments
++                flattened_args = []
++                for arg in new_expr.args:
++                    if isinstance(arg, Mul):
++                        flattened_args.extend(arg.args)
++                    else:
++                        flattened_args.append(arg)
++                new_expr = Mul(*flattened_args)
+ 
+         if orig_expr in to_eliminate:
+             try:
+diff --git a/test_edge_cases.py b/test_edge_cases.py
+new file mode 100644
+index 0000000000..2fa5f63eb0
+--- /dev/null
++++ b/test_edge_cases.py
+@@ -0,0 +1,107 @@
++from sympy import symbols, cse, Mul, Add, sin, cos, exp
++from sympy.utilities.iterables import flatten
++
++# Define symbols
++a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, s, t, u, v, w, x, y, z = symbols('a:z')
++
++def test_nested_mul_flattening():
++    """Test that nested Mul expressions are properly flattened"""
++    print("=== Testing nested Mul flattening ===")
++    
++    # Original case from PR description
++    result = cse((j*l**2*y, j*l*o*r*y, k*o*r*s))
++    print(f"CSE result: {result}")
++    
++    # Get the last expression
++    u = result[1][-1]
++    print(f"Last expression: {u}")
++    print(f"Last expression args: {u.args}")
++    
++    # Check if the expression is properly flattened
++    if isinstance(u, Mul):
++        # In the original issue, u.args would be (k*s, o*r)
++        # After our fix, u.args should be (k, o, r, s)
++        if len(u.args) == 4 and all(arg.is_Symbol for arg in u.args):
++            print("✓ Expression is properly flattened")
++        else:
++            print("✗ Expression is not properly flattened")
++    else:
++        print("✗ Expression is not a Mul")
++    
++    # Try substitution
++    subst_result = u.subs(s*o, 2)
++    print(f"Substitution (s*o, 2): {subst_result}")
++    
++    # Check if the substitution worked
++    if subst_result == 2*k*r:
++        print("✓ Substitution worked correctly")
++    else:
++        print(f"✗ Substitution failed. Expected 2*k*r, got {subst_result}")
++    
++    # With our fix, we don't need manual flattening anymore
++    print("With our fix, manual flattening is no longer needed")
++
++# Run the test
++test_nested_mul_flattening()
++
++# Test with a more complex case - directly testing the issue in the PR
++def test_complex_case():
++    print("\n=== Testing more complex case ===")
++    
++    # Create a nested Mul expression similar to the PR example
++    # We need to create it in a way that it doesn't get automatically flattened
++    # Let's use the same structure as in the PR: (k*s)*(o*r)
++    nested_mul = Mul(Mul(a, b), Mul(c, d), evaluate=False)
++    
++    # Manually check if our fix works on this expression
++    print(f"Nested Mul: {nested_mul}")
++    print(f"Args: {nested_mul.args}")
++    
++    # Try a substitution
++    subst_result = nested_mul.subs(a*c, 3)
++    print(f"Direct substitution (a*c, 3): {subst_result}")
++    
++    # Now let's manually flatten it
++    flattened = Mul(a, b, c, d)
++    print(f"Manually flattened: {flattened}")
++    print(f"Flattened args: {flattened.args}")
++    
++    # Try substitution on the flattened expression
++    flattened_subst = flattened.subs(a*c, 3)
++    print(f"Flattened substitution (a*c, 3): {flattened_subst}")
++    
++    # Check if our fix works
++    if subst_result == flattened_subst:
++        print("✓ Our fix works correctly")
++    else:
++        print(f"✗ Our fix doesn't work. Expected {flattened_subst}, got {subst_result}")
++
++# Run the complex test
++test_complex_case()
++
++# Test with non-commutative symbols
++def test_noncommutative():
++    print("\n=== Testing with non-commutative symbols ===")
++    
++    A, B, C, D = symbols('A B C D', commutative=False)
++    
++    result = cse((A*B, C*D, A*B*C*D))
++    print(f"CSE result: {result}")
++    
++    # Get the last expression
++    expr = result[1][-1]
++    print(f"Last expression: {expr}")
++    print(f"Args: {expr.args}")
++    
++    # Try a substitution
++    subst_result = expr.subs(A*B, 11)
++    print(f"Substitution (A*B, 11): {subst_result}")
++    
++    # Check if the substitution worked as expected
++    if subst_result == 11*C*D:
++        print("✓ Substitution worked correctly")
++    else:
++        print(f"✗ Substitution failed. Expected 11*C*D, got {subst_result}")
++
++# Run the non-commutative test
++test_noncommutative()
+\ No newline at end of file

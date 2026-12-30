@@ -1,0 +1,112 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+index 1cecb1f79..c34bd7f23 100644
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -2691,6 +2691,99 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
+                 return None
+ 
+ 
++class ClassPropertyDocumenter(PropertyDocumenter):
++    """
++    Specialized Documenter subclass for class properties (properties decorated with @classmethod).
++    """
++    objtype = 'classproperty'
++    member_order = 61
++    priority = PropertyDocumenter.priority + 0.1  # slightly higher than PropertyDocumenter
++    
++    @classmethod
++    def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
++                            ) -> bool:
++        """
++        Check if the member is a class property.
++        
++        We need to look at the class's __dict__ to find class properties since accessing
++        them directly returns the computed value.
++        """
++        # Check if the member is a classmethod with a property as __func__
++        if isinstance(member, classmethod) and hasattr(member, '__func__') and isinstance(member.__func__, property):
++            return True
++            
++        # If we're given a direct reference to the class, check its __dict__
++        if hasattr(parent, 'object') and isinstance(parent.object, type):
++            parent_obj = parent.object
++            
++            # Check if the member name exists in the class's __dict__
++            if membername in parent_obj.__dict__:
++                member_obj = parent_obj.__dict__[membername]
++                # Check if it's a classmethod
++                if isinstance(member_obj, classmethod):
++                    # Check if the classmethod's __func__ is a property
++                    if hasattr(member_obj, '__func__') and isinstance(member_obj.__func__, property):
++                        return True
++        
++        return False
++        
++    def import_object(self, raiseerror: bool = False) -> bool:
++        """Import the object and set it as *self.object*.
++        
++        For class properties, we need to get the property object from the class's __dict__
++        instead of using getattr, which would return the computed value.
++        """
++        try:
++            ret = super().import_object(raiseerror)
++        except ImportError:
++            if raiseerror:
++                raise
++            return False
++            
++        if not ret:
++            return False
++            
++        # If the object is already a classmethod with a property as __func__, we're good
++        if isinstance(self.object, classmethod) and hasattr(self.object, '__func__') and isinstance(self.object.__func__, property):
++            # Set the object to the property inside the classmethod
++            self.object = self.object.__func__
++            return True
++            
++        # Otherwise, try to get the classmethod from the parent's __dict__
++        if self.parent and hasattr(self.parent, 'object') and isinstance(self.parent.object, type):
++            parent_obj = self.parent.object
++            
++            # Get the classmethod object from the class's __dict__
++            if self.objpath[-1] in parent_obj.__dict__:
++                classmethod_obj = parent_obj.__dict__[self.objpath[-1]]
++                if isinstance(classmethod_obj, classmethod) and hasattr(classmethod_obj, '__func__') and isinstance(classmethod_obj.__func__, property):
++                    # Set the object to the property inside the classmethod
++                    self.object = classmethod_obj.__func__
++                    self.member_name = self.objpath[-1]
++                    return True
++            
++        return ret
++        
++    def get_doc(self, ignore: int = None) -> Optional[List[List[str]]]:
++        """Get the docstring for the class property.
++        
++        For class properties, we need to get the docstring from the property object.
++        """
++        if self.object and isinstance(self.object, property):
++            # Try to get the docstring from the property itself
++            docstring = getdoc(self.object, self.get_attr, self.env.config.autodoc_inherit_docstrings)
++            
++            # If that fails, try to get it from the property's fget method
++            if not docstring and hasattr(self.object, 'fget'):
++                docstring = getdoc(self.object.fget, self.get_attr, self.env.config.autodoc_inherit_docstrings)
++                
++            if docstring:
++                tab_width = self.directive.state.document.settings.tab_width
++                return [prepare_docstring(docstring, ignore, tab_width)]
++        
++        return super().get_doc(ignore)
++
++
+ class NewTypeAttributeDocumenter(AttributeDocumenter):
+     """
+     Specialized Documenter subclass for NewTypes.
+@@ -2753,6 +2846,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_autodocumenter(MethodDocumenter)
+     app.add_autodocumenter(AttributeDocumenter)
+     app.add_autodocumenter(PropertyDocumenter)
++    app.add_autodocumenter(ClassPropertyDocumenter)
+     app.add_autodocumenter(NewTypeAttributeDocumenter)
+ 
+     app.add_config_value('autoclass_content', 'class', True, ENUM('both', 'class', 'init'))

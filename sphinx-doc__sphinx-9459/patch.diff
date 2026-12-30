@@ -1,0 +1,49 @@
+diff --git a/sphinx/ext/intersphinx.py b/sphinx/ext/intersphinx.py
+index 4795d1ae2..a1f59897f 100644
+--- a/sphinx/ext/intersphinx.py
++++ b/sphinx/ext/intersphinx.py
+@@ -19,6 +19,12 @@
+       also be specified individually, e.g. if the docs should be buildable
+       without Internet access.
+ 
++    * By default, Intersphinx will use the remote inventory to resolve references
++      that are not found in the local documentation. This can be disabled by setting
++      the `intersphinx_disabled_fallback` config value to True. When disabled, only
++      explicit references with a colon (e.g., :ref:`external:reference`) will use
++      the remote inventory.
++
+     :copyright: Copyright 2007-2021 by the Sphinx team, see AUTHORS.
+     :license: BSD, see LICENSE for details.
+ """
+@@ -261,7 +267,15 @@ def load_mappings(app: Sphinx) -> None:
+ def missing_reference(app: Sphinx, env: BuildEnvironment, node: pending_xref,
+                       contnode: TextElement) -> nodes.reference:
+     """Attempt to resolve a missing reference via intersphinx references."""
++    # If intersphinx_disabled_fallback is True and this is not an explicit intersphinx reference,
++    # don't use intersphinx as a fallback
+     target = node['reftarget']
++    if getattr(app.config, 'intersphinx_disabled_fallback', False) and ':' not in target:
++        # Log a warning to make it clear why the reference is not being resolved
++        logger.warning('Not resolving reference %r via intersphinx because intersphinx_disabled_fallback is True', 
++                      target, location=node)
++        return None
++        
+     inventories = InventoryAdapter(env)
+     objtypes: List[str] = None
+     if node['reftype'] == 'any':
+@@ -303,6 +317,7 @@ def missing_reference(app: Sphinx, env: BuildEnvironment, node: pending_xref,
+                 full_qualified_name = env.get_domain(domain).get_full_qualified_name(node)
+                 if full_qualified_name:
+                     to_try.append((inventories.named_inventory[setname], full_qualified_name))
++        
+     for inventory, target in to_try:
+         for objtype in objtypes:
+             if objtype not in inventory:
+@@ -387,6 +402,7 @@ def setup(app: Sphinx) -> Dict[str, Any]:
+     app.add_config_value('intersphinx_mapping', {}, True)
+     app.add_config_value('intersphinx_cache_limit', 5, False)
+     app.add_config_value('intersphinx_timeout', None, False)
++    app.add_config_value('intersphinx_disabled_fallback', False, False)
+     app.connect('config-inited', normalize_intersphinx_mapping, priority=800)
+     app.connect('builder-inited', load_mappings)
+     app.connect('missing-reference', missing_reference)
