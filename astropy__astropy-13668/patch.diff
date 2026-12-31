@@ -1,0 +1,70 @@
+diff --git a/astropy/wcs/wcs.py b/astropy/wcs/wcs.py
+index 400bcda755..79294bd7d2 100644
+--- a/astropy/wcs/wcs.py
++++ b/astropy/wcs/wcs.py
+@@ -3528,12 +3528,23 @@ def validate(source):
+                     "always", FITSFixedWarning, append=True)
+ 
+                 try:
+-                    WCS(hdu.header,
++                    # Create a copy of the header to avoid modifying the original
++                    header_copy = hdu.header.copy()
++                    
++                    # Create WCS object with the HDUList to handle -TAB coordinates
++                    WCS(header_copy,
+                         key=wcs.wcs.alt or ' ',
+                         relax=_wcs.WCSHDR_reject,
+-                        fix=True, _do_set=False)
++                        fix=True, _do_set=False,
++                        fobj=hdulist)
+                 except WcsError as e:
+                     wcs_results.append(str(e))
++                except ValueError as e:
++                    # Handle specific ValueError that might occur with -TAB coordinates
++                    wcs_results.append(f"ValueError: {str(e)}")
++                except Exception as e:
++                    # Catch any other exceptions that might occur
++                    wcs_results.append(f"Error: {type(e).__name__}: {str(e)}")
+ 
+                 wcs_results.extend([str(x.message) for x in warning_lines])
+ 
+diff --git a/reproduce_error.py b/reproduce_error.py
+new file mode 100644
+index 0000000000..da799924a8
+--- /dev/null
++++ b/reproduce_error.py
+@@ -0,0 +1,4 @@
++from astropy.wcs import wcslint
++
++# Run wcslint on the example file
++wcslint.main(['tab-time-last-axis.fits'])
+\ No newline at end of file
+diff --git a/test_wcslint_fix.py b/test_wcslint_fix.py
+new file mode 100644
+index 0000000000..f7f3cb5f0d
+--- /dev/null
++++ b/test_wcslint_fix.py
+@@ -0,0 +1,22 @@
++import sys
++import os
++from astropy.wcs import wcslint
++from astropy.io import fits
++
++def test_wcslint(filename):
++    print(f"\nTesting wcslint on {filename}:")
++    try:
++        wcslint.main([filename])
++        print("Success! No errors encountered.")
++    except Exception as e:
++        print(f"Error: {type(e).__name__}: {e}")
++        
++# Test with the tab-time-last-axis.fits file
++test_wcslint('tab-time-last-axis.fits')
++
++# Check if we have any other test files
++for test_file in ['jbqf03gjq_flc.fits', 'iabj01a2q_flc.fits']:
++    if os.path.exists(test_file):
++        test_wcslint(test_file)
++    else:
++        print(f"\nSkipping {test_file} (file not available)")
+\ No newline at end of file

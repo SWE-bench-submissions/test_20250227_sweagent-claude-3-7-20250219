@@ -1,6 +1,0 @@
-path	bytes
-astropy__astropy-13668/patch.diff	329381143
-astropy__astropy-13668/astropy__astropy-13668.traj	609046514
-preds.json	646845533
-sphinx-doc__sphinx-8202/sphinx-doc__sphinx-8202.traj	682885676
-all_preds.jsonl	646707036
