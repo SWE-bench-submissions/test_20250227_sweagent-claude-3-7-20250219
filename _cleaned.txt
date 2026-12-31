@@ -4,3 +4,6 @@ astropy__astropy-13668/astropy__astropy-13668.traj	609046514	Same .fits files re
 sphinx-doc__sphinx-8202/sphinx-doc__sphinx-8202.traj	682885676	Sphinx HTML build output (_build*/ folders the agent generated) removed from each state.diff and from info.submission. Steps, messages and code changes unchanged.
 preds.json	646845533	Only astropy__astropy-13668's model_patch changed, with the same .fits files removed. All other 2,270 predictions are untouched.
 all_preds.jsonl	646707036	Same as preds.json.
+sphinx-doc__sphinx-7374/sphinx-doc__sphinx-7374.traj	116597015	Was stored gzipped. Sphinx HTML build output (_build*/ folders) removed from each state.diff and from info.submission. Steps, messages and code changes unchanged.
+sphinx-doc__sphinx-7814/sphinx-doc__sphinx-7814.traj	345912647	Was stored gzipped. Same _build*/ removal as above.
+django__django-15560/test_output.txt	282508262	Was stored gzipped. A test looped, printing "Error: That username is already taken." about 7.2 million times; runs of identical lines are collapsed into one line plus a count.
